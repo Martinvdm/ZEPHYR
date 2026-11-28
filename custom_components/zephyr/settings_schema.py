@@ -196,7 +196,7 @@ FIELDS: Final[tuple[Field, ...]] = (
     Field(
         CONF_CURTAIL_NUMBER, "planner", "entity", optional=True, reload=True, domain="number", show_if=_ZEPHYR_CURTAILS, section="curtail"
     ),
-    Field(CONF_CURTAIL_INVERTER_W, "planner", "number", 0, "W", 0, 100000, 100, reload=True, show_if=_ZEPHYR_CURTAILS, section="curtail"),
+    Field(CONF_CURTAIL_INVERTER_W, "planner", "number", 0, "W", 0, 100000, 1, reload=True, show_if=_ZEPHYR_CURTAILS, section="curtail"),
     Field(CONF_VACATION_AWAY, "vacation", "bool", False, reload=True),
     Field(CONF_EXPENSIVE_HOURS, "zero_meter", "number", DEFAULT_EXPENSIVE_HOURS, "h", 1, 12, 1),
     Field(CONF_RESERVE_SOC, "zero_meter", "number", DEFAULT_RESERVE_SOC, "%", 0, 80, 1),

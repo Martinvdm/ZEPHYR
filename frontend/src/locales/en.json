@@ -540,6 +540,7 @@
     "errors": {
       "out_of_range": "Outside the limits.",
       "off_step": "Does not fit the step size.",
+      "draft_refused": "Not saved. {fields}",
       "not_a_number": "Not a number.",
       "not_a_bool": "Invalid value.",
       "required": "May not be empty.",

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### 0.8.100 — Inverter rated power in watts, refused changes in the bar
+- **Fix:** *Nominaal vermogen omvormer* had a step of 100 W, so 3680 W (16 A, one phase) was refused with *Past niet bij de stapgrootte*. The message stood small at the field and *Bewaren en herstarten* seemed to do nothing. The step is 1 W now (panel and options flow).
+- **Settings bar:** when the server refuses a change that waits for a restart, the bar says *Niet bewaard.* with the field and its message.
+- Test: 3680 W is accepted.
+
 ### 0.8.99 — New default house on Stroom (isometric, 3 or 2 storeys)
 - **Stroom:** a new drawn, fictional house with a transparent background (`frontend/scripts/house_gen.py`, built to `house-3.webp` and `house-2.webp` by `house_build.py`). Choice in *Instellingen → Apparaten → Plaatje op Stroom*: **Standaard huis** (3 storeys, the default), **Alternatief huis** (2 storeys), **Oud huis** (the picture until now) or **Eigen afbeelding**, as picture buttons (`picture.style`, `stroom.house_style`). In the alternative house what is on the *Zolder* shows on the *1e verdieping* (the stored floor stays); the floor choice then has no *Zolder*.
 - **Lines as in the ontwerpchat mock** (OPDRACHT-ui-huisplaatje-isometrisch): battery at the top and shed panels below it (no crossing), roof panels straight to the main line, the grid from the *Net* box, branches with an arrow to the floors with measured consumers, *Overig* into the house at the meter cupboard, the charge point level and then straight up. Labels as pills on the lines; boxes with a small caption and a colour bar.

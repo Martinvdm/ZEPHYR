@@ -330,6 +330,9 @@ export class ZephyrSettings extends LitElement {
     if (await this.send(changes, reset, null)) {
       this.draft = {};
       this.restarting = true;
+    } else if (!this.errors.base) {
+      // A field was refused: say so in the bar too, the message at the field is easy to miss.
+      this.errors = { ...this.errors, base: "draft_refused" };
     }
   }
 
@@ -722,7 +725,13 @@ export class ZephyrSettings extends LitElement {
       role="region"
       aria-label=${this.tr("settings.pending", { n })}
     >
-      ${base ? html`<p class="error" role="alert">${this.tr(`settings.errors.${base}`)}</p>` : nothing}
+      ${
+        base
+          ? html`<p class="error" role="alert">
+              ${this.tr(`settings.errors.${base}`, { fields: this.refusedFields() })}
+            </p>`
+          : nothing
+      }
       ${
         n
           ? html`<div class="barrow">
@@ -751,6 +760,17 @@ export class ZephyrSettings extends LitElement {
           : nothing
       }
     </div>`;
+  }
+
+  /** The fields of the draft that the server refused, with their message, for the bar. */
+  private refusedFields(): string {
+    return Object.entries(this.errors)
+      .filter(([key]) => key !== "base" && key in this.draft)
+      .map(([key, code]) => {
+        const f = this.fieldByKey(key);
+        return f ? `${this.label(key)}: ${this.errorText(f, code)}` : key;
+      })
+      .join(" · ");
   }
 
   private fieldByKey(key: string): SettingField | undefined {
