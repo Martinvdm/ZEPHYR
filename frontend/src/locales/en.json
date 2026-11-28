@@ -925,7 +925,9 @@
     "kind_dishwasher": "Dishwasher",
     "kind_dryer_heat_pump": "Dryer",
     "kind_dryer_condenser": "Dryer",
-    "kind_other": "Appliance"
+    "kind_other": "Appliance",
+    "devices_all": "Show all {n} consumers",
+    "devices_less": "Show fewer"
   },
   "appl": {
     "title": "Plan appliances",

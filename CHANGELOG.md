@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### 0.8.101 — Stroom: boxes stacked, house box with the flows, tighter cards
+- **New houses:** the boxes on the left (roof, shed, battery) and on the right (house, floors) stack in a column, so they never overlap, also when text wraps; pointers and floor branches follow where the box ended up (measured after drawing). *Nu* and *Huis* are one box (total, the flows, of which other). The floors sit right under it; a floor with more than four consumers shows them in two columns.
+- **Main line only where power flows:** between the outermost connections that carry ≥ 10 W.
+- **Wide panel:** the bar stays right under the picture (the house card no longer stretches). *Verbruikers vandaag* shows the 6 largest and *Overig huis*, the rest behind *Toon alle n verbruikers*; *Energie per route* and *Verbruikers vandaag* are tighter.
+- Data error *Overig huis 5 561,7 kWh* (counter drop counted as production): `OPDRACHT-teller-sprong.md` for the planner chat.
+
 ### 0.8.100 — Inverter rated power in watts, refused changes in the bar
 - **Fix:** *Nominaal vermogen omvormer* had a step of 100 W, so 3680 W (16 A, one phase) was refused with *Past niet bij de stapgrootte*. The message stood small at the field and *Bewaren en herstarten* seemed to do nothing. The step is 1 W now (panel and options flow).
 - **Settings bar:** when the server refuses a change that waits for a restart, the bar says *Niet bewaard.* with the field and its message.
