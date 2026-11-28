@@ -40,6 +40,7 @@ from .const import (
     CONF_EXCLUDED_MODES,
     CONF_PLAN_ALLOW_EXPORT,
     CONF_PLAN_BUFFER,
+    CONF_PLAN_CHARGE_START_COST,
     CONF_PLAN_GRID_CHARGE_COST,
     CONF_PLAN_LOAD_MARGIN,
     CONF_PLAN_WEAR_COST,
@@ -47,6 +48,7 @@ from .const import (
     CONF_WORKDAY_ENTITY,
     CURTAIL_OFF,
     DEFAULT_EXCLUDED_MODES,
+    DEFAULT_PLAN_CHARGE_START_COST,
     DEFAULT_PLAN_GRID_CHARGE_COST,
     DEFAULT_PLAN_WEAR_COST,
     DOMAIN,
@@ -108,6 +110,7 @@ def planner_settings(options: Mapping[str, Any]) -> PlannerSettings:
     return PlannerSettings(
         wear_cost=float(options.get(CONF_PLAN_WEAR_COST, DEFAULT_PLAN_WEAR_COST)),
         grid_charge_cost=float(options.get(CONF_PLAN_GRID_CHARGE_COST, DEFAULT_PLAN_GRID_CHARGE_COST)),
+        charge_start_cost=float(options.get(CONF_PLAN_CHARGE_START_COST, DEFAULT_PLAN_CHARGE_START_COST)),
         allow_export=bool(options.get(CONF_PLAN_ALLOW_EXPORT, False)),
         load_margin=float(options.get(CONF_PLAN_LOAD_MARGIN, 0.0)) / 100,
         curtail=planner_curtails(options),
@@ -865,6 +868,7 @@ class PlanRunner:
             "settings": {
                 "wear_cost": self.settings.wear_cost,
                 "grid_charge_cost": self.settings.grid_charge_cost,
+                "charge_start_cost": self.settings.charge_start_cost,
                 "allow_export": self.settings.allow_export,
                 "load_margin": self.settings.load_margin,
                 "buffer": self.buffer,

@@ -80,9 +80,13 @@ CONF_PRICE_FORECAST_MODE: Final = "price_forecast_mode"
 CONF_PRICE_FORECAST_DAYS: Final = "price_forecast_days"
 CONF_PRICE_FORECAST_VALUE: Final = "price_forecast_value"
 CONF_PLAN_GRID_CHARGE_COST: Final = "plan_grid_charge_cost"
+CONF_PLAN_CHARGE_START_COST: Final = "plan_charge_start_cost"
 DEFAULT_PLAN_WEAR_COST: Final = 0.03
 """€ per kWh out of the battery (B39)."""
 DEFAULT_PLAN_GRID_CHARGE_COST: Final = 0.01
+DEFAULT_PLAN_CHARGE_START_COST: Final = 0.02
+"""€ per start of a grid-charge block (L after no L): in the choice only (OPDRACHT-laadstart-kost).
+Was fixed in the planner; the default follows the backtest."""
 """€ per kWh charged from the grid that grid charging must win (B40, BACKTEST-1 §grid charge)."""
 
 # Negative export price: what happens to surplus solar (PLANNING 1.1/1.2).

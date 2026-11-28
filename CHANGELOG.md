@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### 0.8.103 — Cost per charge start as a setting
+- **New setting *Planner: kost per laadstart*** (advanced, €, default **€0,02**; OPDRACHT-laadstart-kost). The planner already had this cost, fixed at €0,02: a quarter of grid charging (L) after a quarter without L pays it once in the planner's choice. Sun into the battery under H is no start; a charge block already running (`previous_action` L) pays no new start. Not in the grid costs, the cost log or `expected_cost` (like B39/B40). Same default, so the plan does not change.
+- Diagnostics `planner.settings.charge_start_cost`.
+- `tools/backtest.py --variants wear:start[:grid]`: planner runs per combination, with charge starts, single-quarter blocks and mean block length. Results in BACKTEST-1 (*Kost per laadstart*); the defaults are up for a decision.
+- Tests: three scattered cheap quarters (three blocks without a start cost, at most one with), a running block pays no start, solar under H is no start, the setting is live.
+
 ### 0.8.102 — A counter that drops or jumps no longer counts as energy
 - **Fix** (OPDRACHT-teller-sprong): a counter that reported 0 for a moment (or stepped back a little) and then its reading again counted the whole reading as one quarter: *zon → huis 5 559,0 kWh*, *Overig huis 5 561,7 kWh*. Now:
   - A drop is only a reset (new meter) when the new reading is small (< 1 kWh or < 5 % of the old). Any other drop, a 0 or an unknown reading: that quarter is filled like a gap and the **old reading stays the basis**, so the counter coming back adds only what it really counted.
