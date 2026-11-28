@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### 0.8.106 — Buttons for washer, dryer and dishwasher only; cost log as a download
+- **Buttons under the plan:** only the appliances you start yourself and can shift (dishwasher, washer, both dryers). Appliances of the kind *other* (PC, fridge, TV, router, oven) no longer get a button; they stay in Stroom and the diagnostics.
+- **Cost log:** *Kostenlogboek downloaden* on the Diagnose tab saves the CSV of this month in the browser (`zephyr_costs_<start>_<end>.csv`) instead of a file in config/zephyr/. New websocket command `zephyr/costs/csv` (optional `start`/`end`). The service `export_costs` still writes the file for automations.
+- Tests: which kinds get a button; the CSV over the websocket and a wrong period.
+
 ### 0.8.104 — Stroom: branches run into the floors themselves
 - In the new houses each floor branch runs from the main line into that floor in the picture (an arrow into the side wall, like *Overig*), no longer to the box; the box sits next to it (Bjorn 28-11).
 
