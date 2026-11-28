@@ -502,16 +502,25 @@ export class ZephyrPanel extends LitElement {
     a.remove();
   };
 
+  /** The cost log of this month as a CSV download in the browser (not a file on the HA server). */
   private exportCosts = async (): Promise<ExportResult> => {
     if (!this.hass) throw new Error("no connection");
-    const result = await this.hass.callWS<{ response: ExportResult }>({
-      type: "call_service",
-      domain: "zephyr",
-      service: "export_costs",
-      service_data: {},
-      return_response: true,
-    });
-    return result.response;
+    const result = await this.hass.callWS<{
+      filename: string;
+      rows: number;
+      csv: string;
+    }>({ type: "zephyr/costs/csv" });
+    const url = URL.createObjectURL(
+      new Blob([result.csv], { type: "text/csv;charset=utf-8" }),
+    );
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = result.filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    return { path: result.filename, rows: result.rows };
   };
 
   /** Vacation through ZEPHYR's own entities (switch and end time), like an automation would (B42). */

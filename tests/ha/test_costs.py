@@ -559,3 +559,20 @@ async def test_stored_counter_jump_repaired_once(hass: HomeAssistant, fake_sets:
     assert fixed["estimated"] is True and "counter_jump" in fixed["fill_causes"]
     assert costs.repaired["counter_jumps"] == {costs.current_month: 1}
     assert costs.days["2026-11-25"]["solar_kwh"] < 5.0
+
+
+async def test_cost_log_as_csv_for_the_browser(
+    hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory, hass_ws_client: WebSocketGenerator
+) -> None:
+    # 29-11: a download in the browser instead of a file in config/zephyr/.
+    client = await hass_ws_client(hass)
+    entry = await _setup(hass, fake_sets, freezer)
+    await _run(hass, freezer, 10)
+    await _run(hass, freezer, 900)
+    rows = len(entry.runtime_data.costs.current)
+    await client.send_json_auto_id({"type": "zephyr/costs/csv"})
+    result = (await client.receive_json())["result"]
+    assert result["filename"] == "zephyr_costs_2026-11-01_2026-11-25.csv"
+    assert result["rows"] == rows and result["csv"].count("\n") >= rows
+    await client.send_json_auto_id({"type": "zephyr/costs/csv", "start": "2026-11-26", "end": "2026-11-25"})
+    assert (await client.receive_json())["error"]["code"] == "invalid_format"

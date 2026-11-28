@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import time
 from collections.abc import Callable
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from typing import TYPE_CHECKING, Any, Final
 
 import voluptuous as vol
@@ -59,6 +59,7 @@ def async_setup(hass: HomeAssistant) -> None:
     async_register_command(hass, ws_appliances)
     async_register_command(hass, ws_appliances_plan)
     async_register_command(hass, ws_appliances_clear)
+    async_register_command(hass, ws_costs_csv)
 
 
 def _entry(hass: HomeAssistant) -> ZephyrConfigEntry | None:
@@ -1076,3 +1077,31 @@ def ws_appliances_clear(hass: HomeAssistant, connection: ActiveConnection, msg: 
     else:
         manager.clear()
     connection.send_result(msg["id"], manager.view())
+
+
+@websocket_command({vol.Required("type"): "zephyr/costs/csv", vol.Optional("start"): str, vol.Optional("end"): str})
+@async_response
+async def ws_costs_csv(hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]) -> None:
+    """The cost log of a period (default: this month) as CSV text, for a download in the browser.
+    The service ``export_costs`` still writes the same file into config/zephyr/ (automations)."""
+    from .core.costs import to_csv
+
+    entry = _entry(hass)
+    costs = entry.runtime_data.costs if entry is not None else None
+    if costs is None:
+        connection.send_error(msg["id"], "not_loaded", "ZEPHYR is not loaded")
+        return
+    try:
+        end = date.fromisoformat(msg["end"]) if msg.get("end") else costs.period("today")[1]
+        start = date.fromisoformat(msg["start"]) if msg.get("start") else end.replace(day=1)
+    except ValueError:
+        connection.send_error(msg["id"], "invalid_format", "start and end are dates (YYYY-MM-DD)")
+        return
+    if start > end:
+        connection.send_error(msg["id"], "invalid_format", "start is after end")
+        return
+    records = await costs.async_records(start, end)
+    connection.send_result(
+        msg["id"],
+        {"filename": f"zephyr_costs_{start.isoformat()}_{end.isoformat()}.csv", "rows": len(records), "csv": to_csv(records)},
+    )

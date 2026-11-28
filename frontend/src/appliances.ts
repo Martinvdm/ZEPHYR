@@ -51,6 +51,14 @@ export interface PlanOptions {
 
 export const WASHER = "washer";
 
+/** Kinds with a button under the plan: the appliances you start yourself and can shift. */
+export const PLANNABLE_KINDS = ["dishwasher", "washer", "dryer_heat_pump", "dryer_condenser"];
+
+/** Only dishwasher, washer and dryer get a button; "other" (a PC, fridge, TV) cannot be shifted. */
+export function plannable<T extends { kind: string }>(items: T[]): T[] {
+  return items.filter((a) => PLANNABLE_KINDS.includes(a.kind));
+}
+
 /** Runs of one appliance, earliest advised start first. */
 export function runsOf(view: AppliancesView, id: string): PlannedRunView[] {
   return view.planned
@@ -171,13 +179,14 @@ export class ZephyrAppliances extends LitElement {
 
   protected override render(): TemplateResult | typeof nothing {
     const v = this.view;
-    if (!v || !v.appliances.length) return nothing;
+    const shown = v ? plannable(v.appliances) : [];
+    if (!v || !shown.length) return nothing;
     return html`<div
       class="row"
       role="group"
       aria-label=${this.tr("appl.title")}
     >
-      ${v.appliances.map((a) => this.button(a, runsOf(v, a.id)))}
+      ${shown.map((a) => this.button(a, runsOf(v, a.id)))}
     </div>`;
   }
 
