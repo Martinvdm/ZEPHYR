@@ -79,13 +79,13 @@ describe("busSegments (OPDRACHT-ui-huisplaatje-isometrisch §3)", () => {
 });
 
 describe("the new houses", () => {
-  it("branches line up with the middle of the floor boxes", () => {
+  it("branches enter the floors top to bottom, the attic only in the default house", () => {
     for (const storeys of [2, 3] as const) {
-      const L = houseLayout(storeys);
-      for (const [k, y] of Object.entries(L.floors)) {
-        const b = L.boxes[k as "first"];
-        expect(b[1] + b[3] / 2).toBe(y);
-      }
+      const f = houseLayout(storeys).floors;
+      const ys = [f.attic, f.first, f.ground].filter(
+        (y) => y !== undefined,
+      ) as number[];
+      expect([...ys].sort((a, b) => a - b)).toEqual(ys);
     }
     expect(houseLayout(2).floors.attic).toBeUndefined();
   });

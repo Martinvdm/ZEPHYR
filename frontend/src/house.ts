@@ -290,10 +290,11 @@ export function houseLayout(storeys: 2 | 3) {
     battery: { from: [416, three ? 524 : 494] as Pt, y: 52 },
     shedSolar: { from: [486, three ? 437 : 407] as Pt, y: 80 },
     roof: { from: [931, three ? 354 : 399] as Pt },
+    /** Height where each floor's branch enters the house (its side wall, x = `rest.x`). */
     floors: (three
-      ? { attic: 462, first: 640, ground: 840 }
-      : { first: 560, ground: 800 }) as Partial<Record<FloorKey, number>>,
-    rest: { y: three ? 750 : 705, x: 1106 },
+      ? { attic: 410, first: 580, ground: 770 }
+      : { first: 555, ground: 745 }) as Partial<Record<FloorKey, number>>,
+    rest: { y: three ? 730 : 705, x: 1106 },
     ev: { y: three ? 968 : 935, to: [722, three ? 912 : 884] as Pt },
     grid: { y: 1030, x: 1290 },
     boxes: {
@@ -728,10 +729,10 @@ export class ZephyrHouse extends LitElement {
     const m = this.measured;
     const floors = (Object.keys(L.floors) as FloorKey[]).map((k) => ({
       k,
-      y: m.y[k] ?? (L.floors[k] as number),
+      // The branch runs into the floor itself in the picture (Bjorn 28-11); the box sits next to it.
+      y: L.floors[k] as number,
       w: floorW(k),
     }));
-    const branchX = m.rx !== undefined ? m.rx - 12 : 1288;
     const ptr = (k: "roof" | "shed_solar" | "battery" | "shed" | "ev"): Pt[] =>
       m.y[k] !== undefined && k !== "ev"
         ? [[m.lx ?? 316, m.y[k] as number], L.pointers[k][1]]
@@ -860,7 +861,7 @@ export class ZephyrHouse extends LitElement {
           this.bead(
             [
               [B, x.y],
-              [branchX, x.y],
+              [L.rest.x, x.y],
             ],
             c,
             x.w,
