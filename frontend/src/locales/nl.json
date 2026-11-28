@@ -540,6 +540,7 @@
     "errors": {
       "out_of_range": "Buiten de grenzen.",
       "off_step": "Past niet bij de stapgrootte.",
+      "draft_refused": "Niet bewaard. {fields}",
       "not_a_number": "Geen getal.",
       "not_a_bool": "Ongeldige waarde.",
       "required": "Mag niet leeg zijn.",

@@ -359,3 +359,9 @@ def test_sections_are_complete_and_translated() -> None:
             assert f.section in names["nl"] and f.section in names["en"], f.key
     assert {f.section for f in FIELDS if f.group == "sources"} == {"meter", "prices", "solar", "counters"}
     assert next(f for f in FIELDS if f.key == "calibration_days").group == "battery"
+
+
+def test_inverter_rated_power_takes_any_watt() -> None:
+    # 28-11: 3680 W (16 A single phase) was refused (step 100) and the panel seemed to do nothing.
+    result = apply_changes({**BASE, "curtail_mode": "curtail_zephyr"}, {"curtail_inverter_w": 3680})
+    assert result.errors == {} and result.options["curtail_inverter_w"] == 3680

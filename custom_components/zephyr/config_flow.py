@@ -710,9 +710,7 @@ class ZephyrOptionsFlow(OptionsFlow):
                     selector.EntitySelector(selector.EntitySelectorConfig(domain="number"))
                 ),
                 vol.Required(CONF_CURTAIL_INVERTER_W, default=options.get(CONF_CURTAIL_INVERTER_W, 0)): selector.NumberSelector(
-                    selector.NumberSelectorConfig(
-                        min=0, max=100000, step=100, unit_of_measurement="W", mode=selector.NumberSelectorMode.BOX
-                    )
+                    selector.NumberSelectorConfig(min=0, max=100000, step=1, unit_of_measurement="W", mode=selector.NumberSelectorMode.BOX)
                 ),
                 vol.Required(CONF_VACATION_AWAY, default=options.get(CONF_VACATION_AWAY, False)): bool,
                 vol.Required(CONF_LIVE_OFF_AFTER_RESTART, default=options.get(CONF_LIVE_OFF_AFTER_RESTART, False)): bool,
