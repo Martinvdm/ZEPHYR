@@ -925,7 +925,9 @@
     "kind_dishwasher": "Vaatwasser",
     "kind_dryer_heat_pump": "Droger",
     "kind_dryer_condenser": "Droger",
-    "kind_other": "Apparaat"
+    "kind_other": "Apparaat",
+    "devices_all": "Toon alle {n} verbruikers",
+    "devices_less": "Minder tonen"
   },
   "appl": {
     "title": "Apparaten plannen",

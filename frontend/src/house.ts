@@ -520,6 +520,64 @@ export class ZephyrHouse extends LitElement {
   }
 
   @state() private dom: Source | null = null;
+  /**
+   * Where the stacked boxes of the new houses ended up, in picture units: the middle of each
+   * box (`y`), the right edge of the left column (`lx`) and the left edge of the right one (`rx`).
+   */
+  @state() private measured: {
+    y: Record<string, number>;
+    lx?: number;
+    rx?: number;
+  } = { y: {} };
+  private resize?: ResizeObserver;
+
+  override connectedCallback(): void {
+    super.connectedCallback();
+    this.resize = new ResizeObserver(() => this.measure());
+    this.resize.observe(this);
+  }
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this.resize?.disconnect();
+  }
+
+  protected override updated(): void {
+    this.measure();
+  }
+
+  /** Reads where the stacked boxes are; sets `measured` only when something moved (no loop). */
+  private measure(): void {
+    const stage = this.renderRoot.querySelector<HTMLElement>(".stage.new");
+    if (!stage || !stage.clientHeight) return;
+    const r = stage.getBoundingClientRect();
+    const sy = NH / r.height;
+    const sx = NW / r.width;
+    const y: Record<string, number> = {};
+    for (const el of stage.querySelectorAll<HTMLElement>(
+      ".lcol [data-k], .rcol [data-k]",
+    )) {
+      const b = el.getBoundingClientRect();
+      y[el.dataset.k as string] = Math.round(
+        (b.top + b.height / 2 - r.top) * sy,
+      );
+    }
+    const l = stage.querySelector(".lcol")?.getBoundingClientRect();
+    const rc = stage.querySelector(".rcol")?.getBoundingClientRect();
+    const next = {
+      y,
+      lx: l ? Math.round((l.right - r.left) * sx) : undefined,
+      rx: rc ? Math.round((rc.left - r.left) * sx) : undefined,
+    };
+    const old = this.measured;
+    const moved =
+      Object.keys({ ...y, ...old.y }).some(
+        (k) => Math.abs((y[k] ?? -99) - (old.y[k] ?? -99)) > 2,
+      ) ||
+      Math.abs((next.lx ?? 0) - (old.lx ?? 0)) > 2 ||
+      Math.abs((next.rx ?? 0) - (old.rx ?? 0)) > 2;
+    if (moved) this.measured = next;
+  }
 
   /** Colour of the main line: the source that supplies the most now (with a margin). */
   private mainColor(f: ReturnType<typeof flows>): string {
@@ -606,11 +664,19 @@ export class ZephyrHouse extends LitElement {
       devices.filter((d) => shownFloor(d.floor, storeys) === k);
     const floorW = (k: FloorKey) =>
       onFloor(k).reduce((s, d) => s + (d.power_w ?? 0), 0);
+    // Boxes stack in two columns; where they end up (measured after drawing) decides the
+    // branch heights and the pointers (OPDRACHT-ui-huisplaatje-isometrisch, Bjorn 28-11).
+    const m = this.measured;
     const floors = (Object.keys(L.floors) as FloorKey[]).map((k) => ({
       k,
-      y: L.floors[k] as number,
+      y: m.y[k] ?? (L.floors[k] as number),
       w: floorW(k),
     }));
+    const branchX = m.rx !== undefined ? m.rx - 12 : 1288;
+    const ptr = (k: "roof" | "shed_solar" | "battery" | "shed" | "ev"): Pt[] =>
+      m.y[k] !== undefined && k !== "ev"
+        ? [[m.lx ?? 316, m.y[k] as number], L.pointers[k][1]]
+        : L.pointers[k];
     const ev = it.ev.active ? it.ev.power : 0;
     const taps: Tap[] = [
       { y: L.battery.y, w: -bat },
@@ -662,10 +728,12 @@ export class ZephyrHouse extends LitElement {
     const boxes = L.boxes;
     const floorBox = (k: FloorKey) => {
       const devs = onFloor(k);
-      return this.nbox(boxes[k], {
+      return this.nbox(null, {
+        key: k,
         cap: this.tr(`settings.floors.${k}`),
         color: c,
         accent: true,
+        cls: devs.length > 4 ? "many" : undefined,
         lines: devs.length
           ? devs.map(
               (d) =>
@@ -695,12 +763,16 @@ export class ZephyrHouse extends LitElement {
         ${(["roof", "shed_solar", "battery", "ev"] as const).map((k) =>
           k === "ev" && !it.ev.active
             ? nothing
-            : svg`<path d=${`M${L.pointers[k].map((q) => q.join(" ")).join(" L")}`} class="pointer2"></path>
-              <circle cx=${L.pointers[k][1][0]} cy=${L.pointers[k][1][1]} r="4" class="pdot"></circle>`,
+            : svg`<path d=${`M${ptr(k)
+                .map((q) => q.join(" "))
+                .join(" L")}`} class="pointer2"></path>
+              <circle cx=${ptr(k)[1][0]} cy=${ptr(k)[1][1]} r="4" class="pdot"></circle>`,
         )}
         ${
           onFloor("shed").length
-            ? svg`<path d=${`M${L.pointers.shed.map((q) => q.join(" ")).join(" L")}`} class="pointer2"></path>`
+            ? svg`<path d=${`M${ptr("shed")
+                .map((q) => q.join(" "))
+                .join(" L")}`} class="pointer2"></path>`
             : nothing
         }
         ${busOn ? this.bus(L.bus, c, taps) : nothing}
@@ -712,7 +784,7 @@ export class ZephyrHouse extends LitElement {
           this.bead(
             [
               [B, x.y],
-              [1288, x.y],
+              [branchX, x.y],
             ],
             c,
             x.w,
@@ -730,24 +802,22 @@ export class ZephyrHouse extends LitElement {
         ${on(f.grid) ? this.pill([1120, L.grid.y], `${this.tr("house.grid")} ${this.w(Math.abs(f.grid))} ${to(f.grid > 0 ? "house" : "grid")}`, COLORS.grid) : nothing}
       </svg>
       <div class="boxes">
-        ${this.nbox(boxes.header, {
-          cap: this.tr("house.title"),
-          color: c,
-          cls: "hdr",
-          lines: this.header(f.paths).lines,
-        })}
-        ${this.nbox(boxes.home, {
-          cap: this.tr("house.home"),
-          color: c,
-          frame: true,
-          big: this.w(f.house),
-          lines: [
-            html`<span class="dim"
-              >${this.tr("house.rest_of")} ${this.w(it.home.power)}</span
-            >`,
-          ],
-        })}
-        ${floors.map((x) => floorBox(x.k))}
+        <div class="rcol">
+          ${this.nbox(null, {
+            key: "home",
+            cap: this.tr("house.home"),
+            color: c,
+            frame: true,
+            big: this.w(f.house),
+            lines: [
+              ...this.header(f.paths).lines,
+              html`<span class="dim"
+                >${this.tr("house.rest_of")} ${this.w(it.home.power)}</span
+              >`,
+            ],
+          })}
+          ${floors.map((x) => floorBox(x.k))}
+        </div>
         ${this.nbox(boxes.grid, {
           cap: this.tr("house.grid"),
           color: COLORS.grid,
@@ -764,45 +834,52 @@ export class ZephyrHouse extends LitElement {
                 : html`<span class="dim">${this.tr("house.grid_zero")}</span>`,
           ],
         })}
-        ${this.nbox(boxes.roof, {
-          cap: this.tr("house.roof_box"),
-          color: COLORS.sun,
-          accent: true,
-          big: this.w(it.roof.power),
-          lines: it.roof.lines.slice(1),
-          extra: now.curtail?.active
-            ? html`<span class="red">${this.curtailText(now.curtail)}</span>`
-            : undefined,
-        })}
-        ${this.nbox(boxes.shed_solar, {
-          cap: this.tr("house.shed_box"),
-          color: COLORS.sun,
-          accent: true,
-          big: this.w(it.shed_solar.power),
-          lines: [],
-        })}
-        ${this.nbox(boxes.battery, {
-          cap: this.tr("house.battery"),
-          color: COLORS.batt,
-          accent: true,
-          lines: [
-            ...(label ? [html`<span class="dim small">${label}</span>`] : []),
-            html`<b class="strong" style=${on(bat) ? "color:var(--h-batt)" : ""}
-              >${battState}${on(bat) ? ` ${this.w(Math.abs(bat))}` : ""}</b
-            >`,
-            ...(now.soc !== null
-              ? [html`<b>${percent(now.soc, this.locale)}</b>`]
-              : []),
-            ...(now.curtail?.export_blocked
-              ? [
-                  html`<span class="red"
-                    >${this.tr("flow.export_blocked")}</span
-                  >`,
-                ]
-              : []),
-          ],
-        })}
-        ${onFloor("shed").length ? floorBox("shed") : nothing}
+        <div class="lcol">
+          ${this.nbox(null, {
+            key: "roof",
+            cap: this.tr("house.roof_box"),
+            color: COLORS.sun,
+            accent: true,
+            big: this.w(it.roof.power),
+            lines: it.roof.lines.slice(1),
+            extra: now.curtail?.active
+              ? html`<span class="red">${this.curtailText(now.curtail)}</span>`
+              : undefined,
+          })}
+          ${this.nbox(null, {
+            key: "shed_solar",
+            cap: this.tr("house.shed_box"),
+            color: COLORS.sun,
+            accent: true,
+            big: this.w(it.shed_solar.power),
+            lines: [],
+          })}
+          ${this.nbox(null, {
+            key: "battery",
+            cap: this.tr("house.battery"),
+            color: COLORS.batt,
+            accent: true,
+            lines: [
+              ...(label ? [html`<span class="dim small">${label}</span>`] : []),
+              html`<b
+                class="strong"
+                style=${on(bat) ? "color:var(--h-batt)" : ""}
+                >${battState}${on(bat) ? ` ${this.w(Math.abs(bat))}` : ""}</b
+              >`,
+              ...(now.soc !== null
+                ? [html`<b>${percent(now.soc, this.locale)}</b>`]
+                : []),
+              ...(now.curtail?.export_blocked
+                ? [
+                    html`<span class="red"
+                      >${this.tr("flow.export_blocked")}</span
+                    >`,
+                  ]
+                : []),
+            ],
+          })}
+          ${onFloor("shed").length ? floorBox("shed") : nothing}
+        </div>
         ${this.nbox(boxes.ev, {
           cap: this.tr("house.ev"),
           color: c,
@@ -816,14 +893,17 @@ export class ZephyrHouse extends LitElement {
   }
 
   /** The main line with its glow and, per piece, dots in the direction the power goes there. */
-  private bus(y: [number, number], color: string, taps: Tap[]) {
+  private bus(_y: [number, number], color: string, taps: Tap[]) {
     const x = NBUS;
+    // Only the stretch between the outermost connections that carry power (Bjorn 28-11).
+    const live = taps.filter((t) => Math.abs(t.w) >= 10).map((t) => t.y);
+    const y = [Math.min(...live), Math.max(...live)];
     const d = `M${x} ${y[0]} L${x} ${y[1]}`;
     return svg`<path d=${d} class="busglow" style=${`stroke:${color}`}></path>
       <path d=${d} class="buscore" style=${`stroke:${color}`}></path>
       <path d=${d} class="busshine"></path>
       ${busSegments(taps).map((s) =>
-        s.dir === 0
+        s.dir === 0 || s.y1 <= y[0] || s.y0 >= y[1]
           ? nothing
           : this.beads(
               s.dir > 0
@@ -875,8 +955,9 @@ export class ZephyrHouse extends LitElement {
 
   /** A box in the new houses: a small caption, an optional large value and lines. */
   private nbox(
-    b: Box,
+    b: Box | null,
     o: {
+      key?: string;
       cap: string;
       color: string;
       lines: (TemplateResult | string)[];
@@ -888,10 +969,11 @@ export class ZephyrHouse extends LitElement {
       cls?: string;
     },
   ): TemplateResult {
-    const [x, y, w, h] = b;
-    const style = `left:${(x / NW) * 100}%;top:${(y / NH) * 100}%;width:${(w / NW) * 100}%;min-height:${(h / NH) * 100}%;--c:${o.color}`;
+    const style = b
+      ? `left:${(b[0] / NW) * 100}%;top:${(b[1] / NH) * 100}%;width:${(b[2] / NW) * 100}%;min-height:${(b[3] / NH) * 100}%;--c:${o.color}`
+      : `--c:${o.color}`;
     const cls = `nbox${o.accent ? " accent" : ""}${o.frame ? " frame" : ""}${o.off ? " off" : ""}${o.cls ? ` ${o.cls}` : ""}`;
-    return html`<div class=${cls} style=${style}>
+    return html`<div class=${cls} style=${style} data-k=${o.key ?? ""}>
       <span class="cap">${o.cap}</span>
       ${o.big !== undefined ? html`<span class="big">${o.big}</span>` : nothing}
       ${o.lines.map((l) => html`<span class="nl">${l}</span>`)}
@@ -1540,6 +1622,36 @@ export class ZephyrHouse extends LitElement {
     }
     .nbox.hdr .nl {
       font-size: max(11px, 0.95cqw);
+    }
+    .lcol,
+    .rcol {
+      position: absolute;
+      display: flex;
+      flex-direction: column;
+      gap: 0.9cqw;
+    }
+    .lcol {
+      left: 2%;
+      top: 3%;
+      width: 16.6%;
+    }
+    .rcol {
+      left: 72.2%;
+      top: 2%;
+      width: 25%;
+      gap: 1.6cqw;
+    }
+    .lcol .nbox,
+    .rcol .nbox {
+      position: relative;
+    }
+    .nbox.many {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      column-gap: 0.8cqw;
+    }
+    .nbox.many .cap {
+      grid-column: 1 / -1;
     }
     .nbox .small {
       font-size: max(11px, 0.85cqw);

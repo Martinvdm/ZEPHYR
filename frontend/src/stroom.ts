@@ -1,7 +1,7 @@
 // Screen "Stroom" (M6): the flow now, how well the meter stayed at zero today, energy per route and the airco.
 import { element } from "./define";
 import { LitElement, css, html, nothing, svg, type TemplateResult } from "lit";
-import { property } from "lit/decorators.js";
+import { property, state } from "lit/decorators.js";
 
 import "./house";
 import { euro, kwh, percent, watts } from "./format";
@@ -105,6 +105,9 @@ export function deviceName(
 ): string {
   return d.name ?? tr(`stroom.kind_${d.kind}`);
 }
+
+/** How many consumers "Verbruikers vandaag" shows before "Toon alle". */
+export const DEVICE_ROWS = 6;
 
 /** Rows of "Verbruikers vandaag": the shown consumers by kWh today (largest first), then the rest of the house. */
 export function deviceRows(
@@ -215,6 +218,8 @@ export const ROUTE_GROUPS: [string, [RouteKey, string][]][] = [
 export class ZephyrStroom extends LitElement {
   @property({ attribute: false }) now?: Now;
   @property({ attribute: false }) view?: StroomView;
+  /** "Verbruikers vandaag" shows all consumers (after "Toon alle"). */
+  @state() private allDevices = false;
   @property({ attribute: false }) uiLang: Lang = "en";
   @property() locale = "en";
   @property() timeZone = "UTC";
@@ -345,7 +350,7 @@ export class ZephyrStroom extends LitElement {
           timeZone: this.timeZone,
         })
       : null;
-    return html`<section class="card" aria-labelledby="rt-title">
+    return html`<section class="card tight" aria-labelledby="rt-title">
       <div>
         <h2 id="rt-title">${this.tr("stroom.routes_title")}</h2>
         <p class="sub">
@@ -552,10 +557,19 @@ export class ZephyrStroom extends LitElement {
 
   private renderDevices(v: StroomView): TemplateResult {
     const tr = (k: string): string => this.tr(k);
-    const rows = deviceRows(v.devices ?? [], v.rest_today_kwh ?? null);
-    const max = Math.max(0.5, ...rows.map((r) => r.kwh ?? 0));
+    const all = deviceRows(v.devices ?? [], v.rest_today_kwh ?? null);
+    // Many consumers: the 6 largest and the rest of the house, the others behind a button.
+    const long = all.length > DEVICE_ROWS + 2;
+    const rows =
+      long && !this.allDevices
+        ? [
+            ...all.filter((r) => r.device).slice(0, DEVICE_ROWS),
+            ...all.filter((r) => !r.device),
+          ]
+        : all;
+    const max = Math.max(0.5, ...all.map((r) => r.kwh ?? 0));
     const a = v.today.airco;
-    return html`<section class="card" aria-labelledby="dv-title">
+    return html`<section class="card tight" aria-labelledby="dv-title">
       <div>
         <h2 id="dv-title">${this.tr("stroom.devices_title")}</h2>
         <p class="sub">${this.tr("stroom.devices_sub")}</p>
@@ -583,6 +597,20 @@ export class ZephyrStroom extends LitElement {
             >
           </div>`,
       )}
+      ${
+        long
+          ? html`<button
+              class="more"
+              @click=${() => (this.allDevices = !this.allDevices)}
+            >
+              ${
+                this.allDevices
+                  ? this.tr("stroom.devices_less")
+                  : this.tr("stroom.devices_all", { n: all.length - 1 })
+              }
+            </button>`
+          : nothing
+      }
       <div class="facts">
         ${
           a
@@ -826,6 +854,37 @@ export class ZephyrStroom extends LitElement {
     .route.dev {
       grid-template-columns: 150px minmax(0, 1fr) 70px;
     }
+    /* Energie per route and Verbruikers vandaag: tight, so they line up with the house (Bjorn 28-11). */
+    .card.tight {
+      gap: 5px;
+      padding: 16px 20px;
+    }
+    .tight h2 {
+      font-size: 17px;
+    }
+    .tight .sub {
+      font-size: 12px;
+      margin-bottom: 4px;
+    }
+    .tight .route {
+      font-size: 13px;
+      line-height: 1.25;
+    }
+    .tight .bar {
+      height: 8px;
+    }
+    .tight .grp {
+      margin-top: 6px;
+      font-size: 11px;
+    }
+    .tight .facts {
+      margin-top: 6px;
+      gap: 4px 20px;
+    }
+    .tight .more {
+      padding: 2px 0;
+      font-size: 13px;
+    }
     .live {
       color: var(--z-charge);
       font-size: 12px;
@@ -836,6 +895,15 @@ export class ZephyrStroom extends LitElement {
     }
     .fill.battery {
       background: var(--z-deliver);
+    }
+    .more {
+      align-self: flex-start;
+      background: none;
+      border: 0;
+      padding: 4px 0;
+      color: var(--z-charge);
+      font: inherit;
+      cursor: pointer;
     }
     .num {
       text-align: right;
@@ -853,6 +921,8 @@ export class ZephyrStroom extends LitElement {
       zephyr-house {
         grid-column: 1;
         grid-row: 1 / span 2;
+        /* The bar stays right under the picture, however long the cards next to it are. */
+        align-self: start;
       }
     }
     @media (max-width: 900px) {
