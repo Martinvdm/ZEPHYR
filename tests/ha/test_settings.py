@@ -365,3 +365,13 @@ def test_inverter_rated_power_takes_any_watt() -> None:
     # 28-11: 3680 W (16 A single phase) was refused (step 100) and the panel seemed to do nothing.
     result = apply_changes({**BASE, "curtail_mode": "curtail_zephyr"}, {"curtail_inverter_w": 3680})
     assert result.errors == {} and result.options["curtail_inverter_w"] == 3680
+
+
+def test_charge_start_cost_is_a_live_planner_setting() -> None:
+    # OPDRACHT-laadstart-kost: was fixed at €0.02 in the planner; now a setting, without a reload.
+    from custom_components.zephyr.planner_runner import planner_settings
+
+    result = apply_changes(BASE, {"plan_charge_start_cost": 0.05})
+    assert result.errors == {} and result.reload is False
+    assert planner_settings(result.options).charge_start_cost == 0.05
+    assert planner_settings(BASE).charge_start_cost == 0.02

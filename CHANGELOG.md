@@ -7,6 +7,11 @@
 - **Cost log:** *Kostenlogboek downloaden* on the Diagnose tab saves the CSV of this month in the browser (`zephyr_costs_<start>_<end>.csv`) instead of a file in config/zephyr/. New websocket command `zephyr/costs/csv` (optional `start`/`end`). The service `export_costs` still writes the file for automations.
 - Tests: which kinds get a button; the CSV over the websocket and a wrong period.
 
+### 0.8.105 — Cost per charge start as a setting
+- **New setting *Planner: kost per laadstart*** (advanced, €, default **€0,02**; OPDRACHT-laadstart-kost). The planner already had this cost, fixed at €0,02: a quarter of grid charging (L) after a quarter without L pays it once in the planner's choice. Sun into the battery under H is no start; a charge block already running (`previous_action` L) pays no new start. Not in the grid costs, the cost log or `expected_cost` (like B39/B40). Same default, so the plan does not change.
+- Diagnostics `planner.settings.charge_start_cost`.
+- `tools/backtest.py --variants wear:start[:grid]`: planner runs per combination, with charge starts, single-quarter blocks and mean block length. Results in BACKTEST-1 (*Kost per laadstart*); the defaults are up for a decision.
+- Tests: three scattered cheap quarters (three blocks without a start cost, at most one with), a running block pays no start, solar under H is no start, the setting is live.
 ### 0.8.104 — Stroom: branches run into the floors themselves
 - In the new houses each floor branch runs from the main line into that floor in the picture (an arrow into the side wall, like *Overig*), no longer to the box; the box sits next to it (Bjorn 28-11).
 

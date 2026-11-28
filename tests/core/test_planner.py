@@ -164,3 +164,41 @@ def test_buffer_is_refilled_in_a_cheap_hour_not_in_an_expensive_one() -> None:
     # Flat prices: refilling never pays, the buffer waits (for solar).
     flat = plan([dear] * 4, battery, 0.2, cfg)
     assert Action.CHARGE not in flat.actions
+
+
+def _blocks(actions: list[Action]) -> int:
+    return sum(1 for i, a in enumerate(actions) if a is Action.CHARGE and (i == 0 or actions[i - 1] is not Action.CHARGE))
+
+
+def _scattered() -> list[Slot]:
+    # Three single cheap quarters with expensive ones between them, then a costly evening.
+    slots = []
+    for _ in range(3):
+        slots.append(Slot(Q, 0.20, 0.10, 0.05, 0.0))
+        slots.append(Slot(Q, 0.45, 0.12, 0.05, 0.0))
+    slots += [Slot(Q, 0.40, 0.20, 0.3, 0.0) for _ in range(6)]
+    return slots
+
+
+def test_charge_start_cost_joins_or_drops_scattered_blocks() -> None:
+    # OPDRACHT-laadstart-kost: without a start cost three little blocks, with one at most one block.
+    free = plan(_scattered(), BAT, 0.0, PlannerSettings(charge_start_cost=0.0, hold_start_cost=0.0))
+    assert _blocks(free.actions) == 3
+    costly = plan(_scattered(), BAT, 0.0, PlannerSettings(charge_start_cost=0.15, hold_start_cost=0.0))
+    assert _blocks(costly.actions) <= 1
+
+
+def test_running_charge_block_pays_no_new_start() -> None:
+    slots = [Slot(Q, 0.20, 0.10, 0.05, 0.0)] + [Slot(Q, 0.40, 0.20, 0.3, 0.0) for _ in range(4)]
+    cfg = PlannerSettings(charge_start_cost=0.5, hold_start_cost=0.0)
+    assert plan(slots, BAT, 0.0, cfg, previous=Action.CHARGE).actions[0] is Action.CHARGE
+    assert plan(slots, BAT, 0.0, cfg, previous=Action.HOLD).actions[0] is not Action.CHARGE
+
+
+def test_solar_into_the_battery_under_hold_is_no_charge_start() -> None:
+    # Midday surplus goes into the battery under H: no L, so the start cost does not apply.
+    slots = [Slot(Q, 0.30, 0.05, 0.1, 0.8) for _ in range(4)] + [Slot(Q, 0.40, 0.20, 0.4, 0.0) for _ in range(4)]
+    cheap = plan(slots, BAT, 0.0, PlannerSettings(charge_start_cost=0.0))
+    dear = plan(slots, BAT, 0.0, PlannerSettings(charge_start_cost=5.0))
+    assert Action.CHARGE not in dear.actions
+    assert dear.steps[3].energy_after == pytest.approx(cheap.steps[3].energy_after)
