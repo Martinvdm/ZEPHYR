@@ -1,4 +1,5 @@
 // Screen "Diagnose" and the controls (SPEC-ui §4.1, §4.2 point 4, §4.5; UI-8). Pure helpers.
+import { watts } from "./format";
 import { t, type Lang } from "./i18n";
 import type { Localized } from "./types";
 
@@ -138,11 +139,7 @@ export interface EventsView {
 
 /** One sentence per event, in the panel's language. */
 export function eventText(e: DiagEvent, lang: Lang, locale: string): string {
-  const kw = (w: number) =>
-    new Intl.NumberFormat(locale, {
-      minimumFractionDigits: 1,
-      maximumFractionDigits: 1,
-    }).format(w / 1000);
+  const kw = (w: number) => watts(w, locale);
   switch (e.kind) {
     case "reason":
       return (

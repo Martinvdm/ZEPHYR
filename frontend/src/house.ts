@@ -290,10 +290,11 @@ export function houseLayout(storeys: 2 | 3) {
     battery: { from: [416, three ? 524 : 494] as Pt, y: 52 },
     shedSolar: { from: [486, three ? 437 : 407] as Pt, y: 80 },
     roof: { from: [931, three ? 354 : 399] as Pt },
+    /** Height where each floor's branch enters the house (its side wall, x = `rest.x`). */
     floors: (three
-      ? { attic: 462, first: 640, ground: 840 }
-      : { first: 560, ground: 800 }) as Partial<Record<FloorKey, number>>,
-    rest: { y: three ? 750 : 705, x: 1106 },
+      ? { attic: 410, first: 580, ground: 770 }
+      : { first: 555, ground: 745 }) as Partial<Record<FloorKey, number>>,
+    rest: { y: three ? 730 : 705, x: 1106 },
     ev: { y: three ? 968 : 935, to: [722, three ? 912 : 884] as Pt },
     grid: { y: 1030, x: 1290 },
     boxes: {
@@ -368,6 +369,46 @@ export function busSegments(taps: Tap[], min = 10): BusSegment[] {
     });
   }
   return out;
+}
+
+/**
+ * Where the floor boxes go (picture units): each as close to its own floor in the picture as
+ * possible (centred on `want`), not above `minTop` (under the house box), not below `maxBottom`
+ * (above the grid box) and `gap` apart. Returns the top of each box.
+ */
+export function placeFloors(
+  items: { k: string; want: number; h: number }[],
+  minTop: number,
+  maxBottom: number,
+  gap: number,
+): Record<string, number> {
+  const top: number[] = [];
+  let below = minTop;
+  for (const it of items) {
+    const t = Math.max(it.want - it.h / 2, below);
+    top.push(t);
+    below = t + it.h + gap;
+  }
+  let above = maxBottom;
+  for (let i = items.length - 1; i >= 0; i--) {
+    const t = Math.min(top[i], above - items[i].h);
+    top[i] = Math.max(t, i === 0 ? minTop : t);
+    above = top[i] - gap;
+  }
+  return Object.fromEntries(items.map((it, i) => [it.k, Math.round(top[i])]));
+}
+
+/**
+ * The consumers of a floor box: the ones running (≥ 10 W) one per line, largest first, and the
+ * rest apart (more than two of them become one line *Uit: …*; Bjorn 28-11).
+ */
+export function floorLines<T extends { power_w: number | null }>(
+  devices: T[],
+): { on: T[]; off: T[] } {
+  const on = devices
+    .filter((d) => (d.power_w ?? 0) >= 10)
+    .sort((a, b) => (b.power_w ?? 0) - (a.power_w ?? 0));
+  return { on, off: devices.filter((d) => (d.power_w ?? 0) < 10) };
 }
 
 /** The floor a consumer is shown on: the alternative house has no attic, so the attic is the 1st floor. */
@@ -528,6 +569,8 @@ export class ZephyrHouse extends LitElement {
     y: Record<string, number>;
     lx?: number;
     rx?: number;
+    /** Top of each floor box (picture units), from `placeFloors`. */
+    top?: Record<string, number>;
   } = { y: {} };
   private resize?: ResizeObserver;
 
@@ -564,8 +607,22 @@ export class ZephyrHouse extends LitElement {
     }
     const l = stage.querySelector(".lcol")?.getBoundingClientRect();
     const rc = stage.querySelector(".rcol")?.getBoundingClientRect();
+    // Floor boxes: as close to their floor as fits between the house box and the grid box.
+    const want = houseLayout(this.view?.house_style === "alt" ? 2 : 3).floors;
+    const items = [
+      ...stage.querySelectorAll<HTMLElement>(".boxes > .fbox"),
+    ].map((el) => ({
+      k: el.dataset.k as string,
+      want: want[el.dataset.k as FloorKey] ?? 0,
+      h: el.getBoundingClientRect().height * sy,
+    }));
+    const top = rc
+      ? placeFloors(items, (rc.bottom - r.top) * sy + 28, 990 - 24, 24)
+      : {};
+    for (const it of items) y[it.k] = Math.round((top[it.k] ?? 0) + it.h / 2);
     const next = {
       y,
+      top,
       lx: l ? Math.round((l.right - r.left) * sx) : undefined,
       rx: rc ? Math.round((rc.left - r.left) * sx) : undefined,
     };
@@ -575,7 +632,10 @@ export class ZephyrHouse extends LitElement {
         (k) => Math.abs((y[k] ?? -99) - (old.y[k] ?? -99)) > 2,
       ) ||
       Math.abs((next.lx ?? 0) - (old.lx ?? 0)) > 2 ||
-      Math.abs((next.rx ?? 0) - (old.rx ?? 0)) > 2;
+      Math.abs((next.rx ?? 0) - (old.rx ?? 0)) > 2 ||
+      Object.keys(top).some(
+        (k) => Math.abs(top[k] - (old.top?.[k] ?? -99)) > 2,
+      );
     if (moved) this.measured = next;
   }
 
@@ -669,10 +729,10 @@ export class ZephyrHouse extends LitElement {
     const m = this.measured;
     const floors = (Object.keys(L.floors) as FloorKey[]).map((k) => ({
       k,
-      y: m.y[k] ?? (L.floors[k] as number),
+      // The branch runs into the floor itself in the picture (Bjorn 28-11); the box sits next to it.
+      y: L.floors[k] as number,
       w: floorW(k),
     }));
-    const branchX = m.rx !== undefined ? m.rx - 12 : 1288;
     const ptr = (k: "roof" | "shed_solar" | "battery" | "shed" | "ev"): Pt[] =>
       m.y[k] !== undefined && k !== "ev"
         ? [[m.lx ?? 316, m.y[k] as number], L.pointers[k][1]]
@@ -726,23 +786,40 @@ export class ZephyrHouse extends LitElement {
       [[B, L.ev.y], c, ev],
     ];
     const boxes = L.boxes;
+    const name = (d: HouseDevice) => d.name ?? this.tr(`stroom.kind_${d.kind}`);
     const floorBox = (k: FloorKey) => {
-      const devs = onFloor(k);
+      const top = m.top?.[k] ?? (L.floors[k] ?? 0) - 44;
+      const { on: running, off } = floorLines(onFloor(k));
       return this.nbox(null, {
         key: k,
         cap: this.tr(`settings.floors.${k}`),
         color: c,
         accent: true,
-        cls: devs.length > 4 ? "many" : undefined,
-        lines: devs.length
-          ? devs.map(
-              (d) =>
-                html`<span class=${(d.power_w ?? 0) >= 10 ? "" : "dim"}
-                  >${d.name ?? this.tr(`stroom.kind_${d.kind}`)}
-                  <b>${this.w(d.power_w)}</b></span
+        cls: "fbox",
+        style: k === "shed" ? undefined : `top:${(top / NH) * 100}%`,
+        lines: [
+          ...running.map(
+            (d) =>
+              html`<span class="dl"
+                >${name(d)} <b>${this.w(d.power_w)}</b></span
+              >`,
+          ),
+          ...(off.length > 2
+            ? [
+                html`<span class="dim"
+                  >${this.tr("house.off_list", { list: off.map(name).join(", ") })}</span
                 >`,
-            )
-          : [html`<span class="dim">–</span>`],
+              ]
+            : off.map(
+                (d) =>
+                  html`<span class="dl dim"
+                    >${name(d)} <b>${this.w(d.power_w)}</b></span
+                  >`,
+              )),
+          ...(running.length + off.length
+            ? []
+            : [html`<span class="dim">–</span>`]),
+        ],
       });
     };
     const label = this.view?.battery_label;
@@ -784,7 +861,7 @@ export class ZephyrHouse extends LitElement {
           this.bead(
             [
               [B, x.y],
-              [branchX, x.y],
+              [L.rest.x, x.y],
             ],
             c,
             x.w,
@@ -816,8 +893,8 @@ export class ZephyrHouse extends LitElement {
               >`,
             ],
           })}
-          ${floors.map((x) => floorBox(x.k))}
         </div>
+        ${floors.map((x) => floorBox(x.k))}
         ${this.nbox(boxes.grid, {
           cap: this.tr("house.grid"),
           color: COLORS.grid,
@@ -967,11 +1044,12 @@ export class ZephyrHouse extends LitElement {
       off?: boolean;
       extra?: TemplateResult;
       cls?: string;
+      style?: string;
     },
   ): TemplateResult {
     const style = b
       ? `left:${(b[0] / NW) * 100}%;top:${(b[1] / NH) * 100}%;width:${(b[2] / NW) * 100}%;min-height:${(b[3] / NH) * 100}%;--c:${o.color}`
-      : `--c:${o.color}`;
+      : `--c:${o.color};${o.style ?? ""}`;
     const cls = `nbox${o.accent ? " accent" : ""}${o.frame ? " frame" : ""}${o.off ? " off" : ""}${o.cls ? ` ${o.cls}` : ""}`;
     return html`<div class=${cls} style=${style} data-k=${o.key ?? ""}>
       <span class="cap">${o.cap}</span>
@@ -1645,6 +1723,14 @@ export class ZephyrHouse extends LitElement {
     .rcol .nbox {
       position: relative;
     }
+    .nbox.fbox {
+      left: 72.2%;
+      width: 25%;
+    }
+    .lcol .nbox.fbox {
+      left: auto;
+      width: auto;
+    }
     .nbox.many {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -1652,6 +1738,11 @@ export class ZephyrHouse extends LitElement {
     }
     .nbox.many .cap {
       grid-column: 1 / -1;
+    }
+    .nbox .dl {
+      display: flex;
+      justify-content: space-between;
+      gap: 0.6cqw;
     }
     .nbox .small {
       font-size: max(11px, 0.85cqw);

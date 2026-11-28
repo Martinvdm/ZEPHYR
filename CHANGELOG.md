@@ -2,11 +2,19 @@
 
 ## Unreleased
 
-### 0.8.103 — Cost per charge start as a setting
+### 0.8.105 — Cost per charge start as a setting
 - **New setting *Planner: kost per laadstart*** (advanced, €, default **€0,02**; OPDRACHT-laadstart-kost). The planner already had this cost, fixed at €0,02: a quarter of grid charging (L) after a quarter without L pays it once in the planner's choice. Sun into the battery under H is no start; a charge block already running (`previous_action` L) pays no new start. Not in the grid costs, the cost log or `expected_cost` (like B39/B40). Same default, so the plan does not change.
 - Diagnostics `planner.settings.charge_start_cost`.
 - `tools/backtest.py --variants wear:start[:grid]`: planner runs per combination, with charge starts, single-quarter blocks and mean block length. Results in BACKTEST-1 (*Kost per laadstart*); the defaults are up for a decision.
 - Tests: three scattered cheap quarters (three blocks without a start cost, at most one with), a running block pays no start, solar under H is no start, the setting is live.
+### 0.8.104 — Stroom: branches run into the floors themselves
+- In the new houses each floor branch runs from the main line into that floor in the picture (an arrow into the side wall, like *Overig*), no longer to the box; the box sits next to it (Bjorn 28-11).
+
+### 0.8.103 — Stroom: floors next to their floor, consumers one per line, power in whole watts
+- **Floor boxes** in the new houses sit as close to their own floor in the picture as fits between the house box and the grid box (`placeFloors`); a tall box moves up so it stays above *Net*.
+- **Consumers one per line:** the ones running (≥ 10 W) largest first, the power right-aligned; more than two at 0 W become one grey line *Uit: …* (`floorLines`). No more two columns.
+- **Power in whole watts everywhere** (*687 W*, *1.850 W*, *3.960 W*), also above 1 kW, in the airco line and the log (Bjorn 28-11).
+- Tests: `placeFloors`, `floorLines`, `watts`.
 
 ### 0.8.102 — A counter that drops or jumps no longer counts as energy
 - **Fix** (OPDRACHT-teller-sprong): a counter that reported 0 for a moment (or stepped back a little) and then its reading again counted the whole reading as one quarter: *zon → huis 5 559,0 kWh*, *Overig huis 5 561,7 kWh*. Now:

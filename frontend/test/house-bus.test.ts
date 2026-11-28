@@ -2,7 +2,14 @@ import { describe, expect, it } from "vitest";
 
 import en from "../src/locales/en.json";
 import nl from "../src/locales/nl.json";
-import { busSegments, houseLayout, shownFloor, type Tap } from "../src/house";
+import {
+  busSegments,
+  houseLayout,
+  floorLines,
+  placeFloors,
+  shownFloor,
+  type Tap,
+} from "../src/house";
 
 /** Connections of the default house (3 storeys), top to bottom. */
 const taps = (o: {
@@ -72,13 +79,13 @@ describe("busSegments (OPDRACHT-ui-huisplaatje-isometrisch §3)", () => {
 });
 
 describe("the new houses", () => {
-  it("branches line up with the middle of the floor boxes", () => {
+  it("branches enter the floors top to bottom, the attic only in the default house", () => {
     for (const storeys of [2, 3] as const) {
-      const L = houseLayout(storeys);
-      for (const [k, y] of Object.entries(L.floors)) {
-        const b = L.boxes[k as "first"];
-        expect(b[1] + b[3] / 2).toBe(y);
-      }
+      const f = houseLayout(storeys).floors;
+      const ys = [f.attic, f.first, f.ground].filter(
+        (y) => y !== undefined,
+      ) as number[];
+      expect([...ys].sort((a, b) => a - b)).toEqual(ys);
     }
     expect(houseLayout(2).floors.attic).toBeUndefined();
   });
@@ -115,5 +122,63 @@ describe("the new houses", () => {
       expect((nl.house as Record<string, string>)[key]).toBeTruthy();
       expect((en.house as Record<string, string>)[key]).toBeTruthy();
     }
+  });
+});
+
+describe("placeFloors", () => {
+  it("puts each box at its own floor when there is room", () => {
+    const top = placeFloors(
+      [
+        { k: "first", want: 560, h: 80 },
+        { k: "ground", want: 800, h: 100 },
+      ],
+      260,
+      966,
+      24,
+    );
+    expect(top).toEqual({ first: 520, ground: 750 });
+  });
+
+  it("pushes a box down under the house box and keeps them apart", () => {
+    const top = placeFloors(
+      [
+        { k: "attic", want: 300, h: 100 },
+        { k: "first", want: 320, h: 100 },
+      ],
+      280,
+      966,
+      24,
+    );
+    expect(top.attic).toBe(280);
+    expect(top.first).toBe(404);
+  });
+
+  it("pulls a tall box up so it stays above the grid box", () => {
+    const top = placeFloors(
+      [
+        { k: "first", want: 560, h: 80 },
+        { k: "ground", want: 800, h: 360 },
+      ],
+      260,
+      966,
+      24,
+    );
+    expect(top.ground).toBe(606);
+    expect(top.first + 80 + 24).toBeLessThanOrEqual(top.ground);
+  });
+});
+
+describe("floorLines", () => {
+  it("running consumers first (largest first), the rest apart", () => {
+    const d = (name: string, power_w: number | null) => ({ name, power_w });
+    const { on, off } = floorLines([
+      d("Vaatwasser", 0),
+      d("PC", 620),
+      d("TV", 10),
+      d("Vriezer", 20),
+      d("Oven", null),
+    ]);
+    expect(on.map((x) => x.name)).toEqual(["PC", "Vriezer", "TV"]);
+    expect(off.map((x) => x.name)).toEqual(["Vaatwasser", "Oven"]);
   });
 });

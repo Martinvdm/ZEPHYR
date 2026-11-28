@@ -612,9 +612,9 @@
     }
   },
   "airco": {
-    "blocked": "Air conditioner {kw} kW · not from the battery",
+    "blocked": "Air conditioner {kw} · not from the battery",
     "blocked_unknown": "Air conditioner · not from the battery",
-    "kept_off": "({kw} kW kept off the battery now)",
+    "kept_off": "({kw} kept off the battery now)",
     "allowed": "Air conditioner {mode} · may use the battery",
     "estimate": "estimate",
     "estimate_more": "Estimated from the air conditioner's energy counter (steps of {kwh} kWh). Between two steps the estimate drops by itself; ZEPHYR sees a stop at once from the climate entity."
@@ -674,7 +674,7 @@
       "test": "Write test {power} W",
       "test_end": "Write test finished",
       "second_controller": "Something else controls the set too (second controller)",
-      "excluded_on": "Air conditioner outside the battery: {kw} kW",
+      "excluded_on": "Air conditioner outside the battery: {kw}",
       "excluded_off": "Air conditioner no longer outside the battery",
       "flash": "Set {set}: {cause} written to flash"
     },
@@ -993,7 +993,8 @@
     "export_t2": "Export",
     "grid_zero": "At zero",
     "roof_box": "Solar panels roof",
-    "shed_box": "Solar panels shed"
+    "shed_box": "Solar panels shed",
+    "off_list": "Off: {list}"
   },
   "picture": {
     "title": "Picture on Power",

@@ -612,9 +612,9 @@
     }
   },
   "airco": {
-    "blocked": "Airco {kw} kW · niet uit de accu",
+    "blocked": "Airco {kw} · niet uit de accu",
     "blocked_unknown": "Airco · niet uit de accu",
-    "kept_off": "({kw} kW nu buiten de accu)",
+    "kept_off": "({kw} nu buiten de accu)",
     "allowed": "Airco {mode} · mag uit de accu",
     "estimate": "schatting",
     "estimate_more": "Geschat uit de energieteller van de airco (stappen van {kwh} kWh). Tussen twee stappen zakt de schatting vanzelf; stoppen ziet ZEPHYR direct aan de klimaat-entiteit."
@@ -674,7 +674,7 @@
       "test": "Schrijftest {power} W",
       "test_end": "Schrijftest klaar",
       "second_controller": "Iets anders stuurt de set ook (tweede regelaar)",
-      "excluded_on": "Airco buiten de accu: {kw} kW",
+      "excluded_on": "Airco buiten de accu: {kw}",
       "excluded_off": "Airco niet meer buiten de accu",
       "flash": "Set {set}: {cause} in flash geschreven"
     },
@@ -993,7 +993,8 @@
     "export_t2": "Teruglevering",
     "grid_zero": "Op nul",
     "roof_box": "Zonnepanelen dak",
-    "shed_box": "Zonnepanelen schuur"
+    "shed_box": "Zonnepanelen schuur",
+    "off_list": "Uit: {list}"
   },
   "picture": {
     "title": "Plaatje op Stroom",
