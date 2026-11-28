@@ -419,6 +419,11 @@
         "help": "Minimum gain per kWh to charge from the grid.",
         "more": "Default € 0.01. Charging from the grid only happens when it earns at least this much per kWh, after losses and wear. Higher = less often charging from the grid for a small gain."
       },
+      "plan_charge_start_cost": {
+        "label": "Cost per charge start",
+        "help": "Per start of charging from the grid.",
+        "more": "Default € 0.02. Only counts in the planner's choice, not in the costs. A continuous charge block pays it once, separate blocks each again. Higher = fewer scattered charge blocks."
+      },
       "plan_allow_export": {
         "label": "Export from the battery",
         "help": "May the battery deliver to the grid when that pays?",

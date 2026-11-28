@@ -419,6 +419,11 @@
         "help": "Minimale winst per kWh om uit het net te laden.",
         "more": "Standaard € 0,01. Laden uit het net gebeurt alleen als het per kWh minstens zoveel oplevert, na verlies en slijtage. Hoger = minder vaak laden uit het net voor een klein voordeel."
       },
+      "plan_charge_start_cost": {
+        "label": "Kost per laadstart",
+        "help": "Per start van laden uit het net.",
+        "more": "Standaard € 0,02. Telt alleen mee in de keuze van de planner, niet in de kosten. Een aaneengesloten laadblok betaalt hem één keer, losse blokjes elk opnieuw. Hoger = minder losse laadblokjes."
+      },
       "plan_allow_export": {
         "label": "Terugleveren uit de accu",
         "help": "Mag de accu naar het net leveren als dat loont?",

@@ -136,6 +136,9 @@ class Result:
     grid_export: float = 0.0
     grid_charged: float = 0.0
     charge_starts: int = 0
+    one_quarter_blocks: int = 0
+    """Grid-charge blocks (L) of a single quarter."""
+    charge_quarters: int = 0
     saldering_part: float = 0.0
     battery_out: float = 0.0
 
@@ -153,6 +156,7 @@ def simulate(name: str, quarters: list[Quarter], tariffs: Tariffs, battery: Batt
     res = Result(name)
     energy = battery.capacity_kwh / 2 if battery else 0.0
     prev = Action.DELIVER
+    run = 0
     for i, q in enumerate(quarters):
         daylight = q.solar > 0
         buy = tariffs.buy(q.market)
@@ -170,6 +174,12 @@ def simulate(name: str, quarters: list[Quarter], tariffs: Tariffs, battery: Batt
                 res.charge_starts += 1
             if action is Action.CHARGE:
                 res.grid_charged += max(r.charged - q.solar, 0.0)
+                res.charge_quarters += 1
+                run += 1
+            else:
+                if run == 1:
+                    res.one_quarter_blocks += 1
+                run = 0
             imp, exp = r.grid_import, r.grid_export
             res.cost += r.cost
             res.battery_out += r.delivered
@@ -177,6 +187,8 @@ def simulate(name: str, quarters: list[Quarter], tariffs: Tariffs, battery: Batt
         res.grid_import += imp
         res.grid_export += exp
         res.saldering_part += exp * part
+    if run == 1:
+        res.one_quarter_blocks += 1
     return res
 
 
@@ -337,6 +349,12 @@ def main(argv: list[str] | None = None) -> None:
         default=[],
         help="€ per kWh charged from the grid, in the choice only (threshold); one run per value, with wear",
     )
+    ap.add_argument(
+        "--variants",
+        nargs="*",
+        default=[],
+        help="planner runs as wear:start[:grid] (€/kWh wear, € per charge start, €/kWh grid-charge threshold)",
+    )
     args = ap.parse_args(argv)
 
     quarters = build_quarters(args.prices, args.p1, args.solar, args.battery)
@@ -373,22 +391,35 @@ def main(argv: list[str] | None = None) -> None:
         ]
         if not args.quick:
             runs.append(run("planner", PlannerSettings()))
-        runs.append(run(f"planner, wear {w}", PlannerSettings(wear_cost=w)))
+        if not (args.quick and args.variants):  # quick with variants: only the variants
+            runs.append(run(f"planner, wear {w}", PlannerSettings(wear_cost=w)))
         for g in args.grid_charge:
             runs.append(run(f"planner, wear {w}, grid {g}", PlannerSettings(wear_cost=w, grid_charge_cost=g)))
+        for variant in args.variants:
+            parts = [float(x) for x in variant.split(":")]
+            vw = parts[0]
+            vs = parts[1] if len(parts) > 1 else 0.02
+            vg = parts[2] if len(parts) > 2 else 0.0
+            runs.append(
+                run(
+                    f"wear {vw}, start {vs}, grid {vg}",
+                    PlannerSettings(wear_cost=vw, charge_start_cost=vs, grid_charge_cost=vg),
+                )
+            )
         if not args.quick:
             runs.append(run("planner + X", PlannerSettings(allow_export=True)))
             runs.append(run(f"planner + X, wear {w}", PlannerSettings(allow_export=True, wear_cost=w)))
         ref = runs[0].total()
         print(
             f"  {'strategy':24} {'cost €':>9} {'saving €':>9} {'+wear €':>9} {'import':>8} {'export':>8} "
-            f"{'grid→bat':>9} {'bat out':>8} {'starts':>7}"
+            f"{'grid→bat':>9} {'bat out':>8} {'starts':>7} {'1-qtr':>6} {'mean L':>7}"
         )
         for r in runs:
             print(
                 f"  {r.name:24} {r.total():9.2f} {ref - r.total():9.2f} {r.total() + w * r.battery_out:9.2f} "
                 f"{r.grid_import:8.0f} {r.grid_export:8.0f} "
-                f"{r.grid_charged:9.0f} {r.battery_out:8.0f} {r.charge_starts:7d}"
+                f"{r.grid_charged:9.0f} {r.battery_out:8.0f} {r.charge_starts:7d} {r.one_quarter_blocks:6d} "
+                f"{(r.charge_quarters / r.charge_starts if r.charge_starts else 0.0):7.1f}"
             )
 
 
