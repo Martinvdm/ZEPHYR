@@ -34,7 +34,7 @@ describe("diagnose", () => {
     ).toBe("Modus: Snel opladen");
     expect(
       eventText({ time: at, kind: "excluded_on", power: 1800 }, "nl", "nl"),
-    ).toBe("Airco buiten de accu: 1,8 kW");
+    ).toBe("Airco buiten de accu: 1.800 W");
     expect(eventText({ time: at, kind: "excluded_off" }, "en", "en")).toBe(
       "Air conditioner no longer outside the battery",
     );

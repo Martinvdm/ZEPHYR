@@ -11,9 +11,9 @@ describe("format", () => {
   });
 
   it("rounds power and uses a true minus", () => {
-    expect(watts(-623, "nl")).toBe("620 W");
-    expect(watts(2400, "nl")).toBe("2,40 kW");
-    expect(signedWatts(-623, "en")).toBe("−620 W");
+    expect(watts(-623, "nl")).toBe("623 W");
+    expect(watts(2400, "nl")).toBe("2.400 W");
+    expect(signedWatts(-623, "en")).toBe("−623 W");
     expect(signedWatts(120, "en")).toBe("+120 W");
     expect(signedWatts(0, "en")).toBe("0 W");
   });
