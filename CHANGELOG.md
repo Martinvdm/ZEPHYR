@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### 0.8.104 — Stroom: branches run into the floors themselves
+- In the new houses each floor branch runs from the main line into that floor in the picture (an arrow into the side wall, like *Overig*), no longer to the box; the box sits next to it (Bjorn 28-11).
+
 ### 0.8.103 — Stroom: floors next to their floor, consumers one per line, power in whole watts
 - **Floor boxes** in the new houses sit as close to their own floor in the picture as fits between the house box and the grid box (`placeFloors`); a tall box moves up so it stays above *Net*.
 - **Consumers one per line:** the ones running (≥ 10 W) largest first, the power right-aligned; more than two at 0 W become one grey line *Uit: …* (`floorLines`). No more two columns.
