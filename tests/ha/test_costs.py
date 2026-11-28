@@ -372,7 +372,7 @@ async def test_history_filled_once_after_the_update(hass: HomeAssistant, fake_se
     await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done()
     costs = entry.runtime_data.costs
-    assert len(costs.current) == 6 and costs.fill_version == 3
+    assert len(costs.current) == 6 and costs.fill_version == 4
     made, filled = costs.current[3], costs.current[4]
     assert made["status"] == "estimated" and made["import_kwh"] == pytest.approx(0.1, abs=0.005)
     assert filled["status"] == "estimated" and filled["import_kwh"] == pytest.approx(0.1, abs=0.005)
@@ -509,3 +509,53 @@ async def test_older_months_filled_once(hass: HomeAssistant, fake_sets: FakeSets
     stored = (await costs._month_store("2026-10").async_load())["quarters"]
     assert len(stored) == len(old) + 1 and stored[2]["status"] == "estimated"
     assert costs.repaired["older_months"]["2026-10"]["made"] == 1
+
+
+async def test_solar_counter_glitch_counts_nothing(hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory) -> None:
+    # OPDRACHT-teller-sprong: the counter reports 0 for a moment and then its reading again.
+    solar = "sensor.solar_total"
+    hass.states.async_set(solar, "5559.0", ENERGY)
+    entry = await _setup(hass, fake_sets, freezer, solar_energy_entity=solar)
+    costs = entry.runtime_data.costs
+    await _run(hass, freezer, 10)
+    hass.states.async_set(solar, "5559.2", ENERGY)
+    await _run(hass, freezer, 900)
+    assert costs.current[-1]["solar_ext_kwh"] == pytest.approx(0.2)
+    hass.states.async_set(solar, "0", ENERGY)  # the glitch at the boundary
+    await _run(hass, freezer, 900)
+    hass.states.async_set(solar, "5559.5", ENERGY)  # back: 0.3 kWh over two quarters
+    await _run(hass, freezer, 900)
+    values = [r["solar_ext_kwh"] for r in costs.current[-2:]]
+    assert all(v is not None and v < 1.0 for v in values), values
+    assert sum(values) == pytest.approx(0.3, abs=0.25)
+    hass.states.async_set(solar, "5559.4", ENERGY)  # a step back by rounding
+    await _run(hass, freezer, 900)
+    assert costs.current[-1]["solar_ext_kwh"] < 1.0
+    diag = await async_get_config_entry_diagnostics(hass, entry)
+    assert [g["reading"] for g in diag["costs"]["counter_glitches"]] == [0.0, 5559.4]
+    day = costs.days["2026-11-25"]
+    assert day.get("solar_ext_kwh", 0.0) < 2.0
+
+
+async def test_stored_counter_jump_repaired_once(hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory) -> None:
+    solar = "sensor.solar_total"
+    hass.states.async_set(solar, "100.0", ENERGY)
+    entry = await _setup(hass, fake_sets, freezer, solar_energy_entity=solar)
+    await _run(hass, freezer, 10)
+    for i in range(4):
+        hass.states.async_set(solar, f"{100.2 + 0.2 * i:.1f}", ENERGY)
+        await _run(hass, freezer, 900)
+    costs = entry.runtime_data.costs
+    jump = costs.current[2]
+    jump["solar_ext_kwh"] = 5559.0  # as stored before 0.8.102
+    jump["solar_kwh"] = 5559.0 + (jump["solar_kwh"] - 0.2)
+    costs.fill_version = 3
+    await costs.async_save()
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    costs = entry.runtime_data.costs
+    fixed = next(r for r in costs.current if r["start"] == jump["start"])
+    assert fixed["solar_ext_kwh"] == pytest.approx(0.2, abs=0.01)
+    assert fixed["estimated"] is True and "counter_jump" in fixed["fill_causes"]
+    assert costs.repaired["counter_jumps"] == {costs.current_month: 1}
+    assert costs.days["2026-11-25"]["solar_kwh"] < 5.0

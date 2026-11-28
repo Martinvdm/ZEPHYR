@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### 0.8.102 — A counter that drops or jumps no longer counts as energy
+- **Fix** (OPDRACHT-teller-sprong): a counter that reported 0 for a moment (or stepped back a little) and then its reading again counted the whole reading as one quarter: *zon → huis 5 559,0 kWh*, *Overig huis 5 561,7 kWh*. Now:
+  - A drop is only a reset (new meter) when the new reading is small (< 1 kWh or < 5 % of the old). Any other drop, a 0 or an unknown reading: that quarter is filled like a gap and the **old reading stays the basis**, so the counter coming back adds only what it really counted.
+  - More than **25 kWh in one quarter** is impossible for a home: filled, and the new reading becomes the basis.
+  - Applies to the solar counter and the import/export counters, also over an HA restart.
+- **Repair once:** stored quarters with such a value (all months) get the mean of their neighbours, estimated (`fill_causes` `counter_jump`), and the month is evaluated again; days and savings follow.
+- Diagnostics: `costs.counter_glitches` (time, entity, old and new reading).
+- Tests: reading → 0 → reading, a step back of 0.1, a real reset (0.2), an impossible quarter, the repair of a stored quarter.
+
 ### 0.8.101 — Stroom: boxes stacked, house box with the flows, tighter cards
 - **New houses:** the boxes on the left (roof, shed, battery) and on the right (house, floors) stack in a column, so they never overlap, also when text wraps; pointers and floor branches follow where the box ended up (measured after drawing). *Nu* and *Huis* are one box (total, the flows, of which other). The floors sit right under it; a floor with more than four consumers shows them in two columns.
 - **Main line only where power flows:** between the outermost connections that carry ≥ 10 W.

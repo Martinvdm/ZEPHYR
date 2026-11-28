@@ -13,6 +13,7 @@ from zephyr_core.costs import (
     Tariffs,
     add_to_day,
     counter_delta,
+    counter_keeps_basis,
     evaluate,
     summarize,
     to_csv,
@@ -164,6 +165,17 @@ def test_counter_delta() -> None:
     assert counter_delta(10.0, 10.5) == 0.5
     assert counter_delta(4000.0, 0.3) == 0.3  # new meter
     assert counter_delta(None, 1.0) is None
+
+
+def test_counter_glitches_count_nothing() -> None:
+    # OPDRACHT-teller-sprong: 5 559 kWh → 0 → 5 559 kWh became 5 559 kWh in one quarter.
+    assert counter_delta(5559.0, 0.0) is None and counter_keeps_basis(5559.0, 0.0)
+    assert counter_delta(5559.0, 5558.9) is None and counter_keeps_basis(5559.0, 5558.9)
+    assert counter_keeps_basis(5559.0, None)
+    assert counter_delta(5559.0, 5559.4) == pytest.approx(0.4)  # the basis kept: back on track
+    assert counter_delta(5559.0, 0.2) == 0.2 and not counter_keeps_basis(5559.0, 0.2)  # a real reset
+    assert counter_delta(0.0, 5559.0) is None  # impossible in one quarter
+    assert counter_delta(0.0, 40.0, quarters=4) == 40.0  # over an hour it fits
 
 
 @pytest.mark.parametrize(("day", "quarters"), [("2026-03-29", 92), ("2026-10-25", 100)])
