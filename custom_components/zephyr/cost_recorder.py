@@ -10,6 +10,7 @@ without limit. Also in shadow mode: then it shows the costs of the current syste
 from __future__ import annotations
 
 import time
+from collections import deque
 from collections.abc import Callable, Iterable, Mapping
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
@@ -34,6 +35,7 @@ from .core import plan_check
 from .core.cost_correction import MAX_AGE as MAX_CORRECTION_AGE
 from .core.cost_correction import day_delta, gap_shares, reevaluate
 from .core.costs import (
+    MAX_COUNTER_QUARTER_KWH,
     QUARTER_SECONDS,
     Pools,
     QuarterInput,
@@ -41,6 +43,7 @@ from .core.costs import (
     Summary,
     add_to_day,
     counter_delta,
+    counter_keeps_basis,
     evaluate,
     quarter_status,
     refresh_content,
@@ -71,7 +74,7 @@ STORAGE_VERSION = 1
 KEEP_MONTHS = 24
 P1_FRESH = 10.0
 """s; an older P1 value is not integrated (a gap in the quarter)."""
-FILL_VERSION = 3
+FILL_VERSION = 4
 """Version of the one-off work on the stored history: 1 fills it (OPDRACHT-onvolledige-kwartieren
 eis 5), 2 adds the solar savings split (OPDRACHT-besparing-zon), 3 fills the older months too."""
 MAX_GAP_QUARTERS = 31 * 96
@@ -160,6 +163,8 @@ class CostRecorder:
         self.last_closed: datetime | None = None
         """Start of the last closed quarter: quarters after it up to the next close were missed."""
         self._gap_log: list[dict[str, Any]] = []
+        self.counter_glitches: deque[dict[str, Any]] = deque(maxlen=20)
+        """Counter readings that went back or jumped (OPDRACHT-teller-sprong), for the diagnostics."""
         self.fill_version = FILL_VERSION
         self.repaired: dict[str, Any] | None = None
         self._ez_cache: dict[str, dict[datetime, float]] = {}
@@ -204,6 +209,8 @@ class CostRecorder:
                 self._repair_history()
             if self.fill_version < 3:
                 await self._repair_older_months()
+            if self.fill_version < 4:
+                await self._repair_counter_jumps()
             await self._add_solar_values()
             self.fill_version = FILL_VERSION
             await self.async_save()
@@ -276,8 +283,18 @@ class CostRecorder:
         for entity in entities:
             reading = _counter_kwh(self.hass.states.get(entity))
             stored = self.counters.get(entity)
-            delta = counter_delta(stored[1], reading) if stored and stored[0] == previous.isoformat() else None
-            if reading is not None:
+            basis = stored[1] if stored and stored[0] == previous.isoformat() else None
+            follows = basis is not None
+            delta = counter_delta(basis, reading) if follows else None
+            if basis is not None and counter_keeps_basis(basis, reading):
+                # Unknown, 0 or a step back (no reset): this quarter is filled, the old reading
+                # stays the basis, so the counter coming back adds nothing (OPDRACHT-teller-sprong).
+                self.counters[entity] = [boundary.isoformat(), basis]
+                if reading is not None:
+                    self._note_counter_glitch(entity, boundary, basis, reading)
+            elif reading is not None:
+                if basis is not None and delta is None:
+                    self._note_counter_glitch(entity, boundary, basis, reading)
                 self.counters[entity] = [boundary.isoformat(), reading]
             else:
                 self.counters.pop(entity, None)
@@ -528,6 +545,78 @@ class CostRecorder:
         if done:
             self.repaired = {**(self.repaired or {}), "older_months": done}
 
+    async def _repair_counter_jumps(self) -> None:
+        """Once (0.8.102): quarters with an impossible counter value (a counter that dropped and
+        came back counted its whole reading, OPDRACHT-teller-sprong) get the mean of their
+        neighbours, estimated; each month is evaluated again from the first one touched."""
+        done: dict[str, Any] = {}
+        months = {*self.months, *([self.current_month] if self.current_month else [])}
+        for month in sorted(months):
+            current = month == self.current_month
+            if current:
+                quarters = self.current
+            else:
+                store = self._month_store(month)
+                quarters = list((await store.async_load() or {}).get("quarters") or [])
+            count = self._fix_counter_jumps(quarters, current)
+            if count:
+                done[month] = count
+                if not current:
+                    await store.async_save({"quarters": quarters})
+        if done:
+            self.repaired = {**(self.repaired or {}), "counter_jumps": done}
+            LOGGER.warning("Cost log: %d quarters with a counter jump repaired", sum(done.values()))
+
+    def _fix_counter_jumps(self, records: list[dict[str, Any]], current: bool) -> int:
+        """Change ``records`` in place; returns the number of quarters repaired."""
+        flows = {"import_kwh": "import", "export_kwh": "export", "solar_ext_kwh": "solar"}
+        corrections: dict[str, dict[str, float]] = {}
+        ext_new: dict[str, float] = {}
+        for index, record in enumerate(records):
+            for flow, key in flows.items():
+                value = record.get(flow)
+                if value is None or float(value) <= MAX_COUNTER_QUARTER_KWH:
+                    continue
+                around = [
+                    float(r[flow])
+                    for r in (records[index - 1] if index else None, records[index + 1] if index + 1 < len(records) else None)
+                    if r is not None and r.get(flow) is not None and float(r[flow]) <= MAX_COUNTER_QUARTER_KWH
+                ]
+                new = sum(around) / len(around) if around else 0.0
+                corrections.setdefault(record["start"], {})[key] = new - float(value)
+                if flow == "solar_ext_kwh":
+                    ext_new[record["start"]] = new
+        if not corrections:
+            return 0
+        tz = dt_util.get_default_time_zone()
+        now = dt_util.utcnow().isoformat(timespec="seconds")
+        result = reevaluate(records, corrections, self.tariffs.tariffs_for, _days_in_month, tz, now)
+        if result is None:
+            # Quarters from before the inputs were kept (0.8.31): set the energy itself at least.
+            names = {key: flow for flow, key in flows.items()}
+            for record in records:
+                for key, extra in corrections.get(record["start"], {}).items():
+                    record[names[key]] = round(float(record[names[key]]) + extra, 4)
+                    if key == "solar" and record.get("solar_kwh") is not None:
+                        record["solar_kwh"] = round(float(record["solar_kwh"]) + extra, 4)
+                if record["start"] in corrections:
+                    record["estimated"] = True
+        for record in records:
+            start = record["start"]
+            if start not in corrections:
+                continue
+            if start in ext_new:
+                record["solar_ext_kwh"] = round(ext_new[start], 4)
+            record["fill_causes"] = sorted({*(record.get("fill_causes") or []), "counter_jump"})
+        if current and result is not None:
+            self.pools = result[0]
+        days: dict[str, dict[str, Any]] = {}
+        for record in records:
+            add_to_day(days.setdefault(dt_util.as_local(datetime.fromisoformat(record["start"])).date().isoformat(), {}), record)
+        touched = {dt_util.as_local(datetime.fromisoformat(start)).date().isoformat() for start in corrections}
+        self.days.update({k: v for k, v in days.items() if k in touched and self.days.get(k, {}).get("source") is None})
+        return len(corrections)
+
     def _repair_history(self, records: list[dict[str, Any]] | None = None, current: bool = True) -> dict[str, Any] | None:
         """Once (eis 5): fill the stored quarters of a month that were incomplete, make the
         quarters missing between them, and evaluate the month again from the first one touched.
@@ -714,11 +803,19 @@ class CostRecorder:
             reading = _counter_kwh(self.hass.states.get(entity))
             if not stored or stored[0] != since.isoformat() or reading is None:
                 return None
-            delta = counter_delta(stored[1], reading)
+            quarters = int((boundary - since).total_seconds() // QUARTER_SECONDS)
+            delta = counter_delta(stored[1], reading, quarters)
             if delta is None:
                 return None
             total += delta
         return total
+
+    def _note_counter_glitch(self, entity: str, boundary: datetime, before: float, reading: float) -> None:
+        """A counter that went back or jumped: the quarter is filled; kept for the diagnostics."""
+        self.counter_glitches.append(
+            {"time": boundary.isoformat(), "entity": entity, "before": round(before, 3), "reading": round(reading, 3)}
+        )
+        LOGGER.info("Cost log: counter %s went from %.3f to %.3f kWh: not counted as energy", entity, before, reading)
 
     async def _fill_missed(
         self, missed: list[datetime], rates: Mapping[str, float | None], totals: Mapping[str, float | None]
@@ -1235,6 +1332,7 @@ class CostRecorder:
             "fill_by_day": self._fill_by_day(7),
             "energy_balance": self.energy_balance(7),
             "missed_quarters": self._gap_log[-10:],
+            "counter_glitches": list(self.counter_glitches),
             "history_filled": self.repaired,
             "last_closed": None if self.last_closed is None else self.last_closed.isoformat(),
             "plan_check": self.plan_check(7),

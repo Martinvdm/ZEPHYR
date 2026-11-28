@@ -151,11 +151,40 @@ class QuarterMeter:
         return done
 
 
-def counter_delta(previous: float | None, current: float | None) -> float | None:
-    """Energy between two counter readings. A drop (new meter, reset) counts from 0."""
+COUNTER_RESET_KWH: Final = 1.0
+"""A drop to below this (or below ``COUNTER_RESET_SHARE`` of the old reading) is a new meter."""
+COUNTER_RESET_SHARE: Final = 0.05
+MAX_COUNTER_QUARTER_KWH: Final = 25.0
+"""kWh: more in one quarter is impossible for a home (≈ 100 kW): a counter jump, not energy."""
+
+
+def counter_is_reset(previous: float, current: float) -> bool:
+    """A drop that is a new meter or a real reset: the new reading is small (but not 0)."""
+    return 0 < current < previous and current < max(COUNTER_RESET_KWH, previous * COUNTER_RESET_SHARE)
+
+
+def counter_delta(previous: float | None, current: float | None, quarters: int = 1) -> float | None:
+    """Energy between two counter readings; None when it cannot be told.
+
+    * A real reset (new meter: the new reading is small) counts from 0.
+    * Any other drop (briefly 0, a step back by rounding or a restart of the inverter) is a
+      glitch: None, and the old reading stays the basis (``counter_keeps_basis``). Before,
+      5 559 kWh → 0 → 5 559 kWh counted the whole reading as one quarter (28-11).
+    * More than ``MAX_COUNTER_QUARTER_KWH`` per quarter is a jump: None.
+    """
     if previous is None or current is None:
         return None
-    return current - previous if current >= previous else current
+    if current >= previous:
+        delta = current - previous
+        return None if delta > MAX_COUNTER_QUARTER_KWH * max(quarters, 1) else delta
+    return current if counter_is_reset(previous, current) else None
+
+
+def counter_keeps_basis(previous: float | None, current: float | None) -> bool:
+    """The old reading stays the basis: the new one is unknown, 0 or a drop that is no reset."""
+    if previous is None:
+        return False
+    return current is None or (current < previous and not counter_is_reset(previous, current))
 
 
 # --- one quarter -------------------------------------------------------------------
