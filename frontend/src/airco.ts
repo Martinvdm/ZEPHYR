@@ -1,4 +1,5 @@
 // The air conditioner that may not run on the battery, in the card Now (SPEC-ui-airco §3.1, UI-A1).
+import { watts } from "./format";
 import { t, type Lang } from "./i18n";
 
 export interface Excluded {
@@ -26,11 +27,9 @@ export interface AircoLine {
 
 const IDLE = new Set(["idle", "off"]);
 
-function kw(watts: number, locale: string): string {
-  return new Intl.NumberFormat(locale, {
-    minimumFractionDigits: 1,
-    maximumFractionDigits: 1,
-  }).format(watts / 1000);
+/** Power in whole watts, "1.234 W" (Bjorn 28-11). */
+function kw(w: number, locale: string): string {
+  return watts(w, locale);
 }
 
 /** The line for the card Now, or null when there is nothing to say (not set up, or the airco is off). */

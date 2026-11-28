@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### 0.8.103 — Stroom: floors next to their floor, consumers one per line, power in whole watts
+- **Floor boxes** in the new houses sit as close to their own floor in the picture as fits between the house box and the grid box (`placeFloors`); a tall box moves up so it stays above *Net*.
+- **Consumers one per line:** the ones running (≥ 10 W) largest first, the power right-aligned; more than two at 0 W become one grey line *Uit: …* (`floorLines`). No more two columns.
+- **Power in whole watts everywhere** (*687 W*, *1.850 W*, *3.960 W*), also above 1 kW, in the airco line and the log (Bjorn 28-11).
+- Tests: `placeFloors`, `floorLines`, `watts`.
+
 ### 0.8.102 — A counter that drops or jumps no longer counts as energy
 - **Fix** (OPDRACHT-teller-sprong): a counter that reported 0 for a moment (or stepped back a little) and then its reading again counted the whole reading as one quarter: *zon → huis 5 559,0 kWh*, *Overig huis 5 561,7 kWh*. Now:
   - A drop is only a reset (new meter) when the new reading is small (< 1 kWh or < 5 % of the old). Any other drop, a 0 or an unknown reading: that quarter is filled like a gap and the **old reading stays the basis**, so the counter coming back adds only what it really counted.

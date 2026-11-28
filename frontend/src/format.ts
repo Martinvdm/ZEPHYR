@@ -53,11 +53,9 @@ export function euro(value: number, locale: string): string {
   return value < 0 ? MINUS + text : text;
 }
 
-/** Power without sign (the action tells the direction). Rounded to 10 W below 1 kW. */
+/** Power without sign (the action tells the direction): always whole watts, 1.850 W (Bjorn 28-11). */
 export function watts(value: number, locale: string): string {
-  const abs = Math.abs(value);
-  if (abs >= 1000) return `${number(abs / 1000, locale, 2)} kW`;
-  return `${number(Math.round(abs / 10) * 10, locale, 0)} W`;
+  return `${number(Math.round(Math.abs(value)), locale, 0)} W`;
 }
 
 /** Power with sign: + import/charging, − export/delivering. */
