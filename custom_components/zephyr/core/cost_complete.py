@@ -9,7 +9,9 @@ fill) hid the solar of a whole period. This module, run once over the whole log 
    ``coverage`` from the old ``complete`` flag;
 2. fills the battery energy of quarters without data: from the recorder statistics of the
    battery counters (per quarter, method ``statistics``) when given, else by the fill rule
-   (neighbours, then the same quarter over the last 7 days);
+   (neighbours, then the same quarter over the last 7 days); an earlier estimate of the battery
+   is replaced by the statistics when they are there, and an estimate never makes the house use
+   negative (``cap_house``);
 3. fills a missing price between the nearest known ones (``interpolated``);
 4. fills a missing solar value: 0 at night, else between the neighbours (or the 7-day mean);
 5. evaluates the whole series again from the first quarter (empty pools there when the first
@@ -63,6 +65,8 @@ class CompleteResult:
     prices: int = 0
     solar: int = 0
     still_missing: int = 0
+    capped: int = 0
+    """Quarters whose estimated battery energy was cut back to a house use of at least 0."""
 
 
 ESTIMATING: Final = frozenset({"interpolated", "own_rate", "history", "scaled", "none"})
@@ -109,6 +113,32 @@ def undo_grid_fill(records: list[dict[str, Any]]) -> int:
         else:
             for key in ("fill", "fill_kwh"):
                 record.pop(key, None)
+    return changed
+
+
+def cap_house(record: dict[str, Any], methods: Mapping[str, str], added: dict[str, float]) -> bool:
+    """Keep the house use of a quarter with an estimated battery flow at 0 or more: the estimate
+    may not charge more than came in (Bjorn 29-11: 26-11 01:15 charged 0,791 kWh with 0,692 kWh
+    import, house −0,099). Lowers an estimated charge (by at most what was added), then raises an
+    estimated discharge. Measured and counted energy is left alone. Changes ``record`` and
+    ``added`` in place; True when it changed something."""
+    flows = {flow: float(record.get(flow) or 0.0) for flow in (*GRID_FLOWS, *BATTERY_FLOWS)}
+    house = flows["import_kwh"] - flows["export_kwh"] + flows["discharge_kwh"] - flows["charge_kwh"] + float(record.get("solar_kwh") or 0.0)
+    deficit = round(-house, 4)
+    if deficit <= 0:
+        return False
+    changed = False
+    if methods.get("charge_kwh") in ESTIMATING:
+        cut = min(deficit, max(float(added.get("charge_kwh") or 0.0), 0.0), flows["charge_kwh"])
+        if cut > 0:
+            record["charge_kwh"] = round(flows["charge_kwh"] - cut, 4)
+            added["charge_kwh"] = round(float(added.get("charge_kwh") or 0.0) - cut, 4)
+            deficit = round(deficit - cut, 4)
+            changed = True
+    if deficit > 0 and methods.get("discharge_kwh") in ESTIMATING:
+        record["discharge_kwh"] = round(flows["discharge_kwh"] + deficit, 4)
+        added["discharge_kwh"] = round(float(added.get("discharge_kwh") or 0.0) + deficit, 4)
+        changed = True
     return changed
 
 
@@ -169,6 +199,16 @@ def complete_series(
         methods: dict[str, str] = dict(record.get("fill") or {})
         added: dict[str, float] = dict(record.get("fill_kwh") or {})
         causes: set[str] = set(record.get("fill_causes") or ())
+        counted = statistics.get(record["start"])
+        if counted is not None and record["status"] != STATUS_MISSING and any(methods.get(f) in ESTIMATING for f in BATTERY_FLOWS):
+            # Estimated before (an earlier completion, the history fill), now counted: the
+            # statistics hold the whole quarter (Bjorn 29-11, the night of 25/26-11).
+            for position, flow in enumerate(BATTERY_FLOWS):
+                measured = float(record.get(flow) or 0.0) - float(added.get(flow) or 0.0)
+                record[flow] = round(counted[position], 4)
+                added[flow] = round(counted[position] - measured, 4)
+                methods[flow] = STATISTICS
+            result.battery[STATISTICS] = result.battery.get(STATISTICS, 0) + 1
         if record["status"] == STATUS_MISSING:
             share = float(record.get("coverage") or 0.0)
             # The nearest quarters with data on either side (a run of quarters without data
@@ -185,7 +225,6 @@ def complete_series(
                 ),
                 None,
             )
-            counted = statistics.get(record["start"])
             filled_any = False
             flows = BATTERY_FLOWS if old and grid_counted else (*GRID_FLOWS, *BATTERY_FLOWS)
             for flow in flows:
@@ -220,6 +259,8 @@ def complete_series(
                         break
             else:
                 result.still_missing += 1
+        if cap_house(record, methods, added):
+            result.capped += 1
         if record.get("market") is None:
             prices = interpolate(_nearest(records, index, "market", PRICE_REACH, -1), _nearest(records, index, "market", PRICE_REACH, 1), 1)
             if prices:

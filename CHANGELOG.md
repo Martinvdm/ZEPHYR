@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### 0.8.113 — Battery of old quarters from the counter statistics; no negative house use
+Bjorn 29-11 (export after 0.8.110: the night of 25/26-11 still interpolated, two quarters with a negative house use).
+- **Earlier estimates replaced:** a quarter whose battery energy was estimated before (by 0.8.108 or the history fill) now takes the recorder statistics of the counters when they hold the whole quarter (`fill: statistics`); with a real price it then counts as measured. Before, the statistics were only used for quarters still without data, so a second *Eerdere dagen terugrekenen* changed nothing.
+- **ZEPHYR's own counters first:** `sensor.zephyr_energy_charged` / `sensor.zephyr_energy_discharged` where they have statistics; before that the counters of *Eerdere dagen terugrekenen* (e.g. Gielz). No choice needed.
+- **Counters removed from HA still count:** their statistics stay in the recorder; ZEPHYR no longer skips them because the entity is gone.
+- **An estimate never makes the house use negative:** an estimated charge is lowered (by at most what was added), then an estimated discharge raised, so import + solar + discharge ≥ charge + export. Measured and counted energy is left alone. Diagnostics `costs.repaired.complete.capped`.
+- Once after the update (FILL_VERSION 7) the whole log is completed and evaluated again.
+- Tests: estimate replaced by statistics (measured, house from the counters), the house cap, measured charge never cut, own counters win and a removed counter still counts.
+
 ### 0.8.112 — Stroom: one line into the house, every consumer listed, floor boxes a bit higher
 - **One line into the ground floor:** the ground floor no longer has its own branch next to *Overig*; the line into the house carries both (label *Overig*), other floors keep their own branch (Bjorn 29-11).
 - **Every consumer on its own line in a fixed order, also at 0 W** (grey): no *Uit: …* line and no sorting by power, so the boxes no longer jump.
