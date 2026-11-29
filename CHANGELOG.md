@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### 0.8.111 — Grid of old quarters from the P1 counters; statistics count as measured
+OPDRACHT-oude-kwartieren-net.
+- **Old quarters (before 0.8.31) keep their P1 counters:** with import and export counters set, 0.8.108 no longer fills import/export of those quarters; the counters counted them whole. Only the battery flows are still filled there.
+- **Repair (once, FILL_VERSION 6):** the grid fill that 0.8.108 put on old quarters is taken back (import/export back to the counter difference), each month evaluated again, the days follow. Listed in the diagnostics (`costs.repaired.complete.grid_fill_undone`). Without P1 counters nothing changes.
+- **Battery from the HA statistics with a real price counts as measured** (`status: measured`, `source: statistics`), not as estimated; days count these as `measured_statistics`.
+- Tests: grid of old quarters untouched with P1 counters, statistics fill as measured, the 0.8.108 grid fill taken back after the update (day import = sum of the counter differences).
+
 ### 0.8.110 — Parts of the day for planned appliances
 - **Parts of the day instead of a window** (Bjorn 29-11): per appliance *Ochtend* (6–12), *Middag* (12–18), *Avond* (18–24), *Nacht* (0–6), several at once. A run planned with the button lies **whole** within the chosen parts, within the next 24 hours; ZEPHYR picks the cheapest start there. If the run does not fit whole, it at least starts in one of them.
 - In the appliance form (*Stekker en dagdelen*) and on **Instellingen → Apparaten** as four toggle buttons (at least one stays on). Replaces *Venster vanaf* / *Klaar om*.

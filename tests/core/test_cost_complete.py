@@ -129,3 +129,41 @@ def test_one_quarter_without_solar_no_longer_hides_the_solar_of_a_period() -> No
 def test_solar_direct_plus_export_is_the_solar_saving() -> None:
     month = _month(set()).as_dict()
     assert month["solar_direct_value"] + month["solar_export_value"] == pytest.approx(month["savings_solar"], abs=0.01)
+
+
+def test_grid_of_old_quarters_is_left_with_p1_counters() -> None:
+    # OPDRACHT-oude-kwartieren-net: before 0.8.31 import and export came from the P1 counters and
+    # were complete; only the battery was not (26-11 23:45 UTC: 0.702 kWh against 0.699 P1).
+    counted = _old_records(dt.datetime(2026, 11, 26, 9, 0, tzinfo=UTC), 6, missing={2})
+    _complete(counted, grid_counted=True)
+    assert counted[2]["import_kwh"] == pytest.approx(0.10) and "import_kwh" not in counted[2]["fill"]
+    assert counted[2]["charge_kwh"] > 0.30 * 0.3  # the battery is filled
+    plain = _old_records(dt.datetime(2026, 11, 26, 9, 0, tzinfo=UTC), 6, missing={2})
+    _complete(plain, grid_counted=False)
+    assert plain[2]["import_kwh"] > 0.10 and "import_kwh" in plain[2]["fill"]  # without counters: as before
+
+
+def test_battery_from_the_statistics_with_a_real_price_counts_as_measured() -> None:
+    first = dt.datetime(2026, 11, 26, 0, 30, tzinfo=UTC)
+    records = _old_records(first, 4, missing={1})
+    stats = {(first + Q).isoformat(): (0.52, 0.0)}
+    _complete(records, statistics=stats, grid_counted=True)
+    assert records[1]["status"] == "measured" and records[1]["source"] == STATISTICS
+    assert "estimated" not in records[1]
+    day: dict[str, float] = {}
+    for r in records:
+        add_to_day(day, r)
+    assert day.get("measured_statistics") == 1 and not day.get("estimated")
+
+
+def test_undo_the_grid_fill_of_0_8_108() -> None:
+    from zephyr_core.cost_complete import undo_grid_fill
+
+    records = _old_records(dt.datetime(2026, 11, 26, 9, 0, tzinfo=UTC), 6, missing={2})
+    _complete(records, grid_counted=False)  # as 0.8.108 did
+    assert records[2]["import_kwh"] > 0.10
+    live = {**records[3], "measured_share": 1.0, "fill": {"import_kwh": "interpolated"}, "fill_kwh": {"import_kwh": 0.05}}
+    records[3] = live
+    assert undo_grid_fill(records) == 1
+    assert records[2]["import_kwh"] == pytest.approx(0.10) and "import_kwh" not in records[2]["fill"]
+    assert records[3]["fill"] == {"import_kwh": "interpolated"}  # closed live: left alone
