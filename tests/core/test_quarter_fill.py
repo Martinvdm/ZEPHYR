@@ -83,3 +83,12 @@ def test_gap_without_counters_is_interpolated_and_solar_stops_at_sunset() -> Non
     assert scaled[0].methods["import_kwh"] == SCALED and "ha_off" in scaled[0].causes
     nothing = fill_gap(None, {"import_kwh": None}, 2, {}, [True, True])
     assert nothing[0].status == "missing"
+
+
+def test_solar_at_night_is_filled_with_night_and_is_no_estimate() -> None:
+    from zephyr_core.quarter_fill import NIGHT, Part, QuarterFill, fill_part
+
+    done = fill_part(Part(0.0, 0.4), None, None, None, allowed=False)
+    assert done is not None and done.method == NIGHT and done.added == 0.0
+    assert QuarterFill(methods={"solar_ext_kwh": NIGHT}).status == "measured"
+    assert QuarterFill(methods={"solar_ext_kwh": NIGHT, "charge_kwh": "interpolated"}).status == "estimated"

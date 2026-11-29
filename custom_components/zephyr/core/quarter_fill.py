@@ -35,6 +35,8 @@ COUNTER: Final = "counter"
 HISTORY: Final = "history"
 OWN_RATE: Final = "own_rate"
 NONE: Final = "none"
+NIGHT: Final = "night"
+"""Solar outside daylight: 0 by definition, no estimate (OPDRACHT-nacht-geschat)."""
 
 STATUS_MEASURED: Final = "measured"
 STATUS_ESTIMATED: Final = "estimated"
@@ -125,7 +127,7 @@ def fill_part(
         return None
     missing = max(1.0 - part.share, 0.0)
     if not allowed:
-        return Filled(part.kwh, INTERPOLATED, 0.0)
+        return Filled(part.kwh, NIGHT, 0.0)
     own_rate = part.kwh / part.share if part.share > 0.05 else None
     rate: float | None
     method = INTERPOLATED
@@ -157,7 +159,7 @@ class QuarterFill:
     def status(self) -> str:
         if any(m == NONE for m in self.methods.values()):
             return STATUS_MISSING
-        return STATUS_ESTIMATED if self.methods else STATUS_MEASURED
+        return STATUS_ESTIMATED if any(m != NIGHT for m in self.methods.values()) else STATUS_MEASURED
 
     def as_record(self) -> dict[str, Any]:
         out: dict[str, Any] = {"status": self.status}

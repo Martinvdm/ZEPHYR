@@ -32,6 +32,7 @@ from .cost_correction import KEEP_FROM_OLD
 from .costs import QUARTER_SECONDS, Pools, QuarterInput, Tariffs, evaluate, quarter_status
 from .quarter_fill import (
     INTERPOLATED,
+    NIGHT,
     STATUS_ESTIMATED,
     STATUS_MEASURED,
     STATUS_MISSING,
@@ -42,8 +43,6 @@ from .quarter_fill import (
     neighbour_value,
 )
 
-NIGHT: Final = "night"
-"""Fill method: solar 0 outside daylight; by definition, so no estimate (OPDRACHT-oude-kwartieren-net 3)."""
 STATISTICS: Final = "statistics"
 """Fill method: battery energy per quarter from the recorder statistics of the battery counters."""
 BATTERY_FLOWS: Final = ("charge_kwh", "discharge_kwh")
@@ -83,8 +82,8 @@ def measured_from_counters(record: dict[str, Any]) -> str:
     methods = set((record.get("fill") or {}).values())
     if status == STATUS_MISSING or not methods or not methods <= {STATISTICS, NIGHT}:
         return STATUS_ESTIMATED if status != STATUS_MISSING and methods & ESTIMATING else str(status)
-    if record.get("price_source") == "interpolated" or record.get("estimated"):
-        return STATUS_ESTIMATED
+    if record.get("price_source") == "interpolated":
+        return STATUS_ESTIMATED  # (``estimated`` follows from the status, so it is no reason itself)
     if STATISTICS in methods:
         record["source"] = STATISTICS
     return STATUS_MEASURED
@@ -271,7 +270,7 @@ def complete_series(
                 record["price_source"] = "interpolated"
                 causes.add("price")
                 result.prices += 1
-        if not record["daylight"] and methods.get("solar_ext_kwh") == INTERPOLATED and not float(record.get("solar_kwh") or 0.0):
+        if not record["daylight"] and methods.get("solar_ext_kwh") == INTERPOLATED and not float(added.get("solar_ext_kwh") or 0.0):
             # Filled with 0 at night by 0.8.108–0.8.114 and counted as estimated: night is 0.
             methods["solar_ext_kwh"] = NIGHT
             added.pop("solar_ext_kwh", None)

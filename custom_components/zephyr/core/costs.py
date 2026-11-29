@@ -694,8 +694,18 @@ def saldering_correction(totals: Mapping[str, float], suffix: str) -> float:
 def to_csv(records: Iterable[Mapping[str, Any]]) -> str:
     """CSV (comma, decimal point) with the fields of RECORD_FIELDS."""
     out = io.StringIO()
-    writer = csv.DictWriter(out, fieldnames=list(RECORD_FIELDS), extrasaction="ignore", lineterminator="\n")
+    writer = csv.DictWriter(out, fieldnames=[*RECORD_FIELDS, *CSV_EXTRA], extrasaction="ignore", lineterminator="\n")
     writer.writeheader()
     for record in records:
-        writer.writerow({k: ("" if record.get(k) is None else record.get(k)) for k in RECORD_FIELDS})
+        row = {k: ("" if record.get(k) is None else record.get(k)) for k in RECORD_FIELDS}
+        fill = record.get("fill")
+        row["source"] = record.get("source") or ""
+        row["fill"] = " ".join(f"{flow}:{method}" for flow, method in sorted(fill.items())) if isinstance(fill, Mapping) else ""
+        row["fill_causes"] = " ".join(str(c) for c in record.get("fill_causes") or [])
+        writer.writerow(row)
     return out.getvalue()
+
+
+CSV_EXTRA: Final = ("source", "fill", "fill_causes")
+"""CSV only: where a quarter's energy came from (``statistics``), how each flow was filled
+(``charge_kwh:statistics solar_ext_kwh:night``) and why (OPDRACHT-nacht-geschat)."""

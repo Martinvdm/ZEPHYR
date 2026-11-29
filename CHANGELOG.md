@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### 0.8.123 — Night quarters no longer estimated; fill and causes in the CSV
+OPDRACHT-nacht-geschat (UI-chat, export 30-11 00:10 on 0.8.121).
+- **Stale flag:** 25-11 23:45 and 26-11 00:00 UTC stayed *estimated* after 0.8.115 because the stored `estimated: True` (set from the old status) counted as a reason in itself. It no longer does: a quarter whose only fill is `statistics` and/or `night` with a real price is measured.
+- **Live quarters at night:** after a restart at night (29-11 19:30 UTC) the missing solar part was filled with 0 as `interpolated`, so the quarter became estimated (with `estimated` empty: status and flag disagreed). The live fill now uses `night` too, without the cause `solar_counter`; such a quarter stays measured.
+- **Repair (once, FILL_VERSION 9):** the whole log is completed again; night quarters with an interpolated 0 for solar become `night`, and their status follows.
+- **CSV export:** three columns at the end: `source` (`statistics`), `fill` (per flow its method, e.g. `charge_kwh:statistics solar_ext_kwh:night`) and `fill_causes`, so such a check needs no diagnostics.
+- Tests: stale flag, live night quarter, night fill in `fill_part`, CSV columns.
+
 ### 0.8.122 — After a restart: a command left running in shadow mode is stopped
 SPEC-planner §7 (*controle na herstart*), OPEN-niet-gebouwd 4.2.
 - Since B50 ZEPHYR writes no 0 W when Home Assistant stops: the sets keep their last command and ZEPHYR takes over after the start. When it stays in shadow mode instead (*Live uit na herstart* in the test phase, or live control cannot resume yet, e.g. the P1 is away), nobody stopped a set that kept charging or delivering on its old command.
