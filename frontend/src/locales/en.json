@@ -412,7 +412,7 @@
       "plan_wear_cost": {
         "label": "Wear cost",
         "help": "Per kWh through the battery.",
-        "more": "Default € 0.03 per kWh: roughly the purchase price divided by what the battery delivers in its life (e.g. € 3,000 / 6,000 cycles / 10 kWh ≈ € 0.05). Higher = the battery only works at larger price differences."
+        "more": "Default € 0.01 per kWh. Together with the cost per charge start this was the cheapest over a year in the backtest, wear included. The full wear is roughly the purchase price divided by what the battery delivers in its life (e.g. € 3,000 / 6,000 cycles / 10 kWh ≈ € 0.05). Higher = the battery only works at larger price differences."
       },
       "plan_grid_charge_cost": {
         "label": "Grid charging threshold",

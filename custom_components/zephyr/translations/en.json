@@ -451,7 +451,7 @@
           "cost_export_counters": "Optional: the meter's kWh counters for export (tariff 1 and 2).",
           "tariff_solar_bonus": "Optional: extra % on (market + export margin) for export between sunrise and sunset, only when that amount is positive. Zonneplan: 10 %.",
           "tariff_supplier": "Choose your supplier: ZEPHYR then takes the margins, solar bonus, energy tax and VAT from its tariff table (fetched from GitHub once a month). Only suppliers whose amounts a user has checked are listed. With \"Own tariffs\" the fields below apply; the fixed costs per month apply in both cases.",
-          "plan_wear_cost": "Advanced. Cost per kWh delivered by the battery that the planner weighs in its choice (not in the costs), so it does not cycle the battery for a few cents. Default €0.03.",
+          "plan_wear_cost": "Advanced. Cost per kWh delivered by the battery that the planner weighs in its choice (not in the costs), so it does not cycle the battery for a few cents. Default €0.01 (B39, backtest 29-11).",
           "plan_grid_charge_cost": "Advanced. Gain per kWh that charging from the grid must bring before the planner does it (only in its choice, not in the costs), so it does not buy at an expensive moment for a cent. Default €0.01.",
           "plan_charge_start_cost": "Advanced. Cost per start of a grid-charge block (only in the planner's choice, not in the costs). Discourages scattered charge blocks; one continuous block pays it once. Default €0.02.",
           "plan_allow_export": "The planner may deliver at full power and export the rest when that pays (action Export). Off by default.",

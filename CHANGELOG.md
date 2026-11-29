@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### 0.8.107 — Wear cost €0.01 by default; one reason while holding
+- **Default wear cost €0.01 per kWh** (was €0.03; B39 updated, backtest 29-11 in BACKTEST-1). Together with the cost per charge start (€0.02, B49) this was the cheapest over the year in both 2026 and 2027, wear included. Installations that stored a value keep it; change it under *Instellingen → Planner → Plan*.
+- **Fix:** right after a charge block under H the log alternated each second between *plan_hold* and *idle_small* (29-11 07:00): a step on a report of the set, without a new P1, gave the controller's reason. Idle under H (or a price block) now always says why the plan holds.
+- Test: H after L with steps on set reports in between: only *plan_hold*.
+
 ### 0.8.106 — Buttons for washer, dryer and dishwasher only; cost log as a download
 - **Buttons under the plan:** only the appliances you start yourself and can shift (dishwasher, washer, both dryers). Appliances of the kind *other* (PC, fridge, TV, router, oven) no longer get a button; they stay in Stroom and the diagnostics.
 - **Cost log:** *Kostenlogboek downloaden* on the Diagnose tab saves the CSV of this month in the browser (`zephyr_costs_<start>_<end>.csv`) instead of a file in config/zephyr/. New websocket command `zephyr/costs/csv` (optional `start`/`end`). The service `export_costs` still writes the file for automations.

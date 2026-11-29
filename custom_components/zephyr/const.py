@@ -81,7 +81,7 @@ CONF_PRICE_FORECAST_DAYS: Final = "price_forecast_days"
 CONF_PRICE_FORECAST_VALUE: Final = "price_forecast_value"
 CONF_PLAN_GRID_CHARGE_COST: Final = "plan_grid_charge_cost"
 CONF_PLAN_CHARGE_START_COST: Final = "plan_charge_start_cost"
-DEFAULT_PLAN_WEAR_COST: Final = 0.03
+DEFAULT_PLAN_WEAR_COST: Final = 0.01
 """€ per kWh out of the battery (B39)."""
 DEFAULT_PLAN_GRID_CHARGE_COST: Final = 0.01
 DEFAULT_PLAN_CHARGE_START_COST: Final = 0.02

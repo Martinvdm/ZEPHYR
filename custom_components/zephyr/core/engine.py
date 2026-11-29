@@ -749,6 +749,11 @@ class ZephyrEngine:
                 return 0, Reason(ReasonCode.FULL, {"soc": round(r.soc)})
             if why is not None:
                 return 0, why
+        if blocked and self._price_block is not None:
+            # Idle under H (or a price block): say why the plan holds, also while the controller
+            # waits for the set to reach 0 W. Before, the reason flipped each second between
+            # plan_hold and idle_small right after a charge block (29-11 07:00).
+            return 0, self._price_block
         return 0, Reason(ReasonCode.IDLE_SMALL, {"power": round(abs(out.demand))})
 
     def _commands(self, now: float, sets: Sequence[SetView], targets: dict[str, int], all_standby: bool) -> list[Command]:
