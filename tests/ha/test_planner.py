@@ -651,3 +651,34 @@ def test_runs_with_an_all_in_band_are_repaired() -> None:
     assert fixed["v"] == RUN_VERSION
     assert fixed["slots"] == [["2026-11-30T07:00:00+00:00", 0.2, 0.2, 0.2], ["s", 0.2, 0.18, 0.26]]
     assert _repair_run(fixed) is fixed
+
+
+async def test_buffer_not_refilled_melding(hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory) -> None:
+    """B37: buffer short, no refill in the plan for 30 minutes in Dynamic Forecasting → repair issue."""
+    from types import SimpleNamespace
+
+    _set_prices(hass)
+    entry = await _setup(hass, fake_sets, freezer, (9, 59), price_entity=PRICE)
+    runner = entry.runtime_data.planner
+    short = SimpleNamespace(buffer={"kwh": 1.1, "now_kwh": 0.3, "short": True, "refill_at": None, "reason": "no_cheap_moment"})
+    registry = ir.async_get(hass)
+
+    runner._check_buffer(short)  # not in Dynamic Forecasting: nothing
+    freezer.tick(timedelta(minutes=31))
+    runner._check_buffer(short)
+    assert registry.async_get_issue(DOMAIN, "buffer_not_refilled") is None and runner.buffer_alert is None
+
+    await hass.services.async_call(
+        "select", "select_option", {"entity_id": "select.zephyr_mode", "option": "dynamic_forecasting"}, blocking=True
+    )
+    runner._check_buffer(short)
+    assert registry.async_get_issue(DOMAIN, "buffer_not_refilled") is None  # not yet 30 minutes
+    freezer.tick(timedelta(minutes=31))
+    runner._check_buffer(short)
+    issue = registry.async_get_issue(DOMAIN, "buffer_not_refilled")
+    assert issue is not None and issue.translation_placeholders == {"now": "0,3", "buffer": "1,1", "short": "0,8"}
+    assert runner.buffer_alert["short_kwh"] == 0.8
+
+    # The plan refills it (or it is full again): the melding goes.
+    runner._check_buffer(SimpleNamespace(buffer={**short.buffer, "refill_at": "2026-11-30T02:00:00+00:00", "refill_by": "grid"}))
+    assert registry.async_get_issue(DOMAIN, "buffer_not_refilled") is None and runner.buffer_alert is None

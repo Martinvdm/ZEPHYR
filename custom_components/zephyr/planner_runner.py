@@ -57,6 +57,7 @@ from .const import (
 )
 from .core.aircos import aircos_from_options
 from .core.calibration import DEFAULT_INTERVAL_DAYS, Calibration
+from .core.engine import Mode
 from .core.forecast_plan import (
     DEFAULT_LOAD_KWH_PER_HOUR,
     QUARTER,
@@ -106,6 +107,9 @@ MIN_VACATION_COUNT = 1
 MIN_FILL_HOURS = 24
 """A fill from the recorder replaces the profile only with at least this many hours."""
 ISSUE_PRICE_FORMAT = "price_format"
+ISSUE_BUFFER = "buffer_not_refilled"
+BUFFER_ALERT_AFTER = timedelta(minutes=30)
+"""B37: the buffer stays short with no refill in the plan this long before the melding."""
 
 
 def planner_settings(options: Mapping[str, Any]) -> PlannerSettings:
@@ -146,6 +150,9 @@ class PlanRunner:
         self.settings = planner_settings(options)
         self.curtail_mode: str = options.get(CONF_CURTAIL_MODE, CURTAIL_OFF)
         self.buffer = float(options.get(CONF_PLAN_BUFFER, 0.0))
+        self.buffer_alert: dict[str, Any] | None = None
+        """B37: the melding *buffer niet aangevuld* while it stands (diagnostics, panel)."""
+        self._buffer_short_since: datetime | None = None
         self.calibration_days = float(options.get(CONF_CALIBRATION_DAYS, DEFAULT_INTERVAL_DAYS))
         self.calibration = Calibration(interval_days=self.calibration_days)
         from .price_forecast_source import PriceForecastSource
@@ -603,9 +610,54 @@ class PlanRunner:
         else:
             ir.async_delete_issue(self.hass, DOMAIN, ISSUE_PRICE_FORMAT)
 
+    def _check_buffer(self, outcome: PlanOutcome) -> None:
+        """B37: melding *buffer niet aangevuld* when the buffer is short and the plan refills it
+        nowhere in the horizon (no moment where charging is cheaper than buying the shortfall
+        later, and no solar), for at least 30 minutes, in Dynamic Forecasting. Gone as soon as
+        the buffer is full again or the plan refills it."""
+        info = outcome.buffer
+        control = self.runtime.control
+        forecasting = control is not None and control.engine.mode is Mode.FORECAST
+        short = bool(info and info.get("short") and info.get("refill_at") is None and forecasting)
+        now = dt_util.utcnow()
+        if not short:
+            if self.buffer_alert is not None or self._buffer_short_since is not None:
+                ir.async_delete_issue(self.hass, DOMAIN, ISSUE_BUFFER)
+            self._buffer_short_since, self.buffer_alert = None, None
+            return
+        assert info is not None
+        self._buffer_short_since = self._buffer_short_since or now
+        if now - self._buffer_short_since < BUFFER_ALERT_AFTER:
+            return
+        missing = max(float(info["kwh"]) - float(info["now_kwh"]), 0.0)
+        alert = {
+            "since": self._buffer_short_since.isoformat(timespec="seconds"),
+            "buffer_kwh": info["kwh"],
+            "now_kwh": info["now_kwh"],
+            "short_kwh": round(missing, 2),
+            "reason": info.get("reason", "no_cheap_moment"),
+        }
+        if self.buffer_alert is None:
+            LOGGER.info("Buffer not refilled: %.2f of %.2f kWh, %s", info["now_kwh"], info["kwh"], alert["reason"])
+        self.buffer_alert = alert
+        ir.async_create_issue(
+            self.hass,
+            DOMAIN,
+            ISSUE_BUFFER,
+            is_fixable=False,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key=ISSUE_BUFFER,
+            translation_placeholders={
+                "now": f"{info['now_kwh']:.1f}".replace(".", ","),
+                "buffer": f"{info['kwh']:.1f}".replace(".", ","),
+                "short": f"{missing:.1f}".replace(".", ","),
+            },
+        )
+
     def _publish(self, outcome: PlanOutcome, inputs: dict[str, Any]) -> None:
         self.outcome = outcome
         self.inputs = inputs
+        self._check_buffer(outcome)
         self._keep_ahead(outcome)
         if outcome.slots:
             first = outcome.slots[0].start.isoformat()
@@ -879,6 +931,7 @@ class PlanRunner:
                 "allow_export": self.settings.allow_export,
                 "load_margin": self.settings.load_margin,
                 "buffer": self.buffer,
+                "buffer_alert": self.buffer_alert,
                 "steps": self.settings.steps,
             },
             "inputs": self.inputs,

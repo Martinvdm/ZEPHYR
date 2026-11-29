@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### 0.8.119 — Melding *buffer niet aangevuld* (B37)
+- When the buffer (*Planner → Buffer*) has been used and the plan refills it nowhere in the horizon (no moment where charging is cheaper than buying the shortfall later, and no solar surplus), for at least 30 minutes in Dynamic Forecasting, ZEPHYR raises a repair issue *Buffer niet aangevuld* with the buffer, what is in it now and the shortfall. It goes away by itself as soon as the buffer is full again or the plan refills it. The text points to a higher minimum SOC for whoever wants the buffer full at all times.
+- Also in the diagnostics (`planner.settings.buffer_alert`) and as attribute `buffer_not_refilled` of the plan-state sensor.
+- Test: not outside Dynamic Forecasting, not before 30 minutes, the issue with its figures, gone when the plan refills.
+
 ### 0.8.118 — Card *Meting eigenverbruik* on Diagnose (panel)
 OPDRACHT-ui-meting-eigenverbruik; needs the backend of 0.8.117 (#173). Without it the card stays away.
 - **Only in shadow mode:** a card on Diagnose under *Meting en set*. Live: no card, also not with an old result. Buttons for admins only.
