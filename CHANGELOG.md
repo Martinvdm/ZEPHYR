@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### 0.8.120 — More air conditioners not from the battery (panel)
+OPDRACHT-meerdere-aircos step 6, after the backend of 0.8.116; mock approved 29-11.
+- **Instellingen → Correcties:** a card *Airco's niet uit de accu* replaces the counter and climate fields of airco 1. Per air conditioner a name, the energy counter, *Vermogen (W) of stroom (A)* (recognised from the unit; *Spanning (V)* only with a current meter, empty = 230 V; below it what ZEPHYR does with it, with the learned power factor), the climate entity and the floor (all floors), *verwijderen*, and *+ Airco toevoegen*. Suggested sensors first. Saved together through `zephyr/aircos/update` (one restart). The blocked modes stay one setting for all.
+- **Huis list:** the floor of an air conditioner is chosen in its card (the select there is greyed out).
+- **Plan, card Now:** with more than one *Airco's 1.580 W · niet uit de accu*, the running ones below it.
+- **Stroom:** each air conditioner already shows on its own floor; the total reads *Airco's niet uit de accu*. With one it stays *Airco*.
+
 ### 0.8.119 — Melding *buffer niet aangevuld* (B37)
 - When the buffer (*Planner → Buffer*) has been used and the plan refills it nowhere in the horizon (no moment where charging is cheaper than buying the shortfall later, and no solar surplus), for at least 30 minutes in Dynamic Forecasting, ZEPHYR raises a repair issue *Buffer niet aangevuld* with the buffer, what is in it now and the shortfall. It goes away by itself as soon as the buffer is full again or the plan refills it. The text points to a higher minimum SOC for whoever wants the buffer full at all times.
 - Also in the diagnostics (`planner.settings.buffer_alert`) and as attribute `buffer_not_refilled` of the plan-state sensor.

@@ -615,7 +615,8 @@ export class ZephyrStroom extends LitElement {
         ${
           a
             ? html`<span
-                ><span class="k-l">${this.tr("stroom.airco_not_battery")}</span
+                ><span class="k-l"
+                  >${this.tr((v.devices ?? []).filter((d) => d.kind === "airco").length > 1 ? "stroom.airco_not_battery_many" : "stroom.airco_not_battery")}</span
                 ><b
                   >${this.tr("stroom.airco_fed_line", { solar: kwh(a.solar_kwh, this.locale), grid: kwh(a.grid_kwh, this.locale) })}${
                     a.grid_cost !== null

@@ -72,3 +72,41 @@ describe("airco line (SPEC-ui-airco §4)", () => {
     expect(line.icon).toBe("cool");
   });
 });
+
+describe("more air conditioners (OPDRACHT-meerdere-aircos §6)", () => {
+  const items = [
+    {
+      id: "airco",
+      name: "Woonkamer",
+      floor: "ground",
+      power_w: 1200,
+      active: true,
+    },
+    {
+      id: "airco_2",
+      name: "Slaapkamer",
+      floor: "first",
+      power_w: 380,
+      active: true,
+    },
+    { id: "airco_3", name: null, floor: "first", power_w: 0, active: false },
+  ];
+  it("says the total in the plural and lists the ones running", () => {
+    const line = aircoLine(ex({ power_w: 1580, items }), "nl", "nl");
+    expect(line?.text).toBe("Airco's 1.580 W · niet uit de accu");
+    expect(line?.detail).toBe("Woonkamer 1.200 W · Slaapkamer 380 W");
+  });
+  it("names an unnamed one by its place in the list", () => {
+    const line = aircoLine(
+      ex({ items: [items[0], { ...items[2], active: true, power_w: 500 }] }),
+      "nl",
+      "nl",
+    );
+    expect(line?.detail).toBe("Woonkamer 1.200 W · Airco 2 500 W");
+  });
+  it("stays singular with one", () => {
+    const line = aircoLine(ex({ items: [items[0]] }), "nl", "nl");
+    expect(line?.text).toBe("Airco 1.800 W · niet uit de accu");
+    expect(line?.detail).toBeNull();
+  });
+});

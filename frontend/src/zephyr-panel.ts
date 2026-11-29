@@ -1266,7 +1266,7 @@ export class ZephyrPanel extends LitElement {
                 >${this.tr("airco.estimate")}</span
               >`
             : nothing
-        }</span
+        }${line.detail ? html`<span class="adetail">${line.detail}</span>` : nothing}</span
       >
     </p>`;
   }
@@ -1987,6 +1987,12 @@ export class ZephyrPanel extends LitElement {
         font-size: 14px;
         font-weight: 600;
         color: var(--z-text);
+      }
+      .airco .adetail {
+        display: block;
+        font-size: 13px;
+        font-weight: 400;
+        color: var(--z-muted);
       }
       .airco.allowed {
         font-weight: 400;
