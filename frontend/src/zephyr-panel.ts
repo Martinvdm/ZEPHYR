@@ -48,7 +48,8 @@ import "./stroom";
 import type { StroomView } from "./stroom";
 import type { PlanCheckView } from "./diag";
 import type { BackfillRequest, BackfillResult, SavingsView } from "./savings";
-import type { ExportResult } from "./diagnostics";
+import type { ExportResult, SelfUseAction } from "./diagnostics";
+import { selfUseShown, type SelfUseView } from "./self-use";
 import { actionFill, theme } from "./theme";
 import { flows } from "./flow";
 import {
@@ -106,6 +107,7 @@ export class ZephyrPanel extends LitElement {
   @state() private clockMs = Date.now();
   @state() private planView?: PlanView;
   @state() private setsView?: SetsView;
+  @state() private selfUse?: SelfUseView;
   @state() private batteryDays?: BatteryDaysView;
   private batteryDaysAt = 0;
   @state() private settingsView?: SettingsView;
@@ -434,7 +436,54 @@ export class ZephyrPanel extends LitElement {
     } catch {
       // Not loaded: the banner says so.
     }
+    await this.loadSelfUse();
   }
+
+  /** The own-use measurement (card on Diagnose, shadow mode only); set numbers for its result. */
+  private async loadSelfUse(): Promise<void> {
+    if (!this.hass) return;
+    try {
+      this.selfUse = await this.hass.callWS<SelfUseView>({
+        type: "zephyr/self_use",
+      });
+      const many = Object.keys(this.selfUse.last?.sets ?? {}).length > 1;
+      if (this.selfUse.shadow && many && !this.setsView)
+        this.setsView = await this.hass.callWS<SetsView>({
+          type: "zephyr/sets",
+        });
+    } catch {
+      // Older backend without the measurement: no card.
+      this.selfUse = undefined;
+    }
+  }
+
+  private selfUseAct = async (a: SelfUseAction): Promise<void> => {
+    if (!this.hass) return;
+    if (a.kind === "standby") {
+      const entity = this.now?.entities.mode;
+      if (!entity) return;
+      await this.hass.callWS({
+        type: "call_service",
+        domain: "select",
+        service: "select_option",
+        service_data: { entity_id: entity, option: "standby" },
+      });
+    } else if (a.kind === "start") {
+      this.selfUse = await this.hass.callWS<SelfUseView>({
+        type: "zephyr/self_use/start",
+        minutes: a.minutes,
+      });
+      return;
+    } else {
+      this.selfUse = await this.hass.callWS<SelfUseView>({
+        type: "zephyr/self_use/stop",
+      });
+      return;
+    }
+    // The mode shows in the select within a few seconds; read again.
+    await new Promise((r) => window.setTimeout(r, 1500));
+    await this.loadSelfUse();
+  };
 
   private get admin(): boolean {
     return Boolean(this.hass?.user?.is_admin);
@@ -998,6 +1047,9 @@ export class ZephyrPanel extends LitElement {
         .refresh=${() => void this.loadEvents()}
         .planCheck=${this.planCheck}
         .appliances=${this.appliancesView}
+        .selfUse=${selfUseShown(this.selfUse, this.now?.live) ? this.selfUse : undefined}
+        .setNumbers=${Object.fromEntries((this.setsView?.sets ?? []).map((s) => [s.id, s.number]))}
+        .selfUseAct=${this.selfUseAct}
       ></zephyr-diagnostics>`;
     }
     return this.renderComing();
@@ -1254,16 +1306,25 @@ export class ZephyrPanel extends LitElement {
   private renderP1(gridW: number, measuredW: number | null): TemplateResult {
     const p = p1Display(gridW, this.locale);
     // Shadow mode: the value is computed (OPDRACHT-p1-profiel §7.3); the real meter next to it.
-    const measured = measuredW === null ? null : p1Display(measuredW, this.locale).text;
-    const hint = measured === null ? "" : this.tr("now.p1_computed_hint").replace("{measured}", measured);
+    const measured =
+      measuredW === null ? null : p1Display(measuredW, this.locale).text;
+    const hint =
+      measured === null
+        ? ""
+        : this.tr("now.p1_computed_hint").replace("{measured}", measured);
     return html`<div class="p1 ${p.kind}">
       <strong>${p.text}</strong>
       <span>${this.tr(`now.p1_${p.kind}`)}</span>
       ${
         measured === null
           ? nothing
-          : html`<span class="measured" tabindex="0" title=${hint} aria-label=${hint}
-              >${this.tr("now.p1_computed")} · ${this.tr("now.p1_measured")} ${measured}</span
+          : html`<span
+              class="measured"
+              tabindex="0"
+              title=${hint}
+              aria-label=${hint}
+              >${this.tr("now.p1_computed")} · ${this.tr("now.p1_measured")}
+              ${measured}</span
             >`
       }
     </div>`;

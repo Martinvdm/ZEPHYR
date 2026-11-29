@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### 0.8.118 — Card *Meting eigenverbruik* on Diagnose (panel)
+OPDRACHT-ui-meting-eigenverbruik; needs the backend of 0.8.117 (#173). Without it the card stays away.
+- **Only in shadow mode:** a card on Diagnose under *Meting en set*. Live: no card, also not with an old result. Buttons for admins only.
+- **Not startable:** one line with what must happen first (mode not *Standby*, a measurement or test running, no set reachable); for the mode a button that sets it to *Standby*.
+- **Startable:** duration per phase (30/60/120 min, default 60), the total, and *Meting starten*.
+- **Running:** the phase (1 of 2: *Standby*, 2 of 2: *Wakker op 0 W*), time left in the phase and in total, a progress bar, *Stoppen*. Refreshes with the screen (15 s).
+- **Result** per set (without a set name with one set): standby, awake at 0 W and the extra per day, the check from the packs below it, and *meet nog eens* when the two differ more than 5 W. An aborted later attempt shows its reason; the full result stays.
+
 ### 0.8.117 — Measuring the sets' own use: standby against awake at 0 W
 SPEC-meerdere-sets V16 (for the option *Nooit standby* and the backtest T18). The panel card follows in the UI-chat.
 - **Measurement:** ZEPHYR keeps every set in standby for one phase (default 60 min, 15–120), then awake at 0 W in RAM for as long (the same 0 W written again every 50 s), and goes back to standby. Per phase it reads the set's own counters: (delivered by the battery + taken from the grid) − (charged into the battery + to the house), per hour in W; the drop of the energy in the packs is a second figure. The P1 is not used (the house moves far more than the few watts looked for). The first 30 s after each switch do not count.

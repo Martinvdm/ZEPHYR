@@ -1048,5 +1048,49 @@
     "restart_text": "Versie {installed} is geïnstalleerd, maar {running} draait nog. Na een herstart van Home Assistant draait {installed}.",
     "restart_do": "Herstarten",
     "restart_other": "v{running} · herstart nodig"
+  },
+  "selfuse": {
+    "title": "Meting eigenverbruik",
+    "intro": "Meet hoeveel de set zelf verbruikt in standby en wakker op 0 W. Duurt ongeveer 2 uur. Doe het 's avonds, zonder zon, met de accu tussen 30 en 80 %.",
+    "blocked": {
+      "mode": "Zet de modus op Standby.",
+      "busy": "Er loopt al een meting of test.",
+      "no_sets": "Geen set bereikbaar.",
+      "other": "Kan nu niet starten."
+    },
+    "to_standby": "Modus op Standby",
+    "per_phase": "Duur per fase",
+    "min": "{n} min",
+    "hm": "{h} u {m} min",
+    "total": "Totaal ongeveer {d}.",
+    "start": "Meting starten",
+    "again": "Opnieuw meten",
+    "phase_n": "Fase {n} van 2",
+    "phase": {
+      "standby": "Standby",
+      "awake": "Wakker op 0 W"
+    },
+    "left": "Nog {phase} in deze fase · totaal nog {total}",
+    "started": "Gestart om {time}. Ververst elke 15 s.",
+    "set": "Set {n} · {when}",
+    "standby": "Standby: {w}",
+    "awake": "Wakker op 0 W: {w}",
+    "extra_pre": "Wakker kost",
+    "extra": "{w} extra",
+    "per_day": "(≈ {kwh} kWh per dag)",
+    "packs": "Uit de accu gemeten: {s} / {a}.",
+    "diverge": "De twee metingen lopen uiteen; meet nog eens.",
+    "attempt": "Laatste poging gestopt: {reason} ({when}).",
+    "attempt_kept": "Het resultaat hierboven blijft staan.",
+    "stop_btn": "Stoppen",
+    "stop": {
+      "live": "live sturen aan",
+      "mode": "modus gewijzigd",
+      "solar": "zon",
+      "offline": "set offline",
+      "user": "gestopt",
+      "restart": "herstart",
+      "other": "onbekende reden"
+    }
   }
 }
