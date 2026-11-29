@@ -19,6 +19,19 @@ import { property, state } from "lit/decorators.js";
 
 import { t, type Lang } from "./i18n";
 import {
+  aircoName,
+  draftErrors,
+  draftMeterKind,
+  draftsChanged,
+  newDraft,
+  suggestedFirst,
+  toDrafts,
+  toPayload,
+  type AircoDraft,
+  type AircoField,
+  type AircoSetting,
+} from "./aircos-edit";
+import {
   choiceLabel,
   searchChoices,
   wrongDomain,
@@ -131,6 +144,8 @@ export interface SettingsView {
   house?: HouseDevice[];
   house_picture?: HousePicture | null;
   vacation?: VacationView | null;
+  /** The air conditioners not from the battery (0.8.116); absent with an older backend. */
+  aircos?: AircoSetting[];
   supplier: string;
   tariffs_source: string | null;
   can_edit: boolean;
@@ -407,6 +422,7 @@ export class ZephyrSettings extends LitElement {
             : nothing
         }
         ${current.key === "house" ? this.renderHouse(view.house ?? [], view.can_edit) : nothing}
+        ${current.key === "corrections" && view.aircos ? this.renderAircos(view.can_edit) : nothing}
         ${this.renderSections(current)}
         <ul>
           ${this.sectionFields(current).map((f) => this.renderField(f))}
@@ -596,9 +612,10 @@ export class ZephyrSettings extends LitElement {
                   : nothing
               }
               <label
+                title=${d.kind === "airco" && this.view?.aircos ? this.tr("aircos.floor_there") : ""}
                 >${this.tr("settings.house_floor")}<select
                   .value=${shownAs(dr.floor)}
-                  ?disabled=${!canEdit}
+                  ?disabled=${!canEdit || (d.kind === "airco" && Boolean(this.view?.aircos))}
                   @change=${(e: Event) => set(d.id, { floor: (e.target as HTMLSelectElement).value })}
                 >
                   ${floors.map((f) => html`<option value=${f} ?selected=${f === shownAs(dr.floor)}>${this.tr(`settings.floors.${f}`)}</option>`)}
@@ -654,6 +671,305 @@ export class ZephyrSettings extends LitElement {
     until: string | null,
   ) => Promise<void>;
   @state() private vacUntil: string | null = null;
+
+  @state() private aircoDraft: AircoDraft[] | null = null;
+  @state() private aircoBusy = false;
+  @state() private aircoErrors: Record<string, string> = {};
+  @state() private aircoNote: string | null = null;
+
+  private aircoList(): AircoDraft[] {
+    return this.aircoDraft ?? toDrafts(this.view?.aircos ?? []);
+  }
+
+  private setAirco(i: number, patch: Partial<AircoDraft>): void {
+    const list = this.aircoList().map((d, j) =>
+      j === i ? { ...d, ...patch } : d,
+    );
+    this.aircoDraft = list;
+    const keys = Object.keys(patch).map((k) => `${i}.${k}`);
+    this.aircoErrors = Object.fromEntries(
+      Object.entries(this.aircoErrors).filter(([k]) => !keys.includes(k)),
+    );
+    this.aircoNote = null;
+  }
+
+  private aircoField(i: number, key: AircoField): SettingField {
+    return {
+      key: `airco.${i}.${key}`,
+      kind: "entity",
+      default: null,
+      unit: null,
+      min: null,
+      max: null,
+      step: null,
+      options: [],
+      device_class:
+        key === "energy_entity"
+          ? "energy"
+          : key === "power_entity"
+            ? "power|current"
+            : key === "voltage_entity"
+              ? "voltage"
+              : null,
+      optional: key !== "energy_entity",
+      reload: true,
+      tariff: false,
+      domain: key === "climate_entity" ? "climate" : "sensor",
+      multiple: false,
+      value: null,
+      modified: false,
+    };
+  }
+
+  private aircoEntity(
+    i: number,
+    key: AircoField,
+    canEdit: boolean,
+  ): TemplateResult {
+    const d = this.aircoList()[i];
+    const f = this.aircoField(i, key);
+    const value = d[key];
+    const id = `a-${i}-${key}`;
+    const current = value
+      ? (this.choices(f).find((c) => c.id === value) ?? {
+          id: value,
+          name: this.friendlyName(value) ?? value,
+        })
+      : null;
+    const err = this.aircoErrors[`${i}.${key}`] ?? this.errors[f.key];
+    return html`<label for=${id}>${this.tr(`aircos.${key}`)}</label>
+      <div class="afield">
+        <span class="entityrow">
+          ${this.picker(
+            f,
+            id,
+            current ? choiceLabel(current) : "",
+            !canEdit || this.aircoBusy,
+            (entityId, raw) => {
+              this.errors = Object.fromEntries(
+                Object.entries(this.errors).filter(([k]) => k !== f.key),
+              );
+              if (entityId) this.setAirco(i, { [key]: entityId });
+              else if (!raw.trim()) this.setAirco(i, { [key]: "" });
+              else this.localError(f, "entity_missing");
+            },
+          )}
+          ${
+            value && key !== "energy_entity" && canEdit
+              ? html`<button
+                  type="button"
+                  class="clear"
+                  aria-label=${this.tr("settings.clear")}
+                  @click=${() => this.setAirco(i, { [key]: "" })}
+                >
+                  ×
+                </button>`
+              : nothing
+          }
+        </span>
+        ${err ? html`<span class="error" role="alert">${this.tr(`aircos.errors.${err}`)}</span>` : nothing}
+        ${key === "power_entity" ? this.aircoMeterHint(i) : nothing}
+      </div>`;
+  }
+
+  /** What the chosen meter is: power, or current × voltage × power factor (OPDRACHT §1b). */
+  private aircoMeterHint(i: number): TemplateResult | typeof nothing {
+    const d = this.aircoList()[i];
+    const kind = draftMeterKind(d, this.states);
+    const saved = this.view?.aircos?.find((a) => a.id === d.id);
+    const lines: TemplateResult[] = [];
+    if (kind === "power")
+      lines.push(
+        html`<span class="hint">${this.tr("aircos.kind_power")}</span>`,
+      );
+    else if (kind === "current") {
+      const pf = saved?.power_factor;
+      lines.push(
+        html`<span class="hint"
+          >${
+            pf
+              ? this.tr("aircos.kind_current", {
+                  pf: new Intl.NumberFormat(this.locale, {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                  }).format(pf),
+                })
+              : this.tr("aircos.kind_current_new")
+          }</span
+        >`,
+      );
+    } else if (!d.power_entity)
+      lines.push(
+        html`<span class="hint">${this.tr("aircos.kind_none")}</span>`,
+      );
+    if (saved?.meter_measures_more && saved.power_entity === d.power_entity)
+      lines.push(
+        html`<span class="warnline">${this.tr("aircos.measures_more")}</span>`,
+      );
+    return lines.length ? html`${lines}` : nothing;
+  }
+
+  /** Instellingen → Correcties: the air conditioners not from the battery (OPDRACHT-meerdere-aircos §6). */
+  private renderAircos(canEdit: boolean): TemplateResult {
+    const list = this.aircoList();
+    const many = list.length > 1;
+    const pic = this.view?.house_picture;
+    const twoStoreys = !pic?.custom && pic?.style === "alt";
+    const floors = twoStoreys
+      ? ["first", "ground", "shed", "outside"]
+      : ["attic", "first", "ground", "shed", "outside"];
+    const changed =
+      this.aircoDraft !== null &&
+      draftsChanged(this.aircoDraft, toDrafts(this.view?.aircos ?? []));
+    const save = async () => {
+      const errors = draftErrors(list, this.states);
+      this.aircoErrors = errors;
+      if (Object.keys(errors).length || !this.houseCall) return;
+      this.aircoBusy = true;
+      try {
+        const r = (await this.houseCall({
+          type: "zephyr/aircos/update",
+          aircos: toPayload(list, this.states),
+        })) as {
+          ok: boolean;
+          errors?: Record<string, string>;
+          reload?: boolean;
+        };
+        if (!r.ok) {
+          this.aircoErrors = r.errors ?? {};
+          return;
+        }
+        this.aircoDraft = null;
+        this.aircoNote = this.tr(
+          r.reload ? "settings.restarting" : "settings.saved",
+        );
+        if (r.reload) {
+          window.setTimeout(() => void this.reload?.(), 3000);
+          window.setTimeout(() => void this.reload?.(), 8000);
+        } else void this.reload?.();
+      } catch (err) {
+        this.aircoErrors = {
+          base: (err as { message?: string })?.message ?? String(err),
+        };
+      } finally {
+        this.aircoBusy = false;
+      }
+    };
+    return html`<section class="aircos" aria-labelledby="aircos-title">
+      <h3 id="aircos-title">
+        ${this.tr(many ? "aircos.title_many" : "aircos.title")}
+      </h3>
+      <p class="muted">${this.tr("aircos.sub")}</p>
+      ${list.map((d, i) => {
+        const kind = draftMeterKind(d, this.states);
+        const fallback = aircoName(
+          null,
+          i,
+          list.length,
+          this.tr("stroom.kind_airco"),
+        );
+        return html`<div class="ac">
+          <div class="achead">
+            <input
+              class="aname"
+              type="text"
+              aria-label=${this.tr("aircos.name")}
+              placeholder=${fallback}
+              .value=${d.name}
+              ?disabled=${!canEdit || this.aircoBusy}
+              @input=${(e: Event) => this.setAirco(i, { name: (e.target as HTMLInputElement).value })}
+            />
+            ${
+              canEdit
+                ? html`<button
+                    type="button"
+                    class="link"
+                    ?disabled=${this.aircoBusy}
+                    @click=${() => {
+                      this.aircoDraft = list.filter((_, j) => j !== i);
+                      this.aircoErrors = {};
+                    }}
+                  >
+                    ${this.tr("aircos.remove")}
+                  </button>`
+                : nothing
+            }
+          </div>
+          <div class="agrid">
+            ${this.aircoEntity(i, "energy_entity", canEdit)}
+            ${this.aircoEntity(i, "power_entity", canEdit)}
+            ${kind === "current" ? this.aircoEntity(i, "voltage_entity", canEdit) : nothing}
+            ${this.aircoEntity(i, "climate_entity", canEdit)}
+            <span class="alabel">${this.tr("settings.house_floor")}</span>
+            <div
+              class="chips"
+              role="group"
+              aria-label=${this.tr("settings.house_floor")}
+            >
+              ${floors.map((f) => {
+                const on =
+                  (twoStoreys && d.floor === "attic" ? "first" : d.floor) === f;
+                return html`<button
+                  type="button"
+                  class=${on ? "chip on" : "chip"}
+                  aria-pressed=${on ? "true" : "false"}
+                  ?disabled=${!canEdit || this.aircoBusy}
+                  @click=${() => this.setAirco(i, { floor: on ? "" : f })}
+                >
+                  ${this.tr(`settings.floors.${f}`)}
+                </button>`;
+              })}
+            </div>
+          </div>
+        </div>`;
+      })}
+      ${
+        canEdit
+          ? html`<button
+              type="button"
+              class="addac"
+              ?disabled=${this.aircoBusy}
+              @click=${() => (this.aircoDraft = [...list, newDraft()])}
+            >
+              + ${this.tr("aircos.add")}
+            </button>`
+          : nothing
+      }
+      <p class="muted small">${this.tr("aircos.modes_note")}</p>
+      ${this.aircoErrors.base ? html`<p class="error" role="alert">${this.aircoErrors.base}</p>` : nothing}
+      ${this.aircoNote ? html`<p class="note" role="status">${this.aircoNote}</p>` : nothing}
+      ${
+        changed
+          ? html`<div class="bar">
+              <div class="barrow">
+                <span>${this.tr("aircos.pending")}</span>
+                <span class="buttons">
+                  <button
+                    type="button"
+                    class="ghost"
+                    ?disabled=${this.aircoBusy}
+                    @click=${() => {
+                      this.aircoDraft = null;
+                      this.aircoErrors = {};
+                    }}
+                  >
+                    ${this.tr("settings.cancel")}
+                  </button>
+                  <button
+                    type="button"
+                    class="primary"
+                    ?disabled=${this.aircoBusy}
+                    @click=${() => void save()}
+                  >
+                    ${this.tr(this.aircoBusy ? "settings.saving" : "settings.save_restart")}
+                  </button>
+                </span>
+              </div>
+            </div>`
+          : nothing
+      }
+    </section>`;
+  }
 
   private renderVacation(v: VacationView, canEdit: boolean): TemplateResult {
     const fmt = (iso: string) =>
@@ -789,6 +1105,13 @@ export class ZephyrSettings extends LitElement {
   }
 
   private visible(f: SettingField): boolean {
+    // The list of air conditioners replaces the counter and climate fields of airco 1 (OPDRACHT-meerdere-aircos §6).
+    if (
+      this.view?.aircos &&
+      (f.key === "excluded_energy_entity" ||
+        f.key === "excluded_climate_entity")
+    )
+      return false;
     return fieldVisible(f, (key) => {
       const other = this.fieldByKey(key);
       return other ? this.shown(other) : undefined;
@@ -1062,6 +1385,25 @@ export class ZephyrSettings extends LitElement {
   }
 
   private choices(f: SettingField): EntityChoice[] {
+    if (f.key.startsWith("airco.")) {
+      const i = Number(f.key.split(".")[1]);
+      const sug = this.view?.aircos?.find(
+        (a) => a.id === this.aircoList()[i]?.id,
+      )?.suggestions;
+      if (f.device_class === "power|current")
+        return suggestedFirst(
+          [
+            ...entityChoices(this.states, "sensor", "power"),
+            ...entityChoices(this.states, "sensor", "current"),
+          ],
+          sug?.meter,
+        );
+      if (f.device_class === "voltage")
+        return suggestedFirst(
+          entityChoices(this.states, "sensor", "voltage"),
+          sug?.voltage,
+        );
+    }
     return entityChoices(this.states, f.domain, f.device_class);
   }
 
@@ -1792,6 +2134,100 @@ export class ZephyrSettings extends LitElement {
       align-items: flex-end;
       gap: 8px;
       max-width: 360px;
+    }
+    .aircos {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .aircos h3 {
+      margin: 0;
+      font-size: 16px;
+    }
+    .aircos p {
+      margin: 0;
+    }
+    .ac {
+      border: 1px solid var(--z-border);
+      border-radius: 12px;
+      padding: 12px 14px;
+    }
+    .achead {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .aname {
+      flex: 1;
+      min-width: 0;
+      max-width: 320px;
+      padding: 6px 8px;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--z-text);
+      font: inherit;
+      font-size: 15px;
+      font-weight: 600;
+      text-align: left;
+    }
+    .aname:hover,
+    .aname:focus {
+      border-color: var(--z-border);
+    }
+    .agrid {
+      display: grid;
+      grid-template-columns: minmax(120px, 190px) 1fr;
+      gap: 8px 12px;
+      align-items: start;
+      font-size: 13px;
+    }
+    .agrid > label,
+    .agrid > .alabel {
+      padding-top: 8px;
+      color: var(--z-muted);
+      font-size: 13px;
+      font-weight: 500;
+    }
+    .agrid .chips {
+      justify-content: flex-start;
+      flex-wrap: wrap;
+    }
+    .achead .link {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--z-muted);
+    }
+    .afield {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+    }
+    .afield .hint {
+      color: var(--z-muted);
+      font-size: 12px;
+    }
+    .addac {
+      padding: 10px;
+      border: 1px dashed var(--z-border);
+      border-radius: 12px;
+      background: none;
+      color: var(--z-muted);
+      font: inherit;
+      cursor: pointer;
+    }
+    @media (max-width: 600px) {
+      .agrid {
+        grid-template-columns: 1fr;
+      }
+      .agrid > label,
+      .agrid > .alabel {
+        padding-top: 0;
+      }
     }
     .chips {
       display: flex;

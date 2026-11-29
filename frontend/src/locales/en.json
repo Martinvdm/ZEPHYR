@@ -630,7 +630,10 @@
     "kept_off": "({kw} kept off the battery now)",
     "allowed": "Air conditioner {mode} · may use the battery",
     "estimate": "estimate",
-    "estimate_more": "Estimated from the air conditioner's energy counter (steps of {kwh} kWh). Between two steps the estimate drops by itself; ZEPHYR sees a stop at once from the climate entity."
+    "estimate_more": "Estimated from the air conditioner's energy counter (steps of {kwh} kWh). Between two steps the estimate drops by itself; ZEPHYR sees a stop at once from the climate entity.",
+    "blocked_many": "Air conditioners {kw} · not from the battery",
+    "blocked_many_unknown": "Air conditioners · not from the battery",
+    "nth": "Airco {n}"
   },
   "control": {
     "mode": "Mode",
@@ -947,7 +950,8 @@
     "kind_dryer_condenser": "Dryer",
     "kind_other": "Appliance",
     "devices_all": "Show all {n} consumers",
-    "devices_less": "Show fewer"
+    "devices_less": "Show fewer",
+    "airco_not_battery_many": "Air conditioners not from the battery"
   },
   "appl": {
     "title": "Plan appliances",
@@ -1091,6 +1095,34 @@
       "user": "stopped",
       "restart": "restart",
       "other": "unknown reason"
+    }
+  },
+  "aircos": {
+    "title": "Air conditioner not from the battery",
+    "title_many": "Air conditioners not from the battery",
+    "sub": "Every air conditioner with its own counter is fed from sun or grid, never from the battery.",
+    "name": "Name",
+    "energy_entity": "Energy counter (kWh)",
+    "power_entity": "Power (W) or current (A)",
+    "voltage_entity": "Voltage (V)",
+    "climate_entity": "Climate entity",
+    "remove": "remove",
+    "add": "Add air conditioner",
+    "modes_note": "The modes in which an air conditioner may not run on the battery (below) apply to all of them. Without a power or current meter ZEPHYR estimates the power from the counter.",
+    "pending": "Air conditioners changed, not saved yet",
+    "kind_power": "Power (W) measured.",
+    "kind_current": "Power = current × voltage × power factor {pf} (learned from the counter). Empty = 230 V.",
+    "kind_current_new": "Power = current × voltage × power factor 0.95 (learned from the counter). Empty = 230 V.",
+    "kind_none": "Empty: power estimated from the counter.",
+    "measures_more": "This meter sees more than the counter; does it also measure other use?",
+    "floor_there": "Choose an air conditioner's floor at Corrections → Air conditioners.",
+    "errors": {
+      "required": "Choose an energy counter.",
+      "bad_unit": "Not W, kW, A or mA: choose a power or current sensor.",
+      "not_found": "Entity not found.",
+      "not_climate": "Choose a climate entity.",
+      "entity_missing": "Entity not found.",
+      "entity_domain": "Wrong kind of entity."
     }
   }
 }

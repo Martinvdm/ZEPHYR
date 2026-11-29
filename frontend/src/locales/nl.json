@@ -630,7 +630,10 @@
     "kept_off": "({kw} nu buiten de accu)",
     "allowed": "Airco {mode} · mag uit de accu",
     "estimate": "schatting",
-    "estimate_more": "Geschat uit de energieteller van de airco (stappen van {kwh} kWh). Tussen twee stappen zakt de schatting vanzelf; stoppen ziet ZEPHYR direct aan de klimaat-entiteit."
+    "estimate_more": "Geschat uit de energieteller van de airco (stappen van {kwh} kWh). Tussen twee stappen zakt de schatting vanzelf; stoppen ziet ZEPHYR direct aan de klimaat-entiteit.",
+    "blocked_many": "Airco's {kw} · niet uit de accu",
+    "blocked_many_unknown": "Airco's · niet uit de accu",
+    "nth": "Airco {n}"
   },
   "control": {
     "mode": "Modus",
@@ -947,7 +950,8 @@
     "kind_dryer_condenser": "Droger",
     "kind_other": "Apparaat",
     "devices_all": "Toon alle {n} verbruikers",
-    "devices_less": "Minder tonen"
+    "devices_less": "Minder tonen",
+    "airco_not_battery_many": "Airco's niet uit de accu"
   },
   "appl": {
     "title": "Apparaten plannen",
@@ -1091,6 +1095,34 @@
       "user": "gestopt",
       "restart": "herstart",
       "other": "onbekende reden"
+    }
+  },
+  "aircos": {
+    "title": "Airco niet uit de accu",
+    "title_many": "Airco's niet uit de accu",
+    "sub": "Elke airco met een eigen teller wordt uit zon of net gevoed, nooit uit de accu.",
+    "name": "Naam",
+    "energy_entity": "Energieteller (kWh)",
+    "power_entity": "Vermogen (W) of stroom (A)",
+    "voltage_entity": "Spanning (V)",
+    "climate_entity": "Klimaat-entiteit",
+    "remove": "verwijderen",
+    "add": "Airco toevoegen",
+    "modes_note": "De standen waarin een airco niet uit de accu mag (hieronder) gelden voor alle airco's. Zonder vermogens- of stroommeter schat ZEPHYR het vermogen uit de teller.",
+    "pending": "Airco's gewijzigd, nog niet opgeslagen",
+    "kind_power": "Vermogen (W) gemeten.",
+    "kind_current": "Vermogen = stroom × spanning × arbeidsfactor {pf} (geleerd uit de teller). Leeg = 230 V.",
+    "kind_current_new": "Vermogen = stroom × spanning × arbeidsfactor 0,95 (wordt geleerd uit de teller). Leeg = 230 V.",
+    "kind_none": "Leeg: vermogen geschat uit de teller.",
+    "measures_more": "Deze meter ziet meer dan de teller; meet hij ook ander verbruik?",
+    "floor_there": "De verdieping van een airco kies je bij Correcties → Airco's.",
+    "errors": {
+      "required": "Kies een energieteller.",
+      "bad_unit": "Geen W, kW, A of mA: kies een vermogen- of stroomsensor.",
+      "not_found": "Entiteit niet gevonden.",
+      "not_climate": "Kies een climate-entiteit.",
+      "entity_missing": "Entiteit niet gevonden.",
+      "entity_domain": "Verkeerd soort entiteit."
     }
   }
 }
