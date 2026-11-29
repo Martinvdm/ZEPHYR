@@ -1089,6 +1089,7 @@ var Ze = {
 			bf_ez_failed: "EnergyZero gaf voor {n} dag(en) geen prijzen; probeer het later nog eens.",
 			estimated: "{n} van {total} kwartieren geschat (HA stond uit, de set was even onbereikbaar of de prijs ontbrak).",
 			estimated_price: "Waarvan {n} met een voorlopige prijs; die wordt vervangen zodra de echte er is.",
+			estimated_price_final: "Waarvan {n} met een geschatte prijs (de echte prijs was niet op te halen).",
 			title_solar: "Besparing door zon en accu",
 			without_both: "Zonder zon en accu",
 			sun_group: "Zon",
@@ -1770,6 +1771,7 @@ var Ze = {
 			bf_ez_failed: "EnergyZero gave no prices for {n} day(s); try again later.",
 			estimated: "{n} of {total} quarters estimated (HA was off, the set was briefly unreachable or the price was missing).",
 			estimated_price: "Of these, {n} with a provisional price; it is replaced as soon as the real one is known.",
+			estimated_price_final: "Of these, {n} with an estimated price (the real price could not be fetched).",
 			title_solar: "Savings from solar and battery",
 			without_both: "Without solar and battery",
 			sun_group: "Solar",
@@ -9153,7 +9155,7 @@ var Z = class extends D {
               ${this.tr("savings.estimated", {
 			n: e.estimated_quarters,
 			total: e.quarters
-		})}${e.price_interpolated_quarters ? ` ${this.tr("savings.estimated_price", { n: e.price_interpolated_quarters })}` : ""}
+		})}${e.price_interpolated_quarters ? ` ${this.tr(this.view?.prices_final ? "savings.estimated_price_final" : "savings.estimated_price", { n: e.price_interpolated_quarters })}` : ""}
             </p>` : E}
       ${e.incomplete_quarters ? w`<p class="warn">
               ${this.tr("savings.incomplete", {

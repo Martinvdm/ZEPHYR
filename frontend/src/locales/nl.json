@@ -823,6 +823,7 @@
     "bf_ez_failed": "EnergyZero gaf voor {n} dag(en) geen prijzen; probeer het later nog eens.",
     "estimated": "{n} van {total} kwartieren geschat (HA stond uit, de set was even onbereikbaar of de prijs ontbrak).",
     "estimated_price": "Waarvan {n} met een voorlopige prijs; die wordt vervangen zodra de echte er is.",
+    "estimated_price_final": "Waarvan {n} met een geschatte prijs (de echte prijs was niet op te halen).",
     "title_solar": "Besparing door zon en accu",
     "without_both": "Zonder zon en accu",
     "sun_group": "Zon",

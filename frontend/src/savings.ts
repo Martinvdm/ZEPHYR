@@ -98,6 +98,8 @@ export interface SavingsView {
   since: string | null;
   /** First day the cost log measured itself. */
   measured_since?: string | null;
+  /** Interpolated prices stay: EnergyZero did not answer (OPDRACHT-voorlopige-prijzen). */
+  prices_final?: boolean;
   backfilled_days?: number;
   /** Grid counters are set: days before the cost log can be worked out. */
   can_backfill?: boolean;
@@ -498,7 +500,9 @@ export class ZephyrSavings extends LitElement {
           ? html`<p class="info">
               ${this.tr("savings.estimated", { n: s.estimated_quarters, total: s.quarters })}${
                 s.price_interpolated_quarters
-                  ? ` ${this.tr("savings.estimated_price", { n: s.price_interpolated_quarters })}`
+                  ? ` ${this.tr(this.view?.prices_final ? "savings.estimated_price_final" : "savings.estimated_price", {
+                      n: s.price_interpolated_quarters,
+                    })}`
                   : ""
               }
             </p>`
