@@ -136,3 +136,43 @@ async def test_migration_turns_the_test_phase_setting_off(hass: HomeAssistant) -
     entry.add_to_hass(hass)
     assert await async_migrate_entry(hass, entry)
     assert entry.minor_version == 2 and entry.options["live_off_after_restart"] is False and entry.options["p1_entity"] == P1
+
+
+async def test_command_left_running_in_shadow_mode_is_stopped(
+    hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory
+) -> None:
+    """SPEC-planner §7: live before the restart, now waiting in shadow mode, the set still delivers
+    760 W from its last command → after a minute 0 W once, with a melding."""
+    entry = await _install_with_p1(hass, fake_sets)
+    hass.config_entries.async_update_entry(entry, options={**entry.options, "live_off_after_restart": True})
+    await hass.async_block_till_done()
+    await _restart(hass, entry)
+    fake_sets.writes.clear()
+    await _run(hass, freezer, 30)
+    assert fake_sets.writes == []  # not within the first minute
+    await _run(hass, freezer, 45)
+    assert [p for _, p in fake_sets.writes] == [{"inputLimit": 0, "outputLimit": 0, "smartMode": 1}]
+    issue = ir.async_get(hass).async_get_issue(DOMAIN, "leftover_stopped")
+    assert issue is not None and issue.translation_placeholders == {"power": "760"}
+    assert entry.runtime_data.control.leftover_stopped[0]["deliver"] == 760
+    await _run(hass, freezer, 60)
+    assert len(fake_sets.writes) == 1  # once
+
+
+async def test_command_of_another_system_is_left_alone(hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory) -> None:
+    entry = await _install_with_p1(hass, fake_sets)
+    hass.config_entries.async_update_entry(entry, options={**entry.options, "live_off_after_restart": True})
+    await hass.async_block_till_done()
+    await _restart(hass, entry)
+    fake_sets.writes.clear()
+    await _run(hass, freezer, 20)
+    fake_sets.add("10.0.0.10", "deliver_760", outputLimit=500)  # someone else writes a new limit
+    await _run(hass, freezer, 90)
+    assert fake_sets.writes == [] and ir.async_get(hass).async_get_issue(DOMAIN, "leftover_stopped") is None
+
+
+async def test_live_resumed_in_time_writes_no_extra_zero(hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory) -> None:
+    entry = await _install_with_p1(hass, fake_sets)
+    await _restart(hass, entry)
+    await _run(hass, freezer, 120)
+    assert not entry.runtime_data.control.shadow and entry.runtime_data.control.leftover_stopped == []

@@ -387,6 +387,10 @@
     "buffer_not_refilled": {
       "title": "Buffer not refilled",
       "description": "The buffer of {buffer} kWh has been used (now {now} kWh, {short} kWh short) and the plan does not refill it: in the coming hours there is no moment where charging is cheaper than buying the shortfall from the grid later, and no solar surplus is expected. ZEPHYR plans again every quarter; this goes away by itself once the buffer is full again or the plan refills it. If you want the buffer full at all times, set a higher minimum SOC instead of a buffer."
+    },
+    "leftover_stopped": {
+      "title": "Set stopped after the restart",
+      "description": "After Home Assistant restarted, a set was still running its last command (charging or delivering, {power} W) while ZEPHYR waited in shadow mode. After a minute ZEPHYR set it to 0 W, as when live control is turned off. Turn live control back on if ZEPHYR should control the battery; this message then goes away."
     }
   },
   "options": {
