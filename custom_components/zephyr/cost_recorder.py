@@ -75,8 +75,8 @@ STORAGE_VERSION = 1
 KEEP_MONTHS = 24
 P1_FRESH = 10.0
 """s; an older P1 value is not integrated (a gap in the quarter)."""
-FILL_VERSION = 7
-PRICE_CHECK_VERSION = 1
+FILL_VERSION = 8
+PRICE_CHECK_VERSION = 2
 """The whole log is checked against EnergyZero once per version of this check."""
 PRICE_CHECK_HOUR = 6
 PRICE_CHECK_DAYS = 2
@@ -227,7 +227,7 @@ class CostRecorder:
                 await self._repair_older_months()
             if self.fill_version < 4:
                 await self._repair_counter_jumps()
-            if self.fill_version < 7:
+            if self.fill_version < 8:
                 # 5: complete the whole log; 6: without filling the grid of old quarters that had
                 # P1 counters (OPDRACHT-oude-kwartieren-net), so first take that back.
                 await self._recompute_all(undo_grid=self.fill_version == 5)
@@ -939,9 +939,7 @@ class CostRecorder:
                 start = record.get("start", "")
                 if start >= settled:
                     continue
-                if record.get("price_source") == "interpolated" or (
-                    since is not None and start >= since and record.get("market") is not None
-                ):
+                if record.get("price_source") == "interpolated" or ((since is None or start >= since) and record.get("market") is not None):
                     wanted.add(dt_util.as_local(datetime.fromisoformat(start)).date())
         summary: dict[str, Any] = {"time": now.isoformat(timespec="seconds"), "version": PRICE_CHECK_VERSION}
         replaced = off_count = 0
@@ -972,8 +970,7 @@ class CostRecorder:
                 off = (
                     not interpolated
                     and market is not None
-                    and since is not None
-                    and start_text >= since
+                    and (since is None or start_text >= since)
                     and abs(float(market) - ez) > PRICE_OFF_EUR
                     and abs(float(market) - ez) > PRICE_OFF_SHARE * max(abs(ez), 0.01)
                 )

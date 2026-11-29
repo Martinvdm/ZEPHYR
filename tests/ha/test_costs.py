@@ -373,7 +373,7 @@ async def test_history_filled_once_after_the_update(hass: HomeAssistant, fake_se
     await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done()
     costs = entry.runtime_data.costs
-    assert len(costs.current) == 6 and costs.fill_version == 7
+    assert len(costs.current) == 6 and costs.fill_version == 8
     made, filled = costs.current[3], costs.current[4]
     assert made["status"] == "estimated" and made["import_kwh"] == pytest.approx(0.1, abs=0.005)
     assert filled["status"] == "estimated" and filled["import_kwh"] == pytest.approx(0.1, abs=0.005)
@@ -600,7 +600,7 @@ async def test_whole_log_completed_once_after_the_update(hass: HomeAssistant, fa
     await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done()
     costs = entry.runtime_data.costs
-    assert costs.fill_version == 7
+    assert costs.fill_version == 8
     assert all(r["status"] in ("measured", "estimated") for r in costs.current)
     assert costs.current[1]["status"] == "estimated" and costs.current[1]["import_kwh"] > 0.02
     assert costs.current[4]["solar_kwh"] == pytest.approx(0.2, abs=0.01)
@@ -640,6 +640,8 @@ async def test_old_interpolated_prices_replaced_by_energyzero(
     freezer.tick(timedelta(days=4))  # far beyond the 48 hours of the energy corrections
     check = await costs.async_check_prices(None)
     assert check["replaced"] >= 2 and check["waiting"] == 0 and not costs.prices_final
+    # OPDRACHT-oude-kwartieren-net 4: the run over the whole log also checks real prices.
+    assert check["off"] == 1
 
     def at(start: str) -> dict[str, Any]:
         return next(r for r in costs.current if r["start"] == start)
@@ -649,12 +651,12 @@ async def test_old_interpolated_prices_replaced_by_energyzero(
     assert "fill_causes" not in guessed
     stored = (await costs._month_store("2026-10").async_load())["quarters"][0]
     assert stored["price_source"] == "energyzero" and stored["market"] == pytest.approx(0.150)
-    # The daily check covers the last days only: a real price far off is replaced there.
-    freezer.tick(timedelta(days=-4, hours=3))  # back to the same day, a few hours on
-    check = await costs.async_check_prices(2)
     wrong = at(wrong["start"])
     assert wrong["market"] == pytest.approx(0.15) and wrong["price_source"] == "energyzero"
-    assert check["off"] == 1
+    # The daily check after it finds nothing more to replace.
+    freezer.tick(timedelta(days=-4, hours=3))  # back to the same day, a few hours on
+    check = await costs.async_check_prices(2)
+    assert check["off"] == 0
     diag = await async_get_config_entry_diagnostics(hass, entry)
     assert diag["costs"]["prices_replaced"] == [{"start": wrong["start"], "was": 0.379, "energyzero": 0.15}]
 
@@ -712,7 +714,7 @@ async def test_grid_fill_of_old_quarters_taken_back(hass: HomeAssistant, fake_se
     await hass.async_block_till_done()
     costs = entry.runtime_data.costs
     fixed = costs.current[1]
-    assert costs.fill_version == 7 and costs.repaired["complete"]["grid_fill_undone"] == 1
+    assert costs.fill_version == 8 and costs.repaired["complete"]["grid_fill_undone"] == 1
     assert fixed["import_kwh"] == pytest.approx(counted) and "import_kwh" not in fixed["fill"]
     day = costs.days["2026-11-25"]
     assert day["import_kwh"] == pytest.approx(sum(r["import_kwh"] for r in costs.current), abs=1e-3)
