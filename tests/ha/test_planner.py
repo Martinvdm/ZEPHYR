@@ -93,7 +93,7 @@ async def test_plan_in_shadow_mode(hass: HomeAssistant, fake_sets: FakeSets, fre
 
     diag = await async_get_config_entry_diagnostics(hass, entry)
     planner = diag["planner"]
-    assert planner["settings"]["wear_cost"] == 0.03  # B39
+    assert planner["settings"]["wear_cost"] == 0.01  # B39 (0.03 until 0.8.107)
     assert planner["inputs"]["solar_source"] == "forecast"
     assert planner["inputs"]["solar_entities"] == [SOLCAST_TOMORROW, SOLCAST_TODAY]
     assert planner["outcome"]["state"] == "active"

@@ -106,3 +106,20 @@ def test_plan_is_ignored_in_zero_meter_mode() -> None:
     e = ZephyrEngine(Settings(min_soc=10, max_soc=95), Mode.ZERO_METER)
     r = _step(e, 0, Plan.CHARGE)
     assert r.reason.code is not ReasonCode.PLAN_CHARGE
+
+
+def test_hold_after_a_charge_block_keeps_its_reason_while_the_set_stops() -> None:
+    # 29-11 07:00: after L the reason flipped each second between plan_hold and idle_small
+    # while the set ran down from 1 921 W to 0 W.
+    e = _engine()
+    for t in range(0, 40):
+        _step(e, t, Plan.CHARGE, grid=2600 + t % 3, view=_view("deliver_760", gridInputPower=2390, outputHomePower=0))
+    reasons = set()
+    for t in range(40, 70):
+        r = _step(e, t, Plan.HOLD, grid=2140 + t % 3, view=_view("deliver_760", gridInputPower=1920, outputHomePower=0))
+        # A step on a report of the set in between, without a new P1 (as in HA).
+        between = e.step(t + 0.5, [_view("deliver_760", gridInputPower=1920, outputHomePower=0)], plan_action=Plan.HOLD)
+        if t >= 51:  # after the 10 s in which L carries on
+            reasons |= {r.reason.code, between.reason.code}
+            assert r.setpoint == between.setpoint == 0
+    assert reasons == {ReasonCode.PLAN_HOLD}

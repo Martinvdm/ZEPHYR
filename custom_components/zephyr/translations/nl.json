@@ -451,7 +451,7 @@
           "cost_export_counters": "Optioneel: de kWh-tellers van de meter voor teruglevering (tarief 1 en 2).",
           "tariff_solar_bonus": "Optioneel: extra % over (marktprijs + opslag teruglevering) bij teruglevering tussen zonsopkomst en zonsondergang, alleen als dat bedrag positief is. Zonneplan: 10 %.",
           "tariff_supplier": "Kies je leverancier: ZEPHYR neemt dan de opslagen, zonnebonus, energiebelasting en btw uit zijn tarieventabel (één keer per maand opgehaald van GitHub). Alleen leveranciers waarvan een gebruiker de bedragen heeft gecontroleerd staan erin. Met \"Eigen tarieven\" gelden de velden hieronder; de vaste kosten per maand gelden in beide gevallen.",
-          "plan_wear_cost": "Geavanceerd. Kosten per kWh uit de accu die de planner meeweegt bij zijn keuze (niet in de kosten), zodat hij de accu niet voor een paar cent laat werken. Standaard €0,03.",
+          "plan_wear_cost": "Geavanceerd. Kosten per kWh uit de accu die de planner meeweegt bij zijn keuze (niet in de kosten), zodat hij de accu niet voor een paar cent laat werken. Standaard €0,01 (B39, backtest 29-11).",
           "plan_grid_charge_cost": "Geavanceerd. Winst per kWh die laden uit het net minstens moet opleveren voordat de planner het doet (alleen bij zijn keuze, niet in de kosten), zodat hij niet op een duur moment inkoopt voor een cent. Standaard €0,01.",
           "plan_charge_start_cost": "Geavanceerd. Kosten per start van een laadblok uit het net (alleen bij de keuze van de planner, niet in de kosten). Remt losse laadblokjes; een aaneengesloten blok betaalt hem één keer. Standaard €0,02.",
           "plan_allow_export": "De planner mag op vol vermogen leveren en de rest terugleveren als dat loont (actie Terugleveren). Standaard uit.",

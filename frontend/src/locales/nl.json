@@ -412,7 +412,7 @@
       "plan_wear_cost": {
         "label": "Slijtagekosten",
         "help": "Per kWh door de accu.",
-        "more": "Standaard € 0,03 per kWh: ongeveer de aanschafprijs gedeeld door wat de accu in zijn leven levert (bijv. € 3.000 / 6.000 cycli / 10 kWh ≈ € 0,05). Hoger = de accu werkt alleen bij grotere prijsverschillen."
+        "more": "Standaard € 0,01 per kWh. Samen met de kost per laadstart was dat in de backtest over een jaar het goedkoopst, slijtage meegerekend. De volle slijtage is ongeveer de aanschafprijs gedeeld door wat de accu in zijn leven levert (bijv. € 3.000 / 6.000 cycli / 10 kWh ≈ € 0,05). Hoger = de accu werkt alleen bij grotere prijsverschillen."
       },
       "plan_grid_charge_cost": {
         "label": "Drempel laden uit het net",
