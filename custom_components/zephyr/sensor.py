@@ -529,6 +529,7 @@ PLAN_SENSORS: tuple[ZephyrPlanSensorDescription, ...] = (
         attrs_fn=lambda r, o: {
             "no_prices_since": None if o.no_prices_since is None else o.no_prices_since.isoformat(),
             "buffer": o.buffer,
+            "buffer_not_refilled": r.buffer_alert is not None,
         },
     ),
     ZephyrPlanSensorDescription(

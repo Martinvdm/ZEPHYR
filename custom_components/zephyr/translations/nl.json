@@ -383,6 +383,10 @@
     "price_forecast_format": {
       "title": "Prijsvoorspelling van {entity} is niet te lezen",
       "description": "De sensor {entity} heeft een waarde, maar ZEPHYR vindt geen voorspelde kwartieren in het attribuut prices (start, end, market, forecast). De planner werkt zonder voorspelling. Controleer de sensor van ha-jeroen-nl, of maak de prijsvoorspelling leeg in de opties van ZEPHYR."
+    },
+    "buffer_not_refilled": {
+      "title": "Buffer niet aangevuld",
+      "description": "De buffer van {buffer} kWh is gebruikt (nu {now} kWh, {short} kWh tekort) en het plan vult hem niet bij: er is in de komende uren geen moment waarop bijladen goedkoper is dan het tekort later uit het net halen, en er komt geen zon over. ZEPHYR rekent elk kwartier opnieuw; de melding verdwijnt vanzelf zodra de buffer weer vol is of het plan hem bijvult. Wil je de buffer altijd vol, zet dan een hogere minimale SOC in plaats van een buffer."
     }
   },
   "options": {
