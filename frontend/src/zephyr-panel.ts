@@ -27,6 +27,8 @@ import {
   blocksFor,
   days,
   quartersOf,
+  solarCharge,
+  SOLAR_LINE_KWH,
   stats,
   type Period,
   type PlanBlock,
@@ -1157,7 +1159,13 @@ export class ZephyrPanel extends LitElement {
                       >${this.tr(`blocks.what_${b.action}`)}${b.indicative ? html` <em>(${this.tr("blocks.indicative")})</em>` : nothing}</span
                     >
                     <span class="detail"
-                      >${this.tr(`blocks.${b.action}`, { kwh: kwh(b.kwh, this.locale), price: euro(b.price, this.locale) })}</span
+                      >${this.tr(`blocks.${b.action}`, { kwh: kwh(b.kwh, this.locale), price: euro(b.price, this.locale) })}${
+                        (b.solar_kwh ?? 0) >= SOLAR_LINE_KWH
+                          ? html`<span class="sun"
+                              >${this.tr("blocks.solar", { kwh: kwh(b.solar_kwh ?? 0, this.locale) })}</span
+                            >`
+                          : nothing
+                      }</span
                     >
                   </li>`,
               )}
@@ -1189,6 +1197,24 @@ export class ZephyrPanel extends LitElement {
     const future = quartersOf(view.quarters, this.period, this.timeZone).filter(
       (q) => !q.past,
     );
+    // The sun charging the battery, per day (48 hours: today and tomorrow apart).
+    for (const today of [true, false]) {
+      const sun = solarCharge(
+        blocks.filter(
+          (b) => sameDay(b.start, this.clockMs, this.timeZone) === today,
+        ),
+        future,
+      );
+      if (sun)
+        lines.push(
+          this.tr("why.solar", {
+            day: today ? "" : `${this.tr("blocks.tomorrow")} `,
+            from: clock(sun.start, this.locale, this.timeZone),
+            to: clock(sun.end, this.locale, this.timeZone),
+            kwh: kwh(sun.kwh, this.locale),
+          }),
+        );
+    }
     const peak = stats(future)?.max;
     if (peak && peak.action === "deliver") {
       const time = `${sameDay(peak.start, this.clockMs, this.timeZone) ? "" : `${this.tr("blocks.tomorrow")} `}${clock(peak.start, this.locale, this.timeZone)}`;
@@ -1848,6 +1874,21 @@ export class ZephyrPanel extends LitElement {
         color: var(--z-muted);
         font-variant-numeric: tabular-nums;
         text-align: right;
+      }
+      .blocks .sun {
+        display: block;
+        color: var(--z-solar-text, var(--z-muted));
+        font-size: 12px;
+      }
+      .blocks .sun::before {
+        content: "";
+        display: inline-block;
+        width: 7px;
+        height: 7px;
+        margin-right: 5px;
+        border-radius: 50%;
+        background: var(--z-solar);
+        vertical-align: 1px;
       }
       .blocks em {
         color: var(--z-muted);

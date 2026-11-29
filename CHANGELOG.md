@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### 0.8.121 — Solar charging in *Blokken* and *Waarom dit plan* (panel)
+OPDRACHT-zon-in-blokken, on `solar_kwh` per block (0.8.114).
+- **Blokken:** a block where the sun puts at least 0.1 kWh into the battery gets a small line *laadt ± 2,0 kWh met zon* (usually a *Vasthouden* block during the day).
+- **Waarom dit plan:** *Zon laadt de accu tussen 09:30 en 14:45 (± 2,0 kWh).* The times are the first and last quarter with a solar surplus inside those blocks (else the block times); with *48 uur* one line per day. Nothing with an older backend.
+
 ### 0.8.120 — More air conditioners not from the battery (panel)
 OPDRACHT-meerdere-aircos step 6, after the backend of 0.8.116; mock approved 29-11.
 - **Instellingen → Correcties:** a card *Airco's niet uit de accu* replaces the counter and climate fields of airco 1. Per air conditioner a name, the energy counter, *Vermogen (W) of stroom (A)* (recognised from the unit; *Spanning (V)* only with a current meter, empty = 230 V; below it what ZEPHYR does with it, with the learned power factor), the climate entity and the floor (all floors), *verwijderen*, and *+ Airco toevoegen*. Suggested sensors first. Saved together through `zephyr/aircos/update` (one restart). The blocked modes stay one setting for all.
