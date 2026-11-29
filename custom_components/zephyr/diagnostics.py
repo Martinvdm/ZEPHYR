@@ -131,6 +131,7 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ZephyrC
                 "days": control.peak_days,
             },
             "twin": control.engine.twin_summary(),
+            "self_use": control.self_use_view(),
             "excluded_load": None
             if control.excluded is None
             else {
