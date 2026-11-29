@@ -157,7 +157,8 @@
     "title_today": "Blokken vandaag",
     "title_tomorrow": "Blokken morgen",
     "title_both": "Blokken, 48 uur",
-    "none_tomorrow": "Nog geen blokken voor morgen."
+    "none_tomorrow": "Nog geen blokken voor morgen.",
+    "solar": "laadt ± {kwh} met zon"
   },
   "why": {
     "title": "Waarom dit plan",
@@ -167,7 +168,8 @@
     "indicative": "Morgen is nog indicatief; de prijzen komen meestal rond 13:00 en dan rekent het plan opnieuw.",
     "title_today": "Waarom dit plan, vandaag",
     "title_tomorrow": "Waarom dit plan, morgen",
-    "title_both": "Waarom dit plan"
+    "title_both": "Waarom dit plan",
+    "solar": "Zon laadt de accu {day}tussen {from} en {to} (± {kwh})."
   },
   "sets": {
     "none": "Nog geen set gevonden.",

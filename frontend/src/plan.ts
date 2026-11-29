@@ -479,3 +479,36 @@ export function negativeAhead(
     when: today && later ? "both" : today ? "today" : "tomorrow",
   };
 }
+
+/** Solar into the battery worth a line (kWh), OPDRACHT-zon-in-blokken. */
+export const SOLAR_LINE_KWH = 0.1;
+
+/**
+ * When the sun charges the battery in the shown blocks: from the first to the last quarter with a
+ * solar surplus inside the blocks with ``solar_kwh`` ≥ 0.1, and the kWh. Null when nothing to say.
+ */
+export function solarCharge(
+  blocks: PlanBlock[],
+  quarters: Quarter[],
+): { start: string; end: string; kwh: number } | null {
+  const sun = blocks.filter((b) => (b.solar_kwh ?? 0) >= SOLAR_LINE_KWH);
+  if (!sun.length) return null;
+  const kwh = sun.reduce((s, b) => s + (b.solar_kwh ?? 0), 0);
+  const inSun = (t: number) =>
+    sun.some(
+      (b) => t >= new Date(b.start).getTime() && t < new Date(b.end).getTime(),
+    );
+  const surplus = quarters.filter((q) => {
+    const t = new Date(q.start).getTime();
+    const use = (q.load ?? 0) + (q.excluded ?? 0) + (q.appliances ?? 0);
+    return inSun(t) && q.solar !== null && q.solar > use;
+  });
+  const QUARTER = 15 * 60 * 1000;
+  const start = surplus.length ? surplus[0].start : sun[0].start;
+  const end = surplus.length
+    ? new Date(
+        new Date(surplus[surplus.length - 1].start).getTime() + QUARTER,
+      ).toISOString()
+    : sun[sun.length - 1].end;
+  return { start, end, kwh };
+}

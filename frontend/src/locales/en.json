@@ -157,7 +157,8 @@
     "title_today": "Blocks today",
     "title_tomorrow": "Blocks tomorrow",
     "title_both": "Blocks, 48 hours",
-    "none_tomorrow": "No blocks for tomorrow yet."
+    "none_tomorrow": "No blocks for tomorrow yet.",
+    "solar": "charges ± {kwh} from solar"
   },
   "why": {
     "title": "Why this plan",
@@ -167,7 +168,8 @@
     "indicative": "Tomorrow is still indicative; prices usually come around 13:00 and the plan is then recalculated.",
     "title_today": "Why this plan, today",
     "title_tomorrow": "Why this plan, tomorrow",
-    "title_both": "Why this plan"
+    "title_both": "Why this plan",
+    "solar": "The sun charges the battery {day}between {from} and {to} (± {kwh})."
   },
   "sets": {
     "none": "No set found yet.",

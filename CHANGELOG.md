@@ -8,6 +8,10 @@ SPEC-planner §7 (*controle na herstart*), OPEN-niet-gebouwd 4.2.
 - Now: ZEPHYR was live before the restart and waits in shadow mode → a set still running its last command (`smartMode` 1 with a limit) after one minute gets 0 W once, as when live control is turned off, with a repair issue *Set na de herstart stilgezet* (gone when live control is on again) and a line in the diagnostics (`control.leftover_stopped`) and the log.
 - Left alone: a set that is idle, calibrates itself or is in bypass, and a set whose limits change after the restart (another system writes). Watched for 10 minutes after the restart; when live control resumes in time, the engine has it and nothing extra is written.
 - Tests: stopped after a minute and only once; another system's command left alone; resumed in time without an extra write.
+### 0.8.121 — Solar charging in *Blokken* and *Waarom dit plan* (panel)
+OPDRACHT-zon-in-blokken, on `solar_kwh` per block (0.8.114).
+- **Blokken:** a block where the sun puts at least 0.1 kWh into the battery gets a small line *laadt ± 2,0 kWh met zon* (usually a *Vasthouden* block during the day).
+- **Waarom dit plan:** *Zon laadt de accu tussen 09:30 en 14:45 (± 2,0 kWh).* The times are the first and last quarter with a solar surplus inside those blocks (else the block times); with *48 uur* one line per day. Nothing with an older backend.
 
 ### 0.8.120 — More air conditioners not from the battery (panel)
 OPDRACHT-meerdere-aircos step 6, after the backend of 0.8.116; mock approved 29-11.
