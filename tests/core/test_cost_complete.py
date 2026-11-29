@@ -167,3 +167,54 @@ def test_undo_the_grid_fill_of_0_8_108() -> None:
     assert undo_grid_fill(records) == 1
     assert records[2]["import_kwh"] == pytest.approx(0.10) and "import_kwh" not in records[2]["fill"]
     assert records[3]["fill"] == {"import_kwh": "interpolated"}  # closed live: left alone
+
+
+def _estimated_night(charge: float, added: float) -> list[dict[str, Any]]:
+    """Night quarters already completed by 0.8.108: battery charge interpolated, no solar."""
+    records = _old_records(dt.datetime(2026, 11, 26, 0, 0, tzinfo=UTC), 3)
+    night = records[1]
+    night.update(
+        {
+            "coverage": 1.0,
+            "daylight": False,
+            "import_kwh": 0.692,
+            "export_kwh": 0.0,
+            "charge_kwh": charge,
+            "discharge_kwh": 0.0,
+            "solar_kwh": 0.0,
+            "status": "estimated",
+            "fill": {"charge_kwh": "interpolated", "discharge_kwh": "interpolated"},
+            "fill_kwh": {"charge_kwh": added},
+        }
+    )
+    return records
+
+
+def test_an_earlier_estimate_of_the_battery_is_replaced_by_the_statistics() -> None:
+    # Bjorn 29-11: 26-11 01:15 charge 0,791 interpolated; the counters say 0,560.
+    records = _estimated_night(0.7912, 0.40)
+    result = _complete(records, statistics={records[1]["start"]: (0.560, 0.0)})
+    night = records[1]
+    assert night["charge_kwh"] == pytest.approx(0.560) and night["fill"]["charge_kwh"] == STATISTICS
+    assert night["fill_kwh"]["charge_kwh"] == pytest.approx(0.560 - (0.7912 - 0.40), abs=1e-4)
+    assert night["status"] == "measured" and night["source"] == STATISTICS
+    assert night["house_kwh"] == pytest.approx(0.692 - 0.560, abs=1e-3)
+    assert result.battery[STATISTICS] == 1
+
+
+def test_an_estimate_never_makes_the_house_use_negative() -> None:
+    records = _estimated_night(0.7912, 0.40)
+    result = _complete(records)
+    night = records[1]
+    assert night["charge_kwh"] == pytest.approx(0.692) and night["house_kwh"] >= 0
+    assert night["fill_kwh"]["charge_kwh"] == pytest.approx(0.40 - 0.0992, abs=1e-4)
+    assert night["status"] == "estimated" and result.capped == 1
+
+
+def test_measured_charge_is_never_cut() -> None:
+    # The estimate added only 0,05; the rest was measured: cut by at most that, then discharge.
+    records = _estimated_night(0.7912, 0.05)
+    _complete(records)
+    night = records[1]
+    assert night["charge_kwh"] == pytest.approx(0.7412)
+    assert night["discharge_kwh"] == pytest.approx(0.0492, abs=1e-4) and night["house_kwh"] >= -1e-4

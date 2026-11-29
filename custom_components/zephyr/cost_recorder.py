@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING, Any
 
 from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import HomeAssistant, State, callback
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import async_track_state_change_event, async_track_time_change
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.sun import is_up
@@ -74,7 +75,7 @@ STORAGE_VERSION = 1
 KEEP_MONTHS = 24
 P1_FRESH = 10.0
 """s; an older P1 value is not integrated (a gap in the quarter)."""
-FILL_VERSION = 6
+FILL_VERSION = 7
 PRICE_CHECK_VERSION = 1
 """The whole log is checked against EnergyZero once per version of this check."""
 PRICE_CHECK_HOUR = 6
@@ -226,7 +227,7 @@ class CostRecorder:
                 await self._repair_older_months()
             if self.fill_version < 4:
                 await self._repair_counter_jumps()
-            if self.fill_version < 6:
+            if self.fill_version < 7:
                 # 5: complete the whole log; 6: without filling the grid of old quarters that had
                 # P1 counters (OPDRACHT-oude-kwartieren-net), so first take that back.
                 await self._recompute_all(undo_grid=self.fill_version == 5)
@@ -697,6 +698,7 @@ class CostRecorder:
                 "solar": result.solar,
                 "still_missing": result.still_missing,
                 "grid_fill_undone": undone,
+                "capped": result.capped,
             },
         }
         LOGGER.info(
@@ -709,11 +711,23 @@ class CostRecorder:
         )
 
     async def _battery_statistics(self, first: datetime, last: datetime) -> dict[str, tuple[float, float]]:
-        """Charged and discharged kWh per quarter from the 5-minute statistics of the battery
-        counters of the last *Eerdere dagen terugrekenen* (empty without them or without data)."""
-        charge, discharge = self.backfill_entities.get("charge_entity"), self.backfill_entities.get("discharge_entity")
-        if not charge or not discharge or self.hass.states.get(charge) is None or self.hass.states.get(discharge) is None:
-            return {}
+        """Charged and discharged kWh per quarter from the 5-minute statistics: of ZEPHYR's own
+        counters (``sensor.zephyr_energy_charged``/``_discharged``) where they have a whole
+        quarter, else of the battery counters of the last *Eerdere dagen terugrekenen* (empty
+        without them or without data). A counter no longer in HA (Gielz removed) still has its
+        statistics in the recorder, so only its entity id is needed."""
+        registry = er.async_get(self.hass)
+        own = tuple(
+            registry.async_get_entity_id("sensor", DOMAIN, f"{self.entry_id}_{key}") for key in ("energy_charged", "energy_discharged")
+        )
+        backfill = (self.backfill_entities.get("charge_entity"), self.backfill_entities.get("discharge_entity"))
+        out: dict[str, tuple[float, float]] = {}
+        for charge, discharge in (backfill, own):  # own last: it wins where both have a quarter
+            if charge and discharge and charge != discharge:
+                out.update(await self._counter_statistics(charge, discharge, first, last))
+        return out
+
+    async def _counter_statistics(self, charge: str, discharge: str, first: datetime, last: datetime) -> dict[str, tuple[float, float]]:
         try:
             from homeassistant.components.recorder.statistics import statistics_during_period
             from homeassistant.helpers.recorder import get_instance
@@ -729,7 +743,7 @@ class CostRecorder:
                 {"change"},
             )
         except Exception:
-            LOGGER.debug("Cost log: no 5-minute statistics of the battery counters", exc_info=True)
+            LOGGER.debug("Cost log: no 5-minute statistics of %s / %s", charge, discharge, exc_info=True)
             return {}
         per: dict[str, dict[str, float]] = {}
         for entity in (charge, discharge):

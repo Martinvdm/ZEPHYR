@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
+from unittest.mock import patch
 
 import pytest
 from freezegun.api import FrozenDateTimeFactory
@@ -372,7 +373,7 @@ async def test_history_filled_once_after_the_update(hass: HomeAssistant, fake_se
     await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done()
     costs = entry.runtime_data.costs
-    assert len(costs.current) == 6 and costs.fill_version == 6
+    assert len(costs.current) == 6 and costs.fill_version == 7
     made, filled = costs.current[3], costs.current[4]
     assert made["status"] == "estimated" and made["import_kwh"] == pytest.approx(0.1, abs=0.005)
     assert filled["status"] == "estimated" and filled["import_kwh"] == pytest.approx(0.1, abs=0.005)
@@ -599,7 +600,7 @@ async def test_whole_log_completed_once_after_the_update(hass: HomeAssistant, fa
     await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done()
     costs = entry.runtime_data.costs
-    assert costs.fill_version == 6
+    assert costs.fill_version == 7
     assert all(r["status"] in ("measured", "estimated") for r in costs.current)
     assert costs.current[1]["status"] == "estimated" and costs.current[1]["import_kwh"] > 0.02
     assert costs.current[4]["solar_kwh"] == pytest.approx(0.2, abs=0.01)
@@ -711,7 +712,30 @@ async def test_grid_fill_of_old_quarters_taken_back(hass: HomeAssistant, fake_se
     await hass.async_block_till_done()
     costs = entry.runtime_data.costs
     fixed = costs.current[1]
-    assert costs.fill_version == 6 and costs.repaired["complete"]["grid_fill_undone"] == 1
+    assert costs.fill_version == 7 and costs.repaired["complete"]["grid_fill_undone"] == 1
     assert fixed["import_kwh"] == pytest.approx(counted) and "import_kwh" not in fixed["fill"]
     day = costs.days["2026-11-25"]
     assert day["import_kwh"] == pytest.approx(sum(r["import_kwh"] for r in costs.current), abs=1e-3)
+
+
+async def test_battery_statistics_from_own_counters_first_and_gone_counters(
+    hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory
+) -> None:
+    # Bjorn 29-11: the Gielz counters are gone from HA but their statistics remain; ZEPHYR's own
+    # counters win where both have a quarter.
+    entry = await _setup(hass, fake_sets, freezer)
+    await _run(hass, freezer, 10)
+    costs = entry.runtime_data.costs
+    costs.backfill_entities = {"charge_entity": "sensor.gone_charge", "discharge_entity": "sensor.gone_discharge"}
+    asked: list[str] = []
+
+    async def fake(charge: str, discharge: str, first: Any, last: Any) -> dict[str, tuple[float, float]]:
+        asked.append(charge)
+        if charge == "sensor.gone_charge":
+            return {"q1": (0.5, 0.0), "q2": (0.4, 0.0)}
+        return {"q2": (0.3, 0.0)}
+
+    with patch.object(costs, "_counter_statistics", fake):
+        got = await costs._battery_statistics(dt_util.utcnow(), dt_util.utcnow())
+    assert asked == ["sensor.gone_charge", "sensor.zephyr_energy_charged"]
+    assert got == {"q1": (0.5, 0.0), "q2": (0.3, 0.0)}
