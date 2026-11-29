@@ -1008,8 +1008,7 @@
     "export_t2": "Export",
     "grid_zero": "At zero",
     "roof_box": "Solar panels roof",
-    "shed_box": "Solar panels shed",
-    "off_list": "Off: {list}"
+    "shed_box": "Solar panels shed"
   },
   "picture": {
     "title": "Picture on Power",

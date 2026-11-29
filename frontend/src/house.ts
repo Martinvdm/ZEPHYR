@@ -398,19 +398,6 @@ export function placeFloors(
   return Object.fromEntries(items.map((it, i) => [it.k, Math.round(top[i])]));
 }
 
-/**
- * The consumers of a floor box: the ones running (≥ 10 W) one per line, largest first, and the
- * rest apart (more than two of them become one line *Uit: …*; Bjorn 28-11).
- */
-export function floorLines<T extends { power_w: number | null }>(
-  devices: T[],
-): { on: T[]; off: T[] } {
-  const on = devices
-    .filter((d) => (d.power_w ?? 0) >= 10)
-    .sort((a, b) => (b.power_w ?? 0) - (a.power_w ?? 0));
-  return { on, off: devices.filter((d) => (d.power_w ?? 0) < 10) };
-}
-
 /** The floor a consumer is shown on: the alternative house has no attic, so the attic is the 1st floor. */
 export function shownFloor(floor: string, storeys: 2 | 3): string {
   return storeys === 2 && floor === "attic" ? "first" : floor;
@@ -613,7 +600,7 @@ export class ZephyrHouse extends LitElement {
       ...stage.querySelectorAll<HTMLElement>(".boxes > .fbox"),
     ].map((el) => ({
       k: el.dataset.k as string,
-      want: want[el.dataset.k as FloorKey] ?? 0,
+      want: (want[el.dataset.k as FloorKey] ?? 0) - 60, // a bit above the floor (Bjorn 29-11)
       h: el.getBoundingClientRect().height * sy,
     }));
     const top = rc
@@ -738,12 +725,17 @@ export class ZephyrHouse extends LitElement {
         ? [[m.lx ?? 316, m.y[k] as number], L.pointers[k][1]]
         : L.pointers[k];
     const ev = it.ev.active ? it.ev.power : 0;
+    // The ground floor is where the line into the house (*Overig*) already enters: one line for
+    // both, labelled with the rest (Bjorn 29-11). Other floors keep their own branch.
+    const groundW = floors.find((x) => x.k === "ground")?.w ?? 0;
+    const branches = floors.filter((x) => x.k !== "ground");
+    const intoHouse = it.home.power + groundW;
     const taps: Tap[] = [
       { y: L.battery.y, w: -bat },
       { y: L.shedSolar.y, w: it.shed_solar.power },
       { y: L.roof.from[1], w: it.roof.power },
-      ...floors.map((x) => ({ y: x.y, w: -x.w })),
-      { y: L.rest.y, w: -it.home.power },
+      ...branches.map((x) => ({ y: x.y, w: -x.w })),
+      { y: L.rest.y, w: -intoHouse },
       { y: L.ev.y, w: -ev },
       { y: L.grid.y, w: f.grid },
     ];
@@ -781,15 +773,15 @@ export class ZephyrHouse extends LitElement {
       [[B, L.roof.from[1]], COLORS.sun, it.roof.power],
       [L.roof.from, COLORS.sun, it.roof.power],
       [[B, L.grid.y], COLORS.grid, f.grid],
-      ...floors.map((x) => [[B, x.y], c, x.w] as [Pt, string, number]),
-      [[B, L.rest.y], c, it.home.power],
+      ...branches.map((x) => [[B, x.y], c, x.w] as [Pt, string, number]),
+      [[B, L.rest.y], c, intoHouse],
       [[B, L.ev.y], c, ev],
     ];
     const boxes = L.boxes;
     const name = (d: HouseDevice) => d.name ?? this.tr(`stroom.kind_${d.kind}`);
     const floorBox = (k: FloorKey) => {
       const top = m.top?.[k] ?? (L.floors[k] ?? 0) - 44;
-      const { on: running, off } = floorLines(onFloor(k));
+      const devs = onFloor(k);
       return this.nbox(null, {
         key: k,
         cap: this.tr(`settings.floors.${k}`),
@@ -797,29 +789,15 @@ export class ZephyrHouse extends LitElement {
         accent: true,
         cls: "fbox",
         style: k === "shed" ? undefined : `top:${(top / NH) * 100}%`,
-        lines: [
-          ...running.map(
-            (d) =>
-              html`<span class="dl"
-                >${name(d)} <b>${this.w(d.power_w)}</b></span
-              >`,
-          ),
-          ...(off.length > 2
-            ? [
-                html`<span class="dim"
-                  >${this.tr("house.off_list", { list: off.map(name).join(", ") })}</span
+        // Every consumer on its own line in a fixed order, also at 0 W (no jumping; Bjorn 29-11).
+        lines: devs.length
+          ? devs.map(
+              (d) =>
+                html`<span class=${(d.power_w ?? 0) >= 10 ? "dl" : "dl dim"}
+                  >${name(d)} <b>${this.w(d.power_w)}</b></span
                 >`,
-              ]
-            : off.map(
-                (d) =>
-                  html`<span class="dl dim"
-                    >${name(d)} <b>${this.w(d.power_w)}</b></span
-                  >`,
-              )),
-          ...(running.length + off.length
-            ? []
-            : [html`<span class="dim">–</span>`]),
-        ],
+            )
+          : [html`<span class="dim">–</span>`],
       });
     };
     const label = this.view?.battery_label;
@@ -857,7 +835,7 @@ export class ZephyrHouse extends LitElement {
         ${this.bead(sLine, COLORS.sun, it.shed_solar.power)}
         ${this.bead(rLine, COLORS.sun, it.roof.power)}
         ${this.bead(rev(gLine, f.grid < 0), COLORS.grid, Math.abs(f.grid))}
-        ${floors.map((x) =>
+        ${branches.map((x) =>
           this.bead(
             [
               [B, x.y],
@@ -868,8 +846,7 @@ export class ZephyrHouse extends LitElement {
             true,
           ),
         )}
-        ${this.bead(oLine, c, it.home.power, true)}
-        ${this.bead(eLine, c, ev, true)}
+        ${this.bead(oLine, c, intoHouse, true)} ${this.bead(eLine, c, ev, true)}
         ${joints.map(([p, color, w]) => (on(w) ? this.joint(p, color) : nothing))}
         ${on(bat) ? this.pill([700, L.battery.y], `${this.tr("house.battery")} ${this.w(Math.abs(bat))} ${to(bat > 0 ? "battery" : "house")}`, COLORS.batt) : nothing}
         ${on(it.shed_solar.power) ? this.pill([900, L.shedSolar.y], `${this.tr("house.shed_short")} ${this.w(it.shed_solar.power)}`, COLORS.sun) : nothing}

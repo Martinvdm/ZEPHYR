@@ -1008,8 +1008,7 @@
     "export_t2": "Teruglevering",
     "grid_zero": "Op nul",
     "roof_box": "Zonnepanelen dak",
-    "shed_box": "Zonnepanelen schuur",
-    "off_list": "Uit: {list}"
+    "shed_box": "Zonnepanelen schuur"
   },
   "picture": {
     "title": "Plaatje op Stroom",

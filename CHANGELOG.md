@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### 0.8.112 — Stroom: one line into the house, every consumer listed, floor boxes a bit higher
+- **One line into the ground floor:** the ground floor no longer has its own branch next to *Overig*; the line into the house carries both (label *Overig*), other floors keep their own branch (Bjorn 29-11).
+- **Every consumer on its own line in a fixed order, also at 0 W** (grey): no *Uit: …* line and no sorting by power, so the boxes no longer jump.
+- **Floor boxes a bit higher:** aimed 60 picture units above their floor (`placeFloors`).
+
 ### 0.8.111 — Grid of old quarters from the P1 counters; statistics count as measured
 OPDRACHT-oude-kwartieren-net.
 - **Old quarters (before 0.8.31) keep their P1 counters:** with import and export counters set, 0.8.108 no longer fills import/export of those quarters; the counters counted them whole. Only the battery flows are still filled there.

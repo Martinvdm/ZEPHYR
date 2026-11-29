@@ -5,7 +5,6 @@ import nl from "../src/locales/nl.json";
 import {
   busSegments,
   houseLayout,
-  floorLines,
   placeFloors,
   shownFloor,
   type Tap,
@@ -165,20 +164,5 @@ describe("placeFloors", () => {
     );
     expect(top.ground).toBe(606);
     expect(top.first + 80 + 24).toBeLessThanOrEqual(top.ground);
-  });
-});
-
-describe("floorLines", () => {
-  it("running consumers first (largest first), the rest apart", () => {
-    const d = (name: string, power_w: number | null) => ({ name, power_w });
-    const { on, off } = floorLines([
-      d("Vaatwasser", 0),
-      d("PC", 620),
-      d("TV", 10),
-      d("Vriezer", 20),
-      d("Oven", null),
-    ]);
-    expect(on.map((x) => x.name)).toEqual(["PC", "Vriezer", "TV"]);
-    expect(off.map((x) => x.name)).toEqual(["Vaatwasser", "Oven"]);
   });
 });
