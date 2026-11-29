@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### 0.8.124 — Release tests; a reload keeps what the planner learned just before
+SPEC-planner §10.2 (releasecontrole), OPEN-niet-gebouwd 6.5.
+- **Fix found by the new upgrade test:** a reload of ZEPHYR (*Bewaren en herstarten*, or after changing a source) lost what the planner had learned in the last minute: its memory (profile hours, price reserve, calibration count, expectations) was saved on a delay of up to 60 s, and the next start loaded the file from before. The unload now writes it at once.
+- **Upgrade test** (`tests/ha/test_release.py`): a cost log and options as an old version stored them (no repairs done, quarters without the fields since 0.8.31, config-entry minor version 1) start without an error; the repairs run once; no quarter, kWh or day total is lost; the profile is kept; a second start changes nothing more.
+- **Night test live:** 22:00–01:00 live in Dynamic Forecasting with a price source that does not move on at midnight: every quarter in the cost log without a gap, both days present, plan and diagnostics there, no error in the log. (The night in shadow mode with the price reserve, PT12, already had a test.)
+- Both run in CI with every push, so a release only goes out with them green.
+
 ### 0.8.123 — Night quarters no longer estimated; fill and causes in the CSV
 OPDRACHT-nacht-geschat (UI-chat, export 30-11 00:10 on 0.8.121).
 - **Stale flag:** 25-11 23:45 and 26-11 00:00 UTC stayed *estimated* after 0.8.115 because the stored `estimated: True` (set from the old status) counted as a reason in itself. It no longer does: a quarter whose only fill is `statistics` and/or `night` with a real price is measured.
