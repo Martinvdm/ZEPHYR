@@ -651,7 +651,7 @@ def savings_view(entry: ZephyrConfigEntry) -> dict[str, Any]:
             "missing_quarters": gaps,
             "estimated_quarters": d["estimated_quarters"],
             "price_interpolated_quarters": d["price_interpolated_quarters"],
-            # OPDRACHT-besparing-zon: null without a solar counter (or a quarter without solar).
+            # OPDRACHT-besparing-zon: null without a solar counter or without any quarter with solar.
             **{
                 k: d[k] if d["includes_solar"] else None
                 for k in (
@@ -668,6 +668,8 @@ def savings_view(entry: ZephyrConfigEntry) -> dict[str, Any]:
                 )
             },
             "includes_solar": d["includes_solar"],
+            # Priced quarters without a solar value; the solar savings are over the others.
+            "solar_quarters_missing": d["solar_quarters_missing"] if d["includes_solar"] else 0,
         }
 
     days: list[dict[str, Any]] = []

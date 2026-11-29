@@ -1,0 +1,131 @@
+"""OPDRACHT-besparing-volledig: the whole cost log completed once, solar over every period."""
+
+from __future__ import annotations
+
+import datetime as dt
+from datetime import UTC, timedelta
+from typing import Any
+
+import pytest
+
+from zephyr_core.cost_complete import STATISTICS, complete_series
+from zephyr_core.costs import Pools, QuarterInput, Summary, Tariffs, add_to_day, evaluate, quarter_status
+
+T = Tariffs(energy_tax=0.09161, vat=21.0, markup_import=0.0165, markup_export=0.0165, solar_bonus=10.0)
+Q = timedelta(minutes=15)
+NL = dt.timezone(timedelta(hours=1))
+
+
+def _old_records(first: dt.datetime, count: int, missing: set[int] = frozenset(), no_solar: set[int] = frozenset()) -> list[dict[str, Any]]:
+    """Quarters as stored before 0.8.31: no pools, daylight, coverage or status."""
+    out = []
+    pools = Pools()
+    for i in range(count):
+        start = first + Q * i
+        quarter = QuarterInput(
+            start=start,
+            minutes=15,
+            import_kwh=0.10,
+            export_kwh=0.02,
+            charge_kwh=0.30 * 0.3 if i in missing else 0.30,  # measured over 30 % of the quarter
+            discharge_kwh=0.05,
+            solar_kwh=None if i in no_solar else 0.20,
+            market=0.10,
+            coverage=0.3 if i in missing else 1.0,
+        )
+        record = evaluate(quarter, T, pools, 30)
+        for key in ("content",):
+            record.pop(key, None)
+        out.append(record)
+    return out
+
+
+def _complete(records: list[dict[str, Any]], **kw: Any):  # type: ignore[no-untyped-def]
+    args = {
+        "daylight_of": lambda moment: 7 <= moment.astimezone(NL).hour < 17,
+        "capacity_kwh": 10.0,
+        "solar": True,
+        "statistics": {},
+        "tariffs_for": lambda day: T,
+        "days_in_month": lambda day: 30,
+        "tz": NL,
+    }
+    args.update(kw)
+    return complete_series(records, **args)
+
+
+def test_old_log_without_inputs_gets_them_and_no_quarter_stays_without_data() -> None:
+    # Like Bjorn's log from 25-11 22:30 up to 27-11: no pools/coverage, some incomplete quarters.
+    records = _old_records(dt.datetime(2026, 11, 26, 9, 0, tzinfo=UTC), 12, missing={3, 4, 8})
+    assert [quarter_status(r) for r in records].count("missing") == 3
+    result = _complete(records)
+    assert all(r["status"] in ("measured", "estimated") for r in records)
+    assert result.still_missing == 0 and result.inputs == 12
+    filled = records[3]
+    # The old flag only says incomplete: half the quarter counts as measured, the rest is filled
+    # at the neighbours' rate (0.09 + 0.5 × 0.30).
+    assert filled["charge_kwh"] == pytest.approx(0.24, abs=0.01) and filled["status"] == "estimated"
+    # The pools after the run equal a run with the same (completed) inputs from empty pools.
+    pools = Pools()
+    for r in records:
+        evaluate(
+            QuarterInput(
+                start=dt.datetime.fromisoformat(r["start"]),
+                minutes=15,
+                import_kwh=r["import_kwh"],
+                export_kwh=r["export_kwh"],
+                charge_kwh=r["charge_kwh"],
+                discharge_kwh=r["discharge_kwh"],
+                solar_kwh=r["solar_kwh"],
+                market=r["market"],
+                coverage=r["coverage"],
+                stored_kwh=r["stored_kwh"],
+                daylight=r["daylight"],
+            ),
+            T,
+            pools,
+            30,
+        )
+    assert result.pools.as_dict() == pools.as_dict()
+
+
+def test_battery_energy_from_the_statistics_of_the_battery_counters() -> None:
+    # TOETS-besparing bevinding 1: 26-11 01:45–02:45 NL, charged 0.520/0.560/0.550/0.570 kWh.
+    first = dt.datetime(2026, 11, 26, 0, 30, tzinfo=UTC)  # 01:30 NL
+    records = _old_records(first, 6, missing={1, 2, 3, 4})
+    stats = {(first + Q * (i + 1)).isoformat(): (kwh, 0.0) for i, kwh in enumerate((0.520, 0.560, 0.550, 0.570))}
+    result = _complete(records, statistics=stats)
+    assert [r["charge_kwh"] for r in records[1:5]] == [0.52, 0.56, 0.55, 0.57]
+    assert all(r["fill"]["charge_kwh"] == STATISTICS and r["discharge_kwh"] == 0.0 for r in records[1:5])
+    assert result.battery == {STATISTICS: 4}
+
+
+def test_solar_filled_between_neighbours_by_day_and_0_at_night() -> None:
+    day = _old_records(dt.datetime(2026, 11, 26, 10, 0, tzinfo=UTC), 5, no_solar={2})
+    night = _old_records(dt.datetime(2026, 11, 26, 22, 0, tzinfo=UTC), 5, no_solar={2})
+    _complete(day)
+    _complete(night)
+    assert day[2]["solar_kwh"] == pytest.approx(0.20) and day[2]["status"] == "estimated"
+    assert night[2]["solar_kwh"] == 0.0
+    assert day[2]["cost_no_solar"] is not None and day[2]["solar_direct_value"] is not None
+
+
+def _month(no_solar: set[int]) -> Summary:
+    records = _old_records(dt.datetime(2026, 11, 26, 10, 0, tzinfo=UTC), 8, no_solar=no_solar)
+    totals: dict[str, float] = {}
+    for r in records:
+        add_to_day(totals, r)
+    return Summary(days=1, totals=totals)
+
+
+def test_one_quarter_without_solar_no_longer_hides_the_solar_of_a_period() -> None:
+    partial = _month({3}).as_dict()
+    assert partial["includes_solar"] is True and partial["solar_quarters_missing"] == 1
+    assert partial["savings_solar"] is not None and partial["solar_export_value"] is not None
+    complete = _month(set()).as_dict()
+    assert complete["includes_solar"] is True and complete["solar_quarters_missing"] == 0
+
+
+def test_solar_direct_plus_export_is_the_solar_saving() -> None:
+    month = _month(set()).as_dict()
+    assert month["solar_direct_value"] + month["solar_export_value"] == pytest.approx(month["savings_solar"], abs=0.01)

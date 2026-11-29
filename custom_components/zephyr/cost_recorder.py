@@ -74,7 +74,7 @@ STORAGE_VERSION = 1
 KEEP_MONTHS = 24
 P1_FRESH = 10.0
 """s; an older P1 value is not integrated (a gap in the quarter)."""
-FILL_VERSION = 4
+FILL_VERSION = 5
 """Version of the one-off work on the stored history: 1 fills it (OPDRACHT-onvolledige-kwartieren
 eis 5), 2 adds the solar savings split (OPDRACHT-besparing-zon), 3 fills the older months too."""
 MAX_GAP_QUARTERS = 31 * 96
@@ -167,6 +167,9 @@ class CostRecorder:
         """Counter readings that went back or jumped (OPDRACHT-teller-sprong), for the diagnostics."""
         self.fill_version = FILL_VERSION
         self.repaired: dict[str, Any] | None = None
+        self.backfill_entities: dict[str, str] = {}
+        """The battery counters of the last *Eerdere dagen terugrekenen*: their statistics fill
+        quarters without data (OPDRACHT-besparing-volledig eis 1)."""
         self._ez_cache: dict[str, dict[datetime, float]] = {}
         self._main: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry_id}.costs")
         self._listeners: list[Callable[[], None]] = []
@@ -200,6 +203,7 @@ class CostRecorder:
             self.pools.grid_value = self.pools.grid_kwh * float(mean or 0.0)
         self.counters = dict(data.get("counters") or {})
         self.months = list(data.get("months") or [])
+        self.backfill_entities = dict(data.get("backfill_entities") or {})
         now = dt_util.utcnow()
         await self._load_month(_month_key(now))
         self.last_closed = self._find_last_closed(data.get("last_closed"))
@@ -211,6 +215,8 @@ class CostRecorder:
                 await self._repair_older_months()
             if self.fill_version < 4:
                 await self._repair_counter_jumps()
+            if self.fill_version < 5:
+                await self._recompute_all()
             await self._add_solar_values()
             self.fill_version = FILL_VERSION
             await self.async_save()
@@ -616,6 +622,107 @@ class CostRecorder:
         touched = {dt_util.as_local(datetime.fromisoformat(start)).date().isoformat() for start in corrections}
         self.days.update({k: v for k, v in days.items() if k in touched and self.days.get(k, {}).get("source") is None})
         return len(corrections)
+
+    async def _recompute_all(self) -> None:
+        """Once (0.8.108, OPDRACHT-besparing-volledig): complete the whole log (inputs, battery
+        energy of quarters without data, prices, solar) and evaluate it again from the start;
+        the days are built again from the quarters. Also after a new *Eerdere dagen terugrekenen*,
+        whose battery counters then fill quarters without data from their statistics."""
+        from .core.cost_complete import complete_series
+
+        months = sorted({*self.months, *([self.current_month] if self.current_month else [])})
+        series: list[tuple[str, list[dict[str, Any]]]] = []
+        for month in months:
+            if month == self.current_month:
+                series.append((month, self.current))
+            else:
+                series.append((month, list((await self._month_store(month).async_load() or {}).get("quarters") or [])))
+        flat = [record for _, records in series for record in records]
+        if not flat:
+            return
+        statistics = await self._battery_statistics(datetime.fromisoformat(flat[0]["start"]), datetime.fromisoformat(flat[-1]["start"]))
+        tz = dt_util.get_default_time_zone()
+        result = complete_series(
+            flat,
+            daylight_of=lambda moment: is_up(self.hass, moment),
+            capacity_kwh=self.runtime.totals().capacity_kwh,
+            solar=self.solar_entity is not None,
+            statistics=statistics,
+            tariffs_for=self.tariffs.tariffs_for,
+            days_in_month=_days_in_month,
+            tz=tz,
+        )
+        position = 0
+        for month, records in series:
+            records[:] = flat[position : position + len(records)]
+            position += len(records)
+            if month != self.current_month:
+                await self._month_store(month).async_save({"quarters": records})
+        if self.current_month and series and series[-1][0] == self.current_month:
+            self.pools = result.pools
+        days: dict[str, dict[str, Any]] = {}
+        for record in flat:
+            add_to_day(days.setdefault(dt_util.as_local(datetime.fromisoformat(record["start"])).date().isoformat(), {}), record)
+        for key, day in days.items():
+            if self.days.get(key, {}).get("source") is None:
+                self.days[key] = day
+        self._summaries.clear()
+        self.repaired = {
+            **(self.repaired or {}),
+            "complete": {
+                "inputs": result.inputs,
+                "battery": result.battery,
+                "prices": result.prices,
+                "solar": result.solar,
+                "still_missing": result.still_missing,
+            },
+        }
+        LOGGER.info(
+            "Cost log completed: %d quarters with inputs set, battery filled %s, %d prices, %d solar, %d still without data",
+            result.inputs,
+            result.battery,
+            result.prices,
+            result.solar,
+            result.still_missing,
+        )
+
+    async def _battery_statistics(self, first: datetime, last: datetime) -> dict[str, tuple[float, float]]:
+        """Charged and discharged kWh per quarter from the 5-minute statistics of the battery
+        counters of the last *Eerdere dagen terugrekenen* (empty without them or without data)."""
+        charge, discharge = self.backfill_entities.get("charge_entity"), self.backfill_entities.get("discharge_entity")
+        if not charge or not discharge or self.hass.states.get(charge) is None or self.hass.states.get(discharge) is None:
+            return {}
+        try:
+            from homeassistant.components.recorder.statistics import statistics_during_period
+            from homeassistant.helpers.recorder import get_instance
+
+            rows = await get_instance(self.hass).async_add_executor_job(
+                statistics_during_period,
+                self.hass,
+                first,
+                last + timedelta(seconds=QUARTER_SECONDS),
+                {charge, discharge},
+                "5minute",
+                {"energy": "kWh"},
+                {"change"},
+            )
+        except Exception:
+            LOGGER.debug("Cost log: no 5-minute statistics of the battery counters", exc_info=True)
+            return {}
+        per: dict[str, dict[str, float]] = {}
+        for entity in (charge, discharge):
+            for row in rows.get(entity, []):
+                item: dict[str, Any] = dict(row)
+                value, begin = item.get("change"), item.get("start")
+                if value is None or begin is None:
+                    continue
+                moment = begin if isinstance(begin, datetime) else datetime.fromtimestamp(float(begin), UTC)
+                quarter = quarter_floor(dt_util.as_utc(moment)).isoformat()
+                box = per.setdefault(quarter, {"charge": 0.0, "discharge": 0.0, "n": 0.0})
+                box["charge" if entity == charge else "discharge"] += max(float(value), 0.0)
+                box["n"] += 0.5
+        # Only whole quarters: three 5-minute rows of each counter.
+        return {q: (round(b["charge"], 4), round(b["discharge"], 4)) for q, b in per.items() if b["n"] >= 3}
 
     def _repair_history(self, records: list[dict[str, Any]] | None = None, current: bool = True) -> dict[str, Any] | None:
         """Once (eis 5): fill the stored quarters of a month that were incomplete, make the
@@ -1075,6 +1182,7 @@ class CostRecorder:
             "months": self.months,
             "last_closed": None if self.last_closed is None else self.last_closed.isoformat(),
             "fill_version": self.fill_version,
+            "backfill_entities": self.backfill_entities,
         }
 
     def _find_last_closed(self, stored: Any) -> datetime | None:
@@ -1190,6 +1298,9 @@ class CostRecorder:
             else None,
         )
         result = backfill_days(hours, self.tariffs.tariffs_for, tz)
+        self.backfill_entities = {"charge_entity": charge_entity, "discharge_entity": discharge_entity}
+        # The battery counters now known: fill quarters without data from their statistics.
+        await self._recompute_all()
         self.days = {k: v for k, v in self.days.items() if v.get("source") != SOURCE_HOURLY}
         for key, day in result.days.items():
             if since is None or key < since:

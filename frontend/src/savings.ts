@@ -36,6 +36,8 @@ export interface SavingsSummary {
   price_interpolated_quarters?: number;
   // OPDRACHT-besparing-zon: null without a solar counter.
   includes_solar?: boolean;
+  /** Priced quarters without a solar value; the solar savings are over the others. */
+  solar_quarters_missing?: number;
   cost_no_solar?: number | null;
   savings_solar?: number | null;
   savings_total?: number | null;
@@ -506,6 +508,16 @@ export class ZephyrSavings extends LitElement {
         s.incomplete_quarters
           ? html`<p class="warn">
               ${this.tr("savings.incomplete", { n: s.incomplete_quarters, total: s.quarters })}
+            </p>`
+          : nothing
+      }
+      ${
+        s.includes_solar && s.solar_quarters_missing
+          ? html`<p class="info">
+              ${this.tr("savings.solar_partial", {
+                n: s.quarters - s.solar_quarters_missing,
+                total: s.quarters,
+              })}
             </p>`
           : nothing
       }`;

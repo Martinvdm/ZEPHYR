@@ -1,0 +1,231 @@
+"""Complete the whole cost log once and evaluate it again (OPDRACHT-besparing-volledig eis 1, 2).
+
+Quarters from before 0.8.31/0.8.32 miss the inputs a later correction needs (``pools``,
+``daylight``, ``coverage``); the history fill skipped them, so they stayed *without data* for
+good. Quarters without a solar value (a counter without reading, a quarter made by the history
+fill) hid the solar of a whole period. This module, run once over the whole log in time order:
+
+1. sets the missing inputs: ``daylight`` from the sun, ``stored_kwh`` from ``soc`` × capacity,
+   ``coverage`` from the old ``complete`` flag;
+2. fills the battery energy of quarters without data: from the recorder statistics of the
+   battery counters (per quarter, method ``statistics``) when given, else by the fill rule
+   (neighbours, then the same quarter over the last 7 days);
+3. fills a missing price between the nearest known ones (``interpolated``);
+4. fills a missing solar value: 0 at night, else between the neighbours (or the 7-day mean);
+5. evaluates the whole series again from the first quarter (empty pools there when the first
+   quarter has none) and sets ``status`` on every quarter.
+
+``missing`` only stays where there is nothing at all to fill with.
+Pure Python; ``cost_recorder`` supplies the quarters, the sun and the statistics.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field
+from datetime import date, datetime, timedelta, tzinfo
+from typing import Any, Final
+
+from .cost_correction import KEEP_FROM_OLD
+from .costs import QUARTER_SECONDS, Pools, QuarterInput, Tariffs, evaluate, quarter_status
+from .quarter_fill import (
+    INTERPOLATED,
+    STATUS_ESTIMATED,
+    STATUS_MISSING,
+    Part,
+    fill_part,
+    history_mean,
+    interpolate,
+    neighbour_value,
+)
+
+STATISTICS: Final = "statistics"
+"""Fill method: battery energy per quarter from the recorder statistics of the battery counters."""
+BATTERY_FLOWS: Final = ("charge_kwh", "discharge_kwh")
+GRID_FLOWS: Final = ("import_kwh", "export_kwh")
+PRICE_REACH: Final = 8
+"""Quarters to look before and after for a known price."""
+SOLAR_REACH: Final = 4
+"""Quarters to look before and after for a known solar value."""
+NEIGHBOUR_REACH: Final = 8
+"""Quarters to look before and after for a quarter with data, to fill one without."""
+
+
+@dataclass(slots=True)
+class CompleteResult:
+    pools: Pools
+    """The pools after the last quarter."""
+    inputs: int = 0
+    """Quarters that got their missing inputs (``pools``/``daylight``/``coverage``)."""
+    battery: dict[str, int] = field(default_factory=dict)
+    """Quarters without data filled, per method (``statistics``, ``interpolated``, ``history``)."""
+    prices: int = 0
+    solar: int = 0
+    still_missing: int = 0
+
+
+def _nearest(records: list[dict[str, Any]], index: int, key: str, reach: int, step: int) -> Any:
+    for j in range(index + step, index + step * (reach + 1), step):
+        if 0 <= j < len(records) and records[j].get(key) is not None:
+            return records[j][key]
+    return None
+
+
+def complete_series(
+    records: list[dict[str, Any]],
+    *,
+    daylight_of: Callable[[datetime], bool],
+    capacity_kwh: float | None,
+    solar: bool,
+    statistics: Mapping[str, tuple[float, float]],
+    tariffs_for: Callable[[date], Tariffs],
+    days_in_month: Callable[[date], int],
+    tz: tzinfo,
+) -> CompleteResult:
+    """Complete ``records`` (all months, oldest first; changed in place) and evaluate them again.
+
+    ``statistics``: per quarter start (ISO, UTC) the charged and discharged kWh from the
+    recorder statistics of the battery counters. ``solar``: the installation has a solar counter.
+    """
+    first_pools = records[0].get("pools") if records else None
+    result = CompleteResult(pools=Pools.from_dict(first_pools) if isinstance(first_pools, Mapping) else Pools())
+    if not records:
+        return result
+    by_start = {r["start"]: r for r in records}
+    step = timedelta(seconds=QUARTER_SECONDS)
+
+    def history(start: datetime, flow: str) -> float | None:
+        earlier = [by_start.get((start - timedelta(days=d)).isoformat()) for d in range(1, 8)]
+        return history_mean([r for r in earlier if r is not None], flow)
+
+    # 1–4: inputs, battery energy, price and solar per quarter.
+    for index, record in enumerate(records):
+        start = datetime.fromisoformat(record["start"])
+        record.setdefault("minutes", QUARTER_SECONDS / 60)
+        if "daylight" not in record or "coverage" not in record:
+            result.inputs += 1
+        if "daylight" not in record:
+            record["daylight"] = daylight_of(start + step / 2)
+        if "stored_kwh" not in record:
+            soc = record.get("soc")
+            record["stored_kwh"] = None if soc is None or not capacity_kwh else round(float(soc) / 100 * capacity_kwh, 4)
+        if "coverage" not in record:
+            record["coverage"] = 1.0 if record.get("complete", True) else 0.5
+        if "status" not in record:
+            record["status"] = quarter_status(record)
+        methods: dict[str, str] = dict(record.get("fill") or {})
+        added: dict[str, float] = dict(record.get("fill_kwh") or {})
+        causes: set[str] = set(record.get("fill_causes") or ())
+        if record["status"] == STATUS_MISSING:
+            share = float(record.get("coverage") or 0.0)
+            # The nearest quarters with data on either side (a run of quarters without data
+            # lies between the same two neighbours).
+            prev = next(
+                (records[j] for j in range(index - 1, max(index - NEIGHBOUR_REACH, 0) - 1, -1) if records[j]["status"] != STATUS_MISSING),
+                None,
+            )
+            nxt = next(
+                (
+                    records[j]
+                    for j in range(index + 1, min(index + NEIGHBOUR_REACH, len(records) - 1) + 1)
+                    if quarter_status(records[j]) != STATUS_MISSING
+                ),
+                None,
+            )
+            counted = statistics.get(record["start"])
+            filled_any = False
+            for flow in (*GRID_FLOWS, *BATTERY_FLOWS):
+                if flow in BATTERY_FLOWS and counted is not None:
+                    value = counted[BATTERY_FLOWS.index(flow)]
+                    added[flow] = round(value - float(record.get(flow) or 0.0), 4)
+                    record[flow] = round(value, 4)
+                    methods[flow] = STATISTICS
+                    filled_any = True
+                    continue
+                done = fill_part(
+                    Part(float(record.get(flow) or 0.0), share),
+                    neighbour_value(prev, flow),
+                    neighbour_value(nxt, flow),
+                    history(start, flow),
+                )
+                if done is None:
+                    continue
+                if done.method == "none":
+                    continue
+                added[flow] = round(done.added, 4)
+                record[flow] = round(done.kwh, 4)
+                methods[flow] = done.method
+                filled_any = True
+            if filled_any:
+                record["coverage"] = 1.0
+                record["status"] = STATUS_ESTIMATED
+                causes.add("history")
+                for flow in BATTERY_FLOWS:
+                    if flow in methods:
+                        result.battery[methods[flow]] = result.battery.get(methods[flow], 0) + 1
+                        break
+            else:
+                result.still_missing += 1
+        if record.get("market") is None:
+            prices = interpolate(_nearest(records, index, "market", PRICE_REACH, -1), _nearest(records, index, "market", PRICE_REACH, 1), 1)
+            if prices:
+                record["market"] = prices[0]
+                record["price_source"] = "interpolated"
+                causes.add("price")
+                result.prices += 1
+        if solar and record.get("solar_kwh") is None:
+            if not record["daylight"]:
+                value = 0.0
+            else:
+                around = interpolate(
+                    _nearest(records, index, "solar_kwh", SOLAR_REACH, -1), _nearest(records, index, "solar_kwh", SOLAR_REACH, 1), 1
+                )
+                guess = history(start, "solar_kwh")
+                value = around[0] if around else (guess if guess is not None else 0.0)
+            record["solar_kwh"] = round(max(value, 0.0), 4)
+            methods["solar_ext_kwh"] = INTERPOLATED
+            added["solar_ext_kwh"] = record["solar_kwh"]
+            causes.add("solar_counter")
+            if record["status"] != STATUS_MISSING:
+                record["status"] = STATUS_ESTIMATED
+            result.solar += 1
+        if methods:
+            record["fill"] = dict(sorted(methods.items()))
+            record["fill_kwh"] = {k: v for k, v in sorted(added.items()) if v}
+        if causes:
+            record["fill_causes"] = sorted(causes)
+
+    # 5: evaluate the whole series again.
+    pools = result.pools
+    for index, record in enumerate(records):
+        start = datetime.fromisoformat(record["start"])
+        solar_kwh = record.get("solar_kwh")
+        local = start.astimezone(tz).date()
+        before = pools.as_dict()
+        fresh = evaluate(
+            QuarterInput(
+                start=start,
+                minutes=float(record["minutes"]),
+                import_kwh=float(record.get("import_kwh") or 0.0),
+                export_kwh=float(record.get("export_kwh") or 0.0),
+                charge_kwh=float(record.get("charge_kwh") or 0.0),
+                discharge_kwh=float(record.get("discharge_kwh") or 0.0),
+                solar_kwh=None if solar_kwh is None else float(solar_kwh),
+                market=record.get("market"),
+                coverage=float(record["coverage"]),
+                stored_kwh=record.get("stored_kwh"),
+                daylight=bool(record["daylight"]),
+            ),
+            tariffs_for(local),
+            pools,
+            days_in_month(local),
+        )
+        status = record["status"]
+        record.update({k: v for k, v in fresh.items() if k not in KEEP_FROM_OLD})
+        record["pools"] = before
+        record["status"] = status
+        if status == STATUS_ESTIMATED:
+            record["estimated"] = True
+        records[index] = record
+    result.pools = pools
+    return result

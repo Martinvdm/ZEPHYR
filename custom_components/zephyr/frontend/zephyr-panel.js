@@ -1034,6 +1034,7 @@ var Ze = {
 			paid: "Betaald",
 			no_data: "Nog geen gegevens voor deze periode.",
 			incomplete: "{n} van {total} kwartieren zonder gegevens; de bedragen zijn dan te laag.",
+			solar_partial: "Zon over {n} van {total} kwartieren.",
 			days_title: "Per dag, laatste 30 dagen",
 			days_total: "Samen {amount} over {n} dagen.",
 			unknown: "onbekend",
@@ -1714,6 +1715,7 @@ var Ze = {
 			paid: "Paid",
 			no_data: "No data for this period yet.",
 			incomplete: "{n} of {total} quarters without data; the amounts are then too low.",
+			solar_partial: "Solar over {n} of {total} quarters.",
 			days_title: "Per day, last 30 days",
 			days_total: "Together {amount} over {n} days.",
 			unknown: "unknown",
@@ -9156,6 +9158,12 @@ var Z = class extends D {
       ${e.incomplete_quarters ? w`<p class="warn">
               ${this.tr("savings.incomplete", {
 			n: e.incomplete_quarters,
+			total: e.quarters
+		})}
+            </p>` : E}
+      ${e.includes_solar && e.solar_quarters_missing ? w`<p class="info">
+              ${this.tr("savings.solar_partial", {
+			n: e.quarters - e.solar_quarters_missing,
 			total: e.quarters
 		})}
             </p>` : E}`;

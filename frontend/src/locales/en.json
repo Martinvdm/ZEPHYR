@@ -768,6 +768,7 @@
     "paid": "Paid",
     "no_data": "No data for this period yet.",
     "incomplete": "{n} of {total} quarters without data; the amounts are then too low.",
+    "solar_partial": "Solar over {n} of {total} quarters.",
     "days_title": "Per day, last 30 days",
     "days_total": "Together {amount} over {n} days.",
     "unknown": "unknown",

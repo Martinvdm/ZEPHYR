@@ -445,6 +445,8 @@ def add_to_day(day: dict[str, float], record: Mapping[str, Any]) -> None:
             day[name] = day.get(name, 0.0) + float(record.get(name) or 0.0)
         if record.get("cost_no_solar") is not None:
             day["cost_no_solar"] = day.get("cost_no_solar", 0.0) + float(record["cost_no_solar"])
+            # The no-battery cost of the same quarters: solar over part of a period (0.8.108).
+            day["cost_no_battery_solar"] = day.get("cost_no_battery_solar", 0.0) + float(record.get("cost_no_battery") or 0.0)
             day["solar_priced"] = day.get("solar_priced", 0) + 1
             for name in SOLAR_VALUE_FIELDS:
                 day[name] = day.get(name, 0.0) + float(record.get(name) or 0.0)
@@ -543,16 +545,36 @@ class Summary:
         return bool(self.totals.get("priced")) and self.totals.get("solar_priced", 0) == self.totals.get("priced", 0)
 
     @property
+    def has_solar(self) -> bool:
+        """Some priced quarters have a solar value: the solar savings are shown, over those
+        quarters (OPDRACHT-besparing-volledig eis 2; before, one quarter without solar hid the
+        solar of a whole month)."""
+        return bool(self.totals.get("solar_priced"))
+
+    @property
+    def solar_quarters_missing(self) -> int:
+        """Priced quarters without a solar value (0 when solar is complete or not known at all)."""
+        if not self.has_solar:
+            return 0
+        return max(int(self.totals.get("priced", 0)) - int(self.totals.get("solar_priced", 0)), 0)
+
+    @property
     def savings_battery(self) -> float | None:
         cost, cost_nb = self.cost, self.cost_no_battery
         return None if cost is None or cost_nb is None else cost_nb - cost + sum(self.content_change)
 
     @property
     def savings_solar(self) -> float | None:
+        """No solar against no battery: over the whole period when solar is complete (with the
+        saldering correction), otherwise over the quarters with solar."""
         cost_nb = self.cost_no_battery
-        if cost_nb is None or not self.solar_known:
+        if cost_nb is None or not self.has_solar:
             return None
-        return self.totals.get("cost_no_solar", 0.0) - cost_nb
+        if self.solar_known:
+            return self.totals.get("cost_no_solar", 0.0) - cost_nb
+        if "cost_no_battery_solar" not in self.totals:
+            return None  # day totals from before 0.8.108 without the matching no-battery cost
+        return self.totals.get("cost_no_solar", 0.0) - self.totals["cost_no_battery_solar"]
 
     @property
     def self_consumption(self) -> float | None:
@@ -586,19 +608,20 @@ class Summary:
         return {
             "cost": r(cost),
             "cost_no_battery": r(self.cost_no_battery),
-            "cost_no_solar": r(t.get("cost_no_solar")) if self.solar_known else None,
+            "cost_no_solar": r(t.get("cost_no_solar")) if self.has_solar else None,
             "savings": r(self.savings),
             "savings_solar": r(self.savings_solar),
             "savings_battery": r(battery),
             "savings_solar_via_battery": r(via),
             "savings_trade": r(None if battery is None or via is None else battery - via),
-            "savings_total": r(self.savings if self.solar_known else None),
-            "solar_direct_value": r(t.get("solar_direct_value")) if self.solar_known else None,
-            "solar_export_value": r(t.get("solar_export_value")) if self.solar_known else None,
-            "solar_bonus_value": r(t.get("solar_bonus_value")) if self.solar_known else None,
+            "savings_total": r(self.savings if self.savings_solar is not None else None),
+            "solar_direct_value": r(t.get("solar_direct_value")) if self.has_solar else None,
+            "solar_export_value": r(t.get("solar_export_value")) if self.has_solar else None,
+            "solar_bonus_value": r(t.get("solar_bonus_value")) if self.has_solar else None,
             "solar_direct_kwh": r(t.get("solar_direct_kwh"), 3),
             "self_consumption": r(self.self_consumption, 3),
-            "includes_solar": self.solar_known,
+            "includes_solar": self.savings_solar is not None,
+            "solar_quarters_missing": self.solar_quarters_missing,
             "battery_content_change": r(solar_change + grid_change),
             "battery_content_end": r(None if self.content_end is None else sum(float(v) for v in self.content_end.values())),
             "fixed": r(t.get("fixed", 0.0)),

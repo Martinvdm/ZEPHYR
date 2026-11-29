@@ -372,7 +372,7 @@ async def test_history_filled_once_after_the_update(hass: HomeAssistant, fake_se
     await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done()
     costs = entry.runtime_data.costs
-    assert len(costs.current) == 6 and costs.fill_version == 4
+    assert len(costs.current) == 6 and costs.fill_version == 5
     made, filled = costs.current[3], costs.current[4]
     assert made["status"] == "estimated" and made["import_kwh"] == pytest.approx(0.1, abs=0.005)
     assert filled["status"] == "estimated" and filled["import_kwh"] == pytest.approx(0.1, abs=0.005)
@@ -576,3 +576,33 @@ async def test_cost_log_as_csv_for_the_browser(
     assert result["rows"] == rows and result["csv"].count("\n") >= rows
     await client.send_json_auto_id({"type": "zephyr/costs/csv", "start": "2026-11-26", "end": "2026-11-25"})
     assert (await client.receive_json())["error"]["code"] == "invalid_format"
+
+
+async def test_whole_log_completed_once_after_the_update(hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory) -> None:
+    # OPDRACHT-besparing-volledig: quarters from before 0.8.31 (no pools/daylight/coverage) that
+    # were incomplete stayed "without data" for good; quarters without solar hid the period's solar.
+    solar = "sensor.solar_total"
+    hass.states.async_set(solar, "100.0", ENERGY)
+    entry = await _setup(hass, fake_sets, freezer, solar_energy_entity=solar)
+    await _run(hass, freezer, 10)
+    for i in range(6):
+        hass.states.async_set(solar, f"{100.2 + 0.2 * i:.1f}", ENERGY)
+        await _run(hass, freezer, 900, 400.0)
+    costs = entry.runtime_data.costs
+    for record in costs.current[:3]:
+        for key in ("pools", "daylight", "coverage", "status", "stored_kwh"):
+            record.pop(key, None)
+    costs.current[1].update({"complete": False, "import_kwh": 0.02})
+    costs.current[4].update({"solar_kwh": None, "daylight": True})  # the solar counter had no reading
+    costs.fill_version = 4
+    await costs.async_save()
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    costs = entry.runtime_data.costs
+    assert costs.fill_version == 5
+    assert all(r["status"] in ("measured", "estimated") for r in costs.current)
+    assert costs.current[1]["status"] == "estimated" and costs.current[1]["import_kwh"] > 0.02
+    assert costs.current[4]["solar_kwh"] == pytest.approx(0.2, abs=0.01)
+    assert costs.repaired["complete"]["still_missing"] == 0 and costs.repaired["complete"]["inputs"] == 3
+    month = costs.summary("month").as_dict()
+    assert month["includes_solar"] is True and month["solar_quarters_missing"] == 0 and month["missing_quarters"] == 0
