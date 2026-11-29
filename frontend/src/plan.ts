@@ -30,6 +30,8 @@ export interface PlanBlock {
   kwh: number;
   price: number;
   indicative: boolean;
+  /** kWh from the sun into the battery in the block (0.8.114); missing with an older backend. */
+  solar_kwh?: number;
 }
 
 export interface PlanView {
