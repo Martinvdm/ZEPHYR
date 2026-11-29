@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import timedelta
+from unittest.mock import patch
 
 import pytest
 from freezegun.api import FrozenDateTimeFactory
@@ -10,6 +11,7 @@ from homeassistant.const import EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
+from pytest_homeassistant_custom_component.typing import WebSocketGenerator
 
 from custom_components.zephyr.const import DOMAIN
 from custom_components.zephyr.diagnostics import async_get_config_entry_diagnostics
@@ -467,3 +469,76 @@ async def test_decisions_show_report_age_and_follow_reports_after_a_command(
     await hass.async_block_till_done()
     await _p1(hass, freezer, 300)
     assert any(d.get("ac") == [0, 700] for d in control.log)
+
+
+async def test_own_use_measurement_standby_against_awake(
+    hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory, hass_ws_client: WebSocketGenerator
+) -> None:
+    """SPEC-meerdere-sets V16: one button in shadow mode; standby and awake at 0 W, each a phase."""
+    from custom_components.zephyr import control as control_module
+
+    entry = await _install_with_p1(hass, fake_sets, "standby")
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id({"type": "zephyr/self_use/start", "minutes": 15})
+    reply = (await client.receive_json())["result"]
+    assert reply["ok"] is False and reply["blocked"] == "mode" and reply["shadow"] is True
+    await hass.services.async_call("select", "select_option", {"entity_id": "select.zephyr_mode", "option": "standby"}, blocking=True)
+
+    control = entry.runtime_data.control
+    serial = next(iter(entry.runtime_data.coordinators.values())).serial
+    counter = entry.runtime_data.energy.counters.counter(serial)
+    use = {"standby": 8.0, "awake": 21.0}  # W from the battery per phase
+    real_sleep = control_module._sleep
+
+    async def fake_sleep(seconds: float) -> None:
+        measurement = control.self_use
+        if measurement is not None and measurement.phase_start:
+            counter.kwh["dc_discharged"] += use[measurement.phase] * seconds / 3_600_000
+        freezer.tick(timedelta(seconds=seconds))
+        await real_sleep(0)
+
+    fake_sets.writes.clear()
+    with patch.object(control_module, "_sleep", fake_sleep):
+        await client.send_json_auto_id({"type": "zephyr/self_use/start", "minutes": 15})
+        reply = (await client.receive_json())["result"]
+        assert reply["ok"] and reply["running"]["phase"] == "standby"
+        await hass.async_block_till_done(wait_background_tasks=True)
+    view = control.self_use_view()  # (the websocket token has expired after two phases on the clock)
+    assert view["running"] is None and view["last"]["complete"] is True
+    result = next(iter(view["last"]["sets"].values()))
+    assert result["standby_w"] == pytest.approx(8.0, abs=0.2) and result["awake_w"] == pytest.approx(21.0, abs=0.2)
+    assert result["extra_awake_w"] == pytest.approx(13.0, abs=0.3)
+    writes = [p for _, p in fake_sets.writes]
+    assert {"inputLimit": 0, "outputLimit": 0, "smartMode": 1} in writes  # awake at 0 W in RAM
+    assert writes[-1] == {"inputLimit": 0, "outputLimit": 0, "smartMode": 0}  # back in standby
+    diag = await async_get_config_entry_diagnostics(hass, entry)
+    assert diag["control"]["self_use"]["last"]["complete"] is True
+
+
+async def test_own_use_measurement_stops_when_going_live(
+    hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory, hass_ws_client: WebSocketGenerator
+) -> None:
+    from custom_components.zephyr import control as control_module
+
+    entry = await _install_with_p1(hass, fake_sets)
+    client = await hass_ws_client(hass)
+    await hass.services.async_call("select", "select_option", {"entity_id": "select.zephyr_mode", "option": "standby"}, blocking=True)
+    control = entry.runtime_data.control
+    real_sleep = control_module._sleep
+    calls = 0
+
+    async def fake_sleep(seconds: float) -> None:
+        nonlocal calls
+        calls += 1
+        if calls == 5:
+            control.shadow = False  # the user turns live control on
+        freezer.tick(timedelta(seconds=seconds))
+        await real_sleep(0)
+
+    with patch.object(control_module, "_sleep", fake_sleep):
+        await client.send_json_auto_id({"type": "zephyr/self_use/start"})
+        assert (await client.receive_json())["result"]["ok"]
+        await hass.async_block_till_done(wait_background_tasks=True)
+    control.shadow = True
+    view = control.self_use_view()
+    assert view["running"] is None and view["last"]["stopped"] == "live" and view["last"]["complete"] is False

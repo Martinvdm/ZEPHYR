@@ -61,6 +61,9 @@ def async_setup(hass: HomeAssistant) -> None:
     async_register_command(hass, ws_appliances_clear)
     async_register_command(hass, ws_costs_csv)
     async_register_command(hass, ws_aircos_update)
+    async_register_command(hass, ws_self_use)
+    async_register_command(hass, ws_self_use_start)
+    async_register_command(hass, ws_self_use_stop)
 
 
 def _entry(hass: HomeAssistant) -> ZephyrConfigEntry | None:
@@ -1177,6 +1180,51 @@ def ws_aircos_update(hass: HomeAssistant, connection: ActiveConnection, msg: dic
         hass.config_entries.async_update_entry(entry, options=options)
         hass.config_entries.async_schedule_reload(entry.entry_id)
     connection.send_result(msg["id"], {"ok": True, "changed": changed, "reload": changed, "aircos": [i["id"] for i in items]})
+
+
+@websocket_command({vol.Required("type"): "zephyr/self_use"})
+@callback
+def ws_self_use(hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]) -> None:
+    """The own-use measurement (standby against awake at 0 W): can it start, running, last result.
+    The panel shows the card only in shadow mode (``shadow``)."""
+    entry = _entry(hass)
+    control = entry.runtime_data.control if entry is not None else None
+    if control is None:
+        connection.send_error(msg["id"], "not_loaded", "ZEPHYR is not loaded")
+        return
+    connection.send_result(msg["id"], control.self_use_view())
+
+
+@websocket_command(
+    {
+        vol.Required("type"): "zephyr/self_use/start",
+        vol.Optional("minutes", default=60): vol.All(vol.Coerce(int), vol.Range(min=15, max=120)),
+    }
+)
+@require_admin
+@async_response
+async def ws_self_use_start(hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]) -> None:
+    """Start the measurement; only in shadow mode with the mode Standby (``blocked`` says why not)."""
+    entry = _entry(hass)
+    control = entry.runtime_data.control if entry is not None else None
+    if control is None:
+        connection.send_error(msg["id"], "not_loaded", "ZEPHYR is not loaded")
+        return
+    blocked = await control.async_self_use_start(msg["minutes"])
+    connection.send_result(msg["id"], {"ok": blocked is None, "blocked": blocked, **control.self_use_view()})
+
+
+@websocket_command({vol.Required("type"): "zephyr/self_use/stop"})
+@require_admin
+@async_response
+async def ws_self_use_stop(hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]) -> None:
+    entry = _entry(hass)
+    control = entry.runtime_data.control if entry is not None else None
+    if control is None:
+        connection.send_error(msg["id"], "not_loaded", "ZEPHYR is not loaded")
+        return
+    await control.async_self_use_stop()
+    connection.send_result(msg["id"], control.self_use_view())
 
 
 @websocket_command({vol.Required("type"): "zephyr/appliances"})

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### 0.8.117 — Measuring the sets' own use: standby against awake at 0 W
+SPEC-meerdere-sets V16 (for the option *Nooit standby* and the backtest T18). The panel card follows in the UI-chat.
+- **Measurement:** ZEPHYR keeps every set in standby for one phase (default 60 min, 15–120), then awake at 0 W in RAM for as long (the same 0 W written again every 50 s), and goes back to standby. Per phase it reads the set's own counters: (delivered by the battery + taken from the grid) − (charged into the battery + to the house), per hour in W; the drop of the energy in the packs is a second figure. The P1 is not used (the house moves far more than the few watts looked for). The first 30 s after each switch do not count.
+- **Only in shadow mode with the mode Standby.** It stops at once (and counts as not done) when live control goes on, the mode changes, a set reports more than 20 W solar or is offline for 2 minutes. Afterwards: standby.
+- **Websocket:** `zephyr/self_use` (can it start: `blocked` = `live` / `mode` / `busy` / `no_sets`; `running` with phase and time left; `last` result, kept over a restart), `zephyr/self_use/start` (admin, `minutes`), `zephyr/self_use/stop`. Also in the diagnostics (`control.self_use`).
+- Tests: core (in minus out per hour, the extra of staying awake, only a whole run counts) and HA (blocked outside Standby, two phases with 8 W and 21 W → +13 W awake, written commands, stops when going live).
+
 ### 0.8.116 — More air conditioners not from the battery (backend)
 OPDRACHT-meerdere-aircos, steps 1–5 and 7 (the panel follows in the UI-chat).
 - **A list of air conditioners** (`excluded_aircos`): per air conditioner a name, the energy counter (needed), optionally *Vermogen of stroom* (one field; W/kW or A/mA recognised from the unit, again at every reading), a voltage meter (only with a current meter; else 230 V), a climate entity and a floor. The blocked HVAC modes stay one setting for all.

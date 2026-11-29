@@ -59,6 +59,17 @@ from .core.aircos import AircoConfig, aircos_from_options, meter_kind, meter_val
 from .core.engine import Mode, Reason, ReasonCode, SetView, StepResult, ZephyrEngine
 from .core.excluded_load import ExcludedLoad, ExcludedLoads, exclusion_for_controller
 from .core.price_window import NO_PRICES, PriceDecision, decide, parse_nordpool_raw
+from .core.self_use import (
+    DEFAULT_MINUTES,
+    MAX_MINUTES,
+    MIN_MINUTES,
+    OFFLINE_STOP_S,
+    PHASES,
+    SOLAR_STOP_W,
+    Measurement,
+    phase_watts,
+    snapshot,
+)
 from .core.settings import Settings
 from .core.solar_now import CounterPower, total, watts
 from .core.stroom import ZERO_REASONS, RegulationLog, ZeroScore
@@ -86,6 +97,10 @@ def _p1_watts(state: State | None) -> float | None:
     if state.attributes.get("unit_of_measurement") == UnitOfPower.KILO_WATT:
         value *= 1000
     return value
+
+
+_sleep = asyncio.sleep
+"""The own-use measurement waits through this (a test replaces it to move the clock)."""
 
 
 class ZephyrControl:
@@ -163,6 +178,11 @@ class ZephyrControl:
         self.airco_meter_units: dict[str, str | None] = {}
         """Per air conditioner the unit of a meter ZEPHYR does not know (W, kW, A, mA only)."""
         self._airco_store: Store[dict[str, Any]] = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}.aircos")
+        # Measurement of the sets' own use (standby against awake at 0 W; SPEC-meerdere-sets V16).
+        self.self_use: Measurement | None = None
+        self.self_use_last: dict[str, Any] | None = None
+        self._self_use_task: asyncio.Task[None] | None = None
+        self._self_use_store: Store[dict[str, Any]] = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}.self_use")
         # Solar the sets do not see (panel *Nu*): inverter power sensors, else an estimate from the counter.
         self.solar_power_entities: list[str] = list(options.get(CONF_SOLAR_POWER) or [])
         self.solar_energy: str | None = options.get(CONF_SOLAR_ENERGY)
@@ -314,6 +334,7 @@ class ZephyrControl:
         unsubs.append(async_track_time_interval(self.hass, self._save_zero, timedelta(minutes=5)))
         unsubs.append(self.hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, self._on_stop))
         self.hass.async_create_task(self._restore_zero(), "zephyr: restore the zero score")
+        self.hass.async_create_task(self._restore_self_use(), "zephyr: restore the own-use measurement")
         if not self.handed_over:  # handed over: the engine still has its counters and history
             self.hass.async_create_task(self._restore_writes(), "zephyr: restore the write counters")
         self.hass.async_create_task(self.log_file.async_restore(), "zephyr: restore the log")
@@ -345,6 +366,8 @@ class ZephyrControl:
                 unsub()
             if self._test_task is not None and not self._test_task.done():
                 self._test_task.cancel()
+            if self._self_use_task is not None and not self._self_use_task.done():
+                self._self_use_task.cancel()
 
         return stop
 
@@ -766,6 +789,142 @@ class ZephyrControl:
             if self.test is not None:
                 self.test["finished"] = dt_util.utcnow().isoformat(timespec="seconds")
             self.async_step()
+
+    # --- measurement of the own use (V16) ----------------------------------------------
+
+    def self_use_blocked(self) -> str | None:
+        """Why the measurement cannot start now: ``live``, ``mode``, ``busy``, ``no_sets``; None = it can."""
+        if not self.shadow:
+            return "live"
+        if self.engine.mode is not Mode.STANDBY:
+            return "mode"
+        if (self._test_task is not None and not self._test_task.done()) or self.self_use is not None:
+            return "busy"
+        if not any(self._online(key) for key in self.writers):
+            return "no_sets"
+        return None
+
+    def self_use_view(self) -> dict[str, Any]:
+        running = self.self_use
+        now = time.monotonic()
+        return {
+            "shadow": self.shadow,
+            "blocked": self.self_use_blocked(),
+            "running": None
+            if running is None
+            else {
+                "phase": running.phase,
+                "minutes": running.minutes,
+                "started": running.started,
+                "phase_left_s": max(0, round(running.minutes * 60 - (now - running.phase_start))),
+            },
+            "last": self.self_use_last,
+        }
+
+    async def async_self_use_start(self, minutes: int = DEFAULT_MINUTES) -> str | None:
+        """Start the measurement (two phases of ``minutes``); returns why not, or None."""
+        blocked = self.self_use_blocked()
+        if blocked is not None:
+            return blocked
+        minutes = min(max(int(minutes), MIN_MINUTES), MAX_MINUTES)
+        self.self_use = Measurement(minutes, dt_util.utcnow().isoformat(timespec="seconds"))
+        self._self_use_task = self.hass.async_create_background_task(self._run_self_use(), "zephyr own-use measurement")
+        self._log_event("self_use_start", minutes=minutes)
+        return None
+
+    async def async_self_use_stop(self) -> None:
+        if self.self_use is not None:
+            self.self_use.stopped = self.self_use.stopped or "user"
+        if self._self_use_task is not None and not self._self_use_task.done():
+            self._self_use_task.cancel()
+            await asyncio.wait([self._self_use_task])
+
+    def _self_use_snapshots(self, now: float) -> dict[str, Any]:
+        energy = self.runtime.energy
+        out = {}
+        for key, coordinator in self.runtime.coordinators.items():
+            counter = energy.counters.sets.get(coordinator.serial) if energy is not None else None
+            if counter is not None:
+                out[key] = snapshot(now, counter.kwh, counter.pack_kwh)
+        return out
+
+    def _self_use_stop_reason(self, offline_since: dict[str, float], now: float) -> str | None:
+        if not self.shadow:
+            return "live"
+        if self.engine.mode is not Mode.STANDBY:
+            return "mode"
+        for key, coordinator in self.runtime.coordinators.items():
+            data = coordinator.data
+            if data is None or not data.online or data.report is None:
+                offline_since.setdefault(key, now)
+                if now - offline_since[key] > OFFLINE_STOP_S:
+                    return "offline"
+                continue
+            offline_since.pop(key, None)
+            if (data.report.solar_power or 0.0) > SOLAR_STOP_W:
+                return "solar"
+        return None
+
+    async def _run_self_use(self) -> None:
+        measurement = self.self_use
+        assert measurement is not None
+        offline_since: dict[str, float] = {}
+        try:
+            for phase in PHASES:
+                measurement.phase = phase
+                for key, writer in self.writers.items():
+                    if self._online(key):
+                        command = standby_command() if phase == "standby" else power_command(0, include_ac_mode=False)
+                        await writer.send_now(command)
+                        self.engine.counters_record(key, "standby" if phase == "standby" else "power", time.monotonic())
+                await _sleep(30)  # let the set settle in the new state before counting
+                measurement.phase_start = time.monotonic()
+                measurement.starts = self._self_use_snapshots(measurement.phase_start)
+                end = measurement.phase_start + measurement.minutes * 60
+                last_refresh = time.monotonic()
+                while time.monotonic() < end:
+                    await _sleep(min(10.0, max(end - time.monotonic(), 0.0)))
+                    reason = self._self_use_stop_reason(offline_since, time.monotonic())
+                    if reason is not None:
+                        measurement.stopped = reason
+                        return
+                    if phase == "awake" and time.monotonic() - last_refresh >= 50:
+                        # Keep it awake: the same 0 W in RAM now and then.
+                        for key, writer in self.writers.items():
+                            if self._online(key):
+                                await writer.send_now(power_command(0, include_ac_mode=False))
+                        last_refresh = time.monotonic()
+                ends = self._self_use_snapshots(time.monotonic())
+                for key, start in measurement.starts.items():
+                    if key in ends:
+                        measurement.results.setdefault(key, {})[phase] = phase_watts(start, ends[key])
+            measurement.finished = dt_util.utcnow().isoformat(timespec="seconds")
+        except asyncio.CancelledError:
+            measurement.stopped = measurement.stopped or "restart"
+        finally:
+            for key, writer in self.writers.items():
+                if self._online(key):
+                    try:
+                        await writer.send_now(standby_command())
+                    except Exception:
+                        LOGGER.debug("Own-use measurement: standby after it failed", exc_info=True)
+            summary = measurement.summary()
+            if summary["complete"] or self.self_use_last is None:
+                self.self_use_last = summary
+                try:
+                    await self._self_use_store.async_save(summary)
+                except Exception:
+                    LOGGER.debug("Own-use measurement not saved", exc_info=True)
+            elif not summary["complete"]:
+                self.self_use_last = {**self.self_use_last, "last_attempt": {"started": summary["started"], "stopped": summary["stopped"]}}
+            self._log_event("self_use_end", stopped=summary["stopped"])
+            self.self_use = None
+            self.async_step()
+
+    async def _restore_self_use(self) -> None:
+        data = await self._self_use_store.async_load()
+        if isinstance(data, dict) and self.self_use_last is None:
+            self.self_use_last = data
 
     def _record_test_reports(self) -> None:
         if self.test is None:
