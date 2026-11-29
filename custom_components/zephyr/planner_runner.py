@@ -35,6 +35,7 @@ from homeassistant.util import dt as dt_util
 from .const import (
     CONF_CALIBRATION_DAYS,
     CONF_CURTAIL_MODE,
+    CONF_EXCLUDED_AIRCOS,
     CONF_EXCLUDED_CLIMATE,
     CONF_EXCLUDED_ENERGY,
     CONF_EXCLUDED_MODES,
@@ -54,6 +55,7 @@ from .const import (
     DOMAIN,
     LOGGER,
 )
+from .core.aircos import aircos_from_options
 from .core.calibration import DEFAULT_INTERVAL_DAYS, Calibration
 from .core.forecast_plan import (
     DEFAULT_LOAD_KWH_PER_HOUR,
@@ -151,9 +153,13 @@ class PlanRunner:
         self.price_forecast = PriceForecastSource(hass, entry_id, options)
         """Optional jeroen.nl forecast after the known prices (OPDRACHT-prijsvoorspelling-jeroen)."""
         self.profile = LoadProfile()
-        self.excluded_entity: str | None = options.get(CONF_EXCLUDED_ENERGY)
-        """B41: energy counter of the load the battery may not feed (the air conditioner)."""
-        self.excluded_climate: str | None = options.get(CONF_EXCLUDED_CLIMATE) if self.excluded_entity else None
+        self.aircos = aircos_from_options(
+            options, energy_key=CONF_EXCLUDED_ENERGY, climate_key=CONF_EXCLUDED_CLIMATE, list_key=CONF_EXCLUDED_AIRCOS
+        )
+        """B41: the air conditioners the battery may not feed (OPDRACHT-meerdere-aircos)."""
+        self.excluded_entity: str | None = ",".join(a.energy_entity for a in self.aircos) or None
+        """Their energy counters (one: the counter itself, as before); a change fills the profile again."""
+        self.excluded_climate: str | None = self.aircos[0].climate_entity if self.aircos else None
         self.excluded_modes: list[str] = list(options.get(CONF_EXCLUDED_MODES, DEFAULT_EXCLUDED_MODES))
         self.excluded_profile = LoadProfile()
         """That load's use per hour while excluded; the house profile is without it."""
@@ -734,15 +740,15 @@ class PlanRunner:
             *costs.export_counters,
             battery,
             *([solar] if solar else []),
-            *([excluded] if excluded else []),
+            *[a.energy_entity for a in self.aircos],
         ]
         end = dt_util.now().replace(minute=0, second=0, microsecond=0)
         start = end - timedelta(days=LEARN_FROM_DAYS)
         stats = await hourly_statistics(self.hass, start, end, ids)
         await self._check_days([start.date() + timedelta(days=d) for d in range(LEARN_FROM_DAYS + 1)])
-        modes: list[tuple[datetime, str | None]] | None = None
-        if excluded and self.excluded_climate:
-            modes = await climate_history(self.hass, start, end, self.excluded_climate)
+        modes: dict[str, list[tuple[datetime, str | None]] | None] = {}
+        for airco in self.aircos:
+            modes[airco.id] = await climate_history(self.hass, start, end, airco.climate_entity) if airco.climate_entity else None
 
         def by_hour(entity: str, field: str) -> dict[float, float]:
             out: dict[float, float] = {}
@@ -759,7 +765,7 @@ class PlanRunner:
         exports = [by_hour(e, "change") for e in costs.export_counters]
         solar_rows = by_hour(solar, "change") if solar else None
         battery_rows = by_hour(battery, "mean")
-        excluded_rows = by_hour(excluded, "change") if excluded else None
+        excluded_rows = {a.id: by_hour(a.energy_entity, "change") for a in self.aircos}
         hours: list[HourEnergy] = []
         for key, mean_w in battery_rows.items():
             parts = [rows.get(key) for rows in imports + exports]
@@ -771,12 +777,13 @@ class PlanRunner:
             if vacation is not None and vacation.was(begin):
                 continue  # B42: not into the normal profile
             aside = 0.0
-            if excluded_rows is not None:
-                used = excluded_rows.get(key)
-                if used is None:
-                    continue  # the house without the excluded load is unknown for this hour
-                share = 1.0 if modes is None else blocked_share(modes, begin, begin + timedelta(hours=1), self.excluded_modes)
-                aside = max(used, 0.0) * share
+            used_all = [(a.id, excluded_rows[a.id].get(key)) for a in self.aircos]
+            if any(used is None for _, used in used_all):
+                continue  # the house without the excluded loads is unknown for this hour
+            for airco_id, used in used_all:
+                history = modes.get(airco_id)
+                share = 1.0 if history is None else blocked_share(history, begin, begin + timedelta(hours=1), self.excluded_modes)
+                aside += max(used or 0.0, 0.0) * share
             n = len(imports)
             hours.append(
                 HourEnergy(

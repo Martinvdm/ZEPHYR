@@ -9,19 +9,35 @@ counter: steps of e.g. 0.25 kWh every 8-9 minutes. From that ZEPHYR estimates th
 - a climate entity, if there is one, says at once whether the device runs in a mode the
   battery may not feed (``hvac_mode``) and whether it is running at all (``hvac_action``).
   On a start the estimate begins with the power of the previous run.
+- a power meter (W) or a current meter (A × voltage × power factor) gives the power *now*
+  instead of the estimate (OPDRACHT-meerdere-aircos §1a). A current meter only reports on a
+  change, so an old value stays valid; ``unknown`` is bridged for 5 minutes. The power factor
+  starts at 0.95 and is learned from the counter (kWh ÷ ∫ U·I dt between two counter steps),
+  bounded 0.6–1.0. The kWh for the cost log always come from the counter.
 
 Pure Python, no Home Assistant.
 """
 
 from __future__ import annotations
 
-from collections.abc import Collection
+from collections.abc import Collection, Iterable
 
 MAX_POWER = 4000.0
 """W: no estimate above this (a counter that jumps after a gap)."""
 MIN_STEP_INTERVAL = 30.0
 """s: steps closer together than this are counter noise (or a restart), not a measurement."""
 IDLE_ACTIONS = frozenset({"idle", "off"})
+METER_HOLD = 300.0
+"""s: a meter that went ``unknown``/``unavailable`` keeps its last value this long."""
+VOLTS = 230.0
+"""V without a voltage meter (or with one that is away)."""
+PF_START, PF_MIN, PF_MAX = 0.95, 0.6, 1.0
+PF_ALPHA = 0.2
+"""Weight of a new counter step in the learned power factor."""
+PF_MIN_KWH = 0.05
+"""∫ U·I dt (kVAh) between two counter steps below this teaches nothing (too short)."""
+OVER_COUNT = 3
+"""Counter steps in a row where the current meter saw less than the counter: it may measure more."""
 
 
 class ExcludedLoad:
@@ -33,13 +49,22 @@ class ExcludedLoad:
         "_interval_sum",
         "_kwh",
         "_last_run_power",
+        "_meter",
+        "_meter_kind",
+        "_meter_lost",
         "_mode",
+        "_over",
         "_power",
         "_step_at",
         "_step_kwh",
         "_steps",
+        "_va_at",
+        "_va_kwh",
+        "_volts",
+        "_volts_lost",
         "blocked_modes",
         "has_climate",
+        "power_factor",
     )
 
     def __init__(self, blocked_modes: Collection[str] = ("heat",), has_climate: bool = False) -> None:
@@ -55,13 +80,24 @@ class ExcludedLoad:
         self._steps = 0
         self._interval_sum = 0.0
         self._energy_total = 0.0
+        self._meter_kind: str | None = None
+        self._meter: float | None = None
+        self._meter_lost: float | None = None
+        self._volts: float | None = None
+        self._volts_lost: float | None = None
+        self.power_factor = PF_START
+        self._va_kwh = 0.0
+        self._va_at: float | None = None
+        self._over = 0
 
     # --- inputs -----------------------------------------------------------
 
     def observe_counter(self, kwh: float, now: float) -> None:
         """A counter reading (kWh, total increasing). Equal readings are no new step."""
+        self._integrate(now)
         if self._kwh is None or kwh < self._kwh:
             self._kwh, self._step_at = kwh, now  # first reading or a reset counter: reference only
+            self._va_kwh = 0.0
             return
         delta = kwh - self._kwh
         if delta <= 0:
@@ -73,6 +109,7 @@ class ExcludedLoad:
         self._kwh, self._step_at = kwh, now
         if dt < MIN_STEP_INTERVAL:
             return
+        self._learn_power_factor(delta)
         self._step_kwh = delta
         self._power = min(MAX_POWER, delta * 3_600_000 / dt)
         self._last_run_power = self._power
@@ -81,6 +118,7 @@ class ExcludedLoad:
 
     def observe_climate(self, mode: str | None, action: str | None, now: float) -> None:
         """The climate entity's ``hvac_mode`` (state) and ``hvac_action`` (attribute, may be None)."""
+        self._integrate(now)
         was = self._running_blocked()
         self._mode, self._action = mode, action
         now_running = self._running_blocked()
@@ -93,6 +131,64 @@ class ExcludedLoad:
         elif was and not now_running:
             self._power = 0.0
 
+    def set_meter(self, kind: str | None) -> None:
+        """``power``, ``current`` or None (no meter, or a unit ZEPHYR does not know)."""
+        if kind != self._meter_kind:
+            self._meter_kind, self._meter, self._meter_lost, self._va_kwh = kind, None, None, 0.0
+
+    def observe_meter(self, value: float | None, now: float) -> None:
+        """W (power meter) or A (current meter); None for ``unknown``/``unavailable``."""
+        self._integrate(now)
+        if value is None:
+            if self._meter_lost is None:
+                self._meter_lost = now
+            return
+        self._meter, self._meter_lost = max(value, 0.0), None
+
+    def observe_voltage(self, volts: float | None, now: float) -> None:
+        self._integrate(now)
+        if volts is None or volts <= 0:
+            if self._volts_lost is None:
+                self._volts_lost = now
+            return
+        self._volts, self._volts_lost = volts, None
+
+    def _integrate(self, now: float) -> None:
+        if self._meter_kind == "current" and self._va_at is not None and self.active():
+            amps = self._valid(self._meter, self._meter_lost, now)
+            if amps is not None:
+                self._va_kwh += amps * self._voltage(now) * max(now - self._va_at, 0.0) / 3_600_000
+        self._va_at = now
+
+    def _learn_power_factor(self, delta: float) -> None:
+        if self._meter_kind != "current":
+            return
+        measured, self._va_kwh = self._va_kwh, 0.0
+        if measured < PF_MIN_KWH or not self.active():
+            return
+        ratio = delta / measured
+        self._over = self._over + 1 if ratio > PF_MAX else 0
+        learned = self.power_factor + PF_ALPHA * (ratio - self.power_factor)
+        self.power_factor = round(min(max(learned, PF_MIN), PF_MAX), 4)
+
+    @staticmethod
+    def _valid(value: float | None, lost: float | None, now: float) -> float | None:
+        if value is None or (lost is not None and now - lost > METER_HOLD):
+            return None
+        return value
+
+    def _voltage(self, now: float) -> float:
+        return self._valid(self._volts, self._volts_lost, now) or VOLTS
+
+    def measured_power(self, now: float) -> float | None:
+        """W from the meter (power, or current × voltage × power factor); None without one."""
+        value = self._valid(self._meter, self._meter_lost, now)
+        if value is None or self._meter_kind is None:
+            return None
+        if self._meter_kind == "current":
+            return value * self._voltage(now) * self.power_factor
+        return value
+
     # --- output -----------------------------------------------------------
 
     def active(self) -> bool:
@@ -101,7 +197,12 @@ class ExcludedLoad:
 
     def power(self, now: float) -> float:
         """Estimated power (W) the battery must not deliver for; 0 when not active."""
-        if not self.active() or self._step_at is None:
+        if not self.active():
+            return 0.0
+        measured = self.measured_power(now)
+        if measured is not None:
+            return min(measured, MAX_POWER)
+        if self._step_at is None:
             return 0.0
         elapsed = now - self._step_at
         power = self._power
@@ -127,12 +228,52 @@ class ExcludedLoad:
             "last_run_power_w": round(self._last_run_power),
             "mean_step_interval_s": round(self._interval_sum / self._steps) if self._steps else None,
             "seconds_since_step": None if self._step_at is None else round(now - self._step_at),
+            "power_source": self.power_source(now),
+            "meter_kind": self._meter_kind,
+            "meter_value": None if self._meter is None else round(self._meter, 3),
+            "meter_lost_s": None if self._meter_lost is None else round(now - self._meter_lost),
+            "volts": round(self._voltage(now), 1) if self._meter_kind == "current" else None,
+            "power_factor": self.power_factor if self._meter_kind == "current" else None,
+            "meter_measures_more": self._over >= OVER_COUNT,
         }
+
+    def power_source(self, now: float) -> str:
+        """``power`` (W meter), ``current`` (A meter) or ``counter`` (estimate from the counter)."""
+        return self._meter_kind if self._meter_kind and self.measured_power(now) is not None else "counter"
 
     def _running_blocked(self) -> bool:
         if self._mode is None or self._mode not in self.blocked_modes:
             return False
         return self._action not in IDLE_ACTIONS
+
+
+class ExcludedLoads:
+    """All air conditioners the battery may not feed, by id (OPDRACHT-meerdere-aircos §3).
+
+    The controller and the planner see the sum; an air conditioner with a problem (counter
+    away) only drops out itself."""
+
+    __slots__ = ("loads",)
+
+    def __init__(self, loads: Iterable[tuple[str, ExcludedLoad]]) -> None:
+        self.loads: dict[str, ExcludedLoad] = dict(loads)
+
+    def power(self, now: float) -> float:
+        return sum(load.power(now) for load in self.loads.values())
+
+    def active(self) -> bool:
+        return any(load.active() for load in self.loads.values())
+
+    @property
+    def energy_total(self) -> float:
+        return sum(load.energy_total for load in self.loads.values())
+
+    def energy_by_id(self) -> dict[str, float]:
+        return {key: load.energy_total for key, load in self.loads.items()}
+
+    @property
+    def first(self) -> ExcludedLoad:
+        return next(iter(self.loads.values()))
 
 
 def exclusion_for_controller(excluded: float, grid: float, battery: float) -> float:

@@ -35,6 +35,8 @@ CONF_WORKDAY_ENTITY: Final = "workday_entity"
 """B41: energy counter of a load the battery may not feed (the air conditioner)."""
 CONF_EXCLUDED_CLIMATE: Final = "excluded_climate_entity"
 CONF_EXCLUDED_MODES: Final = "excluded_hvac_modes"
+CONF_EXCLUDED_AIRCOS: Final = "excluded_aircos"
+"""List of the air conditioners (OPDRACHT-meerdere-aircos); airco 1 also in the two options above."""
 DEFAULT_EXCLUDED_MODES: Final = ["heat"]
 HVAC_MODE_CHOICES: Final = ["heat", "cool", "dry", "fan_only", "heat_cool", "auto"]
 CONF_EXPENSIVE_HOURS: Final = "expensive_hours"

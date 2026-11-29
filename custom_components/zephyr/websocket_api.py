@@ -60,6 +60,7 @@ def async_setup(hass: HomeAssistant) -> None:
     async_register_command(hass, ws_appliances_plan)
     async_register_command(hass, ws_appliances_clear)
     async_register_command(hass, ws_costs_csv)
+    async_register_command(hass, ws_aircos_update)
 
 
 def _entry(hass: HomeAssistant) -> ZephyrConfigEntry | None:
@@ -102,37 +103,117 @@ def _plan(hass: HomeAssistant, outcome: PlanOutcome) -> dict[str, Any]:
     return data
 
 
+def _airco_quality(diag: dict[str, Any]) -> str:
+    since, interval = diag["seconds_since_step"], diag["mean_step_interval_s"]
+    if diag.get("power_source") in ("power", "current"):
+        return "measured"  # a W or A meter gives the power now
+    if not diag["has_climate"]:
+        return "no_climate"
+    if diag["active"] and not diag["last_step_kwh"]:
+        return "starting"  # running, no counter step since the start: power of the previous run
+    if since is not None and interval and since > 2 * interval:
+        return "fading"  # the counter is late: the estimate drops
+    return "ok"
+
+
 def _excluded(control: Any) -> dict[str, Any] | None:
-    """The air conditioner that may not run on the battery (B41, SPEC-ui-airco §2.1); None when not set up."""
-    load = control.excluded
-    if load is None:
+    """The air conditioners that may not run on the battery (B41, SPEC-ui-airco §2.1,
+    OPDRACHT-meerdere-aircos §5): the total, the fields of airco 1 as before, and ``items``."""
+    loads = control.excluded
+    if loads is None:
         return None
     now = time.monotonic()
-    diag = load.diagnostics(now)
-    since = diag["seconds_since_step"]
-    interval = diag["mean_step_interval_s"]
-    active = bool(diag["active"])
-    if not diag["has_climate"]:
-        quality = "no_climate"
-    elif active and not diag["last_step_kwh"]:
-        quality = "starting"  # running, no counter step since the start: power of the previous run
-    elif since is not None and interval and since > 2 * interval:
-        quality = "fading"  # the counter is late: the estimate drops
-    else:
-        quality = "ok"
+    items = []
+    for airco in control.aircos:
+        load = loads.loads[airco.id]
+        diag = load.diagnostics(now)
+        items.append(
+            {
+                "id": airco.id,
+                "name": airco.name or None,
+                "floor": airco.floor,
+                "power_w": round(load.power(now)),
+                "active": bool(diag["active"]),
+                "mode": diag["mode"],
+                "action": diag["action"],
+                "has_climate": diag["has_climate"],
+                "power_source": diag["power_source"],
+                "quality": _airco_quality(diag),
+            }
+        )
+    first = loads.first.diagnostics(now)
     return {
-        "active": active,
-        "power_w": round(load.power(now)),
+        "active": loads.active(),
+        "power_w": round(loads.power(now)),
         "excluded_w": round(control.engine.excluded_now),
-        "mode": diag["mode"],
-        "action": diag["action"],
-        "blocked_modes": diag["blocked_modes"],
-        "has_climate": diag["has_climate"],
-        "seconds_since_step": since,
-        "mean_step_interval_s": interval,
-        "last_step_kwh": diag["last_step_kwh"],
-        "quality": quality,
+        "mode": first["mode"],
+        "action": first["action"],
+        "blocked_modes": first["blocked_modes"],
+        "has_climate": first["has_climate"],
+        "seconds_since_step": first["seconds_since_step"],
+        "mean_step_interval_s": first["mean_step_interval_s"],
+        "last_step_kwh": first["last_step_kwh"],
+        "quality": items[0]["quality"],
+        "items": items,
     }
+
+
+def _airco_suggestions(hass: HomeAssistant, entities: list[str]) -> dict[str, list[str]]:
+    """Sensors for *Vermogen of stroom* on the same device as the counter or climate entity (power
+    first, then current), and voltage sensors (OPDRACHT-meerdere-aircos §1b)."""
+    from homeassistant.helpers import entity_registry as er
+
+    registry = er.async_get(hass)
+    devices = {e.device_id for e in (registry.async_get(x) for x in entities if x) if e is not None and e.device_id}
+    power: list[str] = []
+    current: list[str] = []
+    voltage: list[str] = []
+    for state in hass.states.async_all("sensor"):
+        kind = state.attributes.get("device_class")
+        if kind == "voltage":
+            voltage.append(state.entity_id)
+            continue
+        entry = registry.async_get(state.entity_id)
+        if entry is None or entry.device_id not in devices:
+            continue
+        if kind == "power":
+            power.append(state.entity_id)
+        elif kind == "current":
+            current.append(state.entity_id)
+    return {"meter": sorted(power) + sorted(current), "voltage": sorted(voltage)}
+
+
+def _aircos_view(hass: HomeAssistant, entry: ZephyrConfigEntry) -> list[dict[str, Any]]:
+    """The list for Instellingen → Correcties (OPDRACHT-meerdere-aircos §5)."""
+    from .const import CONF_EXCLUDED_AIRCOS, CONF_EXCLUDED_CLIMATE, CONF_EXCLUDED_ENERGY
+    from .core.aircos import aircos_from_options
+
+    control = entry.runtime_data.control
+    aircos = (
+        control.aircos
+        if control is not None
+        else aircos_from_options(
+            entry.options, energy_key=CONF_EXCLUDED_ENERGY, climate_key=CONF_EXCLUDED_CLIMATE, list_key=CONF_EXCLUDED_AIRCOS
+        )
+    )
+    kinds = control.airco_meter_kinds() if control is not None else {}
+    house = entry.runtime_data.house
+    now = time.monotonic()
+    out = []
+    for airco in aircos:
+        load = control.excluded.loads.get(airco.id) if control is not None and control.excluded is not None else None
+        diag = load.diagnostics(now) if load is not None else {}
+        out.append(
+            airco.as_dict()
+            | {
+                "floor": airco.floor or (house.floor_of(airco.id, "airco") if house is not None else None),
+                "meter_kind": kinds.get(airco.id),
+                "power_factor": diag.get("power_factor"),
+                "meter_measures_more": bool(diag.get("meter_measures_more")),
+                "suggestions": _airco_suggestions(hass, [airco.energy_entity, airco.climate_entity or ""]),
+            }
+        )
+    return out
 
 
 def _control_entities(hass: HomeAssistant, entry: ZephyrConfigEntry) -> dict[str, str | None]:
@@ -415,7 +496,7 @@ def _source_status(hass: HomeAssistant, entry: ZephyrConfigEntry, key: str, valu
             return {"state": "unavailable"}
         return {"state": "ok", "mode": climate.state, "action": climate.attributes.get("hvac_action")}
     if key == CONF_EXCLUDED_ENERGY and runtime.control is not None and runtime.control.excluded is not None:
-        diag = runtime.control.excluded.diagnostics(time.monotonic())
+        diag = runtime.control.excluded.first.diagnostics(time.monotonic())
         if not diag["mean_step_interval_s"]:
             return {"state": "ok", "no_step": True}
         return {"state": "ok", "step_kwh": diag["last_step_kwh"], "step_interval_s": diag["mean_step_interval_s"]}
@@ -465,6 +546,7 @@ def settings_view(hass: HomeAssistant, entry: ZephyrConfigEntry) -> dict[str, An
         "vacation": _vacation(hass, entry),
         "house": runtime.house.view(None) if runtime.house is not None else [],
         "house_picture": runtime.house.picture_view() if runtime.house is not None else None,
+        "aircos": _aircos_view(hass, entry),
     }
 
 
@@ -772,7 +854,11 @@ def stroom_view(entry: ZephyrConfigEntry) -> dict[str, Any]:
     control = runtime.control
     today = stroom.routes(records)
     airco = today.get("airco")
-    devices = runtime.house.view(None if airco is None else airco["kwh"]) if runtime.house is not None else []
+    per_airco: dict[str, float] = {}
+    for record in records:
+        for key, kwh in (record.get("aircos_kwh") or {}).items():
+            per_airco[key] = per_airco.get(key, 0.0) + float(kwh or 0.0)
+    devices = runtime.house.view(None if airco is None else airco["kwh"], per_airco) if runtime.house is not None else []
     known = sum(d["today_kwh"] or 0.0 for d in devices)
     return {
         "today": today,
@@ -1014,6 +1100,83 @@ def ws_appliances_update(hass: HomeAssistant, connection: ActiveConnection, msg:
     if changed:
         hass.config_entries.async_schedule_reload(entry.entry_id)
     connection.send_result(msg["id"], {"changed": changed, "reload": bool(changed)})
+
+
+@websocket_command(
+    {
+        vol.Required("type"): "zephyr/aircos/update",
+        vol.Required("aircos"): [
+            {
+                vol.Optional("id"): str,
+                vol.Optional("name", default=""): str,
+                vol.Required("energy_entity"): str,
+                vol.Optional("power_entity"): vol.Any(None, str),
+                vol.Optional("voltage_entity"): vol.Any(None, str),
+                vol.Optional("climate_entity"): vol.Any(None, str),
+                vol.Optional("floor"): vol.Any(None, vol.In(["attic", "first", "ground", "shed", "outside"])),
+            }
+        ],
+    }
+)
+@require_admin
+@callback
+def ws_aircos_update(hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]) -> None:
+    """The list of air conditioners from the panel (Instellingen → Correcties); one reload.
+    Airco 1 also goes into the two loose options, so the HA options window shows it."""
+    from .const import CONF_EXCLUDED_AIRCOS, CONF_EXCLUDED_CLIMATE, CONF_EXCLUDED_ENERGY
+    from .core.aircos import FIRST_ID, meter_kind
+
+    entry = _entry(hass)
+    if entry is None:
+        connection.send_error(msg["id"], "not_loaded", "ZEPHYR is not loaded")
+        return
+    errors: dict[str, str] = {}
+    items: list[dict[str, Any]] = []
+    used: set[str] = set()
+    for index, raw in enumerate(msg["aircos"]):
+        ident = FIRST_ID if index == 0 else (raw.get("id") or "")
+        if index > 0 and (not ident or ident in used or ident == FIRST_ID):
+            ident = next(
+                f"airco_{n}"
+                for n in range(2, 100)
+                if f"airco_{n}" not in used and f"airco_{n}" not in {str(r.get("id")) for r in msg["aircos"][index + 1 :]}
+            )
+        used.add(ident)
+        item = {"id": ident, "name": raw.get("name", "")} | {
+            key: raw.get(key) or None for key in ("energy_entity", "power_entity", "voltage_entity", "climate_entity", "floor")
+        }
+        for key in ("energy_entity", "power_entity", "voltage_entity", "climate_entity"):
+            if item[key] and hass.states.get(item[key]) is None:
+                errors[f"{index}.{key}"] = "not_found"
+        if item["climate_entity"] and not item["climate_entity"].startswith("climate."):
+            errors[f"{index}.climate_entity"] = "not_climate"
+        meter = hass.states.get(item["power_entity"]) if item["power_entity"] else None
+        if meter is not None:
+            kind = meter_kind(meter.attributes.get("unit_of_measurement"), meter.attributes.get("device_class"))
+            if kind is None:
+                errors[f"{index}.power_entity"] = "bad_unit"
+            elif kind != "current":
+                item["voltage_entity"] = None  # a voltage only goes with a current meter
+        items.append(item)
+    if errors:
+        connection.send_result(msg["id"], {"ok": False, "errors": errors})
+        return
+    options = dict(entry.options)
+    options[CONF_EXCLUDED_AIRCOS] = items
+    if items:
+        options[CONF_EXCLUDED_ENERGY] = items[0]["energy_entity"]
+        if items[0]["climate_entity"]:
+            options[CONF_EXCLUDED_CLIMATE] = items[0]["climate_entity"]
+        else:
+            options.pop(CONF_EXCLUDED_CLIMATE, None)
+    else:
+        options.pop(CONF_EXCLUDED_ENERGY, None)
+        options.pop(CONF_EXCLUDED_CLIMATE, None)
+    changed = options != dict(entry.options)
+    if changed:
+        hass.config_entries.async_update_entry(entry, options=options)
+        hass.config_entries.async_schedule_reload(entry.entry_id)
+    connection.send_result(msg["id"], {"ok": True, "changed": changed, "reload": changed, "aircos": [i["id"] for i in items]})
 
 
 @websocket_command({vol.Required("type"): "zephyr/appliances"})

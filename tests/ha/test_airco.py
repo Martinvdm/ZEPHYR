@@ -5,9 +5,11 @@ from __future__ import annotations
 import time
 from datetime import timedelta
 
+import pytest
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
+from pytest_homeassistant_custom_component.typing import WebSocketGenerator
 
 from custom_components.zephyr.diagnostics import async_get_config_entry_diagnostics
 
@@ -147,3 +149,82 @@ async def test_panel_now_adds_inverters_the_sets_do_not_see(hass: HomeAssistant,
     snap = now_snapshot(hass, entry)
     assert snap["solar_external_w"] == 2000 and snap["solar_estimated"] is False
     assert snap["solar_w"] == sets_solar + 2000
+
+
+async def test_more_air_conditioners_from_the_panel(
+    hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory, hass_ws_client: WebSocketGenerator
+) -> None:
+    """OPDRACHT-meerdere-aircos: a list from the panel, a current meter, the sum to the controller."""
+    from custom_components.zephyr.websocket_api import now_snapshot, stroom_view
+
+    _energy(hass, 115.0)
+    _climate(hass, "heat", "heating")
+    hass.states.async_set("sensor.slaap_kwh", "20.0", {"device_class": "energy", "unit_of_measurement": "kWh"})
+    hass.states.async_set("sensor.slaap_a", "5.0", {"device_class": "current", "unit_of_measurement": "A"})
+    hass.states.async_set("sensor.l1_v", "240", {"device_class": "voltage", "unit_of_measurement": "V"})
+    hass.states.async_set("sensor.wrong", "3", {"unit_of_measurement": "kWh"})
+    entry = await _install_with_p1(hass, fake_sets)
+    client = await hass_ws_client(hass)
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    await hass.config_entries.options.async_configure(
+        result["flow_id"], {"p1_entity": P1, "excluded_energy_entity": ENERGY, "excluded_climate_entity": CLIMATE}
+    )
+    await hass.async_block_till_done()
+
+    bad = {"name": "Slaapkamer", "energy_entity": "sensor.slaap_kwh", "power_entity": "sensor.wrong"}
+    await client.send_json_auto_id({"type": "zephyr/aircos/update", "aircos": [{"energy_entity": ENERGY}, bad]})
+    reply = (await client.receive_json())["result"]
+    assert reply["ok"] is False and reply["errors"] == {"1.power_entity": "bad_unit"}
+
+    second = {
+        "name": "Slaapkamer",
+        "energy_entity": "sensor.slaap_kwh",
+        "power_entity": "sensor.slaap_a",
+        "voltage_entity": "sensor.l1_v",
+        "floor": "first",
+    }
+    first = {"name": "Woonkamer", "energy_entity": ENERGY, "climate_entity": CLIMATE}
+    await client.send_json_auto_id({"type": "zephyr/aircos/update", "aircos": [first, second]})
+    reply = (await client.receive_json())["result"]
+    assert reply["ok"] and reply["aircos"] == ["airco", "airco_2"]
+    await hass.async_block_till_done()
+    assert entry.options["excluded_energy_entity"] == ENERGY and entry.options["excluded_climate_entity"] == CLIMATE
+
+    control = entry.runtime_data.control
+    assert [a.id for a in control.aircos] == ["airco", "airco_2"]
+    freezer.tick(timedelta(seconds=500))
+    _energy(hass, 115.25)  # airco 1: 1 800 W from the counter
+    await hass.async_block_till_done()
+    now = time.monotonic()
+    assert control.excluded.loads["airco_2"].power(now) == pytest.approx(5 * 240 * 0.95)
+    assert control.excluded.power(now) == pytest.approx(1800 + 5 * 240 * 0.95)
+
+    ex = now_snapshot(hass, entry)["excluded"]
+    items = {i["id"]: i for i in ex["items"]}
+    assert items["airco_2"]["power_source"] == "current" and items["airco_2"]["quality"] == "measured"
+    assert items["airco"]["name"] == "Woonkamer" and ex["power_w"] == round(1800 + 5 * 240 * 0.95)
+
+    view = stroom_view(entry)
+    aircos = [d for d in view["devices"] if d["kind"] == "airco"]
+    assert [(d["id"], d["floor"]) for d in aircos] == [("airco", "ground"), ("airco_2", "first")]
+
+    await client.send_json_auto_id({"type": "zephyr/settings/get"})
+    listed = (await client.receive_json())["result"]["aircos"]
+    assert [a["meter_kind"] for a in listed] == [None, "current"] and listed[1]["power_factor"] == 0.95
+    assert "sensor.l1_v" in listed[1]["suggestions"]["voltage"]
+
+    # Cost log: the total and per air conditioner.
+    costs = entry.runtime_data.costs
+    boundary = dt_util.now().replace(second=0, microsecond=0)
+    await costs.async_close(boundary)
+    _energy(hass, 115.5)
+    hass.states.async_set("sensor.slaap_kwh", "20.1", {"device_class": "energy", "unit_of_measurement": "kWh"})
+    freezer.tick(timedelta(seconds=500))
+    await hass.async_block_till_done()
+    record = await costs.async_close(boundary + timedelta(minutes=15))
+    assert record["excluded_kwh"] == pytest.approx(0.35) and record["aircos_kwh"] == {"airco": 0.25, "airco_2": 0.1}
+
+    diag = await async_get_config_entry_diagnostics(hass, entry)
+    listed = diag["control"]["excluded_load"]["aircos"]
+    assert [a["id"] for a in listed] == ["airco", "airco_2"] and listed[1]["power_source"] == "current"
+    assert "sensor.slaap_a" not in str(diag["control"]["excluded_load"])  # B18: no entity ids
