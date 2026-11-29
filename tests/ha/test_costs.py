@@ -606,3 +606,76 @@ async def test_whole_log_completed_once_after_the_update(hass: HomeAssistant, fa
     assert costs.repaired["complete"]["still_missing"] == 0 and costs.repaired["complete"]["inputs"] == 3
     month = costs.summary("month").as_dict()
     assert month["includes_solar"] is True and month["solar_quarters_missing"] == 0 and month["missing_quarters"] == 0
+
+
+EZ_URL = "https://api.energyzero.nl/v1/energyprices"
+
+
+def _ez(hours: dict[datetime, float]) -> dict[str, Any]:
+    return {"Prices": [{"readingDate": h.isoformat().replace("+00:00", "Z"), "price": p} for h, p in hours.items()]}
+
+
+async def test_old_interpolated_prices_replaced_by_energyzero(
+    hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory, aioclient_mock: AiohttpClientMocker
+) -> None:
+    # OPDRACHT-voorlopige-prijzen: an interpolated price older than 48 hours, in this month and in
+    # an earlier one, was never replaced. Also a real price far off EnergyZero's (25-11 23:45).
+    entry = await _setup(hass, fake_sets, freezer)
+    await _run(hass, freezer, 10)
+    for _ in range(4):
+        await _run(hass, freezer, 900)
+    costs = entry.runtime_data.costs
+    guessed, wrong = costs.current[1], costs.current[2]
+    guessed.update({"price_source": "interpolated", "fill_causes": ["price"]})
+    wrong["market"] = 0.379  # a real but wrong price
+    october = [{**json_copy(costs.current[1]), "start": "2026-10-30T11:15:00+00:00", "price_source": "interpolated"}]
+    await costs._month_store("2026-10").async_save({"quarters": october})
+    costs.months.append("2026-10")
+    hours = {
+        datetime.fromisoformat(guessed["start"]).replace(minute=0): 0.15,  # the others (0.10) are close
+        datetime(2026, 10, 30, 11, 0, tzinfo=dt_util.UTC): 0.150,
+    }
+    aioclient_mock.get(EZ_URL, json=_ez(hours))
+    freezer.tick(timedelta(days=4))  # far beyond the 48 hours of the energy corrections
+    check = await costs.async_check_prices(None)
+    assert check["replaced"] >= 2 and check["waiting"] == 0 and not costs.prices_final
+
+    def at(start: str) -> dict[str, Any]:
+        return next(r for r in costs.current if r["start"] == start)
+
+    guessed, wrong = at(guessed["start"]), at(wrong["start"])
+    assert guessed["price_source"] == "energyzero" and guessed["market"] == pytest.approx(0.15)
+    assert "fill_causes" not in guessed
+    stored = (await costs._month_store("2026-10").async_load())["quarters"][0]
+    assert stored["price_source"] == "energyzero" and stored["market"] == pytest.approx(0.150)
+    # The daily check covers the last days only: a real price far off is replaced there.
+    freezer.tick(timedelta(days=-4, hours=3))  # back to the same day, a few hours on
+    check = await costs.async_check_prices(2)
+    wrong = at(wrong["start"])
+    assert wrong["market"] == pytest.approx(0.15) and wrong["price_source"] == "energyzero"
+    assert check["off"] == 1
+    diag = await async_get_config_entry_diagnostics(hass, entry)
+    assert diag["costs"]["prices_replaced"] == [{"start": wrong["start"], "was": 0.379, "energyzero": 0.15}]
+
+
+async def test_interpolated_price_stays_estimated_without_energyzero(
+    hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory, aioclient_mock: AiohttpClientMocker
+) -> None:
+    entry = await _setup(hass, fake_sets, freezer)
+    await _run(hass, freezer, 10)
+    for _ in range(3):
+        await _run(hass, freezer, 900)
+    costs = entry.runtime_data.costs
+    costs.current[1].update({"price_source": "interpolated", "fill_causes": ["price"]})
+    aioclient_mock.get(EZ_URL, status=500)
+    freezer.tick(timedelta(hours=2))
+    check = await costs.async_check_prices(None)
+    assert check["replaced"] == 0 and check["waiting"] == 1 and check["failed_days"] >= 1
+    assert costs.current[1]["price_source"] == "interpolated"
+    assert costs.prices_final  # the panel says "geschatte prijs", not "voorlopige prijs"
+
+
+def json_copy(record: dict[str, Any]) -> dict[str, Any]:
+    import json
+
+    return json.loads(json.dumps(record))

@@ -8,6 +8,14 @@
 - Appliances set up before keep working: they show the parts their old window covered (08:00–20:00 → morning, afternoon, evening) and plan as before until the parts are saved.
 - Planned runs keep their parts over a restart. A start and end given to `zephyr.plan_appliance` still set the window.
 - Tests: parts of the day and runs over midnight, old windows to parts, starts only where the whole run fits, the panel update.
+### 0.8.109 — Provisional prices replaced at any age; far-off prices checked
+OPDRACHT-voorlopige-prijzen.
+- **Interpolated prices of any age** are replaced by EnergyZero's hour price, in **all kept months** (before: only the current month and the last 48 hours, so prices filled by the history repair stayed provisional for good). Each month is evaluated again from its first corrected quarter; the days follow. The 48-hour limit stays for energy corrections.
+- **Far-off prices:** a real quarter price more than € 0.10/kWh **and** 50 % off EnergyZero's hour is replaced (`price_source: energyzero`) and listed in the diagnostics (`costs.prices_replaced`). Catches 25-11 23:45 (€ 0.379 against ~€ 0.21).
+- **When:** once after the update over the whole log, then daily at 06:20 for the last two days.
+- **Panel:** *met een voorlopige prijs* only while a new attempt follows; when EnergyZero did not answer, *met een geschatte prijs* (`prices_final`).
+- Diagnostics `costs.price_check` (time, replaced, far off, failed days, still interpolated).
+- Tests: an interpolated price 4 days old and one in an earlier month replaced, a real price far off replaced, EnergyZero unreachable (stays interpolated, *geschatte prijs*).
 
 ### 0.8.108 — Savings complete: solar over every period, no quarters without data
 OPDRACHT-besparing-volledig.
