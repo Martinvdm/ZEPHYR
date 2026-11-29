@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### 0.8.115 — Solar at night is no estimate; the price check over the whole log checks real prices
+OPDRACHT-oude-kwartieren-net, controle 29-11 avond (punten 3 en 4).
+- **Solar at night:** a quarter outside daylight without a solar reading gets 0 with fill method `night`; that is no estimate, so the quarter stays measured (with the battery from the statistics: `source: statistics`). Quarters that 0.8.108–0.8.114 filled with an interpolated 0 at night are turned into `night` once (FILL_VERSION 8). By day a missing solar value is still interpolated and estimated.
+- **Price check (fix):** the one-off check over the whole log (`async_check_prices(None)`) skipped the far-off test for real prices, so only interpolated prices were replaced. It now also replaces a real price that is more than €0.10 and 50 % off EnergyZero's (e.g. 25-11 23:45 NL €0.379 → €0.208). PRICE_CHECK_VERSION 2 runs it once more.
+- Tests: night solar measured, an earlier night fill repaired, daytime solar still estimated; the whole-log check replaces a real far-off price.
+
 ### 0.8.113 — Battery of old quarters from the counter statistics; no negative house use
 Bjorn 29-11 (export after 0.8.110: the night of 25/26-11 still interpolated, two quarters with a negative house use).
 - **Earlier estimates replaced:** a quarter whose battery energy was estimated before (by 0.8.108 or the history fill) now takes the recorder statistics of the counters when they hold the whole quarter (`fill: statistics`); with a real price it then counts as measured. Before, the statistics were only used for quarters still without data, so a second *Eerdere dagen terugrekenen* changed nothing.

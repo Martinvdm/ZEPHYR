@@ -13,7 +13,7 @@ fill) hid the solar of a whole period. This module, run once over the whole log 
    is replaced by the statistics when they are there, and an estimate never makes the house use
    negative (``cap_house``);
 3. fills a missing price between the nearest known ones (``interpolated``);
-4. fills a missing solar value: 0 at night, else between the neighbours (or the 7-day mean);
+4. fills a missing solar value: 0 at night (method ``night``, no estimate), else between the neighbours (or the 7-day mean);
 5. evaluates the whole series again from the first quarter (empty pools there when the first
    quarter has none) and sets ``status`` on every quarter.
 
@@ -42,6 +42,8 @@ from .quarter_fill import (
     neighbour_value,
 )
 
+NIGHT: Final = "night"
+"""Fill method: solar 0 outside daylight; by definition, so no estimate (OPDRACHT-oude-kwartieren-net 3)."""
 STATISTICS: Final = "statistics"
 """Fill method: battery energy per quarter from the recorder statistics of the battery counters."""
 BATTERY_FLOWS: Final = ("charge_kwh", "discharge_kwh")
@@ -79,11 +81,12 @@ def measured_from_counters(record: dict[str, Any]) -> str:
     tellers; OPDRACHT-oude-kwartieren-net eis 2). ``estimated`` only for a real estimate."""
     status = record["status"]
     methods = set((record.get("fill") or {}).values())
-    if status == STATUS_MISSING or not methods or STATISTICS not in methods:
-        return str(status)
-    if methods & ESTIMATING or record.get("price_source") == "interpolated":
+    if status == STATUS_MISSING or not methods or not methods <= {STATISTICS, NIGHT}:
+        return STATUS_ESTIMATED if status != STATUS_MISSING and methods & ESTIMATING else str(status)
+    if record.get("price_source") == "interpolated" or record.get("estimated"):
         return STATUS_ESTIMATED
-    record["source"] = STATISTICS
+    if STATISTICS in methods:
+        record["source"] = STATISTICS
     return STATUS_MEASURED
 
 
@@ -268,15 +271,21 @@ def complete_series(
                 record["price_source"] = "interpolated"
                 causes.add("price")
                 result.prices += 1
-        if solar and record.get("solar_kwh") is None:
-            if not record["daylight"]:
-                value = 0.0
-            else:
-                around = interpolate(
-                    _nearest(records, index, "solar_kwh", SOLAR_REACH, -1), _nearest(records, index, "solar_kwh", SOLAR_REACH, 1), 1
-                )
-                guess = history(start, "solar_kwh")
-                value = around[0] if around else (guess if guess is not None else 0.0)
+        if not record["daylight"] and methods.get("solar_ext_kwh") == INTERPOLATED and not float(record.get("solar_kwh") or 0.0):
+            # Filled with 0 at night by 0.8.108–0.8.114 and counted as estimated: night is 0.
+            methods["solar_ext_kwh"] = NIGHT
+            added.pop("solar_ext_kwh", None)
+            causes.discard("solar_counter")
+        if solar and record.get("solar_kwh") is None and not record["daylight"]:
+            record["solar_kwh"] = 0.0
+            methods["solar_ext_kwh"] = NIGHT
+            result.solar += 1
+        elif solar and record.get("solar_kwh") is None:
+            around = interpolate(
+                _nearest(records, index, "solar_kwh", SOLAR_REACH, -1), _nearest(records, index, "solar_kwh", SOLAR_REACH, 1), 1
+            )
+            guess = history(start, "solar_kwh")
+            value = around[0] if around else (guess if guess is not None else 0.0)
             record["solar_kwh"] = round(max(value, 0.0), 4)
             methods["solar_ext_kwh"] = INTERPOLATED
             added["solar_ext_kwh"] = record["solar_kwh"]
@@ -289,6 +298,8 @@ def complete_series(
             record["fill_kwh"] = {k: v for k, v in sorted(added.items()) if v}
         if causes:
             record["fill_causes"] = sorted(causes)
+        elif "fill_causes" in record:
+            record.pop("fill_causes")
 
     # 5: evaluate the whole series again.
     pools = result.pools

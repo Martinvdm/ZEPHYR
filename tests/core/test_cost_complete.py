@@ -218,3 +218,37 @@ def test_measured_charge_is_never_cut() -> None:
     night = records[1]
     assert night["charge_kwh"] == pytest.approx(0.7412)
     assert night["discharge_kwh"] == pytest.approx(0.0492, abs=1e-4) and night["house_kwh"] >= -1e-4
+
+
+def test_solar_at_night_is_0_and_no_estimate() -> None:
+    # OPDRACHT-oude-kwartieren-net 3: 00:45 NL without a solar reading, battery and price real.
+    records = _old_records(dt.datetime(2026, 11, 25, 23, 0, tzinfo=UTC), 3, no_solar={1})
+    _complete(records)
+    night = records[1]
+    assert night["solar_kwh"] == 0.0 and night["fill"] == {"solar_ext_kwh": "night"}
+    assert night["status"] == "measured" and "solar_counter" not in night.get("fill_causes", [])
+
+
+def test_an_earlier_night_fill_no_longer_counts_as_estimated() -> None:
+    # Filled by 0.8.108–0.8.114: interpolated 0 with status estimated; the battery from the statistics.
+    records = _old_records(dt.datetime(2026, 11, 25, 23, 0, tzinfo=UTC), 3)
+    night = records[1]
+    night.update(
+        {
+            "coverage": 1.0,
+            "daylight": False,
+            "solar_kwh": 0.0,
+            "status": "estimated",
+            "fill": {"charge_kwh": "statistics", "solar_ext_kwh": "interpolated"},
+            "fill_causes": ["solar_counter"],
+        }
+    )
+    _complete(records)
+    assert night["fill"] == {"charge_kwh": STATISTICS, "solar_ext_kwh": "night"}
+    assert night["status"] == "measured" and night["source"] == STATISTICS and "fill_causes" not in night
+
+
+def test_solar_by_day_without_reading_stays_an_estimate() -> None:
+    records = _old_records(dt.datetime(2026, 11, 26, 11, 0, tzinfo=UTC), 3, no_solar={1})
+    _complete(records)
+    assert records[1]["fill"]["solar_ext_kwh"] == "interpolated" and records[1]["status"] == "estimated"
