@@ -99,6 +99,11 @@ def _p1_watts(state: State | None) -> float | None:
     return value
 
 
+LEFTOVER_AFTER_S = 60.0
+"""s after the restart before a command that keeps running is stopped (SPEC-planner §7)."""
+LEFTOVER_WATCH_S = 600.0
+"""s after the restart that ZEPHYR watches for such a command."""
+
 _sleep = asyncio.sleep
 """The own-use measurement waits through this (a test replaces it to move the clock)."""
 
@@ -183,6 +188,9 @@ class ZephyrControl:
         self.self_use_last: dict[str, Any] | None = None
         self._self_use_task: asyncio.Task[None] | None = None
         self._self_use_store: Store[dict[str, Any]] = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}.self_use")
+        self._leftover: dict[str, Any] | None = None
+        self.leftover_stopped: list[dict[str, Any]] = []
+        """Commands that kept running after a restart in shadow mode and were stopped (diagnostics)."""
         # Solar the sets do not see (panel *Nu*): inverter power sensors, else an estimate from the counter.
         self.solar_power_entities: list[str] = list(options.get(CONF_SOLAR_POWER) or [])
         self.solar_energy: str | None = options.get(CONF_SOLAR_ENERGY)
@@ -577,6 +585,59 @@ class ZephyrControl:
     @callback
     def _on_tick(self, _now: datetime) -> None:
         self.async_step()  # also when P1 is silent: staleness and timers
+        if self._leftover is not None:
+            self._check_leftover(time.monotonic())
+
+    # --- after a restart: a command that keeps running (SPEC-planner §7) ----------------
+
+    def watch_leftover(self, reason: str) -> None:
+        """After a restart ZEPHYR was live but now waits in shadow mode (``live_off_after_restart``,
+        or live control not resumed yet). The sets keep their last command meanwhile (B50: no
+        0 W at the stop). Still charging or delivering after a minute → 0 W once, with a melding:
+        the live-off that the restart skipped. Not when someone else writes in between."""
+        self._leftover = {"reason": reason, "since": time.monotonic(), "seen": {}, "stopped": {}}
+
+    def _check_leftover(self, now: float) -> None:
+        watch = self._leftover
+        assert watch is not None
+        if not self.shadow or now - watch["since"] > LEFTOVER_WATCH_S:
+            self._leftover = None  # live again (the engine has it), or long past the restart
+            return
+        for key in self.writers:
+            data = self.runtime.coordinators[key].data
+            report = data.report if data and data.online else None
+            if report is None or key in watch["stopped"] or self._busy_itself(key):
+                continue
+            running = report.smart_mode == 1 and (report.input_limit > 0 or report.output_limit > 0)
+            limits = (report.input_limit, report.output_limit, report.ac_mode)
+            first = watch["seen"].setdefault(key, limits)
+            if not running or first != limits:
+                watch["stopped"][key] = None  # idle, or another system writes: leave it
+                continue
+            if now - watch["since"] < LEFTOVER_AFTER_S:
+                continue
+            watch["stopped"][key] = {"input_limit": report.input_limit, "output_limit": report.output_limit}
+            self.hass.async_create_task(self._stop_leftover(key, report.input_limit, report.output_limit, watch["reason"]))
+
+    async def _stop_leftover(self, key: str, charge: int, deliver: int, reason: str) -> None:
+        self.engine.counters_record(key, "power", time.monotonic())
+        await self.writers[key].send_now(power_command(0, include_ac_mode=False))
+        what = f"charging {charge} W" if charge > 0 else f"delivering {deliver} W"
+        LOGGER.warning("After the restart set %s still ran its last command (%s) in shadow mode: 0 W", key, what)
+        self._log_event("leftover_stopped", set=key, charge=charge, deliver=deliver, reason=reason)
+        self.leftover_stopped.append(
+            {"time": dt_util.utcnow().isoformat(timespec="seconds"), "set": key, "charge": charge, "deliver": deliver, "reason": reason}
+        )
+        del self.leftover_stopped[:-10]
+        ir.async_create_issue(
+            self.hass,
+            DOMAIN,
+            "leftover_stopped",
+            is_fixable=False,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key="leftover_stopped",
+            translation_placeholders={"power": str(charge or deliver)},
+        )
 
     @property
     def previous_mode(self) -> Mode:
@@ -641,6 +702,7 @@ class ZephyrControl:
                     translation_placeholders={"reasons": "; ".join(blockers)},
                 )
             ir.async_delete_issue(self.hass, DOMAIN, "second_controller")
+            ir.async_delete_issue(self.hass, DOMAIN, "leftover_stopped")
             self._foreign.clear()
             self._foreign_seen.clear()
             for writer in self.writers.values():

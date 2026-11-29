@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### 0.8.122 — After a restart: a command left running in shadow mode is stopped
+SPEC-planner §7 (*controle na herstart*), OPEN-niet-gebouwd 4.2.
+- Since B50 ZEPHYR writes no 0 W when Home Assistant stops: the sets keep their last command and ZEPHYR takes over after the start. When it stays in shadow mode instead (*Live uit na herstart* in the test phase, or live control cannot resume yet, e.g. the P1 is away), nobody stopped a set that kept charging or delivering on its old command.
+- Now: ZEPHYR was live before the restart and waits in shadow mode → a set still running its last command (`smartMode` 1 with a limit) after one minute gets 0 W once, as when live control is turned off, with a repair issue *Set na de herstart stilgezet* (gone when live control is on again) and a line in the diagnostics (`control.leftover_stopped`) and the log.
+- Left alone: a set that is idle, calibrates itself or is in bypass, and a set whose limits change after the restart (another system writes). Watched for 10 minutes after the restart; when live control resumes in time, the engine has it and nothing extra is written.
+- Tests: stopped after a minute and only once; another system's command left alone; resumed in time without an extra write.
+
 ### 0.8.120 — More air conditioners not from the battery (panel)
 OPDRACHT-meerdere-aircos step 6, after the backend of 0.8.116; mock approved 29-11.
 - **Instellingen → Correcties:** a card *Airco's niet uit de accu* replaces the counter and climate fields of airco 1. Per air conditioner a name, the energy counter, *Vermogen (W) of stroom (A)* (recognised from the unit; *Spanning (V)* only with a current meter, empty = 230 V; below it what ZEPHYR does with it, with the learned power factor), the climate entity and the floor (all floors), *verwijderen*, and *+ Airco toevoegen*. Suggested sensors first. Saved together through `zephyr/aircos/update` (one restart). The blocked modes stay one setting for all.

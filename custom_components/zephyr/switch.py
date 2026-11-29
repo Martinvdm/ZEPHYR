@@ -64,6 +64,7 @@ class ZephyrControlSwitch(ZephyrControlEntity, SwitchEntity, RestoreEntity):
             return  # live already: the control was handed over at a reload (handover.py)
         self._control.wanted_live = True
         issue_id = "live_off_after_restart"
+        self._control.watch_leftover(issue_id if self._entry.options.get(CONF_LIVE_OFF_AFTER_RESTART, False) else "waiting_to_resume")
         if self._entry.options.get(CONF_LIVE_OFF_AFTER_RESTART, False):
             ir.async_create_issue(
                 self.hass, DOMAIN, issue_id, is_fixable=False, severity=ir.IssueSeverity.WARNING, translation_key=issue_id

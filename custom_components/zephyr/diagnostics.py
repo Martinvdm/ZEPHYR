@@ -132,6 +132,7 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ZephyrC
             },
             "twin": control.engine.twin_summary(),
             "self_use": control.self_use_view(),
+            "leftover_stopped": control.leftover_stopped,
             "excluded_load": None
             if control.excluded is None
             else {
