@@ -262,3 +262,38 @@ def test_buffer_status_in_the_outcome() -> None:
     assert none is not None and none["refill_at"] is None and none["reason"] == "no_cheap_moment"
     full = BatteryInput(capacity_kwh=10.0, soc=50.0, min_soc=10.0, max_soc=90.0, charge_kw=2.4, deliver_kw=2.4, buffer=10.0)
     assert make_plan(_horizon(markets, now), full, now, cfg).buffer == {"kwh": 1.0, "now_kwh": 1.0, "short": False}
+
+
+def _block_outcome(rows: list[tuple[Action, float, float, float]]) -> Any:
+    """PlanOutcome stand-in for ``blocks``: per quarter (action, charged, grid_charged, delivered)."""
+    from types import SimpleNamespace
+
+    first = datetime(2026, 11, 28, 8, 0, tzinfo=ZoneInfo("UTC"))
+    slots = [SimpleNamespace(start=first + timedelta(minutes=15 * i), buy=0.25, sell=0.10, indicative=False) for i in range(len(rows))]
+    steps = [SimpleNamespace(charged=c, grid_charged=g, delivered=d) for _, c, g, d in rows]
+    return SimpleNamespace(
+        slots=slots,
+        plan=SimpleNamespace(actions=[r[0] for r in rows], steps=steps),
+        grid_kwh=[r[2] for r in rows],
+        export_kwh=[0.0] * len(rows),
+    )
+
+
+def test_blocks_carry_the_solar_into_the_battery() -> None:
+    # OPDRACHT-zon-in-blokken: Vasthouden with the sun charging, a grid charge with some sun.
+    from zephyr_core.forecast_plan import blocks
+
+    H, L, N = Action.HOLD, Action.CHARGE, Action.DELIVER
+    out = blocks(_block_outcome([(H, 0.3, 0.0, 0.0), (H, 0.4, 0.0, 0.0), (L, 0.8, 0.6, 0.0), (N, 0.0, 0.0, 0.5), (N, 0.0, 0.0, 0.4)]))
+    assert [b.action for b in out] == [H, L, N]
+    assert out[0].solar_kwh == pytest.approx(0.7) and out[0].kwh == 0.0
+    assert out[1].solar_kwh == pytest.approx(0.2) and out[1].kwh == pytest.approx(0.6)
+    assert out[2].solar_kwh == 0.0
+    assert out[0].as_dict()["solar_kwh"] == 0.7
+
+
+def test_small_delivery_block_stays_away_with_solar() -> None:
+    from zephyr_core.forecast_plan import blocks
+
+    out = blocks(_block_outcome([(Action.HOLD, 0.0, 0.0, 0.0), (Action.DELIVER, 0.3, 0.0, 0.05)]))
+    assert [b.action for b in out] == [Action.HOLD]

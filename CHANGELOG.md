@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### 0.8.114 — Solar into the battery per plan block
+OPDRACHT-zon-in-blokken (UI-chat, 28-11): on *Plan · vandaag* the SOC rose under *Vasthouden* without the blocks saying why.
+- Every block in the plan (`blocks[]` in `zephyr/plan` and the planner sensor) has `solar_kwh`: kWh from the sun into the battery (AC side), the sum of charged minus charged from the grid over its quarters. With every action; a *Vasthouden* block is not split on the sun.
+- A *Leveren* block below 0.1 kWh still stays away, also with sun in it.
+- No change to the planner's choices, reasons or costs. `PlanBlock.solar_kwh` is optional in the panel type, so the UI-chat can show *laadt ± 1,2 kWh met zon*.
+
 ### 0.8.113 — Battery of old quarters from the counter statistics; no negative house use
 Bjorn 29-11 (export after 0.8.110: the night of 25/26-11 still interpolated, two quarters with a negative house use).
 - **Earlier estimates replaced:** a quarter whose battery energy was estimated before (by 0.8.108 or the history fill) now takes the recorder statistics of the counters when they hold the whole quarter (`fill: statistics`); with a real price it then counts as measured. Before, the statistics were only used for quarters still without data, so a second *Eerdere dagen terugrekenen* changed nothing.

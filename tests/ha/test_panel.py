@@ -204,7 +204,7 @@ async def test_plan_command(
     assert quarters[0]["past"] is True and quarters[0]["action"] is None and quarters[0]["buy"] > quarters[0]["market"]
     assert quarters[80]["past"] is False and quarters[80]["action"] in ("charge", "hold", "deliver")
     assert quarters[80]["soc"] is not None
-    assert view["blocks"]
+    assert view["blocks"] and all("solar_kwh" in b for b in view["blocks"])
 
     # After 20:15 the cost log has closed 20:00–20:15: the panel shows what happened (UI-3).
     # (Asked from the planner directly: 16 minutes of fake time would close the test's websocket.)
