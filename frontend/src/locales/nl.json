@@ -588,6 +588,19 @@
     "appl_airco": "niet uit de accu (Correcties)",
     "appl_from": "Niet vóór",
     "appl_until": "Klaar om",
+    "appl_parts": "Dagdelen",
+    "parts": {
+      "morning": "Ochtend",
+      "afternoon": "Middag",
+      "evening": "Avond",
+      "night": "Nacht"
+    },
+    "part_hours": {
+      "morning": "6–12 uur",
+      "afternoon": "12–18 uur",
+      "evening": "18–24 uur",
+      "night": "0–6 uur"
+    },
     "appl_shown": "Tonen op Stroom",
     "appl_after": "Altijd na de was",
     "appl_after_help": "plan de droger mee (één keer, na de laatste was) als je de was plant",

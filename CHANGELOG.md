@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### 0.8.110 — Parts of the day for planned appliances
+- **Parts of the day instead of a window** (Bjorn 29-11): per appliance *Ochtend* (6–12), *Middag* (12–18), *Avond* (18–24), *Nacht* (0–6), several at once. A run planned with the button lies **whole** within the chosen parts, within the next 24 hours; ZEPHYR picks the cheapest start there. If the run does not fit whole, it at least starts in one of them.
+- In the appliance form (*Stekker en dagdelen*) and on **Instellingen → Apparaten** as four toggle buttons (at least one stays on). Replaces *Venster vanaf* / *Klaar om*.
+- Appliances set up before keep working: they show the parts their old window covered (08:00–20:00 → morning, afternoon, evening) and plan as before until the parts are saved.
+- Planned runs keep their parts over a restart. A start and end given to `zephyr.plan_appliance` still set the window.
+- Tests: parts of the day and runs over midnight, old windows to parts, starts only where the whole run fits, the panel update.
+
 ### 0.8.108 — Savings complete: solar over every period, no quarters without data
 OPDRACHT-besparing-volledig.
 - **Solar over every period:** one priced quarter without a solar value hid the solar of the whole week, month or year (only days showed it). The solar savings now count over the quarters with solar (`includes_solar` as soon as there are any); `solar_quarters_missing` says how many lack it and the panel shows *Zon over x van y kwartieren*. With that, *Zon teruggeleverd* (with the solar bonus) shows for every period.

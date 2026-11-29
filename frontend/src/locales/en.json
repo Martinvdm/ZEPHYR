@@ -588,6 +588,19 @@
     "appl_airco": "not from the battery (Corrections)",
     "appl_from": "Not before",
     "appl_until": "Done by",
+    "appl_parts": "Parts of the day",
+    "parts": {
+      "morning": "Morning",
+      "afternoon": "Afternoon",
+      "evening": "Evening",
+      "night": "Night"
+    },
+    "part_hours": {
+      "morning": "6–12 h",
+      "afternoon": "12–18 h",
+      "evening": "18–24 h",
+      "night": "0–6 h"
+    },
     "appl_shown": "Show on Power",
     "appl_after": "Always after the washing",
     "appl_after_help": "plan the dryer along (once, after the last wash) when you plan the washing",

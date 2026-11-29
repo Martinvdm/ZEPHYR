@@ -82,30 +82,41 @@
           }
         },
         "details": {
-          "title": "Stekker en venster",
+          "title": "Stekker en dagdelen",
           "data": {
             "power_entity": "Vermogenssensor (slimme stekker)",
             "energy_entity": "Energiesensor (zelfde stekker)",
             "window_from": "Venster vanaf",
             "window_until": "Klaar om",
-            "after_washer": "Altijd na de was"
+            "after_washer": "Altijd na de was",
+            "parts": "Dagdelen"
           },
           "data_description": {
             "power_entity": "Optioneel. ZEPHYR leert het echte profiel uit de historie (meteen de laatste 10 dagen) en uit latere runs.",
             "energy_entity": "Optioneel, voor later.",
             "window_from": "Wanneer een run die met de knop is gepland mag starten. Leeg = vanaf nu.",
             "window_until": "De run moet dan klaar zijn; vroeger dan de start = de volgende dag.",
-            "after_washer": "Plan de droger mee (één keer, na de laatste was) zodra de wasmachine wordt gepland."
+            "after_washer": "Plan de droger mee (één keer, na de laatste was) zodra de wasmachine wordt gepland.",
+            "parts": "Wanneer een run die met de knop is gepland mag draaien; meerdere mogelijk. ZEPHYR kiest binnen de komende 24 uur de goedkoopste start waarbij de hele run in de gekozen dagdelen valt."
           }
         },
         "reconfigure": {
-          "title": "Stekker en venster",
+          "title": "Stekker en dagdelen",
           "data": {
             "power_entity": "Vermogenssensor (slimme stekker)",
             "energy_entity": "Energiesensor (zelfde stekker)",
             "window_from": "Venster vanaf",
             "window_until": "Klaar om",
-            "after_washer": "Altijd na de was"
+            "after_washer": "Altijd na de was",
+            "parts": "Dagdelen"
+          },
+          "data_description": {
+            "power_entity": "Optioneel. ZEPHYR leert het echte profiel uit de historie (meteen de laatste 10 dagen) en uit latere runs.",
+            "energy_entity": "Optioneel, voor later.",
+            "window_from": "Wanneer een run die met de knop is gepland mag starten. Leeg = vanaf nu.",
+            "window_until": "De run moet dan klaar zijn; vroeger dan de start = de volgende dag.",
+            "after_washer": "Plan de droger mee (één keer, na de laatste was) zodra de wasmachine wordt gepland.",
+            "parts": "Wanneer een run die met de knop is gepland mag draaien; meerdere mogelijk. ZEPHYR kiest binnen de komende 24 uur de goedkoopste start waarbij de hele run in de gekozen dagdelen valt."
           }
         }
       },
@@ -522,6 +533,14 @@
       "options": {
         "low": "Laag (voorzichtig)",
         "mid": "Midden"
+      }
+    },
+    "appliance_parts": {
+      "options": {
+        "morning": "Ochtend (6–12 uur)",
+        "afternoon": "Middag (12–18 uur)",
+        "evening": "Avond (18–24 uur)",
+        "night": "Nacht (0–6 uur)"
       }
     }
   },

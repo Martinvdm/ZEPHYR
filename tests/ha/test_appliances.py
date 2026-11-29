@@ -19,6 +19,11 @@ PLUG = "sensor.washer_power"
 
 
 async def _add(hass: HomeAssistant, entry: Any, name: str, kind: str, **details: Any) -> None:
+    from custom_components.zephyr.core.appliances import parts_from_window
+
+    if "window_until" in details:
+        # Since 0.8.110 the form asks for parts of the day instead of from–until.
+        details["parts"] = parts_from_window(details.pop("window_from", None), details.pop("window_until"))
     result = await hass.config_entries.subentries.async_init((entry.entry_id, "appliance"), context={"source": config_entries.SOURCE_USER})
     result = await hass.config_entries.subentries.async_configure(result["flow_id"], {"name": name, "kind": kind})
     assert result["step_id"] == "details"
@@ -136,7 +141,7 @@ async def test_panel_plans_and_clears_runs_over_the_websocket(
     assert {a["name"] for a in view["appliances"]} == {"Wasmachine", "Droger"} and view["planned"] == []
     washer = next(a for a in view["appliances"] if a["name"] == "Wasmachine")
     assert washer["profile"] == "default" and "profile_w" not in washer and washer["plug"] is False
-    assert washer["window"] == {"from": "08:00:00", "until": "20:00:00"} and washer["kwh"] > 0
+    assert washer["parts"] == ["morning", "afternoon", "evening"] and washer["kwh"] > 0
     revision = view["revision"]
 
     await client.send_json_auto_id({"type": "zephyr/appliances/plan", "appliance": washer["id"], "runs": 2})
@@ -232,6 +237,13 @@ async def test_dryer_goes_along_with_the_washing_and_settings_from_the_panel(
     await hass.async_block_till_done()
     data = hass.config_entries.async_get_entry(entry.entry_id).subentries[dryer_id].data
     assert data["window_from"] == "15:00:00" and data["after_washer"] is False
+
+    # Bjorn 29-11: parts of the day from the panel replace the window from–until.
+    await client.send_json_auto_id({"type": "zephyr/appliances/update", "appliances": [{"id": dryer_id, "parts": ["night", "evening"]}]})
+    assert (await client.receive_json())["result"]["changed"] == 1
+    await hass.async_block_till_done()
+    data = hass.config_entries.async_get_entry(entry.entry_id).subentries[dryer_id].data
+    assert data["parts"] == ["evening", "night"] and "window_from" not in data and "window_until" not in data
 
 
 async def test_plug_use_is_left_out_of_the_house_profile(hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory) -> None:

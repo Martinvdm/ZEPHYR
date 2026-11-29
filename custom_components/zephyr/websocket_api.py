@@ -967,6 +967,7 @@ _HHMM = vol.Match(r"^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$")
                 vol.Required("id"): str,
                 vol.Optional("window_from"): vol.Any("", _HHMM),
                 vol.Optional("window_until"): _HHMM,
+                vol.Optional("parts"): [vol.In(("morning", "afternoon", "evening", "night"))],
                 vol.Optional("after_washer"): bool,
             }
         ],
@@ -976,7 +977,7 @@ _HHMM = vol.Match(r"^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$")
 @callback
 def ws_appliances_update(hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]) -> None:
     """Window and 'after the washing' per appliance from the panel (Instellingen → Apparaten); one reload."""
-    from .const import CONF_APPLIANCE_AFTER_WASH, CONF_APPLIANCE_FROM, CONF_APPLIANCE_UNTIL, SUBENTRY_APPLIANCE
+    from .const import CONF_APPLIANCE_AFTER_WASH, CONF_APPLIANCE_FROM, CONF_APPLIANCE_PARTS, CONF_APPLIANCE_UNTIL, SUBENTRY_APPLIANCE
 
     entry = _entry(hass)
     if entry is None:
@@ -1000,6 +1001,11 @@ def ws_appliances_update(hass: HomeAssistant, connection: ActiveConnection, msg:
                 data.pop(conf, None)
             else:
                 data[conf] = value
+        if item.get("parts"):
+            # Parts of the day replace the old window from–until (Bjorn 29-11).
+            data[CONF_APPLIANCE_PARTS] = [p for p in ("morning", "afternoon", "evening", "night") if p in item["parts"]]
+            data.pop(CONF_APPLIANCE_FROM, None)
+            data.pop(CONF_APPLIANCE_UNTIL, None)
         if data != dict(subentry.data):
             hass.config_entries.async_update_subentry(entry, subentry, data=data)
             changed += 1

@@ -210,6 +210,44 @@ def quarter_energy(profile: Sequence[float], start: datetime) -> dict[datetime, 
     return out
 
 
+DAYPARTS: Final = {"night": (0, 6), "morning": (6, 12), "afternoon": (12, 18), "evening": (18, 24)}
+"""Parts of the day (local hours, end excluded) a planned run may lie in (Bjorn 29-11)."""
+PART_ORDER: Final = ("morning", "afternoon", "evening", "night")
+PARTS_HORIZON: Final = timedelta(hours=24)
+"""With parts of the day, the run is planned within the next 24 hours."""
+
+
+def in_parts(moment: datetime, parts: Sequence[str]) -> bool:
+    """``moment`` (its own time zone: local) lies in one of the parts of the day."""
+    return any(DAYPARTS[p][0] <= moment.hour < DAYPARTS[p][1] for p in parts if p in DAYPARTS)
+
+
+def run_in_parts(start: datetime, minutes: int, parts: Sequence[str]) -> bool:
+    """Every quarter of a run from ``start`` lies in the chosen parts of the day."""
+    t = start
+    while t < start + timedelta(minutes=max(minutes, 1)):
+        if not in_parts(t, parts):
+            return False
+        t += QUARTER
+    return True
+
+
+def parts_from_window(window_from: str | None, window_until: str | None) -> list[str]:
+    """The parts of the day an old window (from–until) overlaps, for appliances set up before."""
+    if not window_until:
+        return []
+
+    def hour(hhmm: str) -> float:
+        h, m = (int(x) for x in hhmm.split(":")[:2])
+        return h + m / 60
+
+    end = hour(window_until)
+    begin = hour(window_from) if window_from else (end - 12) % 24
+    span = (end - begin) % 24 or 24
+    covered = {int(begin + i) % 24 for i in range(int(span))}
+    return [p for p in PART_ORDER if any(DAYPARTS[p][0] <= h < DAYPARTS[p][1] for h in covered)]
+
+
 @dataclass(slots=True)
 class PlannedRun:
     """One announced run of an appliance."""
@@ -223,6 +261,8 @@ class PlannedRun:
     """Name of an appliance whose planned run must be done first (dryer after washer)."""
     best_start: datetime | None = None
     details: dict[str, Any] = field(default_factory=dict)
+    parts: tuple[str, ...] = ()
+    """Parts of the day the run must lie in (empty: anywhere in the window)."""
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -231,6 +271,7 @@ class PlannedRun:
             "window_end": self.window_end.isoformat(),
             "fixed_start": None if self.fixed_start is None else self.fixed_start.isoformat(),
             "after": self.after,
+            "parts": list(self.parts),
         }
 
     @classmethod
@@ -242,6 +283,7 @@ class PlannedRun:
             datetime.fromisoformat(data["window_end"]),
             None if fixed is None else datetime.fromisoformat(fixed),
             data.get("after"),
+            parts=tuple(data.get("parts") or ()),
         )
 
 
@@ -258,6 +300,12 @@ def candidates(run: PlannedRun, minutes: int, now: datetime, not_before: datetim
     while start + timedelta(minutes=minutes) <= run.window_end:
         out.append(start)
         start += QUARTER
+    if run.parts:
+        fitting = [t for t in out if run_in_parts(t, minutes, run.parts)]
+        if fitting:
+            return fitting
+        # The run does not fit whole in the chosen parts: at least start in one of them.
+        out = [t for t in out if in_parts(t, run.parts)] or out
     return out or [first]  # a window too short: start as soon as possible
 
 
