@@ -710,6 +710,8 @@ def savings_view(entry: ZephyrConfigEntry) -> dict[str, Any]:
         "days": days,
         "since": since,
         "measured_since": costs.measured_since,
+        # OPDRACHT-voorlopige-prijzen: EnergyZero did not answer, interpolated prices stay.
+        "prices_final": costs.prices_final,
         "backfilled_days": sum(1 for v in stored.values() if v.get("source") is not None),
         "can_backfill": bool(costs.import_counters and costs.export_counters),
         "defaults": {"solar_entity": costs.solar_entity, "price_entity": _backfill_price(costs)},

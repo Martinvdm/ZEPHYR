@@ -75,6 +75,13 @@ KEEP_MONTHS = 24
 P1_FRESH = 10.0
 """s; an older P1 value is not integrated (a gap in the quarter)."""
 FILL_VERSION = 5
+PRICE_CHECK_VERSION = 1
+"""The whole log is checked against EnergyZero once per version of this check."""
+PRICE_CHECK_HOUR = 6
+PRICE_CHECK_DAYS = 2
+PRICE_OFF_EUR = 0.10
+"""€/kWh: a real price this far off EnergyZero's hour (and ``PRICE_OFF_SHARE``) is replaced."""
+PRICE_OFF_SHARE = 0.5
 """Version of the one-off work on the stored history: 1 fills it (OPDRACHT-onvolledige-kwartieren
 eis 5), 2 adds the solar savings split (OPDRACHT-besparing-zon), 3 fills the older months too."""
 MAX_GAP_QUARTERS = 31 * 96
@@ -168,6 +175,9 @@ class CostRecorder:
         self.fill_version = FILL_VERSION
         self.repaired: dict[str, Any] | None = None
         self.backfill_entities: dict[str, str] = {}
+        self.price_check: dict[str, Any] = {}
+        """Last check of the stored prices against EnergyZero (OPDRACHT-voorlopige-prijzen)."""
+        self.prices_replaced: deque[dict[str, Any]] = deque(maxlen=50)
         """The battery counters of the last *Eerdere dagen terugrekenen*: their statistics fill
         quarters without data (OPDRACHT-besparing-volledig eis 1)."""
         self._ez_cache: dict[str, dict[datetime, float]] = {}
@@ -204,6 +214,7 @@ class CostRecorder:
         self.counters = dict(data.get("counters") or {})
         self.months = list(data.get("months") or [])
         self.backfill_entities = dict(data.get("backfill_entities") or {})
+        self.price_check = dict(data.get("price_check") or {})
         now = dt_util.utcnow()
         await self._load_month(_month_key(now))
         self.last_closed = self._find_last_closed(data.get("last_closed"))
@@ -223,7 +234,12 @@ class CostRecorder:
         self._open(quarter_floor(now))
         unsubs: list[Callable[[], None]] = [
             async_track_time_change(self.hass, self._on_boundary, minute=[0, 15, 30, 45], second=0),
+            # Once a day: interpolated prices of any age and the last day against EnergyZero.
+            async_track_time_change(self.hass, self._daily_price_check, hour=PRICE_CHECK_HOUR, minute=20, second=0),
         ]
+        if self.price_entity and self.price_check.get("version") != PRICE_CHECK_VERSION:
+            # Once after the update: the whole log (OPDRACHT-voorlopige-prijzen).
+            self.hass.async_create_background_task(self.async_check_prices(None), "zephyr: check stored prices")
         if self.runtime.control is not None:
             unsubs.append(self.runtime.control.async_add_listener(self._sample))
         if self.price_entity:
@@ -876,6 +892,117 @@ class CostRecorder:
             for listener in list(self._listeners):
                 listener()
 
+    async def _daily_price_check(self, _now: Any = None) -> None:
+        if self.price_entity:
+            await self.async_check_prices(PRICE_CHECK_DAYS)
+
+    async def async_check_prices(self, days: int | None) -> dict[str, Any]:
+        """Replace interpolated prices of any age by EnergyZero's, and real prices that are far
+        off EnergyZero's (more than ``PRICE_OFF_EUR`` and ``PRICE_OFF_SHARE``) for the last
+        ``days`` (None: the whole log). Each month is evaluated again from its first corrected
+        quarter (its own pools). OPDRACHT-voorlopige-prijzen: the 48-hour limit is for energy,
+        not for a price from a reliable source."""
+        tz = dt_util.get_default_time_zone()
+        now = dt_util.utcnow()
+        since = None if days is None else (now - timedelta(days=days)).isoformat()
+        months = sorted({*self.months, *([self.current_month] if self.current_month else [])})
+        series: list[tuple[str, list[dict[str, Any]]]] = []
+        for month in months:
+            if month == self.current_month:
+                series.append((month, self.current))
+            else:
+                series.append((month, list((await self._month_store(month).async_load() or {}).get("quarters") or [])))
+        settled = (now - timedelta(hours=1)).isoformat()
+        wanted: set[date] = set()
+        for _, records in series:
+            for record in records:
+                start = record.get("start", "")
+                if start >= settled:
+                    continue
+                if record.get("price_source") == "interpolated" or (
+                    since is not None and start >= since and record.get("market") is not None
+                ):
+                    wanted.add(dt_util.as_local(datetime.fromisoformat(start)).date())
+        summary: dict[str, Any] = {"time": now.isoformat(timespec="seconds"), "version": PRICE_CHECK_VERSION}
+        replaced = off_count = 0
+        if not wanted:
+            self.price_check = {**summary, "replaced": 0, "off": 0, "failed_days": 0, "waiting": 0}
+            self._main.async_delay_save(self._main_data, 30)
+            return self.price_check
+        prices: dict[datetime, float] = {}
+        failed = 0
+        for day in sorted(wanted):
+            found, bad = await self._energyzero(day, day + timedelta(days=1), tz)
+            prices.update(found)
+            failed += bad
+        changed_any = False
+        for month, records in series:
+            corrections: dict[str, dict[str, float]] = {}
+            updates: dict[str, dict[str, Any]] = {}
+            for record in records:
+                start_text = record.get("start", "")
+                if start_text >= settled:
+                    continue
+                start = datetime.fromisoformat(start_text)
+                ez = prices.get(dt_util.as_utc(start).replace(minute=0))
+                if ez is None:
+                    continue
+                market: float | None = record.get("market")
+                interpolated = record.get("price_source") == "interpolated"
+                off = (
+                    not interpolated
+                    and market is not None
+                    and since is not None
+                    and start_text >= since
+                    and abs(float(market) - ez) > PRICE_OFF_EUR
+                    and abs(float(market) - ez) > PRICE_OFF_SHARE * max(abs(ez), 0.01)
+                )
+                if not interpolated and not off:
+                    continue
+                corrections[start_text] = {"market": ez}
+                causes = [c for c in record.get("fill_causes") or [] if c != "price"]
+                updates[start_text] = {"price_source": "energyzero", "fill_causes": causes}
+                if off and market is not None:
+                    off_count += 1
+                    self.prices_replaced.append({"start": start_text, "was": round(float(market), 5), "energyzero": round(ez, 5)})
+            if not corrections:
+                continue
+            result = reevaluate(records, corrections, self.tariffs.tariffs_for, _days_in_month, tz, now.isoformat(timespec="seconds"))
+            if result is None:
+                continue
+            for record in records:
+                if record["start"] in updates:
+                    record.update(updates[record["start"]])
+                    if not record.get("fill_causes"):
+                        record.pop("fill_causes", None)
+            built: dict[str, dict[str, Any]] = {}
+            for record in records:
+                add_to_day(built.setdefault(dt_util.as_local(datetime.fromisoformat(record["start"])).date().isoformat(), {}), record)
+            touched = {dt_util.as_local(datetime.fromisoformat(start)).date().isoformat() for start in corrections}
+            self.days.update({k: v for k, v in built.items() if k in touched and self.days.get(k, {}).get("source") is None})
+            if month == self.current_month:
+                self.pools = result[0]
+                self._save_month(month, records)
+            else:
+                await self._month_store(month).async_save({"quarters": records})
+            replaced += len(corrections)
+            changed_any = True
+        waiting = sum(1 for _, records in series for r in records if r.get("price_source") == "interpolated")
+        self.price_check = {**summary, "replaced": replaced, "off": off_count, "failed_days": failed, "waiting": waiting}
+        self._main.async_delay_save(self._main_data, 30)
+        if changed_any:
+            self._summaries.clear()
+            LOGGER.info("Cost log: %d prices replaced by EnergyZero (%d far off)", replaced, off_count)
+            for listener in list(self._listeners):
+                listener()
+        return self.price_check
+
+    @property
+    def prices_final(self) -> bool:
+        """Interpolated prices stay (EnergyZero did not answer at the last check): the panel then
+        says *geschatte prijs* instead of a provisional one that is replaced later."""
+        return bool(self.price_check.get("failed_days")) and bool(self.price_check.get("waiting"))
+
     async def _energyzero_hour(self, start: datetime) -> float | None:
         """EnergyZero's price for the hour of ``start`` (one request per day and hour of the clock)."""
         tz = dt_util.get_default_time_zone()
@@ -1183,6 +1310,7 @@ class CostRecorder:
             "last_closed": None if self.last_closed is None else self.last_closed.isoformat(),
             "fill_version": self.fill_version,
             "backfill_entities": self.backfill_entities,
+            "price_check": self.price_check,
         }
 
     def _find_last_closed(self, stored: Any) -> datetime | None:
@@ -1444,6 +1572,8 @@ class CostRecorder:
             "energy_balance": self.energy_balance(7),
             "missed_quarters": self._gap_log[-10:],
             "counter_glitches": list(self.counter_glitches),
+            "price_check": self.price_check,
+            "prices_replaced": list(self.prices_replaced),
             "history_filled": self.repaired,
             "last_closed": None if self.last_closed is None else self.last_closed.isoformat(),
             "plan_check": self.plan_check(7),
