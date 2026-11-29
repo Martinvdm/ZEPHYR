@@ -7,6 +7,11 @@ OPDRACHT-oude-kwartieren-net, controle 29-11 avond (punten 3 en 4).
 - **Solar at night:** a quarter outside daylight without a solar reading gets 0 with fill method `night`; that is no estimate, so the quarter stays measured (with the battery from the statistics: `source: statistics`). Quarters that 0.8.108–0.8.114 filled with an interpolated 0 at night are turned into `night` once (FILL_VERSION 8). By day a missing solar value is still interpolated and estimated.
 - **Price check (fix):** the one-off check over the whole log (`async_check_prices(None)`) skipped the far-off test for real prices, so only interpolated prices were replaced. It now also replaces a real price that is more than €0.10 and 50 % off EnergyZero's (e.g. 25-11 23:45 NL €0.379 → €0.208). PRICE_CHECK_VERSION 2 runs it once more.
 - Tests: night solar measured, an earlier night fill repaired, daytime solar still estimated; the whole-log check replaces a real far-off price.
+### 0.8.114 — Solar into the battery per plan block
+OPDRACHT-zon-in-blokken (UI-chat, 28-11): on *Plan · vandaag* the SOC rose under *Vasthouden* without the blocks saying why.
+- Every block in the plan (`blocks[]` in `zephyr/plan` and the planner sensor) has `solar_kwh`: kWh from the sun into the battery (AC side), the sum of charged minus charged from the grid over its quarters. With every action; a *Vasthouden* block is not split on the sun.
+- A *Leveren* block below 0.1 kWh still stays away, also with sun in it.
+- No change to the planner's choices, reasons or costs. `PlanBlock.solar_kwh` is optional in the panel type, so the UI-chat can show *laadt ± 1,2 kWh met zon*.
 
 ### 0.8.113 — Battery of old quarters from the counter statistics; no negative house use
 Bjorn 29-11 (export after 0.8.110: the night of 25/26-11 still interpolated, two quarters with a negative house use).

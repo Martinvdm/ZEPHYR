@@ -302,6 +302,8 @@ class Block:
     price: float
     """Mean all-in price (sell price for X)."""
     indicative: bool
+    solar_kwh: float = 0.0
+    """kWh from the sun into the battery in the block (AC side; OPDRACHT-zon-in-blokken)."""
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -311,6 +313,7 @@ class Block:
             "kwh": round(self.kwh, 2),
             "price": round(self.price, 4),
             "indicative": self.indicative,
+            "solar_kwh": round(self.solar_kwh, 2),
         }
 
 
@@ -511,7 +514,8 @@ def blocks(outcome: PlanOutcome) -> list[Block]:
             kwh = 0.0
         prices = [r[0].sell if action is Action.EXPORT else r[0].buy for r in part]
         indicative = any(r[0].indicative for r in part)
-        block = Block(action, part[0][0].start, part[-1][0].start + QUARTER, kwh, sum(prices) / len(prices), indicative)
+        solar = sum(max(r[2].charged - r[2].grid_charged, 0.0) for r in part)
+        block = Block(action, part[0][0].start, part[-1][0].start + QUARTER, kwh, sum(prices) / len(prices), indicative, solar)
         if not (action is Action.DELIVER and kwh < MIN_BLOCK_KWH):
             out.append(block)
         i = j
