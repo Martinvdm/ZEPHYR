@@ -252,3 +252,50 @@ def test_solar_by_day_without_reading_stays_an_estimate() -> None:
     records = _old_records(dt.datetime(2026, 11, 26, 11, 0, tzinfo=UTC), 3, no_solar={1})
     _complete(records)
     assert records[1]["fill"]["solar_ext_kwh"] == "interpolated" and records[1]["status"] == "estimated"
+
+
+def test_a_stale_estimated_flag_does_not_keep_a_counted_night_quarter_estimated() -> None:
+    # OPDRACHT-nacht-geschat: 25-11 23:45 UTC still estimated after 0.8.115; the stored
+    # ``estimated: True`` (set from the old status) kept it so.
+    records = _old_records(dt.datetime(2026, 11, 25, 23, 0, tzinfo=UTC), 3)
+    night = records[1]
+    night.update(
+        {
+            "coverage": 1.0,
+            "daylight": False,
+            "solar_kwh": 0.0,
+            "status": "estimated",
+            "estimated": True,
+            "fill": {"charge_kwh": "statistics", "solar_ext_kwh": "night"},
+        }
+    )
+    _complete(records)
+    assert night["status"] == "measured" and "estimated" not in night and night["source"] == STATISTICS
+
+
+def test_a_live_night_quarter_after_a_restart_is_measured() -> None:
+    # 29-11 19:30 UTC: restart at night, the solar part filled with 0 ("interpolated", nothing added).
+    records = _old_records(dt.datetime(2026, 11, 29, 19, 0, tzinfo=UTC), 3)
+    night = records[1]
+    night.update(
+        {
+            "coverage": 1.0,
+            "daylight": False,
+            "status": "estimated",
+            "fill": {"solar_ext_kwh": "interpolated"},
+            "fill_causes": ["solar_counter"],
+        }
+    )
+    _complete(records)
+    assert night["fill"] == {"solar_ext_kwh": "night"} and night["status"] == "measured" and "fill_causes" not in night
+
+
+def test_csv_has_the_fill_and_its_causes() -> None:
+    from zephyr_core.costs import to_csv
+
+    rows = to_csv(
+        [{"start": "x", "fill": {"solar_ext_kwh": "night", "charge_kwh": "statistics"}, "fill_causes": ["set"], "source": "statistics"}]
+    )
+    header, line = rows.splitlines()
+    assert header.endswith(",source,fill,fill_causes")
+    assert line.endswith(",statistics,charge_kwh:statistics solar_ext_kwh:night,set")

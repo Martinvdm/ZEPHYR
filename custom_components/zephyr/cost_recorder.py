@@ -55,6 +55,7 @@ from .core.energy_counters import TOTAL_KEYS as ENERGY_TOTAL_KEYS
 from .core.price_window import parse_nordpool_raw
 from .core.quarter_fill import (
     FULL_SHARE,
+    NIGHT,
     Part,
     QuarterFill,
     fill_gap,
@@ -75,7 +76,7 @@ STORAGE_VERSION = 1
 KEEP_MONTHS = 24
 P1_FRESH = 10.0
 """s; an older P1 value is not integrated (a gap in the quarter)."""
-FILL_VERSION = 8
+FILL_VERSION = 9
 PRICE_CHECK_VERSION = 2
 """The whole log is checked against EnergyZero once per version of this check."""
 PRICE_CHECK_HOUR = 6
@@ -228,7 +229,7 @@ class CostRecorder:
                 await self._repair_older_months()
             if self.fill_version < 4:
                 await self._repair_counter_jumps()
-            if self.fill_version < 8:
+            if self.fill_version < 9:
                 # 5: complete the whole log; 6: without filling the grid of old quarters that had
                 # P1 counters (OPDRACHT-oude-kwartieren-net), so first take that back.
                 await self._recompute_all(undo_grid=self.fill_version == 5)
@@ -422,7 +423,8 @@ class CostRecorder:
             values[name] = done.kwh
             fill.methods[name] = done.method
             fill.added[name] = done.added
-            fill.causes.append(cause)
+            if done.method != NIGHT:
+                fill.causes.append(cause)
             basis[name] = [round(part.kwh, 5), round(part.share, 4)]
         if own is not None and self._gap_here:
             # The set was unreadable for a while: the own counters filled that part (SPEC-tellers T2).
