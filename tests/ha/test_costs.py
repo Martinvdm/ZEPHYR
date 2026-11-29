@@ -372,7 +372,7 @@ async def test_history_filled_once_after_the_update(hass: HomeAssistant, fake_se
     await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done()
     costs = entry.runtime_data.costs
-    assert len(costs.current) == 6 and costs.fill_version == 5
+    assert len(costs.current) == 6 and costs.fill_version == 6
     made, filled = costs.current[3], costs.current[4]
     assert made["status"] == "estimated" and made["import_kwh"] == pytest.approx(0.1, abs=0.005)
     assert filled["status"] == "estimated" and filled["import_kwh"] == pytest.approx(0.1, abs=0.005)
@@ -599,7 +599,7 @@ async def test_whole_log_completed_once_after_the_update(hass: HomeAssistant, fa
     await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done()
     costs = entry.runtime_data.costs
-    assert costs.fill_version == 5
+    assert costs.fill_version == 6
     assert all(r["status"] in ("measured", "estimated") for r in costs.current)
     assert costs.current[1]["status"] == "estimated" and costs.current[1]["import_kwh"] > 0.02
     assert costs.current[4]["solar_kwh"] == pytest.approx(0.2, abs=0.01)
@@ -679,3 +679,39 @@ def json_copy(record: dict[str, Any]) -> dict[str, Any]:
     import json
 
     return json.loads(json.dumps(record))
+
+
+async def test_grid_fill_of_old_quarters_taken_back(hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory) -> None:
+    # OPDRACHT-oude-kwartieren-net: 0.8.108 filled import/export of quarters from before 0.8.31
+    # although the P1 counters had counted them whole. FILL_VERSION 6 takes that back.
+    for entity in (*IMPORT, *EXPORT):
+        hass.states.async_set(entity, "100.0", ENERGY)
+    entry = await _setup(hass, fake_sets, freezer, cost_import_counters=list(IMPORT), cost_export_counters=list(EXPORT))
+    await _run(hass, freezer, 10)
+    for step in range(1, 5):
+        hass.states.async_set(IMPORT[0], f"{100 + step * 0.1:.2f}", ENERGY)
+        await _run(hass, freezer, 900, 400.0)
+    costs = entry.runtime_data.costs
+    assert costs.import_counters and costs.export_counters
+    counted = costs.current[1]["import_kwh"]
+    old = costs.current[1]
+    old.pop("measured_share", None)
+    old.update(
+        {
+            "import_kwh": counted + 0.3,
+            "fill": {"import_kwh": "interpolated", "charge_kwh": "interpolated"},
+            "fill_kwh": {"import_kwh": 0.3},
+            "fill_causes": ["history"],
+            "status": "estimated",
+        }
+    )
+    costs.fill_version = 5
+    await costs.async_save()
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    costs = entry.runtime_data.costs
+    fixed = costs.current[1]
+    assert costs.fill_version == 6 and costs.repaired["complete"]["grid_fill_undone"] == 1
+    assert fixed["import_kwh"] == pytest.approx(counted) and "import_kwh" not in fixed["fill"]
+    day = costs.days["2026-11-25"]
+    assert day["import_kwh"] == pytest.approx(sum(r["import_kwh"] for r in costs.current), abs=1e-3)

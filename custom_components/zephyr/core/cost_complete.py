@@ -31,6 +31,7 @@ from .costs import QUARTER_SECONDS, Pools, QuarterInput, Tariffs, evaluate, quar
 from .quarter_fill import (
     INTERPOLATED,
     STATUS_ESTIMATED,
+    STATUS_MEASURED,
     STATUS_MISSING,
     Part,
     fill_part,
@@ -64,6 +65,53 @@ class CompleteResult:
     still_missing: int = 0
 
 
+ESTIMATING: Final = frozenset({"interpolated", "own_rate", "history", "scaled", "none"})
+"""Fill methods that are an estimate; ``statistics`` and ``counter`` come from counters."""
+
+
+def measured_from_counters(record: dict[str, Any]) -> str:
+    """The status of a completed quarter: a quarter whose only fill came from the statistics of
+    the battery counters (with a real price) is measured, ``source: statistics`` (achteraf uit
+    tellers; OPDRACHT-oude-kwartieren-net eis 2). ``estimated`` only for a real estimate."""
+    status = record["status"]
+    methods = set((record.get("fill") or {}).values())
+    if status == STATUS_MISSING or not methods or STATISTICS not in methods:
+        return str(status)
+    if methods & ESTIMATING or record.get("price_source") == "interpolated":
+        return STATUS_ESTIMATED
+    record["source"] = STATISTICS
+    return STATUS_MEASURED
+
+
+def undo_grid_fill(records: list[dict[str, Any]]) -> int:
+    """Take back what the completion of 0.8.108 added to import and export in quarters from
+    before 0.8.31 (no ``measured_share``): their grid flows came from the P1 counters and were
+    complete (OPDRACHT-oude-kwartieren-net eis 1). Changes ``records`` in place; returns the
+    number of quarters changed. The caller evaluates them again."""
+    changed = 0
+    for record in records:
+        if "measured_share" in record:
+            continue  # closed live since 0.8.79: its fill is right
+        methods = dict(record.get("fill") or {})
+        added = dict(record.get("fill_kwh") or {})
+        touched = False
+        for flow in GRID_FLOWS:
+            if flow not in methods:
+                continue
+            record[flow] = round(max(float(record.get(flow) or 0.0) - float(added.pop(flow, 0.0) or 0.0), 0.0), 4)
+            methods.pop(flow)
+            touched = True
+        if not touched:
+            continue
+        changed += 1
+        if methods:
+            record["fill"], record["fill_kwh"] = methods, {k: v for k, v in added.items() if v}
+        else:
+            for key in ("fill", "fill_kwh"):
+                record.pop(key, None)
+    return changed
+
+
 def _nearest(records: list[dict[str, Any]], index: int, key: str, reach: int, step: int) -> Any:
     for j in range(index + step, index + step * (reach + 1), step):
         if 0 <= j < len(records) and records[j].get(key) is not None:
@@ -78,6 +126,7 @@ def complete_series(
     capacity_kwh: float | None,
     solar: bool,
     statistics: Mapping[str, tuple[float, float]],
+    grid_counted: bool = False,
     tariffs_for: Callable[[date], Tariffs],
     days_in_month: Callable[[date], int],
     tz: tzinfo,
@@ -86,6 +135,9 @@ def complete_series(
 
     ``statistics``: per quarter start (ISO, UTC) the charged and discharged kWh from the
     recorder statistics of the battery counters. ``solar``: the installation has a solar counter.
+    ``grid_counted``: import and export come from the P1 counters; in quarters from before
+    0.8.31 (no ``coverage``) they were complete, only the battery was not
+    (OPDRACHT-oude-kwartieren-net): the grid flows are then left as they are.
     """
     first_pools = records[0].get("pools") if records else None
     result = CompleteResult(pools=Pools.from_dict(first_pools) if isinstance(first_pools, Mapping) else Pools())
@@ -109,7 +161,8 @@ def complete_series(
         if "stored_kwh" not in record:
             soc = record.get("soc")
             record["stored_kwh"] = None if soc is None or not capacity_kwh else round(float(soc) / 100 * capacity_kwh, 4)
-        if "coverage" not in record:
+        old = "coverage" not in record
+        if old:
             record["coverage"] = 1.0 if record.get("complete", True) else 0.5
         if "status" not in record:
             record["status"] = quarter_status(record)
@@ -134,7 +187,8 @@ def complete_series(
             )
             counted = statistics.get(record["start"])
             filled_any = False
-            for flow in (*GRID_FLOWS, *BATTERY_FLOWS):
+            flows = BATTERY_FLOWS if old and grid_counted else (*GRID_FLOWS, *BATTERY_FLOWS)
+            for flow in flows:
                 if flow in BATTERY_FLOWS and counted is not None:
                     value = counted[BATTERY_FLOWS.index(flow)]
                     added[flow] = round(value - float(record.get(flow) or 0.0), 4)
@@ -220,12 +274,14 @@ def complete_series(
             pools,
             days_in_month(local),
         )
-        status = record["status"]
+        status = measured_from_counters(record)
         record.update({k: v for k, v in fresh.items() if k not in KEEP_FROM_OLD})
         record["pools"] = before
         record["status"] = status
         if status == STATUS_ESTIMATED:
             record["estimated"] = True
+        else:
+            record.pop("estimated", None)
         records[index] = record
     result.pools = pools
     return result

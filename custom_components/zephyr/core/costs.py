@@ -420,6 +420,9 @@ def add_to_day(day: dict[str, float], record: Mapping[str, Any]) -> None:
     status = quarter_status(record)
     if status == "missing":
         day["incomplete"] = day.get("incomplete", 0) + 1  # nothing to fill it with: the amounts are too low
+    elif status == "measured" and record.get("source") == "statistics":
+        # Measured afterwards from the statistics of the battery counters (OPDRACHT-oude-kwartieren-net).
+        day["measured_statistics"] = day.get("measured_statistics", 0) + 1
     elif status == "estimated":
         day["estimated"] = day.get("estimated", 0) + 1
         for method in set((record.get("fill") or {}).values()):

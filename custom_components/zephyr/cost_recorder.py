@@ -74,7 +74,7 @@ STORAGE_VERSION = 1
 KEEP_MONTHS = 24
 P1_FRESH = 10.0
 """s; an older P1 value is not integrated (a gap in the quarter)."""
-FILL_VERSION = 5
+FILL_VERSION = 6
 PRICE_CHECK_VERSION = 1
 """The whole log is checked against EnergyZero once per version of this check."""
 PRICE_CHECK_HOUR = 6
@@ -226,8 +226,10 @@ class CostRecorder:
                 await self._repair_older_months()
             if self.fill_version < 4:
                 await self._repair_counter_jumps()
-            if self.fill_version < 5:
-                await self._recompute_all()
+            if self.fill_version < 6:
+                # 5: complete the whole log; 6: without filling the grid of old quarters that had
+                # P1 counters (OPDRACHT-oude-kwartieren-net), so first take that back.
+                await self._recompute_all(undo_grid=self.fill_version == 5)
             await self._add_solar_values()
             self.fill_version = FILL_VERSION
             await self.async_save()
@@ -639,12 +641,12 @@ class CostRecorder:
         self.days.update({k: v for k, v in days.items() if k in touched and self.days.get(k, {}).get("source") is None})
         return len(corrections)
 
-    async def _recompute_all(self) -> None:
+    async def _recompute_all(self, undo_grid: bool = False) -> None:
         """Once (0.8.108, OPDRACHT-besparing-volledig): complete the whole log (inputs, battery
         energy of quarters without data, prices, solar) and evaluate it again from the start;
         the days are built again from the quarters. Also after a new *Eerdere dagen terugrekenen*,
         whose battery counters then fill quarters without data from their statistics."""
-        from .core.cost_complete import complete_series
+        from .core.cost_complete import complete_series, undo_grid_fill
 
         months = sorted({*self.months, *([self.current_month] if self.current_month else [])})
         series: list[tuple[str, list[dict[str, Any]]]] = []
@@ -656,6 +658,8 @@ class CostRecorder:
         flat = [record for _, records in series for record in records]
         if not flat:
             return
+        grid_counted = bool(self.import_counters and self.export_counters)
+        undone = undo_grid_fill(flat) if undo_grid and grid_counted else 0
         statistics = await self._battery_statistics(datetime.fromisoformat(flat[0]["start"]), datetime.fromisoformat(flat[-1]["start"]))
         tz = dt_util.get_default_time_zone()
         result = complete_series(
@@ -664,6 +668,7 @@ class CostRecorder:
             capacity_kwh=self.runtime.totals().capacity_kwh,
             solar=self.solar_entity is not None,
             statistics=statistics,
+            grid_counted=grid_counted,
             tariffs_for=self.tariffs.tariffs_for,
             days_in_month=_days_in_month,
             tz=tz,
@@ -691,6 +696,7 @@ class CostRecorder:
                 "prices": result.prices,
                 "solar": result.solar,
                 "still_missing": result.still_missing,
+                "grid_fill_undone": undone,
             },
         }
         LOGGER.info(
