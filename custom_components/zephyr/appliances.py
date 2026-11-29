@@ -24,6 +24,7 @@ from .const import (
     CONF_APPLIANCE_FROM,
     CONF_APPLIANCE_KIND,
     CONF_APPLIANCE_NAME,
+    CONF_APPLIANCE_PARTS,
     CONF_APPLIANCE_POWER,
     CONF_APPLIANCE_UNTIL,
     DOMAIN,
@@ -31,8 +32,10 @@ from .const import (
     SUBENTRY_APPLIANCE,
 )
 from .core.appliances import (
+    DAYPARTS,
     DRYERS,
     OTHER,
+    PARTS_HORIZON,
     RUNS_KEPT,
     WASHER,
     PlannedRun,
@@ -42,6 +45,7 @@ from .core.appliances import (
     detect_runs,
     hourly_energy,
     learned_profile,
+    parts_from_window,
     standard_window,
 )
 
@@ -68,6 +72,8 @@ class Appliance:
         self.power_entity: str | None = data.get(CONF_APPLIANCE_POWER) or None
         self.window_from: str = data.get(CONF_APPLIANCE_FROM) or ""
         self.window_until: str = data.get(CONF_APPLIANCE_UNTIL) or "20:00"
+        self.parts: list[str] = [p for p in data.get(CONF_APPLIANCE_PARTS) or [] if p in DAYPARTS]
+        """Parts of the day a run may lie in (Bjorn 29-11); empty: the old window from–until."""
         self.after_washer: bool = bool(data.get(CONF_APPLIANCE_AFTER_WASH, False))
         """Dryer: planned along, once after the last wash, whenever the washing machine is planned."""
         self.runs: list[Run] = []
@@ -76,7 +82,13 @@ class Appliance:
         self.power_since: datetime | None = None
         self.meter = RunMeter()
         """Counts the plug's energy only in real runs (not the pulses of a tap on the same plug)."""
-        """When ``power_w`` was read: the plug's energy is integrated from there."""
+
+    def window(self, now: datetime) -> tuple[datetime, datetime]:
+        """Where a run planned with the button may lie: the next 24 hours within the chosen
+        parts of the day, or the old window from–until."""
+        if self.parts:
+            return now, now + PARTS_HORIZON
+        return standard_window(now, self.window_from, self.window_until)
 
     @property
     def running(self) -> bool | None:
@@ -281,7 +293,7 @@ class ApplianceManager:
         """Announce runs; the window is the appliance's standard one unless given."""
         appliance = self.appliances[appliance_id]
         now = dt_util.now()
-        start, end = standard_window(now, appliance.window_from, appliance.window_until)
+        start, end = appliance.window(now)
         start = start_after or start
         end = done_before or end
         if fixed_start is not None:
@@ -290,7 +302,8 @@ class ApplianceManager:
         if appliance.kind in DRYERS:
             washers = [a.id for a in self.appliances.values() if a.kind == WASHER]
             after = next((w for w in washers if any(p.appliance == w for p in self.planned)), None)
-        added = [PlannedRun(appliance_id, start, end, fixed_start, after) for _ in range(max(runs, 1))]
+        parts = tuple(appliance.parts) if start_after is None and done_before is None else ()
+        added = [PlannedRun(appliance_id, start, end, fixed_start, after, parts=parts) for _ in range(max(runs, 1))]
         self.planned.extend(added)
         if appliance.kind == WASHER:
             added += self._dryers_along(appliance_id, now)
@@ -304,8 +317,8 @@ class ApplianceManager:
         for dryer in self.appliances.values():
             if dryer.kind not in DRYERS or not dryer.after_washer or any(p.appliance == dryer.id for p in self.planned):
                 continue
-            start, end = standard_window(now, dryer.window_from, dryer.window_until)
-            run = PlannedRun(dryer.id, start, end, None, washer_id)
+            start, end = dryer.window(now)
+            run = PlannedRun(dryer.id, start, end, None, washer_id, parts=tuple(dryer.parts))
             self.planned.append(run)
             added.append(run)
         return added
@@ -385,6 +398,8 @@ class ApplianceManager:
                 "kwh": round(sum(profile) / 60000, 3),
                 "minutes": len(profile),
                 "window": {"from": a.window_from or None, "until": a.window_until},
+                # The chosen parts of the day, or those the old window from–until covers.
+                "parts": a.parts or parts_from_window(a.window_from, a.window_until),
                 "after_washer": a.after_washer,
             }
             if a.profile_source == "learned":

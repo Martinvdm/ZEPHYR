@@ -1,7 +1,7 @@
 // Screen "Instellingen" (SPEC-ui §4.4; UI-6 reading, UI-7 changing).
 // Live fields save at once; sources and corrections are collected and saved together, because ZEPHYR restarts for them.
 import { element } from "./define";
-import type { AppliancesView } from "./appliances";
+import { DAYPARTS, type AppliancesView } from "./appliances";
 import "./house-editor";
 import type { HouseDevice, HousePicture } from "./stroom";
 
@@ -10,6 +10,8 @@ interface HouseDraft {
   shown: boolean;
   from: string;
   until: string;
+  /** Parts of the day, comma separated (a string compares simply for "changed"). */
+  parts: string;
   after: boolean;
 }
 import { LitElement, css, html, nothing, type TemplateResult } from "lit";
@@ -503,6 +505,7 @@ export class ZephyrSettings extends LitElement {
         shown: d.shown,
         from: hm(x?.window.from),
         until: hm(x?.window.until),
+        parts: DAYPARTS.filter((p) => x?.parts?.includes(p)).join(","),
         after: !!x?.after_washer,
       };
     };
@@ -528,15 +531,10 @@ export class ZephyrSettings extends LitElement {
     const shownAs = (f: string) => (twoStoreys && f === "attic" ? "first" : f);
     const save = async () => {
       const updates = devices
-        .filter(
-          (d) =>
-            appl.has(d.id) &&
-            (diff(d, "from") || diff(d, "until") || diff(d, "after")),
-        )
+        .filter((d) => appl.has(d.id) && (diff(d, "parts") || diff(d, "after")))
         .map((d) => ({
           id: d.id,
-          window_from: draft[d.id].from,
-          window_until: draft[d.id].until || "20:00",
+          parts: draft[d.id].parts.split(",").filter(Boolean),
           ...(appl.get(d.id)?.kind.startsWith("dryer")
             ? { after_washer: draft[d.id].after }
             : {}),
@@ -570,20 +568,31 @@ export class ZephyrSettings extends LitElement {
             <div class="hfields">
               ${
                 x
-                  ? html`<label
-                        >${this.tr("settings.appl_from")}<input
-                          type="time"
-                          .value=${dr.from}
+                  ? html`<div
+                      class="parts"
+                      role="group"
+                      aria-label=${this.tr("settings.appl_parts")}
+                    >
+                      ${DAYPARTS.map((p) => {
+                        const on = dr.parts.split(",").includes(p);
+                        const toggle = () => {
+                          const next = DAYPARTS.filter((q) =>
+                            q === p ? !on : dr.parts.split(",").includes(q),
+                          );
+                          if (next.length) set(d.id, { parts: next.join(",") }); // at least one stays
+                        };
+                        return html`<button
+                          type="button"
+                          class="part ${on ? "on" : ""}"
+                          aria-pressed=${on ? "true" : "false"}
+                          title=${this.tr(`settings.part_hours.${p}`)}
                           ?disabled=${!canEdit}
-                          @input=${(e: Event) => set(d.id, { from: (e.target as HTMLInputElement).value })}
-                      /></label>
-                      <label
-                        >${this.tr("settings.appl_until")}<input
-                          type="time"
-                          .value=${dr.until}
-                          ?disabled=${!canEdit}
-                          @input=${(e: Event) => set(d.id, { until: (e.target as HTMLInputElement).value })}
-                      /></label>`
+                          @click=${toggle}
+                        >
+                          ${this.tr(`settings.parts.${p}`)}
+                        </button>`;
+                      })}
+                    </div>`
                   : nothing
               }
               <label
@@ -1616,6 +1625,30 @@ export class ZephyrSettings extends LitElement {
       color: var(--z-muted);
       font-size: 12px;
       font-weight: 400;
+    }
+    .parts {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+    .part {
+      font: inherit;
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--z-line, var(--divider-color));
+      background: transparent;
+      color: var(--secondary-text-color);
+      cursor: pointer;
+    }
+    .part.on {
+      background: var(--z-accent-soft, rgba(3, 169, 244, 0.15));
+      border-color: var(--z-accent, var(--primary-color));
+      color: var(--primary-text-color);
+    }
+    .part:disabled {
+      cursor: default;
+      opacity: 0.6;
     }
     .hfields {
       display: grid;

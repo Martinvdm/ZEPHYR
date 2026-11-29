@@ -20,6 +20,8 @@ export interface ApplianceItem {
   minutes: number;
   profile_w?: number[];
   window: { from: string | null; until: string };
+  /** Parts of the day a run may lie in: morning, afternoon, evening, night (Bjorn 29-11). */
+  parts?: string[];
   after_washer?: boolean;
 }
 
@@ -51,8 +53,16 @@ export interface PlanOptions {
 
 export const WASHER = "washer";
 
+/** Parts of the day, in the order shown. */
+export const DAYPARTS = ["morning", "afternoon", "evening", "night"] as const;
+
 /** Kinds with a button under the plan: the appliances you start yourself and can shift. */
-export const PLANNABLE_KINDS = ["dishwasher", "washer", "dryer_heat_pump", "dryer_condenser"];
+export const PLANNABLE_KINDS = [
+  "dishwasher",
+  "washer",
+  "dryer_heat_pump",
+  "dryer_condenser",
+];
 
 /** Only dishwasher, washer and dryer get a button; "other" (a PC, fridge, TV) cannot be shifted. */
 export function plannable<T extends { kind: string }>(items: T[]): T[] {

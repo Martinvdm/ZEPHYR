@@ -187,3 +187,31 @@ def test_hourly_energy_of_runs() -> None:
     hours = hourly_energy([run])
     assert hours[datetime(2026, 11, 27, 20, tzinfo=UTC)] == pytest.approx(1200 * 10 / 60_000)
     assert hours[datetime(2026, 11, 27, 21, tzinfo=UTC)] == pytest.approx(1200 * 10 / 60_000)
+
+
+def test_parts_of_the_day() -> None:
+    from zephyr_core.appliances import in_parts, parts_from_window, run_in_parts
+
+    tz = datetime.now(UTC).astimezone().tzinfo
+    day = datetime(2026, 11, 30, tzinfo=tz)
+    assert in_parts(day.replace(hour=7), ["morning"]) and not in_parts(day.replace(hour=12), ["morning"])
+    # A run of 2 h from 17:00 crosses into the evening: needs both parts.
+    assert not run_in_parts(day.replace(hour=17), 120, ["afternoon"])
+    assert run_in_parts(day.replace(hour=17), 120, ["afternoon", "evening"])
+    assert run_in_parts(day.replace(hour=23), 120, ["evening", "night"])  # over midnight
+    # Old windows: 08–20 → morning to evening; dishwasher until 07:00 next morning → evening, night, morning.
+    assert parts_from_window("08:00:00", "20:00:00") == ["morning", "afternoon", "evening"]
+    assert parts_from_window("21:00:00", "07:00:00") == ["morning", "evening", "night"]
+
+
+def test_candidates_only_where_the_whole_run_fits_the_parts() -> None:
+    from zephyr_core.appliances import PlannedRun, candidates
+
+    tz = datetime.now(UTC).astimezone().tzinfo
+    now = datetime(2026, 11, 30, 9, 0, tzinfo=tz)
+    run = PlannedRun("wash", now, now + timedelta(hours=24), parts=("evening", "night"))
+    starts = candidates(run, 120, now)
+    assert min(starts) == now.replace(hour=18)
+    assert max(starts) == now.replace(hour=4) + timedelta(days=1)  # done by 06:00 at the latest
+    assert not any(6 <= s.hour < 18 for s in starts)
+    assert PlannedRun.from_dict(run.as_dict()).parts == ("evening", "night")

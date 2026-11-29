@@ -82,30 +82,41 @@
           }
         },
         "details": {
-          "title": "Plug and window",
+          "title": "Plug and parts of the day",
           "data": {
             "power_entity": "Power sensor (smart plug)",
             "energy_entity": "Energy sensor (same plug)",
             "window_from": "Window from",
             "window_until": "Done by",
-            "after_washer": "Always after the washing"
+            "after_washer": "Always after the washing",
+            "parts": "Parts of the day"
           },
           "data_description": {
             "power_entity": "Optional. ZEPHYR learns the real profile from its history (the last 10 days at once) and later runs.",
             "energy_entity": "Optional, for later use.",
             "window_from": "When a run planned with the button may start. Empty = from now.",
             "window_until": "The run must be done by then; earlier than the start = the next day.",
-            "after_washer": "Plan the dryer along (once, after the last wash) whenever the washing machine is planned."
+            "after_washer": "Plan the dryer along (once, after the last wash) whenever the washing machine is planned.",
+            "parts": "When a run planned with the button may run; several possible. ZEPHYR picks the cheapest start within the next 24 hours with the whole run in the chosen parts of the day."
           }
         },
         "reconfigure": {
-          "title": "Plug and window",
+          "title": "Plug and parts of the day",
           "data": {
             "power_entity": "Power sensor (smart plug)",
             "energy_entity": "Energy sensor (same plug)",
             "window_from": "Window from",
             "window_until": "Done by",
-            "after_washer": "Always after the washing"
+            "after_washer": "Always after the washing",
+            "parts": "Parts of the day"
+          },
+          "data_description": {
+            "power_entity": "Optional. ZEPHYR learns the real profile from its history (the last 10 days at once) and later runs.",
+            "energy_entity": "Optional, for later use.",
+            "window_from": "When a run planned with the button may start. Empty = from now.",
+            "window_until": "The run must be done by then; earlier than the start = the next day.",
+            "after_washer": "Plan the dryer along (once, after the last wash) whenever the washing machine is planned.",
+            "parts": "When a run planned with the button may run; several possible. ZEPHYR picks the cheapest start within the next 24 hours with the whole run in the chosen parts of the day."
           }
         }
       },
@@ -522,6 +533,14 @@
       "options": {
         "low": "Low (careful)",
         "mid": "Middle"
+      }
+    },
+    "appliance_parts": {
+      "options": {
+        "morning": "Morning (6–12 h)",
+        "afternoon": "Afternoon (12–18 h)",
+        "evening": "Evening (18–24 h)",
+        "night": "Night (0–6 h)"
       }
     }
   },

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### 0.8.110 — Parts of the day for planned appliances
+- **Parts of the day instead of a window** (Bjorn 29-11): per appliance *Ochtend* (6–12), *Middag* (12–18), *Avond* (18–24), *Nacht* (0–6), several at once. A run planned with the button lies **whole** within the chosen parts, within the next 24 hours; ZEPHYR picks the cheapest start there. If the run does not fit whole, it at least starts in one of them.
+- In the appliance form (*Stekker en dagdelen*) and on **Instellingen → Apparaten** as four toggle buttons (at least one stays on). Replaces *Venster vanaf* / *Klaar om*.
+- Appliances set up before keep working: they show the parts their old window covered (08:00–20:00 → morning, afternoon, evening) and plan as before until the parts are saved.
+- Planned runs keep their parts over a restart. A start and end given to `zephyr.plan_appliance` still set the window.
+- Tests: parts of the day and runs over midnight, old windows to parts, starts only where the whole run fits, the panel update.
 ### 0.8.109 — Provisional prices replaced at any age; far-off prices checked
 OPDRACHT-voorlopige-prijzen.
 - **Interpolated prices of any age** are replaced by EnergyZero's hour price, in **all kept months** (before: only the current month and the last 48 hours, so prices filled by the history repair stayed provisional for good). Each month is evaluated again from its first corrected quarter; the days follow. The 48-hour limit stays for energy corrections.
