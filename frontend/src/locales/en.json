@@ -1048,5 +1048,49 @@
     "restart_text": "Version {installed} is installed, but {running} is still running. After a restart of Home Assistant, {installed} runs.",
     "restart_do": "Restart",
     "restart_other": "v{running} · restart needed"
+  },
+  "selfuse": {
+    "title": "Own-use measurement",
+    "intro": "Measures how much the set itself uses in standby and awake at 0 W. Takes about 2 hours. Do it in the evening, without sun, with the battery between 30 and 80 %.",
+    "blocked": {
+      "mode": "Set the mode to Standby.",
+      "busy": "A measurement or test is already running.",
+      "no_sets": "No set reachable.",
+      "other": "Cannot start now."
+    },
+    "to_standby": "Mode to Standby",
+    "per_phase": "Duration per phase",
+    "min": "{n} min",
+    "hm": "{h} h {m} min",
+    "total": "About {d} in total.",
+    "start": "Start measurement",
+    "again": "Measure again",
+    "phase_n": "Phase {n} of 2",
+    "phase": {
+      "standby": "Standby",
+      "awake": "Awake at 0 W"
+    },
+    "left": "{phase} left in this phase · {total} left in total",
+    "started": "Started at {time}. Refreshes every 15 s.",
+    "set": "Set {n} · {when}",
+    "standby": "Standby: {w}",
+    "awake": "Awake at 0 W: {w}",
+    "extra_pre": "Awake costs",
+    "extra": "{w} extra",
+    "per_day": "(≈ {kwh} kWh per day)",
+    "packs": "Measured from the battery: {s} / {a}.",
+    "diverge": "The two measurements disagree; measure again.",
+    "attempt": "Last attempt stopped: {reason} ({when}).",
+    "attempt_kept": "The result above stays.",
+    "stop_btn": "Stop",
+    "stop": {
+      "live": "live control on",
+      "mode": "mode changed",
+      "solar": "sun",
+      "offline": "set offline",
+      "user": "stopped",
+      "restart": "restart",
+      "other": "unknown reason"
+    }
   }
 }

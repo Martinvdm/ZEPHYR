@@ -21,8 +21,25 @@ import {
 } from "./diag";
 import type { AppliancesView, ApplianceItem } from "./appliances";
 import { iconKey } from "./appliances";
-import { clock, day, kwh, percent, sameDay } from "./format";
+import { clock, day, kwh, number, percent, sameDay } from "./format";
 import { t, type Lang } from "./i18n";
+import {
+  SELF_USE_MINUTES,
+  blockedKey,
+  diverges,
+  minutesLeft,
+  perDayKwh,
+  progress,
+  setLabels,
+  shownResult,
+  stopKey,
+  totalLeftS,
+  type SelfUseResult,
+  type SelfUseView,
+} from "./self-use";
+
+export type SelfUseAction =
+  { kind: "start"; minutes: number } | { kind: "stop" } | { kind: "standby" };
 
 export type ExportResult = { path: string; rows: number };
 
@@ -43,6 +60,16 @@ export class ZephyrDiagnostics extends LitElement {
   @property({ attribute: false }) exportCosts?: () => Promise<ExportResult>;
   @property({ attribute: false }) refresh?: () => void;
   @property({ attribute: false }) planCheck?: PlanCheckView;
+  /** The own-use measurement; the card shows only in shadow mode. */
+  @property({ attribute: false }) selfUse?: SelfUseView;
+  /** Set number per set id (from the sets view), for the result per set. */
+  @property({ attribute: false }) setNumbers: Record<string, number> = {};
+  @property({ attribute: false }) selfUseAct?: (
+    a: SelfUseAction,
+  ) => Promise<void>;
+  @state() private selfMinutes = 60;
+  @state() private selfBusy = false;
+  @state() private selfError: string | null = null;
 
   @state() private busy: "download" | "export" | null = null;
   @state() private note: { text: string; error: boolean } | null = null;
@@ -133,6 +160,7 @@ export class ZephyrDiagnostics extends LitElement {
       <div class="g2">
         ${view?.energy ? this.renderEnergy(view.energy) : nothing}
         <div class="col">
+          ${this.selfUse?.shadow ? this.renderSelfUse(this.selfUse) : nothing}
           ${view?.peaks ? this.renderPeaks(view.peaks) : nothing}
           <section class="card" aria-labelledby="wr-title">
             ${view ? this.renderCounters(view) : html`<div class="skeleton"></div>`}
@@ -154,6 +182,191 @@ export class ZephyrDiagnostics extends LitElement {
         ${view ? this.renderEvents(view) : html`<div class="skeleton"></div>`}
       </section>
     </div>`;
+  }
+
+  private async selfUseDo(a: SelfUseAction): Promise<void> {
+    if (this.selfBusy || !this.selfUseAct) return;
+    this.selfBusy = true;
+    this.selfError = null;
+    try {
+      await this.selfUseAct(a);
+    } catch (err) {
+      this.selfError = (err as { message?: string })?.message ?? String(err);
+    } finally {
+      this.selfBusy = false;
+    }
+  }
+
+  /** Card *Meting eigenverbruik* (OPDRACHT-ui-meting-eigenverbruik), only in shadow mode. */
+  private renderSelfUse(v: SelfUseView): TemplateResult {
+    const run = v.running;
+    const { result, attempt } = shownResult(v.last);
+    return html`<section class="card selfuse" aria-labelledby="su-title">
+      <h2 id="su-title">${this.tr("selfuse.title")}</h2>
+      ${run ? nothing : html`<p class="muted">${this.tr("selfuse.intro")}</p>`}
+      ${run ? this.renderSelfUseRunning(run) : nothing}
+      ${result ? this.renderSelfUseResult(result) : nothing}
+      ${
+        attempt
+          ? html`<p class="note">
+              ${this.tr("selfuse.attempt", {
+                reason: this.tr(stopKey(attempt.stopped)),
+                when: this.when(attempt.finished ?? attempt.started),
+              })}
+              ${result ? this.tr("selfuse.attempt_kept") : ""}
+            </p>`
+          : nothing
+      }
+      ${!run && this.admin ? this.renderSelfUseStart(v, Boolean(result)) : nothing}
+      ${this.selfError ? html`<p class="note error" role="status">${this.tr("diag.failed", { error: this.selfError })}</p>` : nothing}
+    </section>`;
+  }
+
+  private when(iso: string): string {
+    return `${day(iso, this.locale, this.timeZone)}, ${clock(iso, this.locale, this.timeZone)}`;
+  }
+
+  private renderSelfUseStart(v: SelfUseView, again: boolean): TemplateResult {
+    const b = v.blocked;
+    if (b && b !== "live")
+      return html`<div class="surow">
+        <span>${this.tr(blockedKey(b))}</span>
+        ${
+          b === "mode"
+            ? html`<button
+                type="button"
+                class="ghost small"
+                ?disabled=${this.selfBusy}
+                @click=${() => void this.selfUseDo({ kind: "standby" })}
+              >
+                ${this.tr("selfuse.to_standby")}
+              </button>`
+            : nothing
+        }
+      </div>`;
+    return html`<p class="lab">${this.tr("selfuse.per_phase")}</p>
+      <div class="surow">
+        <div
+          class="tabs"
+          role="group"
+          aria-label=${this.tr("selfuse.per_phase")}
+        >
+          ${SELF_USE_MINUTES.map(
+            (m) =>
+              html`<button
+                type="button"
+                class=${this.selfMinutes === m ? "on" : ""}
+                aria-pressed=${this.selfMinutes === m ? "true" : "false"}
+                @click=${() => (this.selfMinutes = m)}
+              >
+                ${this.tr("selfuse.min", { n: m })}
+              </button>`,
+          )}
+        </div>
+        <button
+          type="button"
+          class=${again ? "ghost" : "primary"}
+          ?disabled=${this.selfBusy}
+          @click=${() => void this.selfUseDo({ kind: "start", minutes: this.selfMinutes })}
+        >
+          ${this.tr(again ? "selfuse.again" : "selfuse.start")}
+        </button>
+      </div>
+      <p class="muted small">
+        ${this.tr("selfuse.total", { d: this.duration(2 * this.selfMinutes * 60 + 60) })}
+      </p>`;
+  }
+
+  /** "1 u 38 min" / "37 min". */
+  private duration(s: number): string {
+    const m = minutesLeft(s);
+    const h = Math.floor(m / 60);
+    return h
+      ? this.tr("selfuse.hm", { h, m: m % 60 })
+      : this.tr("selfuse.min", { n: m });
+  }
+
+  private renderSelfUseRunning(
+    r: NonNullable<SelfUseView["running"]>,
+  ): TemplateResult {
+    return html`<div class="phases">
+        ${(["standby", "awake"] as const).map(
+          (p, i) =>
+            html`<div class=${r.phase === p ? "ph on" : "ph"}>
+              <span>${this.tr("selfuse.phase_n", { n: i + 1 })}</span>
+              <b>${this.tr(`selfuse.phase.${p}`)}</b>
+            </div>`,
+        )}
+      </div>
+      <div class="surow spread">
+        <span>
+          ${this.tr("selfuse.left", {
+            phase: this.duration(r.phase_left_s),
+            total: this.duration(totalLeftS(r)),
+          })}
+        </span>
+        ${
+          this.admin
+            ? html`<button
+                type="button"
+                class="ghost small"
+                ?disabled=${this.selfBusy}
+                @click=${() => void this.selfUseDo({ kind: "stop" })}
+              >
+                ${this.tr("selfuse.stop_btn")}
+              </button>`
+            : nothing
+        }
+      </div>
+      <div
+        class="subar"
+        role="progressbar"
+        aria-valuemin="0"
+        aria-valuemax="100"
+        aria-valuenow=${Math.round(progress(r) * 100)}
+      >
+        <i style=${`width:${(progress(r) * 100).toFixed(1)}%`}></i>
+      </div>
+      <p class="muted small">
+        ${this.tr("selfuse.started", { time: clock(r.started, this.locale, this.timeZone) })}
+      </p>`;
+  }
+
+  private renderSelfUseResult(res: SelfUseResult): TemplateResult {
+    const keys = Object.keys(res.sets);
+    const labels = setLabels(keys, this.setNumbers);
+    const w = (v: number | null) =>
+      v === null ? "–" : `${number(Math.round(v), this.locale, 0)} W`;
+    const w1 = (v: number | null) =>
+      v === null ? "–" : `${number(v, this.locale, 1)} W`;
+    const when = this.when(res.finished ?? res.started);
+    return html`${keys.map((k) => {
+      const s = res.sets[k];
+      return html`<div class="suset">
+        <h3>
+          ${keys.length > 1 ? this.tr("selfuse.set", { n: labels[k], when }) : when}
+        </h3>
+        <p class="res">
+          ${this.tr("selfuse.standby", { w: w(s.standby_w) })} ·
+          ${this.tr("selfuse.awake", { w: w(s.awake_w) })}
+          ${
+            s.extra_awake_w !== null
+              ? html` · ${this.tr("selfuse.extra_pre")}
+                  <span class="x"
+                    >${this.tr("selfuse.extra", { w: w(s.extra_awake_w) })}</span
+                  >
+                  ${this.tr("selfuse.per_day", {
+                    kwh: number(perDayKwh(s.extra_awake_w), this.locale, 1),
+                  })}`
+              : nothing
+          }
+        </p>
+        <p class="muted small">
+          ${this.tr("selfuse.packs", { s: w1(s.standby_packs_w), a: w1(s.awake_packs_w) })}
+        </p>
+        ${diverges(s) ? html`<p class="warnl">${this.tr("selfuse.diverge")}</p>` : nothing}
+      </div>`;
+    })}`;
   }
 
   private renderCounters(view: EventsView): TemplateResult {
@@ -811,6 +1024,83 @@ export class ZephyrDiagnostics extends LitElement {
     }
     i.act.part {
       opacity: 0.45;
+    }
+    .selfuse {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .selfuse p {
+      margin: 0;
+    }
+    .surow {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 14px;
+    }
+    .surow.spread {
+      justify-content: space-between;
+    }
+    .lab {
+      font-size: 12px;
+      color: var(--z-muted);
+    }
+    .phases {
+      display: flex;
+      gap: 8px;
+    }
+    .ph {
+      flex: 1;
+      padding: 8px 10px;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      background: var(--z-track);
+      color: var(--z-muted);
+      font-size: 13px;
+    }
+    .ph b {
+      display: block;
+      color: var(--z-text);
+      font-size: 15px;
+    }
+    .ph.on {
+      background: var(--z-info-bg);
+      border-color: var(--z-charge);
+      color: var(--z-text);
+    }
+    .subar {
+      height: 6px;
+      border-radius: 3px;
+      background: var(--z-track);
+      overflow: hidden;
+    }
+    .subar i {
+      display: block;
+      height: 100%;
+      background: var(--z-charge);
+    }
+    .suset + .suset {
+      border-top: 1px solid var(--z-border);
+      padding-top: 8px;
+    }
+    .suset h3 {
+      margin: 0 0 2px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--z-muted);
+    }
+    .selfuse .res {
+      font-size: 15px;
+      font-weight: 600;
+    }
+    .res .x {
+      color: var(--z-warn-text);
+    }
+    .warnl {
+      font-size: 12px;
+      color: var(--z-warn-text);
     }
     .profile {
       display: flex;
