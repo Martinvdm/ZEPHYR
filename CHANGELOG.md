@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### 0.8.116 — More air conditioners not from the battery (backend)
+OPDRACHT-meerdere-aircos, steps 1–5 and 7 (the panel follows in the UI-chat).
+- **A list of air conditioners** (`excluded_aircos`): per air conditioner a name, the energy counter (needed), optionally *Vermogen of stroom* (one field; W/kW or A/mA recognised from the unit, again at every reading), a voltage meter (only with a current meter; else 230 V), a climate entity and a floor. The blocked HVAC modes stay one setting for all.
+- **Airco 1 stays in the HA options window:** the existing counter and climate options are airco 1 (id `airco`, so floors, hidden and the cost log carry on). Nothing to migrate; an installation without the list works as before.
+- **Power now:** W meter > A meter × voltage × power factor > the estimate from the counter. An A meter only reports on a change, so an old value stays valid; `unknown`/`unavailable` keeps the last value for 5 minutes. The power factor starts at 0.95, is learned from the counter (kWh ÷ ∫ U·I dt between two counter steps, while running, bounded 0.6–1.0) and kept over a restart. A meter that keeps seeing less than the counter is flagged (`meter_measures_more`). The kWh for the cost log always come from the counter.
+- **One estimate per air conditioner;** the sum goes to the controller and the planner (B41). An air conditioner whose counter stops only drops out itself.
+- **Cost log:** `excluded_kwh` as before (the total); with more than one also `aircos_kwh` per air conditioner. The air-conditioner profile stays the total; learning it from the recorder uses all counters and climate histories.
+- **Websocket:** `now.excluded` keeps its fields (airco 1, total power) and gets `items[]` (id, name, floor, power, active, power source, quality); `zephyr/stroom` lists every air conditioner as its own consumer with its floor and kWh today; `settings/get` has `aircos` (with the recognised meter, the learned power factor and suggestions: power/current sensors on the same device, voltage sensors); new `zephyr/aircos/update` (admin, checks entities and the unit, writes airco 1 also into the loose options, one reload).
+- **Diagnostics:** per air conditioner (no entity ids, B18): power source, meter kind, power factor, unknown unit.
+- Tests: core (old options as airco 1, list with airco 1 from the options window, units, W meter first, A × V × cos φ without age limit, 5-minute bridge, learning cos φ 0.83, meter that sees less, the sum) and HA (two air conditioners from the panel, wrong unit refused, sum to the controller, items, Stroom floors, settings list, cost log per air conditioner, diagnostics).
+
 ### 0.8.115 — Solar at night is no estimate; the price check over the whole log checks real prices
 OPDRACHT-oude-kwartieren-net, controle 29-11 avond (punten 3 en 4).
 - **Solar at night:** a quarter outside daylight without a solar reading gets 0 with fill method `night`; that is no estimate, so the quarter stays measured (with the battery from the statistics: `source: statistics`). Quarters that 0.8.108–0.8.114 filled with an interpolated 0 at night are turned into `night` once (FILL_VERSION 8). By day a missing solar value is still interpolated and estimated.

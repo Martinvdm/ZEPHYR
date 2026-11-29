@@ -162,6 +162,7 @@ class CostRecorder:
         self._corrections_log: list[dict[str, Any]] = []
         self._gap_here = False
         self._excluded_total: float | None = None
+        self._airco_totals: dict[str, float] = {}
         """B41: the excluded load's energy total at the last quarter close (None until the first close)."""
         self.months: list[str] = []
         self.current: list[dict[str, Any]] = []
@@ -486,6 +487,11 @@ class CostRecorder:
             previous = self._excluded_total if self._excluded_total is not None else total
             record["excluded_kwh"] = round(max(total - previous, 0.0), 3)
             self._excluded_total = total
+            if len(excluded.loads) > 1:
+                # OPDRACHT-meerdere-aircos §4: per air conditioner too (Verbruikers vandaag).
+                by_id = excluded.energy_by_id()
+                record["aircos_kwh"] = {key: round(max(value - self._airco_totals.get(key, value), 0.0), 3) for key, value in by_id.items()}
+                self._airco_totals = by_id
         if self.runtime.planner is not None:
             record.update(self.runtime.planner.quarter_closed(start, record, self.solar_entity is not None))
         self._open(boundary)

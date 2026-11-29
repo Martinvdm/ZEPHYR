@@ -229,8 +229,9 @@ class StroomDevices:
 
     # --- view -------------------------------------------------------------------------
 
-    def view(self, airco_today_kwh: float | None) -> list[dict[str, Any]]:
-        """Consumers for the panel, plugs first, then the airco (its kWh from the cost log)."""
+    def view(self, airco_today_kwh: float | None, aircos_today_kwh: dict[str, float] | None = None) -> list[dict[str, Any]]:
+        """Consumers for the panel, plugs first, then the air conditioners (their kWh from the cost
+        log: the total for a single one, per air conditioner when there are more)."""
         now = dt_util.now()
         epoch, midnight = time.time(), dt_util.start_of_local_day().timestamp()
         out: list[dict[str, Any]] = []
@@ -249,15 +250,19 @@ class StroomDevices:
             )
         control = self.runtime.control
         if control is not None and control.excluded is not None:
-            out.append(
-                {
-                    "id": AIRCO,
-                    "name": None,
-                    "kind": AIRCO,
-                    "floor": self.floor_of(AIRCO, AIRCO),
-                    "shown": AIRCO not in self.hidden,
-                    "power_w": round(control.excluded.power(time.monotonic())),
-                    "today_kwh": None if airco_today_kwh is None else round(airco_today_kwh, 3),
-                }
-            )
+            now_m = time.monotonic()
+            single = len(control.aircos) == 1
+            for airco in control.aircos:
+                today = airco_today_kwh if single else (aircos_today_kwh or {}).get(airco.id, 0.0 if airco_today_kwh is not None else None)
+                out.append(
+                    {
+                        "id": airco.id,
+                        "name": airco.name or None,
+                        "kind": AIRCO,
+                        "floor": self.floors.get(airco.id) or airco.floor or DEFAULT_FLOOR[AIRCO],
+                        "shown": airco.id not in self.hidden,
+                        "power_w": round(control.excluded.loads[airco.id].power(now_m)),
+                        "today_kwh": None if today is None else round(today, 3),
+                    }
+                )
         return out

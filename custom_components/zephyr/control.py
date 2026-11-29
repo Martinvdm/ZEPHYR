@@ -30,6 +30,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .const import (
+    CONF_EXCLUDED_AIRCOS,
     CONF_EXCLUDED_CLIMATE,
     CONF_EXCLUDED_ENERGY,
     CONF_EXCLUDED_MODES,
@@ -54,8 +55,9 @@ from .const import (
     SCAN_INTERVAL_ACTIVE,
     SCAN_INTERVAL_IDLE,
 )
+from .core.aircos import AircoConfig, aircos_from_options, meter_kind, meter_value
 from .core.engine import Mode, Reason, ReasonCode, SetView, StepResult, ZephyrEngine
-from .core.excluded_load import ExcludedLoad, exclusion_for_controller
+from .core.excluded_load import ExcludedLoad, ExcludedLoads, exclusion_for_controller
 from .core.price_window import NO_PRICES, PriceDecision, decide, parse_nordpool_raw
 from .core.settings import Settings
 from .core.solar_now import CounterPower, total, watts
@@ -146,14 +148,21 @@ class ZephyrControl:
         self.p1_gaps: deque[tuple[float, float]] = deque(maxlen=500)
         """Hiccups of the P1 entity: (monotonic end, length in s); kept over a reload."""
         self._test_task: asyncio.Task[None] | None = None
-        # B41: a load the battery may not feed (the air conditioner while heating).
-        self.excluded_energy: str | None = options.get(CONF_EXCLUDED_ENERGY)
-        self.excluded_climate: str | None = options.get(CONF_EXCLUDED_CLIMATE) if self.excluded_energy else None
-        self.excluded: ExcludedLoad | None = (
-            ExcludedLoad(options.get(CONF_EXCLUDED_MODES, DEFAULT_EXCLUDED_MODES), has_climate=self.excluded_climate is not None)
-            if self.excluded_energy
+        # B41: loads the battery may not feed (the air conditioners while heating; OPDRACHT-meerdere-aircos).
+        self.aircos: list[AircoConfig] = aircos_from_options(
+            options, energy_key=CONF_EXCLUDED_ENERGY, climate_key=CONF_EXCLUDED_CLIMATE, list_key=CONF_EXCLUDED_AIRCOS
+        )
+        modes = options.get(CONF_EXCLUDED_MODES, DEFAULT_EXCLUDED_MODES)
+        self.excluded: ExcludedLoads | None = (
+            ExcludedLoads((a.id, ExcludedLoad(modes, has_climate=a.climate_entity is not None)) for a in self.aircos)
+            if self.aircos
             else None
         )
+        self.excluded_energy: str | None = self.aircos[0].energy_entity if self.aircos else None
+        self.excluded_climate: str | None = self.aircos[0].climate_entity if self.aircos else None
+        self.airco_meter_units: dict[str, str | None] = {}
+        """Per air conditioner the unit of a meter ZEPHYR does not know (W, kW, A, mA only)."""
+        self._airco_store: Store[dict[str, Any]] = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}.aircos")
         # Solar the sets do not see (panel *Nu*): inverter power sensors, else an estimate from the counter.
         self.solar_power_entities: list[str] = list(options.get(CONF_SOLAR_POWER) or [])
         self.solar_energy: str | None = options.get(CONF_SOLAR_ENERGY)
@@ -278,12 +287,14 @@ class ZephyrControl:
             watts = _p1_watts(self.hass.states.get(self.p1_entity))
             if watts is not None and not self.handed_over:  # handed over: the engine has the P1
                 self._p1_value(watts)
-        if self.excluded is not None and self.excluded_energy:
-            unsubs.append(async_track_state_change_event(self.hass, [self.excluded_energy], self._on_excluded_energy))
-            self._excluded_energy_state(self.hass.states.get(self.excluded_energy))
-            if self.excluded_climate:
-                unsubs.append(async_track_state_change_event(self.hass, [self.excluded_climate], self._on_excluded_climate))
-                self._excluded_climate_state(self.hass.states.get(self.excluded_climate))
+        if self.excluded is not None:
+            watched = self._airco_entities()
+            unsubs.append(async_track_state_change_event(self.hass, list(watched), self._on_airco_event))
+            for entity, roles in watched.items():
+                for airco_id, role in roles:
+                    self._airco_state(airco_id, role, self.hass.states.get(entity))
+            unsubs.append(async_track_time_interval(self.hass, self._save_aircos, timedelta(minutes=5)))
+            self.hass.async_create_task(self._restore_aircos(), "zephyr: restore the air conditioners")
         if self.solar_energy:
             unsubs.append(async_track_state_change_event(self.hass, [self.solar_energy], self._on_solar_energy))
             self._solar_energy_state(self.hass.states.get(self.solar_energy))
@@ -375,33 +386,95 @@ class ZephyrControl:
             return self.solar_counter.power(time.monotonic()), True
         return None, False
 
+    def _airco_entities(self) -> dict[str, list[tuple[str, str]]]:
+        """Entity → (air conditioner, role) for every entity of every air conditioner."""
+        out: dict[str, list[tuple[str, str]]] = {}
+        for airco in self.aircos:
+            for role, entity in (
+                ("energy", airco.energy_entity),
+                ("climate", airco.climate_entity),
+                ("meter", airco.power_entity),
+                ("voltage", airco.voltage_entity),
+            ):
+                if entity:
+                    out.setdefault(entity, []).append((airco.id, role))
+        return out
+
     @callback
-    def _on_excluded_energy(self, event: Event[EventStateChangedData]) -> None:
-        self._excluded_energy_state(event.data["new_state"])
+    def _on_airco_event(self, event: Event[EventStateChangedData]) -> None:
+        for airco_id, role in self._airco_entities().get(event.data["entity_id"], []):
+            self._airco_state(airco_id, role, event.data["new_state"])
 
-    def _excluded_energy_state(self, state: State | None) -> None:
-        if self.excluded is None or state is None or state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN, ""):
+    def _airco_state(self, airco_id: str, role: str, state: State | None) -> None:
+        if self.excluded is None or airco_id not in self.excluded.loads:
             return
-        try:
-            kwh = float(state.state)
-        except ValueError:
-            return
-        if state.attributes.get("unit_of_measurement") == UnitOfEnergy.WATT_HOUR:
-            kwh /= 1000
-        self.excluded.observe_counter(kwh, time.monotonic())
+        load = self.excluded.loads[airco_id]
+        now = time.monotonic()
+        away = state is None or state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN, "")
+        if role == "energy":
+            if away:
+                return
+            assert state is not None
+            try:
+                kwh = float(state.state)
+            except ValueError:
+                return
+            if state.attributes.get("unit_of_measurement") == UnitOfEnergy.WATT_HOUR:
+                kwh /= 1000
+            load.observe_counter(kwh, now)
+        elif role == "climate":
+            if away:
+                load.observe_climate(None, None, now)
+                return
+            assert state is not None
+            action = state.attributes.get("hvac_action")
+            load.observe_climate(state.state, None if action is None else str(action), now)
+        elif role == "meter":
+            if away:
+                load.observe_meter(None, now)
+                return
+            assert state is not None
+            unit = state.attributes.get("unit_of_measurement")
+            kind = meter_kind(unit, state.attributes.get("device_class"))
+            load.set_meter(kind)
+            if kind is None:
+                self.airco_meter_units[airco_id] = None if unit is None else str(unit)
+                return
+            self.airco_meter_units.pop(airco_id, None)
+            load.observe_meter(meter_value(state.state, unit), now)
+        elif role == "voltage":
+            volts = None if away or state is None else meter_value(state.state, None)
+            load.observe_voltage(volts, now)
 
-    @callback
-    def _on_excluded_climate(self, event: Event[EventStateChangedData]) -> None:
-        self._excluded_climate_state(event.data["new_state"])
-
-    def _excluded_climate_state(self, state: State | None) -> None:
+    async def _restore_aircos(self) -> None:
+        data = await self._airco_store.async_load() or {}
         if self.excluded is None:
             return
-        if state is None or state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN, ""):
-            self.excluded.observe_climate(None, None, time.monotonic())
+        for airco_id, value in (data.get("power_factor") or {}).items():
+            load = self.excluded.loads.get(airco_id)
+            if load is not None and isinstance(value, int | float):
+                load.power_factor = min(max(float(value), 0.6), 1.0)
+
+    async def _save_aircos(self, _now: datetime | None = None) -> None:
+        if self.excluded is None:
             return
-        action = state.attributes.get("hvac_action")
-        self.excluded.observe_climate(state.state, None if action is None else str(action), time.monotonic())
+        factors = {a.id: self.excluded.loads[a.id].power_factor for a in self.aircos if a.power_entity and a.id in self.excluded.loads}
+        if factors:
+            await self._airco_store.async_save({"power_factor": factors})
+
+    def airco_meter_kinds(self) -> dict[str, str | None]:
+        """Per air conditioner what its meter is: ``power``, ``current``, ``bad_unit`` or None."""
+        out: dict[str, str | None] = {}
+        for airco in self.aircos:
+            if not airco.power_entity:
+                out[airco.id] = None
+            elif airco.id in self.airco_meter_units:
+                out[airco.id] = "bad_unit"
+            else:
+                state = self.hass.states.get(airco.power_entity)
+                unit = None if state is None else state.attributes.get("unit_of_measurement")
+                out[airco.id] = meter_kind(unit, None if state is None else state.attributes.get("device_class"))
+        return out
 
     @callback
     def _on_p1_changed(self, event: Event[EventStateChangedData]) -> None:
@@ -613,6 +686,7 @@ class ZephyrControl:
             reason = "ha_restart" if self.hass.exit_code == RESTART_EXIT_CODE else "ha_stop"
             self.live_history.append({"time": dt_util.utcnow().isoformat(timespec="seconds"), "event": "restart", "reason": reason})
         await self._save_zero()
+        await self._save_aircos()
         await self._save_writes()
         await self.log_file.async_flush()
         await self._save_live_history()

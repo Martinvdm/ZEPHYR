@@ -136,8 +136,21 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ZephyrC
             else {
                 "energy_entity_set": True,
                 "climate_entity_set": control.excluded_climate is not None,
-                **control.excluded.diagnostics(time.monotonic()),
+                **control.excluded.first.diagnostics(time.monotonic()),
                 "excluded_now_w": round(control.engine.excluded_now),
+                "total_power_w": round(control.excluded.power(time.monotonic())),
+                # OPDRACHT-meerdere-aircos: per air conditioner (entity ids left out, B18).
+                "aircos": [
+                    {
+                        "id": a.id,
+                        "climate_entity_set": a.climate_entity is not None,
+                        "meter_set": a.power_entity is not None,
+                        "voltage_set": a.voltage_entity is not None,
+                        "meter_unit_unknown": a.id in control.airco_meter_units,
+                        **control.excluded.loads[a.id].diagnostics(time.monotonic()),
+                    }
+                    for a in control.aircos
+                ],
             },
             "counters": {
                 runtime.coordinators[key].number: counts
