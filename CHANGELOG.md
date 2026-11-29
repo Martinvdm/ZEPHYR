@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+### 0.8.108 — Savings complete: solar over every period, no quarters without data
+OPDRACHT-besparing-volledig.
+- **Solar over every period:** one priced quarter without a solar value hid the solar of the whole week, month or year (only days showed it). The solar savings now count over the quarters with solar (`includes_solar` as soon as there are any); `solar_quarters_missing` says how many lack it and the panel shows *Zon over x van y kwartieren*. With that, *Zon teruggeleverd* (with the solar bonus) shows for every period.
+- **The whole log completed once** (`FILL_VERSION` 5, `core/cost_complete.py`), from its first quarter:
+  - quarters from before 0.8.31 get their missing inputs (`daylight` from the sun, `stored_kwh` from `soc` × capacity, `coverage` from the old `complete` flag), so the fill no longer skips them;
+  - quarters without data get their battery energy from the **5-minute statistics of the battery counters** of *Eerdere dagen terugrekenen* (method `statistics`) when those are known, else by the fill rule (nearest quarters with data on either side, then the 7-day mean);
+  - a missing price between the nearest known ones; a missing solar value 0 at night, else between its neighbours;
+  - the whole series is evaluated again and every quarter gets a `status`; the days are built again. `missing` stays only where there is nothing at all to fill with.
+- **Eerdere dagen terugrekenen** remembers its battery counters and completes the log again with their statistics.
+- **Hours worked out again** (backfill) without a solar value get the mean of the nearest hours (0 at night).
+- Diagnostics `costs.history_filled.complete` (inputs set, battery filled per method, prices, solar, still without data).
+- Tests: an old log without inputs (no quarter left without data; the pools equal a run from empty pools), battery energy from the statistics (TOETS-besparing bevinding 1: 0.520 / 0.560 / 0.550 / 0.570 kWh), solar by day and at night, one quarter without solar in a period, solar direct + export = solar savings, the run at load.
+
 ### 0.8.107 — Wear cost €0.01 by default; one reason while holding
 - **Default wear cost €0.01 per kWh** (was €0.03; B39 updated, backtest 29-11 in BACKTEST-1). Together with the cost per charge start (€0.02, B49) this was the cheapest over the year in both 2026 and 2027, wear included. Installations that stored a value keep it; change it under *Instellingen → Planner → Plan*.
 - **Fix:** right after a charge block under H the log alternated each second between *plan_hold* and *idle_small* (29-11 07:00): a step on a report of the set, without a new P1, gave the controller's reason. Idle under H (or a price block) now always says why the plan holds.

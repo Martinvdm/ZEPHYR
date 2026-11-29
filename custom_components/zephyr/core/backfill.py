@@ -14,7 +14,7 @@ Pure, no Home Assistant.
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, tzinfo
 from typing import Any, Final
 
@@ -105,6 +105,24 @@ def backfill_days(
     return BackfillResult({k: v for k, v in days.items() if v["hours"]}, counted, skipped)
 
 
+SOLAR_FILL_HOURS = 3
+"""Hours to look back and ahead for a known solar value when an hour has none."""
+
+
+def _fill_solar(hours: list[HourInput]) -> None:
+    """An hour without a solar value gets the mean of the nearest known hours before and after
+    (up to ``SOLAR_FILL_HOURS``), 0 with nothing known around it (at night both are 0).
+    OPDRACHT-besparing-volledig eis 2: one hour without solar no longer hides the solar of a period."""
+    known = [h.solar_kwh for h in hours]
+    for index, hour in enumerate(hours):
+        if hour.solar_kwh is not None:
+            continue
+        before = next((known[j] for j in range(index - 1, max(index - SOLAR_FILL_HOURS, 0) - 1, -1) if known[j] is not None), None)
+        after = next((known[j] for j in range(index + 1, min(index + SOLAR_FILL_HOURS, len(hours) - 1) + 1) if known[j] is not None), None)
+        values = [v for v in (before, after) if v is not None]
+        hours[index] = replace(hour, solar_kwh=sum(values) / len(values) if values else 0.0)
+
+
 def series_to_hours(
     starts: Iterable[datetime],
     series: dict[str, dict[datetime, float]],
@@ -136,6 +154,8 @@ def series_to_hours(
                 stored_kwh=None if stored is None else stored(t),
             )
         )
+    if solar_id:
+        _fill_solar(out)
     return out
 
 
