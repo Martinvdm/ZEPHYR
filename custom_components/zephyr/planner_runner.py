@@ -893,6 +893,13 @@ class PlanRunner:
         if state != was:
             self.async_request()
 
+    async def async_flush(self) -> None:
+        """Write the planner's memory now (unload, reload): a save still waiting on its delay would
+        otherwise be lost, and the next start would load the file from before it (the profile
+        hours, the price reserve and the calibration count of the last minutes)."""
+        if self._loaded:
+            await self._store.async_save(self._data())
+
     def _save(self, delay: float) -> None:
         """Save the planner's memory, but never before it was loaded.
 

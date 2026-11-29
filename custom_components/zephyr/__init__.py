@@ -320,6 +320,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: ZephyrConfigEntry) -> b
     async_remove_panel(hass, entry.entry_id, final=entry.disabled_by is not None)
     if entry.runtime_data.costs is not None:
         await entry.runtime_data.costs.async_save()
+    if entry.runtime_data.planner is not None:
+        await entry.runtime_data.planner.async_flush()  # not on a delayed timer (release test)
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
 
 
