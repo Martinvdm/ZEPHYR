@@ -46,7 +46,7 @@ async def async_register_panel(hass: HomeAssistant, entry_id: str) -> bool:
             hass,
             frontend_url_path=PANEL_URL,
             webcomponent_name=WEBCOMPONENT,
-            sidebar_title="ZEPHYR",
+            sidebar_title="Zephyr",
             sidebar_icon=SIDEBAR_ICON,
             module_url=f"{STATIC_URL}/{WEBCOMPONENT}.js?v={version}",
             require_admin=False,
