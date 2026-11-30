@@ -123,6 +123,42 @@ export function fieldVisible(
   return typeof v === "string" && f.show_if.values.includes(v);
 }
 
+export const CURTAIL_KEYS = [
+  "curtail_switch",
+  "curtail_number",
+  "curtail_inverter_w",
+] as const;
+
+const filled = (v: unknown) => v !== null && v !== undefined && v !== "";
+
+/**
+ * Inverter outside the sets (Bjorn 30-11): one way only. With one of switch and limit filled in
+ * the other is out of sight; with neither (or both) both are there. The rated power only goes with
+ * the limit. Only for the view: the values stay and are saved as before.
+ */
+export function curtailShown(
+  key: string,
+  switchValue: unknown,
+  numberValue: unknown,
+): boolean {
+  const sw = filled(switchValue);
+  const num = filled(numberValue);
+  if (key === "curtail_switch") return sw || !num;
+  if (key === "curtail_number") return num || !sw;
+  if (key === "curtail_inverter_w") return num;
+  return true;
+}
+
+/** Which way is chosen, for the line in the box. */
+export function curtailWay(
+  switchValue: unknown,
+  numberValue: unknown,
+): "switch" | "number" | "choose" {
+  const sw = filled(switchValue);
+  const num = filled(numberValue);
+  return sw === num ? "choose" : sw ? "switch" : "number";
+}
+
 /** The subtabs of a group, in the order of their first field; empty when the group has none. */
 export function groupSections(fields: SettingField[]): string[] {
   const out: string[] = [];
@@ -425,7 +461,7 @@ export class ZephyrSettings extends LitElement {
         ${current.key === "corrections" && view.aircos ? this.renderAircos(view.can_edit) : nothing}
         ${this.renderSections(current)}
         <ul>
-          ${this.sectionFields(current).map((f) => this.renderField(f))}
+          ${this.renderFields(this.sectionFields(current))}
         </ul>
         ${this.renderBar()}
       </section>
@@ -1127,53 +1163,101 @@ export class ZephyrSettings extends LitElement {
     return !!number && !!this.shown(number) && !this.shown(f);
   }
 
+  /** The fields of a (sub)tab; the inverter outside the sets in its own box (Bjorn 30-11). */
+  private renderFields(fields: SettingField[]): TemplateResult[] {
+    const isCurtail = (f: SettingField) =>
+      (CURTAIL_KEYS as readonly string[]).includes(f.key);
+    const curtail = fields.filter((f) => isCurtail(f) && this.visible(f));
+    const out: TemplateResult[] = [];
+    let boxed = false;
+    for (const f of fields) {
+      if (!isCurtail(f)) out.push(this.renderField(f));
+      else if (!boxed && curtail.length) {
+        boxed = true;
+        out.push(this.renderCurtailBox(curtail));
+      }
+    }
+    return out;
+  }
+
+  private renderCurtailBox(fields: SettingField[]): TemplateResult {
+    const value = (key: string) => {
+      const f = this.fieldByKey(key);
+      return f ? this.shown(f) : null;
+    };
+    const sw = value("curtail_switch");
+    const num = value("curtail_number");
+    const way = curtailWay(sw, num);
+    const shown = fields.filter((f) => curtailShown(f.key, sw, num));
+    const both =
+      shown.some((f) => f.key === "curtail_switch") &&
+      shown.some((f) => f.key === "curtail_number");
+    return html`<li class="cbox">
+      <div class="cbh">
+        <b>${this.tr("settings.curtail_box")}</b>
+        <span>${this.tr(`settings.curtail_way.${way}`)}</span>
+      </div>
+      ${way === "choose" ? html`<p class="cbd">${this.tr("settings.curtail_box_sub")}</p>` : nothing}
+      <ul>
+        ${shown.map(
+          (f) =>
+            html`${
+              both && f.key === "curtail_number"
+                ? html`<li class="or" aria-hidden="true">
+                    ${this.tr("settings.curtail_or")}
+                  </li>`
+                : nothing
+            }${this.renderField(f)}`,
+        )}
+      </ul>
+      ${
+        way !== "choose" && this.view?.can_edit
+          ? html`<p class="cbd">${this.tr(`settings.curtail_other.${way}`)}</p>`
+          : nothing
+      }
+    </li>`;
+  }
+
   private renderField(f: SettingField): TemplateResult {
     const open = this.tip === f.key;
     const id = `f-${f.key}`;
     if (!this.visible(f)) return html``;
-    return html`${
-        f.key === "curtail_switch"
-          ? html`<li class="subhead">
-              <b>${this.tr("settings.curtail_head")}</b>
-            </li>`
-          : nothing
-      }
-      <li class=${f.active === false ? "inactive" : ""}>
-        <div class="text">
-          <div class="labelrow">
-            <label for=${id}>${this.label(f.key)}</label>
-            <button
-              type="button"
-              class=${open ? "info on" : "info"}
-              aria-expanded=${open ? "true" : "false"}
-              aria-label=${this.tr("settings.more", { label: this.label(f.key) })}
-              @click=${() => (this.tip = open ? null : f.key)}
-            >
-              i
-            </button>
-            ${this.isModified(f) ? html`<span class="dot" title=${this.defaultText(f)}></span>` : nothing}
-            ${f.key in this.draft ? html`<span class="pending">${this.tr("settings.not_saved")}</span>` : nothing}
-            ${this.saved === f.key ? html`<span class="saved" role="status">${this.tr("settings.saved")}</span>` : nothing}
-          </div>
-          <span class="help">${this.tr(`settings.fields.${f.key}.help`)}</span>
-          ${
-            open
-              ? html`<div class="more" role="note">
-                  ${this.tr(`settings.fields.${f.key}.more`, {
-                    in_use:
-                      f.in_use === undefined || f.in_use === null
-                        ? "–"
-                        : this.display(f, f.in_use),
-                  })}
-                </div>`
-              : nothing
-          }
-          ${this.meta(f)}
-          ${this.errors[f.key] ? html`<span class="error" role="alert">${this.errorText(f, this.errors[f.key])}</span>` : nothing}
-          ${this.curtailWarning(f) ? html`<span class="warnline" role="note">${this.tr("settings.curtail_rated_missing")}</span>` : nothing}
+    return html`<li class=${f.active === false ? "inactive" : ""}>
+      <div class="text">
+        <div class="labelrow">
+          <label for=${id}>${this.label(f.key)}</label>
+          <button
+            type="button"
+            class=${open ? "info on" : "info"}
+            aria-expanded=${open ? "true" : "false"}
+            aria-label=${this.tr("settings.more", { label: this.label(f.key) })}
+            @click=${() => (this.tip = open ? null : f.key)}
+          >
+            i
+          </button>
+          ${this.isModified(f) ? html`<span class="dot" title=${this.defaultText(f)}></span>` : nothing}
+          ${f.key in this.draft ? html`<span class="pending">${this.tr("settings.not_saved")}</span>` : nothing}
+          ${this.saved === f.key ? html`<span class="saved" role="status">${this.tr("settings.saved")}</span>` : nothing}
         </div>
-        <div class="control">${this.control(f, id)}</div>
-      </li>`;
+        <span class="help">${this.tr(`settings.fields.${f.key}.help`)}</span>
+        ${
+          open
+            ? html`<div class="more" role="note">
+                ${this.tr(`settings.fields.${f.key}.more`, {
+                  in_use:
+                    f.in_use === undefined || f.in_use === null
+                      ? "–"
+                      : this.display(f, f.in_use),
+                })}
+              </div>`
+            : nothing
+        }
+        ${this.meta(f)}
+        ${this.errors[f.key] ? html`<span class="error" role="alert">${this.errorText(f, this.errors[f.key])}</span>` : nothing}
+        ${this.curtailWarning(f) ? html`<span class="warnline" role="note">${this.tr("settings.curtail_rated_missing")}</span>` : nothing}
+      </div>
+      <div class="control">${this.control(f, id)}</div>
+    </li>`;
   }
 
   @state() private domainErrors: Record<string, string> = {};
@@ -2048,6 +2132,53 @@ export class ZephyrSettings extends LitElement {
       background: var(--z-card);
       color: var(--z-text);
       font: inherit;
+    }
+    li.cbox {
+      display: block;
+      margin: 8px 0 4px;
+      padding: 12px 14px 4px;
+      border: 1px solid var(--z-border);
+      border-radius: 12px;
+      background: var(--z-track);
+    }
+    li.cbox > ul > li:first-child,
+    li.cbox li.or + li {
+      border-top: 0;
+    }
+    .cbh {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 12px;
+    }
+    .cbh b {
+      font-size: 15px;
+    }
+    .cbh span,
+    .cbd {
+      color: var(--z-muted);
+      font-size: 12.5px;
+    }
+    .cbd {
+      margin: 4px 0 8px;
+    }
+    li.or {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 2px 0;
+      border-top: 0;
+      color: var(--z-muted);
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+    }
+    li.or::before,
+    li.or::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background: var(--z-border);
     }
     li.subhead {
       display: flex;

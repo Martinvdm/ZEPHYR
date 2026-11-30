@@ -483,8 +483,8 @@
         "more": "With net metering (until 2027) the export price is rarely negative. Without it, it happens on sunny afternoons in spring and summer. Choose ZEPHYR if your inverter can be limited via HA (e.g. SolarEdge via Modbus), Other system if something else already does it."
       },
       "curtail_switch": {
-        "label": "Inverter curtail switch",
-        "help": "On while the export price is negative. Alternative to the power limit.",
+        "label": "Switch",
+        "help": "Turns the inverter off while the export price is negative.",
         "more": "A switch that makes your inverter stop exporting, e.g. a template switch that sets your inverter's export limit. ZEPHYR turns it on at a negative export price and off again afterwards. Choose this or the power limit."
       },
       "solar_power_entities": {
@@ -493,8 +493,8 @@
         "more": "Power in W of inverters not connected to a Zendure set, e.g. AC power of SolarEdge; several are added up. Not the PV of the Zendure set itself: ZEPHYR already reads that. Empty: ZEPHYR estimates it from the solar counter (coarser, lags behind)."
       },
       "curtail_number": {
-        "label": "Inverter power limit",
-        "help": "Number entity that limits the inverter's power in % (e.g. SolarEdge Modbus active power limit). Only with ZEPHYR curtails.",
+        "label": "Power limit (%)",
+        "help": "Number entity in % (e.g. SolarEdge Modbus active power limit). More precise: only the surplus is curtailed.",
         "more": "E.g. Active power limit of the SolarEdge Modbus integration (a number in %). ZEPHYR sets it every 10 s so the inverter only produces what house and battery take, and back to 100 % afterwards. Needs: the rated power below and the solar power (Sources)."
       },
       "curtail_inverter_w": {
@@ -612,7 +612,6 @@
     "appl_shown": "Show on Power",
     "appl_after": "Always after the washing",
     "appl_after_help": "plan the dryer along (once, after the last wash) when you plan the washing",
-    "curtail_head": "Inverter outside the sets (choose one)",
     "curtail_rated_missing": "Fill in the rated power, or ZEPHYR does not limit.",
     "sections": {
       "meter": "Meter",
@@ -630,6 +629,18 @@
       "house": "picture, floors, appliances",
       "zero_meter": "expensive hours, reserve",
       "testing": "live after restart"
+    },
+    "curtail_box": "Inverter outside the sets",
+    "curtail_box_sub": "How ZEPHYR curtails your other inverter (e.g. SolarEdge) at a negative export price.",
+    "curtail_or": "OR",
+    "curtail_way": {
+      "choose": "choose one way",
+      "switch": "with a switch",
+      "number": "with a power limit"
+    },
+    "curtail_other": {
+      "switch": "Rather a power limit? Clear the switch (×) and the choice comes back.",
+      "number": "Rather a switch? Clear the limit (×) and the choice comes back."
     }
   },
   "airco": {

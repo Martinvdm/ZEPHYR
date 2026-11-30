@@ -483,8 +483,8 @@
         "more": "Met saldering (tot 2027) is de terugleverprijs zelden negatief. Zonder saldering gebeurt het op zonnige middagen in voorjaar en zomer. Kies ZEPHYR als je omvormer via HA te begrenzen is (bijv. SolarEdge via Modbus), Ander systeem als iets anders dat al doet."
       },
       "curtail_switch": {
-        "label": "Schakelaar omvormer afknijpen",
-        "help": "Aan zolang de terugleverprijs negatief is. Alternatief voor de vermogensbegrenzing.",
+        "label": "Schakelaar",
+        "help": "Zet de omvormer uit zolang de terugleverprijs negatief is.",
         "more": "Een schakelaar die je omvormer laat stoppen met terugleveren, bijv. een sjabloon-schakelaar die de exportbegrenzing van je omvormer zet. ZEPHYR zet hem aan bij een negatieve terugleverprijs en daarna weer uit. Kies dit óf de vermogensbegrenzing."
       },
       "solar_power_entities": {
@@ -493,8 +493,8 @@
         "more": "Vermogen in W van omvormers die niet aan een Zendure-set hangen, bijv. AC power van SolarEdge; meerdere worden opgeteld. Niet de PV van de Zendure-set zelf: die leest ZEPHYR al. Leeg: ZEPHYR schat het uit de zonnepanelen-teller (grover, loopt achter)."
       },
       "curtail_number": {
-        "label": "Vermogensbegrenzing omvormer",
-        "help": "Getal-entiteit die het vermogen van de omvormer begrenst in % (bijv. SolarEdge Modbus active power limit). Alleen met ZEPHYR knijpt af.",
+        "label": "Vermogensbegrenzing (%)",
+        "help": "Getal-entiteit in % (bijv. SolarEdge Modbus active power limit). Precieser: alleen het overschot wordt afgeknepen.",
         "more": "Bijv. Active power limit van de SolarEdge Modbus-integratie (getal in %). ZEPHYR zet die elke 10 s zo dat de omvormer alleen levert wat huis en accu afnemen, en daarna terug op 100 %. Nodig: het nominaal vermogen hieronder en het zonnepanelen-vermogen (Bronnen)."
       },
       "curtail_inverter_w": {
@@ -612,7 +612,6 @@
     "appl_shown": "Tonen op Stroom",
     "appl_after": "Altijd na de was",
     "appl_after_help": "plan de droger mee (één keer, na de laatste was) als je de was plant",
-    "curtail_head": "Omvormer buiten de sets (kies één)",
     "curtail_rated_missing": "Vul het nominale vermogen in, anders begrenst ZEPHYR niet.",
     "sections": {
       "meter": "Meter",
@@ -630,6 +629,18 @@
       "house": "plaatje, verdiepingen, apparaten",
       "zero_meter": "dure uren, reserve",
       "testing": "live na herstart"
+    },
+    "curtail_box": "Omvormer buiten de sets",
+    "curtail_box_sub": "Hoe ZEPHYR je andere omvormer (bijv. SolarEdge) afknijpt bij een negatieve terugleverprijs.",
+    "curtail_or": "OF",
+    "curtail_way": {
+      "choose": "kies één manier",
+      "switch": "met schakelaar",
+      "number": "met vermogensbegrenzing"
+    },
+    "curtail_other": {
+      "switch": "Liever een vermogensbegrenzing? Wis de schakelaar (×), dan verschijnt de keuze weer.",
+      "number": "Liever een schakelaar? Wis de begrenzing (×), dan verschijnt de keuze weer."
     }
   },
   "airco": {
