@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### 0.8.137 — Planner: the buffer is always refilled, in the cheapest hours
+B37, changed by Bjorn 30-11 (option C). With a buffer of 10 % and the battery at the minimum, the plan charged nothing at all, while without the buffer it charged at night: energy in the buffer was worth the mean price × efficiency, so filling it first made the whole charge a loss. Expected: with a buffer the plan charges *more*.
+- Energy in the buffer is now worth more than any charge in the horizon can cost (dearest buy price ÷ η_in + €0.15), so the plan always refills it, at the cheapest moment (solar first), on top of what it charges anyway. Tested with a cheap night and a dear evening: 3.6 → 4.8 kWh for a 1.1 kWh buffer, all at night.
+- With flat prices the buffer is refilled too; the melding *buffer niet aangevuld* now only comes when it does not fit in the horizon (charge power, max SOC).
+- Within one step of the planner's energy grid (≈ 2 % of the capacity) a short remainder may stay.
+
 ### 0.8.136 — EnergyZero as price source
 IDEE-prijsbron-automatisch. HA's own EnergyZero integration can now be the price source. Its sensors include VAT and only know now and next, so ZEPHYR takes the day from its action `energyzero.get_energy_prices` with `incl_vat: false`, `price_type: market` and `interval: quarter` (fields seen in a running HA, 30-11): the bare market price per quarter, today and tomorrow, refreshed like HA's own Nord Pool.
 - Choose any EnergyZero sensor as price sensor; diagnostics `prices.action_source`.
