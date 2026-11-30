@@ -446,7 +446,13 @@
           "price_forecast_entity": "Planner: prijsvoorspelling (jeroen.nl)",
           "price_forecast_mode": "Planner: gebruik van de prijsvoorspelling",
           "price_forecast_days": "Planner: voorspelde dagen",
-          "price_forecast_value": "Planner: waarde uit de band"
+          "price_forecast_value": "Planner: waarde uit de band",
+          "p1_l1_entity": "Vermogen fase L1 (optioneel)",
+          "p1_l1_export_entity": "Teruglevering fase L1 (optioneel)",
+          "p1_l2_entity": "Vermogen fase L2 (optioneel)",
+          "p1_l2_export_entity": "Teruglevering fase L2 (optioneel)",
+          "p1_l3_entity": "Vermogen fase L3 (optioneel)",
+          "p1_l3_export_entity": "Teruglevering fase L3 (optioneel)"
         },
         "data_description": {
           "p1_entity": "Een meter die elke seconde meldt, regelt het nauwkeurigst. Met correcties (EV, airco) kun je de gecorrigeerde sensor van je huidige systeem kiezen.",
@@ -492,7 +498,13 @@
           "price_forecast_entity": "Optioneel. De prijssensor van de HACS-integratie ha-jeroen-nl (met je eigen API-sleutel van jeroen.nl). ZEPHYR kijkt dan ook voorbij de bekende Nord Pool-prijzen. Nord Pool blijft leidend; ZEPHYR haalt zelf niets op bij jeroen.nl.",
           "price_forecast_mode": "Indicatief: het plan blijft zoals zonder voorspelling; de diagnose laat zien wat ZEPHYR ermee zou doen. Meerekenen: de planner plant met de voorspelling (bijvoorbeeld vannacht laden voor een dure overmorgen); blokken op voorspelde kwartieren blijven indicatief. Het niveau kan ernaast zitten; de tendens is meestal duidelijk.",
           "price_forecast_days": "Hoeveel dagen voorbij de laatste bekende prijs (0–2).",
-          "price_forecast_value": "Laag (p10 van de band van 80 %, voorzichtig: niet laden op een optimistische verwachting) of het midden."
+          "price_forecast_value": "Laag (p10 van de band van 80 %, voorzichtig: niet laden op een optimistische verwachting) of het midden.",
+          "p1_l1_entity": "Alleen voor de diagnose. Eén P1-sensor: vermogen op L1 (+ afname, − teruglevering). Twee P1-sensoren: de afname op L1.",
+          "p1_l1_export_entity": "Alleen met twee P1-sensoren: teruglevering op L1.",
+          "p1_l2_entity": "Alleen voor de diagnose. Eén P1-sensor: vermogen op L2 (+ afname, − teruglevering). Twee P1-sensoren: de afname op L2.",
+          "p1_l2_export_entity": "Alleen met twee P1-sensoren: teruglevering op L2.",
+          "p1_l3_entity": "Alleen voor de diagnose. Eén P1-sensor: vermogen op L3 (+ afname, − teruglevering). Twee P1-sensoren: de afname op L3.",
+          "p1_l3_export_entity": "Alleen met twee P1-sensoren: teruglevering op L3."
         }
       }
     },

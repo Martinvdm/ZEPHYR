@@ -528,6 +528,36 @@
         "label": "Waarde uit de band",
         "help": "Laag is voorzichtig: niet laden op een optimistische verwachting.",
         "more": "jeroen.nl geeft een band van 80 % (p10–p90). Laag gebruikt p10 voor inkoop en teruglevering, zodat de planner niet laadt voor, of energie vasthoudt voor, een piek die misschien niet komt. Midden gebruikt de verwachte waarde."
+      },
+      "p1_l1_entity": {
+        "label": "Vermogen fase L1",
+        "help": "Optioneel: vermogen op fase L1. Bij twee P1-sensoren de afname op L1.",
+        "more": "Alleen voor de diagnose (wat het net per fase doet als sets schakelen) en later om de fase van elke set te herkennen. Bijvoorbeeld Power consumption phase L1 van de DSMR-integratie, of Active power L1 van een HomeWizard-meter."
+      },
+      "p1_l1_export_entity": {
+        "label": "Teruglevering fase L1",
+        "help": "Optioneel: vermogen naar het net op fase L1.",
+        "more": "Hoort bij de afname-sensor van dezelfde fase, bijvoorbeeld Power production phase L1 van de DSMR-integratie."
+      },
+      "p1_l2_entity": {
+        "label": "Vermogen fase L2",
+        "help": "Optioneel: vermogen op fase L2. Bij twee P1-sensoren de afname op L2.",
+        "more": "Alleen voor de diagnose (wat het net per fase doet als sets schakelen) en later om de fase van elke set te herkennen. Bijvoorbeeld Power consumption phase L1 van de DSMR-integratie, of Active power L1 van een HomeWizard-meter."
+      },
+      "p1_l2_export_entity": {
+        "label": "Teruglevering fase L2",
+        "help": "Optioneel: vermogen naar het net op fase L2.",
+        "more": "Hoort bij de afname-sensor van dezelfde fase, bijvoorbeeld Power production phase L1 van de DSMR-integratie."
+      },
+      "p1_l3_entity": {
+        "label": "Vermogen fase L3",
+        "help": "Optioneel: vermogen op fase L3. Bij twee P1-sensoren de afname op L3.",
+        "more": "Alleen voor de diagnose (wat het net per fase doet als sets schakelen) en later om de fase van elke set te herkennen. Bijvoorbeeld Power consumption phase L1 van de DSMR-integratie, of Active power L1 van een HomeWizard-meter."
+      },
+      "p1_l3_export_entity": {
+        "label": "Teruglevering fase L3",
+        "help": "Optioneel: vermogen naar het net op fase L3.",
+        "more": "Hoort bij de afname-sensor van dezelfde fase, bijvoorbeeld Power production phase L1 van de DSMR-integratie."
       }
     },
     "restarting": "ZEPHYR start opnieuw met de nieuwe instellingen…",

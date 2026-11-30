@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### 0.8.142 — Sets: own name, phase, serial and IP; grid power and events in the diagnostics
+OPDRACHT-sets-naam-fase (Bjorn 1-12), for the tester with 6 sets. Backend only; the panel follows from the UI chat (OPDRACHT-ui-sets-naam-fase).
+- Per set an own name (max. 30 characters) and phase (L1/L2/L3/unknown), via the new websocket `zephyr/sets/update`. Only shown: no reload, HA device names and entity ids stay the same; the subentry title becomes *name · model*.
+- `zephyr/sets` now also gives `name`, `phase`, `host` and `serial` of each set, so they can be told apart. The diagnostics keep leaving out serial, IP and the own name (`config.name_set` says one is set).
+- Diagnostics `history_grid`: grid power per 30 s (average, lowest, highest) for 24 h, plus power per phase when the new optional settings *Vermogen fase L1–L3* (and with two P1 sensors *Teruglevering fase L1–L3*) are filled in.
+- Diagnostics `sets[].events` (last 100): a changed limit or AC mode, the moment the set reaches half of it (`after_s` = start time), no start within 60 s, standby and wake.
+- The phase is not used by the control yet (M7c); a phase suggestion from the per-phase power follows in M7b.
+
 ### 0.8.141 — Settings: *Correcties* is now *Grote verbruikers* (panel)
 Bjorn 1-12, first step of OPDRACHT-verbruikers-temperatuur (names only).
 - The settings group is called *Grote verbruikers* (EN *Large consumers*), with the line *warmtepomp, airco's, boiler* in the menu; the group key stays `corrections`.

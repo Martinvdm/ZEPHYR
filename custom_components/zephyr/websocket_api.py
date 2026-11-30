@@ -22,7 +22,7 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.event import async_call_later
 from homeassistant.util import dt as dt_util
 
-from .const import CONF_PLAN_BUFFER, CONF_TARIFF_ADVANCE_MONTH, DOMAIN
+from .const import CONF_PLAN_BUFFER, CONF_SET_NAME, CONF_SET_PHASE, CONF_TARIFF_ADVANCE_MONTH, DOMAIN, PHASES, SET_NAME_MAX
 from .core.device_table import pack_info
 from .core.engine import Mode
 from .core.forecast_plan import ACTION_KEYS, PlanOutcome, reason
@@ -42,6 +42,7 @@ PLAN_MODES: Final = [Mode.STANDBY, Mode.ZERO_METER, Mode.FAST_CHARGE, Mode.FAST_
 def async_setup(hass: HomeAssistant) -> None:
     async_register_command(hass, ws_subscribe)
     async_register_command(hass, ws_plan)
+    async_register_command(hass, ws_sets_update)
     async_register_command(hass, ws_price_sources)
     async_register_command(hass, ws_sets)
     async_register_command(hass, ws_battery_days)
@@ -387,7 +388,10 @@ def _activity(entry: ZephyrConfigEntry) -> list[dict[str, Any]]:
 
 
 def sets_view(hass: HomeAssistant, entry: ZephyrConfigEntry) -> dict[str, Any]:
-    """Sets with their packs, cell balance and history (SPEC-ui §3.3). No serial numbers (B18)."""
+    """Sets with their packs, cell balance and history (SPEC-ui §3.3).
+
+    With serial number and IP of each set, so the user can tell them apart (Bjorn 1-12): this is
+    the local panel. They stay out of the diagnostics, logs and repo (B18)."""
     runtime = entry.runtime_data
     control = runtime.control
     assert control is not None
@@ -431,6 +435,10 @@ def sets_view(hass: HomeAssistant, entry: ZephyrConfigEntry) -> dict[str, Any]:
             {
                 "id": key,
                 "number": coordinator.number,
+                "name": coordinator.name_own,
+                "phase": coordinator.phase,
+                "host": coordinator.host,
+                "serial": coordinator.serial,
                 "model": coordinator.model_name,
                 "online": bool(data is not None and data.online),
                 "status": None if data is None else str(data.status),
@@ -458,6 +466,59 @@ def ws_sets(hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, An
         connection.send_error(msg["id"], "not_loaded", "ZEPHYR is not loaded")
         return
     connection.send_result(msg["id"], sets_view(hass, entry))
+
+
+@websocket_command(
+    {
+        vol.Required("type"): "zephyr/sets/update",
+        vol.Required("sets"): [
+            {
+                vol.Required("id"): str,
+                vol.Optional("name"): vol.Any(None, vol.All(str, vol.Length(max=SET_NAME_MAX))),
+                vol.Optional("phase"): vol.Any(None, "", vol.In(PHASES)),
+            }
+        ],
+    }
+)
+@require_admin
+@callback
+def ws_sets_update(hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]) -> None:
+    """Own name and phase per set (OPDRACHT-sets-naam-fase §1–2). Shown only: no reload."""
+    from .config_flow import set_title
+
+    entry = _entry(hass)
+    if entry is None:
+        connection.send_error(msg["id"], "not_loaded", "ZEPHYR is not loaded")
+        return
+    by_id = entry.runtime_data.coordinators
+    for item in msg["sets"]:
+        if item["id"] not in by_id:
+            connection.send_error(msg["id"], "not_found", f"Unknown set {item['id']}")
+            return
+    changed = 0
+    for item in msg["sets"]:
+        coordinator = by_id[item["id"]]
+        subentry = entry.subentries[coordinator.subentry_id]
+        data = dict(subentry.data)
+        for key, conf in (("name", CONF_SET_NAME), ("phase", CONF_SET_PHASE)):
+            if key not in item:
+                continue
+            value = item[key].strip() if isinstance(item[key], str) else item[key]
+            if value:
+                data[conf] = value
+            else:
+                data.pop(conf, None)
+        name = data.get(CONF_SET_NAME) or None
+        title = set_title(coordinator.number, coordinator.model_name, name)
+        if data == dict(subentry.data) and title == subentry.title:
+            continue
+        entry.runtime_data.quiet_updates += 1
+        if not hass.config_entries.async_update_subentry(entry, subentry, data=data, title=title):
+            entry.runtime_data.quiet_updates -= 1
+        coordinator.name_own = name
+        coordinator.phase = data.get(CONF_SET_PHASE) or None
+        changed += 1
+    connection.send_result(msg["id"], {"changed": changed, "reload": False})
 
 
 @websocket_command({vol.Required("type"): "zephyr/battery_days"})

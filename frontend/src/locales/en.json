@@ -528,6 +528,36 @@
         "label": "Value from the band",
         "help": "Low is careful: no charging on an optimistic guess.",
         "more": "jeroen.nl gives an 80 % band (p10–p90). Low uses p10 for buying and selling, so the planner does not charge for, or hold energy for, a peak that may not come. Middle uses the expected value."
+      },
+      "p1_l1_entity": {
+        "label": "Power phase L1",
+        "help": "Optional: power on phase L1. With two P1 sensors, the import on L1.",
+        "more": "Only for the diagnostics (what the grid does per phase while sets switch) and later to recognise the phase of each set. For example Power consumption phase L1 of the DSMR integration, or Active power L1 of a HomeWizard meter."
+      },
+      "p1_l1_export_entity": {
+        "label": "Export phase L1",
+        "help": "Optional: power to the grid on phase L1.",
+        "more": "Belongs with the import sensor of the same phase, for example Power production phase L1 of the DSMR integration."
+      },
+      "p1_l2_entity": {
+        "label": "Power phase L2",
+        "help": "Optional: power on phase L2. With two P1 sensors, the import on L2.",
+        "more": "Only for the diagnostics (what the grid does per phase while sets switch) and later to recognise the phase of each set. For example Power consumption phase L1 of the DSMR integration, or Active power L1 of a HomeWizard meter."
+      },
+      "p1_l2_export_entity": {
+        "label": "Export phase L2",
+        "help": "Optional: power to the grid on phase L2.",
+        "more": "Belongs with the import sensor of the same phase, for example Power production phase L1 of the DSMR integration."
+      },
+      "p1_l3_entity": {
+        "label": "Power phase L3",
+        "help": "Optional: power on phase L3. With two P1 sensors, the import on L3.",
+        "more": "Only for the diagnostics (what the grid does per phase while sets switch) and later to recognise the phase of each set. For example Power consumption phase L1 of the DSMR integration, or Active power L1 of a HomeWizard meter."
+      },
+      "p1_l3_export_entity": {
+        "label": "Export phase L3",
+        "help": "Optional: power to the grid on phase L3.",
+        "more": "Belongs with the import sensor of the same phase, for example Power production phase L1 of the DSMR integration."
       }
     },
     "restarting": "ZEPHYR is restarting with the new settings…",

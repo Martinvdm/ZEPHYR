@@ -36,6 +36,8 @@ from .const import (
     CONF_P1_ENTITY,
     CONF_P1_EXPORT,
     CONF_P1_IMPORT,
+    CONF_P1_PHASE,
+    CONF_P1_PHASE_EXPORT,
     CONF_P1_SOURCE,
     CONF_PLAN_ALLOW_EXPORT,
     CONF_PLAN_BUFFER,
@@ -148,6 +150,11 @@ FIELDS: Final[tuple[Field, ...]] = (
     Field(CONF_P1_ENTITY, "sources", "entity", device_class="power", optional=True, reload=True, show_if=_P1_SINGLE, section="meter"),
     Field(CONF_P1_IMPORT, "sources", "entity", device_class="power", optional=True, reload=True, show_if=_P1_PAIR, section="meter"),
     Field(CONF_P1_EXPORT, "sources", "entity", device_class="power", optional=True, reload=True, show_if=_P1_PAIR, section="meter"),
+    *(Field(key, "sources", "entity", device_class="power", optional=True, reload=True, section="meter") for key in CONF_P1_PHASE),
+    *(
+        Field(key, "sources", "entity", device_class="power", optional=True, reload=True, show_if=_P1_PAIR, section="meter")
+        for key in CONF_P1_PHASE_EXPORT
+    ),
     Field(CONF_PRICE_ENTITY, "sources", "entity", optional=True, reload=True, section="prices"),
     Field(CONF_SOLAR_FORECAST, "sources", "entity", optional=True, reload=True, section="solar"),
     Field(CONF_PRICE_FORECAST_ENTITY, "sources", "entity", optional=True, reload=True, domain="sensor", section="prices"),

@@ -14,6 +14,12 @@ MAX_SETS: Final = 6
 
 CONF_HOST: Final = "host"
 CONF_SERIAL: Final = "serial"
+CONF_SET_NAME: Final = "name"
+"""Own name of a set (panel and subentry title only; not in the diagnostics, B18)."""
+CONF_SET_PHASE: Final = "phase"
+"""Phase of a set: L1, L2, L3, or absent (unknown). SPEC-meerdere-sets §2.1."""
+PHASES: Final = ("L1", "L2", "L3")
+SET_NAME_MAX: Final = 30
 CONF_PRODUCT: Final = "product"
 CONF_NUMBER: Final = "number"
 CONF_CAPACITY_OVERRIDE: Final = "capacity_override"
@@ -21,6 +27,10 @@ CONF_P1_ENTITY: Final = "p1_entity"
 CONF_P1_SOURCE: Final = "p1_source"
 CONF_P1_IMPORT: Final = "p1_import_entity"
 CONF_P1_EXPORT: Final = "p1_export_entity"
+CONF_P1_PHASE: Final = ("p1_l1_entity", "p1_l2_entity", "p1_l3_entity")
+"""Optional power per phase: signed (one P1 sensor) or the import part (two P1 sensors)."""
+CONF_P1_PHASE_EXPORT: Final = ("p1_l1_export_entity", "p1_l2_export_entity", "p1_l3_export_entity")
+"""Optional export power per phase, only with two P1 sensors (import and export)."""
 P1_SOURCE_SINGLE: Final = "single"
 P1_SOURCE_PAIR: Final = "import_export"
 CONF_SOLAR_FORECAST: Final = "solar_forecast_entity"

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import dataclasses
 import time
-from collections.abc import Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
 
 from homeassistant.components.diagnostics import async_redact_data
@@ -12,7 +12,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 
 from . import ZephyrConfigEntry
-from .const import CONF_COST_IMPORT_COUNTERS, CONF_HOST, CONF_SERIAL
+from .const import CONF_COST_IMPORT_COUNTERS, CONF_HOST, CONF_SERIAL, CONF_SET_NAME
 from .coordinator import HISTORY_COLUMNS, unknown_pack_details
 
 TO_REDACT = {"sn", CONF_SERIAL, CONF_HOST, "serial"}
@@ -64,7 +64,8 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ZephyrC
             {
                 "number": coordinator.number,
                 "product": coordinator.product,
-                "config": async_redact_data(dict(entry.subentries[coordinator.subentry_id].data), TO_REDACT),
+                "config": _set_config(entry.subentries[coordinator.subentry_id].data),
+                "phase": coordinator.phase,
                 "online": data.online if data else False,
                 "status": data.status.value if data else None,
                 "health": {
@@ -76,6 +77,8 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ZephyrC
                 },
                 # M7a: how the sets are driven now (another controller in shadow mode).
                 "history": {"columns": list(HISTORY_COLUMNS), "rows": list(coordinator.history)},
+                # Limits, start times (reached after_s), standby; as [ago_s, kind, details].
+                "events": _events(coordinator.events),
                 "capacity": {
                     "capacity_kwh": data.capacity.capacity_kwh,
                     "unknown_pack_count": len(data.capacity.unknown_packs),
@@ -182,6 +185,7 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ZephyrC
         "prices": runtime.prices.diagnostics() if runtime.prices is not None else None,
         "totals": dataclasses.asdict(runtime.totals()),
         "sets": sets,
+        "history_grid": runtime.control.grid_history.view() if runtime.control is not None else None,
         "control": control_info,
         "solar": solar,
         "costs": costs,
@@ -190,6 +194,19 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ZephyrC
         "appliances": runtime.appliances.diagnostics() if runtime.appliances is not None else None,
         "planner": planner,
     }
+
+
+def _set_config(data: Mapping[str, Any]) -> dict[str, Any]:
+    """Subentry data without serial, IP and the own name (B18: a name can be personal)."""
+    out = async_redact_data(dict(data), TO_REDACT)
+    if out.pop(CONF_SET_NAME, None):
+        out["name_set"] = True
+    return out
+
+
+def _events(events: Iterable[list[Any]]) -> list[list[Any]]:
+    now = time.monotonic()
+    return [[round(now - at, 1), kind, details] for at, kind, details in events]
 
 
 def _episodes(episodes: list[list[float | None]]) -> list[list[float | None]]:
