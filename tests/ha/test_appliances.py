@@ -318,3 +318,30 @@ async def test_a_tap_on_the_dishwasher_plug_stays_in_the_house_profile(
         freezer.move_to(start + timedelta(minutes=15 * (q + 1)))
         planner.quarter_closed(start + timedelta(minutes=15 * q), {"complete": True, "house_kwh": 0.3}, True)
     assert planner.profile.recent[-1][0] == pytest.approx(1.2)  # nothing taken off for the tap
+
+
+async def test_an_always_on_plug_of_kind_other_stays_in_the_house_profile(
+    hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory
+) -> None:
+    """A router or fridge on a plug (kind *other*) is never planned as a run: its use is house use.
+
+    Seen at a tester (OPDRACHT-tweeling-soc-profiel §1.2): nine plugs, among them a router and a
+    TV that are always on; their whole use came off the profile, which ended at half the real use.
+    """
+    import pytest
+
+    _set_prices(hass)
+    hass.states.async_set(PLUG, "40", {"unit_of_measurement": "W", "device_class": "power"})
+    entry = await _setup(hass, fake_sets, freezer, (11, 0), price_entity=PRICE)
+    await _add(hass, entry, "Router", "other", power_entity=PLUG, window_from="00:00:00", window_until="23:59:00")
+    await _tick(hass, freezer, 5)
+    entry = hass.config_entries.async_get_entry(entry.entry_id)
+    planner = entry.runtime_data.planner
+    assert planner.diagnostics()["appliance_plugs"] == []
+    start = dt_util.now().replace(hour=12, minute=0, second=0, microsecond=0)
+    freezer.move_to(start)
+    entry.runtime_data.appliances.take_energy()
+    for q in range(4):
+        freezer.move_to(start + timedelta(minutes=15 * (q + 1)))
+        planner.quarter_closed(start + timedelta(minutes=15 * q), {"complete": True, "house_kwh": 0.1}, True)
+    assert planner.profile.recent[-1][0] == pytest.approx(0.4)  # nothing taken off

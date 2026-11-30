@@ -90,7 +90,13 @@ class LoadProfile:
         )
 
     def as_dict(self) -> dict[str, Any]:
-        return {"values": self.values, "counts": self.counts, "mean": self.mean, "mean_count": self.mean_count}
+        return {
+            "values": self.values,
+            "counts": self.counts,
+            "mean": self.mean,
+            "mean_count": self.mean_count,
+            "recent": [list(r) for r in self.recent],
+        }
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any] | None) -> LoadProfile:
@@ -105,6 +111,10 @@ class LoadProfile:
                 profile.counts[kind] = [int(c) for c in counts]
         profile.mean = float(data.get("mean", 0.0))
         profile.mean_count = int(data.get("mean_count", 0))
+        # The last hours for steering: kept over a restart (before, a restart undid the steering).
+        for item in data.get("recent") or []:
+            if isinstance(item, (list, tuple)) and len(item) == 2:
+                profile.recent.append((float(item[0]), float(item[1])))
         return profile
 
 

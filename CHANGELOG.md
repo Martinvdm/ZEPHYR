@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### 0.8.131 — Consumption profile: plugs of kind *other* stay in the house
+OPDRACHT-tweeling-soc-profiel §1.2 / §2.3. At a tester the planner expected half the real use (4.5 kWh against 6.6–8.7 kWh a day). Cause: nine smart plugs were set up as appliances, among them a router, a TV with HA, a fridge and a freezer, all kind *other*. The run meter counts a plug that stays above 5 W as one long run, so their whole use came off the house profile (B36), while the planner never adds them back: they are never planned.
+- Only plugs of a dishwasher, washer or dryer are learned apart from the house (live, in the fill from the recorder, and in `appliance_plugs`). A plug of kind *other* is house use.
+- Because the list of plugs changes, the profile is filled again from the recorder at the next start (existing rule for changed plugs).
+- The steering during the day (the last three hours against the expectation) is kept over a restart; before, a restart undid it.
+- An appliance of kind *other* that you do plan counts its planned run on top of the profile (as a dishwasher without a plug).
+
 ### 0.8.130 — Shadow mode: the twin keeps its own state of charge
 OPDRACHT-tweeling-soc-profiel §2.1–2.2. Found in a tester's diagnostic: the twin used the real SOC for full and empty, so while the real set stood still the twin kept delivering (6.3 kWh in a day from 5.3 kWh usable) and the shadow comparison looked far too good.
 - **Own content:** the twin starts from the real set's content and changes it with its own power (in × η_in, out ÷ η_out). Full and empty follow that content; an empty twin stops delivering, a full one stops charging. The planner keeps using the real SOC.
