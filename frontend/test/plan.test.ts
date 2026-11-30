@@ -310,3 +310,17 @@ describe("solar into the battery (OPDRACHT-zon-in-blokken)", () => {
     expect(solarCharge([block("a", "b")], [])).toBeNull();
   });
 });
+
+describe("empty battery in the band", () => {
+  it("shows planned deliver quarters without energy as their own band", () => {
+    const q = (action: "deliver" | "charge", empty = false, past = false) =>
+      ({ start: "x", past, market: 0.1, buy: 0.3, sell: 0.1, action, soc: 10, solar: 0, load: 0.1, indicative: false, empty }) as Quarter;
+    const out = bands([q("deliver", false), q("deliver", true), q("deliver", true), q("charge")]);
+    expect(out.map((b) => [b.action, b.count])).toEqual([
+      ["deliver", 1],
+      ["empty", 2],
+      ["charge", 1],
+    ]);
+    expect(bands([q("deliver", true, true)])[0].action).toBe("deliver");
+  });
+});

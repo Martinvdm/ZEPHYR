@@ -111,6 +111,8 @@
     "legend_past": "Lighter = past (what actually happened)",
     "mode_note": "This is what the plan would be. ZEPHYR now follows the mode {mode}.",
     "shadow_note": "ZEPHYR calculates this plan but does not control the battery (shadow mode).",
+    "tip_empty": "Battery empty: delivers as soon as there is charge again",
+    "legend_empty": "Battery empty (nothing left above minimum and buffer)",
     "legend_soc_past": "SOC measured",
     "actual": "actual",
     "no_record": "Not recorded (HA was off)",

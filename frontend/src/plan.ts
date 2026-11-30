@@ -21,6 +21,8 @@ export interface Quarter {
   /** Cost of exporting that surplus when nothing is curtailed (€, B45). */
   export_cost?: number;
   indicative: boolean;
+  /** The plan says deliver but the battery is at its floor (min_SOC + buffer): shown as *Accu leeg*. */
+  empty?: boolean;
 }
 
 export interface PlanBlock {
@@ -225,7 +227,7 @@ export function currentIndex(
 }
 
 export interface Band {
-  action: PlanAction | null;
+  action: PlanAction | "empty" | null;
   past: boolean;
   from: number;
   count: number;
@@ -236,9 +238,10 @@ export function bands(quarters: Quarter[]): Band[] {
   const out: Band[] = [];
   quarters.forEach((q, i) => {
     const last = out[out.length - 1];
-    if (last && last.action === q.action && last.past === q.past)
+    const action = q.empty && !q.past ? "empty" : q.action;
+    if (last && last.action === action && last.past === q.past)
       last.count += 1;
-    else out.push({ action: q.action, past: q.past, from: i, count: 1 });
+    else out.push({ action, past: q.past, from: i, count: 1 });
   });
   return out;
 }

@@ -511,7 +511,7 @@ export class ZephyrPricesPlan extends LitElement {
         ? `left:calc(${left}% + 10px)`
         : `right:calc(${100 - left}% + 10px)`;
     const action = q.action
-      ? this.tr(`action.${q.action}`) +
+      ? (q.empty && !q.past ? this.tr("plan.tip_empty") : this.tr(`action.${q.action}`)) +
         (q.past
           ? ` (${this.tr("plan.actual")})`
           : q.indicative
@@ -584,6 +584,7 @@ export class ZephyrPricesPlan extends LitElement {
       ${item(actionFill("deliver"), "action.deliver")}
       ${item(actionFill("hold"), "action.hold")}
       ${item(actionFill("export"), "action.export")}
+      ${quarters.some((q) => q.empty && !q.past) ? item(actionFill("empty"), "plan.legend_empty") : nothing}
       ${item("var(--z-solar)", "plan.legend_solar")}
       ${item("var(--z-solar)", "plan.legend_solar_over", "sw over")}
       ${negative ? item("var(--z-red, #d64545)", "plan.legend_negative") : nothing}
