@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### 0.8.138 — Settings: inverter outside the sets in its own box (panel)
+Mock approved 30-11 (Bjorn).
+- **Own box** under *Zonoverschot bij negatieve prijs* (only with *ZEPHYR knijpt af*, as before): *Omvormer buiten de sets*, with a short explanation and on the right which way is chosen.
+- **One way:** with the switch filled in the power limit is out of sight, and the other way round; with neither (or both, an older setup) both are there with *OF* between them. Clearing one (×) brings the choice back.
+- **Rated power** only with the power limit (it does nothing with a switch); the warning stays.
+- Shorter labels *Schakelaar* and *Vermogensbegrenzing (%)* in the box. Only the view: hidden values are kept and saved as before. `curtailShown`/`curtailWay` with tests.
+
 ### 0.8.137 — Planner: the buffer is always refilled, in the cheapest hours
 B37, changed by Bjorn 30-11 (option C). With a buffer of 10 % and the battery at the minimum, the plan charged nothing at all, while without the buffer it charged at night: energy in the buffer was worth the mean price × efficiency, so filling it first made the whole charge a loss. Expected: with a buffer the plan charges *more*.
 - Energy in the buffer is now worth more than any charge in the horizon can cost (dearest buy price ÷ η_in + €0.15), so the plan always refills it, at the cheapest moment (solar first), on top of what it charges anyway. Tested with a cheap night and a dear evening: 3.6 → 4.8 kWh for a 1.1 kWh buffer, all at night.
