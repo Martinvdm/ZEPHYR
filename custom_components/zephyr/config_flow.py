@@ -71,6 +71,7 @@ from .const import (
     CONF_SOLAR_ENERGY,
     CONF_SOLAR_FORECAST,
     CONF_SOLAR_POWER,
+    CONF_TARIFF_ADVANCE_MONTH,
     CONF_TARIFF_ENERGY_TAX,
     CONF_TARIFF_FIXED_MONTH,
     CONF_TARIFF_MARKUP_EXPORT,
@@ -596,7 +597,7 @@ class ZephyrOptionsFlow(OptionsFlow):
                 ):
                     if not user_input.get(key):
                         data.pop(key, None)
-                for key in (CONF_MIN_PRICE, CONF_TARIFF_FIXED_MONTH):
+                for key in (CONF_MIN_PRICE, CONF_TARIFF_FIXED_MONTH, CONF_TARIFF_ADVANCE_MONTH):
                     if user_input.get(key) is None:
                         data.pop(key, None)
                 return self.async_create_entry(data=data)
@@ -681,6 +682,9 @@ class ZephyrOptionsFlow(OptionsFlow):
                 ),
                 vol.Optional(CONF_TARIFF_FIXED_MONTH, description={"suggested_value": options.get(CONF_TARIFF_FIXED_MONTH)}): _box(
                     -200, 500, 0.01, "€"
+                ),
+                vol.Optional(CONF_TARIFF_ADVANCE_MONTH, description={"suggested_value": options.get(CONF_TARIFF_ADVANCE_MONTH)}): _box(
+                    0, 2000, 0.01, "€"
                 ),
                 vol.Optional(
                     CONF_COST_IMPORT_COUNTERS, description={"suggested_value": options.get(CONF_COST_IMPORT_COUNTERS) or counters_import}

@@ -412,6 +412,11 @@
         "help": "Supply and network costs minus tax credit.",
         "more": "Fixed supply charge + grid operator charge − energy tax reduction, per month including VAT. On your annual bill or tariff sheet. Only for the cost log; does not change the plan."
       },
+      "tariff_advance_month": {
+        "label": "Advance payment per month",
+        "help": "Your monthly advance.",
+        "more": "The amount you pay your energy supplier in advance every month, including VAT. Savings shows whether this month's bill is expected to come out lower or higher. Empty = no comparison."
+      },
       "plan_wear_cost": {
         "label": "Wear cost",
         "help": "Per kWh through the battery.",

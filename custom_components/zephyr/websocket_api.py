@@ -22,7 +22,7 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.event import async_call_later
 from homeassistant.util import dt as dt_util
 
-from .const import CONF_PLAN_BUFFER, DOMAIN
+from .const import CONF_PLAN_BUFFER, CONF_TARIFF_ADVANCE_MONTH, DOMAIN
 from .core.device_table import pack_info
 from .core.engine import Mode
 from .core.forecast_plan import ACTION_KEYS, PlanOutcome, reason
@@ -801,7 +801,26 @@ def savings_view(entry: ZephyrConfigEntry) -> dict[str, Any]:
         "can_backfill": bool(costs.import_counters and costs.export_counters),
         "defaults": {"solar_entity": costs.solar_entity, "price_entity": _backfill_price(costs)},
         "saldering_until": tariffs.saldering_until.isoformat() if tariffs.saldering_until > today else None,
+        "bill": _bill(entry, costs, today),
     }
+
+
+def _bill(entry: ZephyrConfigEntry, costs: Any, today: Any) -> dict[str, Any]:
+    """Expected bill of the month and the year so far (OPDRACHT-energierekening)."""
+    from .core.bill import bill
+
+    now = dt_util.now()
+    midnight = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    advance = entry.options.get(CONF_TARIFF_ADVANCE_MONTH)
+    return bill(
+        costs.days,
+        today,
+        (now - midnight).total_seconds() / 86400,
+        costs.summary("month"),
+        costs.summary("year"),
+        costs.tariffs.tariffs_for(today).fixed_month,
+        float(advance) if advance else None,
+    )
 
 
 @websocket_command({vol.Required("type"): "zephyr/savings"})

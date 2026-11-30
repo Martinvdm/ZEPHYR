@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### 0.8.133 — Savings: expected energy bill (backend)
+OPDRACHT-energierekening (UI-chat). For the new card *Energierekening* on Besparing.
+- **New option** *Termijnbedrag per maand* (`tariff_advance_month`, € incl. VAT, optional, group Tarieven), with texts NL/EN in HA and the panel. Empty or 0 = not filled in.
+- **`zephyr/savings` → `bill`:** month (`cost_so_far`, the same without battery and without battery and solar, the mean cost per day over the last 7 full days, `rest`, `fixed_month`, `expected` and the comparisons, `advance_month`, import and export so far) and year (`since`, `cost`, `fixed` from the log, `total` and the comparisons).
+- No expectation without *Vast per maand* or in the first 3 days of the month; today counts as rest, minus the part of today already in the cost so far. Fewer than 7 full days at the start of the data: the mean over what there is.
+- `core/bill.py` (pure Python) with tests.
+
 ### 0.8.132 — Cost log: the battery against the meter; quarters without any price get one later
 OPDRACHT-accu-naar-net §3.1 and §4. In a tester's export the battery delivered 1.83 kWh in the evening while 0.36 kWh went to the grid and 0.56 kWh came from it in the same quarters (probably cooking in cycles with a slow P1). Per quarter that cannot be told apart from an ordinary change in use; per second it can.
 - **New per quarter** (from the second-by-second integration, also when the totals come from the meter counters): `export_while_discharging_kwh` (export while the batteries delivered) and `import_while_charging_kwh` (import while they charged, not during a deliberate grid charge: fast charge, plan, reserve, recharge to the minimum; in shadow mode always counted). In the day totals, the CSV export and the diagnostics (`costs.against_meter`: per hour of the last 24 h, per day of the last 7).
