@@ -6,6 +6,7 @@ import { LitElement, css, html, nothing, svg, type TemplateResult } from "lit";
 import { property, state } from "lit/decorators.js";
 import { unsafeSVG } from "lit/directives/unsafe-svg.js";
 
+import { aircoPending } from "./airco";
 import { flows } from "./flow";
 import { percent, watts } from "./format";
 import { t, type Lang } from "./i18n";
@@ -430,6 +431,15 @@ export class ZephyrHouse extends LitElement {
     return watts(v ?? 0, this.locale);
   }
 
+  /** Power of a consumer; an air conditioner that runs without power yet says so (Bjorn 30-11). */
+  private devW(d: HouseDevice): TemplateResult {
+    if (d.kind === "airco" && aircoPending(this.now?.excluded, d.id))
+      return html`<i class="soon" title=${this.tr("airco.pending_more")}
+        >${this.tr("airco.on_pending")}</i
+      >`;
+    return html`${this.w(d.power_w)}`;
+  }
+
   protected override render(): TemplateResult {
     const now = this.now;
     if (!now) return html`<section class="card skeleton"></section>`;
@@ -793,8 +803,9 @@ export class ZephyrHouse extends LitElement {
         lines: devs.length
           ? devs.map(
               (d) =>
-                html`<span class=${(d.power_w ?? 0) >= 10 ? "dl" : "dl dim"}
-                  >${name(d)} <b>${this.w(d.power_w)}</b></span
+                html`<span
+                  class=${(d.power_w ?? 0) >= 10 || (d.kind === "airco" && aircoPending(now.excluded, d.id)) ? "dl" : "dl dim"}
+                  >${name(d)} <b>${this.devW(d)}</b></span
                 >`,
             )
           : [html`<span class="dim">–</span>`],
@@ -1167,9 +1178,7 @@ export class ZephyrHouse extends LitElement {
     const parts = devs.map(
       (d) =>
         html`${d.name ?? this.tr(`stroom.kind_${d.kind}`)}
-          <b class=${(d.power_w ?? 0) >= 10 ? "" : "dim"}
-            >${this.w(d.power_w)}</b
-          >`,
+          <b class=${(d.power_w ?? 0) >= 10 ? "" : "dim"}>${this.devW(d)}</b>`,
     );
     if (rest !== null)
       parts.push(html`${this.tr("house.rest")} <b>${this.w(rest)}</b>`);
@@ -1324,7 +1333,7 @@ export class ZephyrHouse extends LitElement {
               <small
                 >${this.tr(`settings.floors.${shownFloor(d.floor, storeys)}`)}</small
               ></span
-            ><b>${this.w(d.power_w)}</b>
+            ><b>${this.devW(d)}</b>
           </li>`,
       )}
       <li><span>${this.tr("house.rest")}</span><b>${this.w(rest)}</b></li>
@@ -1699,6 +1708,12 @@ export class ZephyrHouse extends LitElement {
     .lcol .nbox,
     .rcol .nbox {
       position: relative;
+    }
+    .soon {
+      color: var(--z-muted);
+      font-weight: 500;
+      font-size: 0.92em;
+      white-space: nowrap;
     }
     .nbox.fbox {
       left: 72.2%;

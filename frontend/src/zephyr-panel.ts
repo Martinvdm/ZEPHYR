@@ -1292,6 +1292,16 @@ export class ZephyrPanel extends LitElement {
                 >${this.tr("airco.estimate")}</span
               >`
             : nothing
+        }${
+          line.pending
+            ? html` <span
+                class="estimate"
+                tabindex="0"
+                title=${this.tr("airco.pending_more")}
+                aria-label=${`${this.tr("airco.pending")}: ${this.tr("airco.pending_more")}`}
+                >${this.tr("airco.pending")}</span
+              >`
+            : nothing
         }${line.detail ? html`<span class="adetail">${line.detail}</span>` : nothing}</span
       >
     </p>`;

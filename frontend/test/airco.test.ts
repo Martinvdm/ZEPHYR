@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { aircoLine, type Excluded } from "../src/airco";
+import { aircoLine, aircoPending, type Excluded } from "../src/airco";
 
 const ex = (extra: Partial<Excluded> = {}): Excluded => ({
   active: true,
@@ -108,5 +108,62 @@ describe("more air conditioners (OPDRACHT-meerdere-aircos §6)", () => {
     const line = aircoLine(ex({ items: [items[0]] }), "nl", "nl");
     expect(line?.text).toBe("Airco 1.800 W · niet uit de accu");
     expect(line?.detail).toBeNull();
+  });
+});
+
+describe("running without power yet (Bjorn 30-11)", () => {
+  it("one air conditioner: on, with the label instead of the estimate", () => {
+    const line = aircoLine(ex({ power_w: 0, quality: "starting" }), "nl", "nl");
+    expect(line?.text).toBe("Airco aan · niet uit de accu");
+    expect(line?.pending).toBe(true);
+    expect(line?.estimate).toBeNull();
+    expect(aircoPending(ex({ power_w: 0 }), "airco")).toBe(true);
+    expect(aircoPending(ex(), "airco")).toBe(false);
+  });
+  it("only without a W or A meter, per air conditioner", () => {
+    const items = [
+      {
+        id: "airco",
+        name: "Woonkamer",
+        floor: "ground",
+        power_w: 1200,
+        active: true,
+        power_source: "power",
+      },
+      {
+        id: "airco_2",
+        name: "Slaapkamer",
+        floor: "first",
+        power_w: 0,
+        active: true,
+        power_source: "counter",
+      },
+      {
+        id: "airco_3",
+        name: "Werkkamer",
+        floor: "first",
+        power_w: 0,
+        active: false,
+        power_source: "counter",
+      },
+      {
+        id: "airco_4",
+        name: "Zolder",
+        floor: "attic",
+        power_w: 0,
+        active: true,
+        power_source: "current",
+      },
+    ];
+    const e = ex({ power_w: 1200, items });
+    expect(items.map((i) => aircoPending(e, i.id))).toEqual([
+      false,
+      true,
+      false,
+      false,
+    ]);
+    expect(aircoLine(e, "nl", "nl")?.detail).toBe(
+      "Woonkamer 1.200 W · Slaapkamer aan · schatting volgt · Zolder 0 W",
+    );
   });
 });

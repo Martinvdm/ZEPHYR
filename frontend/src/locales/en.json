@@ -635,7 +635,12 @@
     "estimate_more": "Estimated from the air conditioner's energy counter (steps of {kwh} kWh). Between two steps the estimate drops by itself; ZEPHYR sees a stop at once from the climate entity.",
     "blocked_many": "Air conditioners {kw} · not from the battery",
     "blocked_many_unknown": "Air conditioners · not from the battery",
-    "nth": "Airco {n}"
+    "nth": "Airco {n}",
+    "blocked_on": "Air conditioner on · not from the battery",
+    "on_pending": "on · estimate follows",
+    "on": "on",
+    "pending": "estimate follows",
+    "pending_more": "The power follows at the first step of the energy counter (usually within 15 minutes after a restart)."
   },
   "control": {
     "mode": "Mode",
