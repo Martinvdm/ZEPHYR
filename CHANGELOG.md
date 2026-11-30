@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### 0.8.126 — Air conditioner on, estimate follows (panel)
+An air conditioner without a W or A meter has no power after a restart until the first counter step (up to ~15 min); it no longer shows as 0 W (mock approved 30-11).
+- **Plan, card Now:** *Airco aan · niet uit de accu* with the label *schatting volgt* (tooltip: the power follows at the first counter step); with more, *Slaapkamer aan · schatting volgt* among the running ones.
+- **Stroom:** in the floor box *aan · schatting volgt* instead of 0 W; in *Verbruikers vandaag* a small *aan*.
+- Only for an air conditioner that runs (`active`) with `power_source` `counter` and under 10 W; with a W or A meter never. `aircoPending` in `airco.ts` with tests.
+
 ### 0.8.125 — Migration table: old entities and what replaces them
 B3, OPEN-niet-gebouwd 6.4. Documentation only.
 - `docs/migratie-nl.md` and `docs/migration-en.md`: per entity of the Gielz packages and the Forecasting fork the ZEPHYR entity, setting or action that replaces it (mode and control, battery, energy for the Energy dashboard, planner, savings and costs, diagnostics), with the real entity ids of ZEPHYR. Linked from both READMEs.

@@ -25,6 +25,32 @@ export interface ExcludedItem {
   power_w: number;
   active: boolean;
   quality?: string;
+  /** ``power`` (W meter), ``current`` (A meter) or ``counter`` (estimate). */
+  power_source?: string;
+}
+
+/** Below this the air conditioner has no power yet (W). */
+const NO_POWER_W = 10;
+
+/**
+ * An air conditioner that runs but has no power yet: no W or A meter and no counter step since a
+ * restart. ``id`` of the consumer on Stroom; without ``items`` (older backend) only airco 1.
+ */
+export function aircoPending(
+  ex: Excluded | null | undefined,
+  id: string,
+): boolean {
+  if (!ex) return false;
+  const item = ex.items?.find((i) => i.id === id);
+  if (item)
+    return (
+      item.active &&
+      item.power_w < NO_POWER_W &&
+      (item.power_source ?? "counter") === "counter"
+    );
+  return (
+    !ex.items?.length && id === "airco" && ex.active && ex.power_w < NO_POWER_W
+  );
 }
 
 export interface AircoLine {
@@ -36,6 +62,8 @@ export interface AircoLine {
   icon: "heat" | "cool" | null;
   /** With more than one: the ones running, "Woonkamer 1.200 W · Slaapkamer 380 W". */
   detail?: string | null;
+  /** Running without power yet: the label "schatting volgt" (OPDRACHT-meerdere-aircos, Bjorn 30-11). */
+  pending?: boolean;
 }
 
 const IDLE = new Set(["idle", "off"]);
@@ -63,7 +91,7 @@ export function aircoLine(
           })
         : t(
             lang,
-            many ? "airco.blocked_many_unknown" : "airco.blocked_unknown",
+            many ? "airco.blocked_many_unknown" : "airco.blocked_on",
           );
     if (ex.excluded_w > 0 && ex.excluded_w < ex.power_w - 50)
       text += ` ${t(lang, "airco.kept_off", { kw: kw(ex.excluded_w, locale) })}`;
@@ -81,11 +109,23 @@ export function aircoLine(
           .filter(({ a }) => a.active)
           .map(
             ({ a, i }) =>
-              `${a.name || t(lang, "airco.nth", { n: i + 1 })} ${a.power_w > 0 ? kw(a.power_w, locale) : "–"}`,
+              `${a.name || t(lang, "airco.nth", { n: i + 1 })} ${
+                aircoPending(ex, a.id)
+                  ? t(lang, "airco.on_pending")
+                  : kw(a.power_w, locale)
+              }`,
           )
           .join(" · ")
       : null;
-    return { text, allowed: false, estimate, icon, detail };
+    const pending = !many && ex.power_w <= 0;
+    return {
+      text,
+      allowed: false,
+      estimate: pending ? null : estimate,
+      icon,
+      detail,
+      pending,
+    };
   }
   if (
     ex.has_climate &&

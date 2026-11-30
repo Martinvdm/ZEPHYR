@@ -1,4 +1,5 @@
 // Screen "Stroom" (M6): the flow now, how well the meter stayed at zero today, energy per route and the airco.
+import { aircoPending } from "./airco";
 import { element } from "./define";
 import { LitElement, css, html, nothing, svg, type TemplateResult } from "lit";
 import { property, state } from "lit/decorators.js";
@@ -579,6 +580,13 @@ export class ZephyrStroom extends LitElement {
           html`<div class="route dev">
             <span
               >${r.device ? deviceName(r.device, tr) : this.tr("stroom.rest")}${
+                r.device?.kind === "airco" &&
+                aircoPending(this.now?.excluded, r.device.id)
+                  ? html` <i class="soon" title=${this.tr("airco.pending_more")}
+                      >${this.tr("airco.on")}</i
+                    >`
+                  : nothing
+              }${
                 r.device && r.device.power_w !== null && r.device.power_w >= 10
                   ? html` <span class="live"
                       >${watts(r.device.power_w, this.locale)}</span
@@ -885,6 +893,10 @@ export class ZephyrStroom extends LitElement {
     .tight .more {
       padding: 2px 0;
       font-size: 13px;
+    }
+    .soon {
+      color: var(--z-muted);
+      font-weight: 500;
     }
     .live {
       color: var(--z-charge);

@@ -635,7 +635,12 @@
     "estimate_more": "Geschat uit de energieteller van de airco (stappen van {kwh} kWh). Tussen twee stappen zakt de schatting vanzelf; stoppen ziet ZEPHYR direct aan de klimaat-entiteit.",
     "blocked_many": "Airco's {kw} · niet uit de accu",
     "blocked_many_unknown": "Airco's · niet uit de accu",
-    "nth": "Airco {n}"
+    "nth": "Airco {n}",
+    "blocked_on": "Airco aan · niet uit de accu",
+    "on_pending": "aan · schatting volgt",
+    "on": "aan",
+    "pending": "schatting volgt",
+    "pending_more": "Vermogen volgt bij de eerste stap van de energieteller (meestal binnen 15 minuten na een herstart)."
   },
   "control": {
     "mode": "Modus",
