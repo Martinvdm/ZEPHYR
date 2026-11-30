@@ -845,7 +845,7 @@ export class ZephyrSettings extends LitElement {
     return lines.length ? html`${lines}` : nothing;
   }
 
-  /** Instellingen → Correcties: the air conditioners not from the battery (OPDRACHT-meerdere-aircos §6). */
+  /** Instellingen → Grote verbruikers (`corrections`): the air conditioners not from the battery (OPDRACHT-meerdere-aircos §6). */
   private renderAircos(canEdit: boolean): TemplateResult {
     const list = this.aircoList();
     const many = list.length > 1;
@@ -891,10 +891,11 @@ export class ZephyrSettings extends LitElement {
         this.aircoBusy = false;
       }
     };
-    return html`<section class="aircos" aria-labelledby="aircos-title">
-      <h3 id="aircos-title">
-        ${this.tr(many ? "aircos.title_many" : "aircos.title")}
-      </h3>
+    // The group is called *Grote verbruikers* too (Bjorn 1-12), so the card has no heading of its own.
+    return html`<section
+      class="aircos"
+      aria-label=${this.tr(many ? "aircos.title_many" : "aircos.title")}
+    >
       <p class="muted">${this.tr("aircos.sub")}</p>
       ${list.map((d, i) => {
         const kind = draftMeterKind(d, this.states);

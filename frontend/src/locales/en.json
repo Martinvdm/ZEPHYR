@@ -264,7 +264,7 @@
       "sources": "Sources",
       "tariffs": "Tariffs",
       "planner": "Planner",
-      "corrections": "Corrections",
+      "corrections": "Large consumers",
       "zero_meter": "Zero on the meter without planner",
       "testing": "Test phase",
       "vacation": "Vacation",
@@ -595,7 +595,7 @@
     },
     "appl_learned": "learned from {n} runs",
     "appl_default": "standard profile",
-    "appl_airco": "not from the battery (Corrections)",
+    "appl_airco": "not from the battery (Large consumers)",
     "appl_from": "Not before",
     "appl_until": "Done by",
     "appl_parts": "Parts of the day",
@@ -626,7 +626,7 @@
     "group_sub": {
       "battery": "min, max, calibration",
       "tariffs": "supplier, tax, VAT",
-      "corrections": "air conditioner",
+      "corrections": "heat pump, air conditioners, boiler",
       "vacation": "nobody home",
       "house": "picture, floors, appliances",
       "zero_meter": "expensive hours, reserve",
@@ -1124,9 +1124,9 @@
     }
   },
   "aircos": {
-    "title": "Air conditioner not from the battery",
-    "title_many": "Air conditioners not from the battery",
-    "sub": "Every air conditioner with its own counter is fed from sun or grid, never from the battery.",
+    "title": "Large consumers",
+    "title_many": "Large consumers",
+    "sub": "ZEPHYR counts large consumers with their own counter apart from the house profile. In the modes below an air conditioner is fed from sun or grid, never from the battery.",
     "name": "Name",
     "energy_entity": "Energy counter (kWh)",
     "power_entity": "Power (W) or current (A)",
@@ -1141,7 +1141,7 @@
     "kind_current_new": "Power = current × voltage × power factor 0.95 (learned from the counter). Empty = 230 V.",
     "kind_none": "Empty: power estimated from the counter.",
     "measures_more": "This meter sees more than the counter; does it also measure other use?",
-    "floor_there": "Choose an air conditioner's floor at Corrections → Air conditioners.",
+    "floor_there": "Choose an air conditioner's floor at Large consumers.",
     "errors": {
       "required": "Choose an energy counter.",
       "bad_unit": "Not W, kW, A or mA: choose a power or current sensor.",

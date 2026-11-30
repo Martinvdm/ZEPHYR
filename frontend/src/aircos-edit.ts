@@ -1,5 +1,5 @@
 // More air conditioners not from the battery (OPDRACHT-meerdere-aircos §6): pure helpers for
-// Instellingen → Correcties and the card Now.
+// Instellingen → Grote verbruikers (group key `corrections`) and the card Now.
 import type { EntityChoice } from "./settings-edit";
 
 export type MeterKind = "power" | "current";
