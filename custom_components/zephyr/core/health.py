@@ -10,6 +10,7 @@ OFFLINE_AFTER_FAILURES: Final = 3
 ONLINE_AFTER_SUCCESSES: Final = 2
 """Consecutive successful reads before an offline set counts as online again."""
 STALE_AFTER_SECONDS: Final = 20.0
+EPISODES_KEPT: Final = 20
 """A set whose last good read is older than this counts as offline."""
 
 
@@ -24,6 +25,8 @@ class SetHealth:
     offline_since: float | None = None
     episodes_offline: int = 0
     last_error: str | None = None
+    episodes: list[list[float | None]] = field(default_factory=list)
+    """The last offline episodes, [start, end] (end None while offline) in monotonic seconds (V12)."""
     _ever_online: bool = field(default=False, repr=False)
 
     def record_success(self, now: float) -> None:
@@ -32,6 +35,8 @@ class SetHealth:
         self.last_success = now
         self.last_error = None
         if not self.online and (not self._ever_online or self.consecutive_successes >= ONLINE_AFTER_SUCCESSES):
+            if self._ever_online and self.episodes and self.episodes[-1][1] is None:
+                self.episodes[-1][1] = now
             self.online = True
             self._ever_online = True
             self.offline_since = None
@@ -57,3 +62,5 @@ class SetHealth:
         self.online = False
         self.offline_since = now
         self.episodes_offline += 1
+        self.episodes.append([self.last_success if self.last_success is not None else now, None])
+        del self.episodes[:-EPISODES_KEPT]

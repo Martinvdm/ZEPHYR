@@ -3,15 +3,17 @@
 from __future__ import annotations
 
 import time
+from collections import deque
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import timedelta
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any, Final, cast
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
+from homeassistant.util import dt as dt_util
 
 from .const import (
     CONF_CAPACITY_OVERRIDE,
@@ -32,6 +34,12 @@ from .core.zensdk import ZenSdkError, derive_status, parse_report
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry, ConfigSubentry
+
+
+HISTORY_EVERY_S: Final = 30.0
+HISTORY_ROWS: Final = 2880
+"""24 hours of rows every 30 s."""
+HISTORY_COLUMNS: Final = ("time", "soc", "battery_w", "solar_w", "ac_mode", "input_limit", "output_limit")
 
 
 @dataclass(frozen=True, slots=True)
@@ -69,6 +77,10 @@ class SetCoordinator(DataUpdateCoordinator[SetData]):
         a read can bring the same values again, so this is how old the content is."""
         self._last_raw: Mapping[str, Any] | None = None
         self._unknown_issue_shown: bool | None = None  # None: not checked since start
+        self.history: deque[list[Any]] = deque(maxlen=HISTORY_ROWS)
+        """M7a: per HISTORY_EVERY_S a row (time, SOC, AC power + charging, solar, acMode, in/out
+        limit), the last 24 h: how another controller spreads power over the sets (diagnostics)."""
+        self._history_at: float | None = None
         super().__init__(
             hass,
             LOGGER,
@@ -142,6 +154,19 @@ class SetCoordinator(DataUpdateCoordinator[SetData]):
                     self.report_changed_at = now
                 self._last_report = report
                 self._last_raw = raw
+                if self._history_at is None or now - self._history_at >= HISTORY_EVERY_S:
+                    self._history_at = now
+                    self.history.append(
+                        [
+                            dt_util.utcnow().isoformat(timespec="seconds"),
+                            round(report.soc, 1),
+                            round(report.battery_power_ac),
+                            round(report.solar_power),
+                            None if report.ac_mode is None else int(report.ac_mode),
+                            report.input_limit,
+                            report.output_limit,
+                        ]
+                    )
                 if not self.product:
                     self.product = report.product
         self.health.check_stale(now)

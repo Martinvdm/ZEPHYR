@@ -821,7 +821,7 @@ var Xe = {
 			switches_n: "{n} in 24 u",
 			limits: "Grenzen in de set",
 			add: "+ Set toevoegen",
-			max_sets: "Maximaal 3 sets",
+			max_sets: "Maximaal 6 sets",
 			in_set: "Accu's in de set",
 			pack_power_note: "Vermogen aan de accukant · − = leveren",
 			built_in: "Ingebouwd",
@@ -1629,7 +1629,7 @@ var Xe = {
 			switches_n: "{n} in 24 h",
 			limits: "Limits in the set",
 			add: "+ Add set",
-			max_sets: "At most 3 sets",
+			max_sets: "At most 6 sets",
 			in_set: "Batteries in the set",
 			pack_power_note: "Power on the battery side · − = delivering",
 			built_in: "Built-in",
@@ -3600,8 +3600,8 @@ var It = class extends D {
         ${i(this.tr("sets.limits"), e.limits?.min != null && e.limits?.max != null ? `${this.num(e.limits.min)}–${this.num(e.limits.max)} %` : "–")}
       </dl>
       <div class="foot">
-        <span>${t >= 3 ? this.tr("sets.max_sets") : ""}</span>
-        ${t < 3 ? w`<a class="button" href="/config/integrations/integration/zephyr">${this.tr("sets.add")}</a>` : E}
+        <span>${t >= 6 ? this.tr("sets.max_sets") : ""}</span>
+        ${t < 6 ? w`<a class="button" href="/config/integrations/integration/zephyr">${this.tr("sets.add")}</a>` : E}
       </div>
     </article>`;
 	}

@@ -397,8 +397,8 @@ export class ZephyrSets extends LitElement {
         )}
       </dl>
       <div class="foot">
-        <span>${count >= 3 ? this.tr("sets.max_sets") : ""}</span>
-        ${count < 3 ? html`<a class="button" href="/config/integrations/integration/zephyr">${this.tr("sets.add")}</a>` : nothing}
+        <span>${count >= 6 ? this.tr("sets.max_sets") : ""}</span>
+        ${count < 6 ? html`<a class="button" href="/config/integrations/integration/zephyr">${this.tr("sets.add")}</a>` : nothing}
       </div>
     </article>`;
   }

@@ -13,7 +13,7 @@ from homeassistant.helpers import entity_registry as er
 
 from . import ZephyrConfigEntry
 from .const import CONF_COST_IMPORT_COUNTERS, CONF_HOST, CONF_SERIAL
-from .coordinator import unknown_pack_details
+from .coordinator import HISTORY_COLUMNS, unknown_pack_details
 
 TO_REDACT = {"sn", CONF_SERIAL, CONF_HOST, "serial"}
 
@@ -71,7 +71,11 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ZephyrC
                     "consecutive_failures": health.consecutive_failures,
                     "offline_episodes": health.episodes_offline,
                     "last_error": health.last_error,
+                    # V12: the last episodes as [ago_s, duration_s] (duration None while offline).
+                    "episodes": _episodes(health.episodes),
                 },
+                # M7a: how the sets are driven now (another controller in shadow mode).
+                "history": {"columns": list(HISTORY_COLUMNS), "rows": list(coordinator.history)},
                 "capacity": {
                     "capacity_kwh": data.capacity.capacity_kwh,
                     "unknown_pack_count": len(data.capacity.unknown_packs),
@@ -186,3 +190,13 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ZephyrC
         "appliances": runtime.appliances.diagnostics() if runtime.appliances is not None else None,
         "planner": planner,
     }
+
+
+def _episodes(episodes: list[list[float | None]]) -> list[list[float | None]]:
+    now = time.monotonic()
+    out: list[list[float | None]] = []
+    for start, end in episodes:
+        if start is None:
+            continue
+        out.append([round(now - start), None if end is None else round(end - start)])
+    return out

@@ -93,19 +93,29 @@ async def test_second_set_via_user_flow_becomes_subentry(hass: HomeAssistant, fa
 
 
 async def test_subentry_flow_and_limit(hass: HomeAssistant, fake_sets: FakeSets) -> None:
+    # Six sets (B27; a tester with 6 × SolarFlow 800), a seventh is refused.
+    hosts = [f"10.0.0.{n}" for n in range(11, 17)]
     fake_sets.add("10.0.0.10", "standby")
-    for i, host in enumerate(("10.0.0.11", "10.0.0.12", "10.0.0.13"), start=2):
+    for i, host in enumerate(hosts, start=2):
         fake_sets.add(host, "standby", serial=f"EEB4AEXAMPLE00{i}")
     entry = await _install(hass)
-    for host in ("10.0.0.11", "10.0.0.12"):
+    for host in hosts[:5]:
         result = await hass.config_entries.subentries.async_init((entry.entry_id, "set"), context={"source": config_entries.SOURCE_USER})
         result = await hass.config_entries.subentries.async_configure(result["flow_id"], {"host": host})
         assert result["type"] is FlowResultType.CREATE_ENTRY
         await hass.async_block_till_done()
-    assert len(entry.subentries) == 3
+    assert len(entry.subentries) == 6
     result = await hass.config_entries.subentries.async_init((entry.entry_id, "set"), context={"source": config_entries.SOURCE_USER})
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "max_sets"
+    # M7a: per set the history of the last 24 h and the offline episodes in the diagnostics.
+    from custom_components.zephyr.diagnostics import async_get_config_entry_diagnostics
+
+    diag = await async_get_config_entry_diagnostics(hass, entry)
+    assert len(diag["sets"]) == 6
+    first = diag["sets"][0]
+    assert first["history"]["columns"][:3] == ["time", "soc", "battery_w"] and first["history"]["rows"]
+    assert first["health"]["episodes"] == []
 
 
 async def test_subentry_flow_rejects_known_set(hass: HomeAssistant, fake_sets: FakeSets) -> None:
