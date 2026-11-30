@@ -98,7 +98,11 @@ async def test_decisions_in_diagnostics(hass: HomeAssistant, fake_sets: FakeSets
     assert all(d["sent"] is False for d in control["decisions"] if "event" not in d)
     # The twin: the virtual grid next to the measured one, and its energy tally.
     assert control["twin"] is not None
-    assert {"p1_measured", "battery_real"} <= set(control["decisions"][-1])
+    assert {"p1_measured", "battery_real", "soc_twin"} <= set(control["decisions"][-1])
+    # Own SOC of the twin (OPDRACHT-tweeling-soc-profiel): from the set's capacity, with the day so far.
+    twin = control["twin"]
+    assert twin["soc_twin"] is not None and twin["energy_twin_kwh"] > 0
+    assert twin["days"] and twin["days"][-1]["complete"] is False
     assert "10.0.0.10" not in str(diag)
 
 
