@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### 0.8.134 — Card *Energierekening* on Besparing (panel)
+OPDRACHT-energierekening, on `bill` from 0.8.133; mock approved 30-11.
+- **Month:** the expected bill (≈ whole euros) with a bar *tot nu · rest van de maand · vaste kosten*, the rows behind it (*nog n dagen × gem. € x per dag (laatste n dagen)*), imported/exported so far, and the bill without battery and without battery and solar, with what the battery saves.
+- **Advance payment:** *Termijnbedrag € 160 per maand → deze maand naar verwachting € 19 lager/hoger*.
+- **Not filled in = no amount, a message** (Bjorn 30-11): without *Vast per maand* an orange request with a button to Instellingen → Tarieven and *–* as the expectation; without the advance payment a line to fill it in. First 3 days of the month: *verwachting volgt*.
+- **Year:** the real amount since the first day with data, incl. fixed costs from the log; no expectation for the year.
+- Helpers `bill.ts` with tests; NL/EN; panel rebuilt.
+
 ### 0.8.133 — Savings: expected energy bill (backend)
 OPDRACHT-energierekening (UI-chat). For the new card *Energierekening* on Besparing.
 - **New option** *Termijnbedrag per maand* (`tariff_advance_month`, € incl. VAT, optional, group Tarieven), with texts NL/EN in HA and the panel. Empty or 0 = not filled in.
