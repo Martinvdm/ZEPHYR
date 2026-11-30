@@ -264,7 +264,7 @@
       "sources": "Bronnen",
       "tariffs": "Tarieven",
       "planner": "Planner",
-      "corrections": "Correcties",
+      "corrections": "Grote verbruikers",
       "zero_meter": "Nul op de meter zonder planner",
       "testing": "Testfase",
       "vacation": "Vakantie",
@@ -595,7 +595,7 @@
     },
     "appl_learned": "geleerd uit {n} runs",
     "appl_default": "standaardprofiel",
-    "appl_airco": "niet uit de accu (Correcties)",
+    "appl_airco": "niet uit de accu (Grote verbruikers)",
     "appl_from": "Niet vóór",
     "appl_until": "Klaar om",
     "appl_parts": "Dagdelen",
@@ -626,7 +626,7 @@
     "group_sub": {
       "battery": "min, max, kalibratie",
       "tariffs": "leverancier, belasting, btw",
-      "corrections": "airco",
+      "corrections": "warmtepomp, airco's, boiler",
       "vacation": "niemand thuis",
       "house": "plaatje, verdiepingen, apparaten",
       "zero_meter": "dure uren, reserve",
@@ -1124,9 +1124,9 @@
     }
   },
   "aircos": {
-    "title": "Airco niet uit de accu",
-    "title_many": "Airco's niet uit de accu",
-    "sub": "Elke airco met een eigen teller wordt uit zon of net gevoed, nooit uit de accu.",
+    "title": "Grote verbruikers",
+    "title_many": "Grote verbruikers",
+    "sub": "Grote verbruikers met een eigen teller rekent ZEPHYR los van het huisprofiel. Een airco wordt in de standen hieronder uit zon of net gevoed, nooit uit de accu.",
     "name": "Naam",
     "energy_entity": "Energieteller (kWh)",
     "power_entity": "Vermogen (W) of stroom (A)",
@@ -1141,7 +1141,7 @@
     "kind_current_new": "Vermogen = stroom × spanning × arbeidsfactor 0,95 (wordt geleerd uit de teller). Leeg = 230 V.",
     "kind_none": "Leeg: vermogen geschat uit de teller.",
     "measures_more": "Deze meter ziet meer dan de teller; meet hij ook ander verbruik?",
-    "floor_there": "De verdieping van een airco kies je bij Correcties → Airco's.",
+    "floor_there": "De verdieping van een airco kies je bij Grote verbruikers.",
     "errors": {
       "required": "Kies een energieteller.",
       "bad_unit": "Geen W, kW, A of mA: kies een vermogen- of stroomsensor.",

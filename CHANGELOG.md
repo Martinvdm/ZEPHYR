@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### 0.8.141 — Settings: *Correcties* is now *Grote verbruikers* (panel)
+Bjorn 1-12, first step of OPDRACHT-verbruikers-temperatuur (names only).
+- The settings group is called *Grote verbruikers* (EN *Large consumers*), with the line *warmtepomp, airco's, boiler* in the menu; the group key stays `corrections`.
+- The card has no heading of its own any more (it repeated the group); the explanation now says that ZEPHYR counts large consumers apart from the house profile.
+- Texts that pointed to *Correcties* point to *Grote verbruikers*.
+
 ### 0.8.140 — Up to 6 sets; per-set history and offline episodes in the diagnostics (M7a)
 For a tester with 6× SF800 (likely 2 per phase). This step only reads and diagnoses; the control still drives the sets as before, a distributor per set follows in M7b (shadow) and M7c (live).
 - Limit raised from 3 to 6 sets (config flow and panel).
