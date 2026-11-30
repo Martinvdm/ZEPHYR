@@ -721,6 +721,7 @@ var Xe = {
 			no_prices: "Geen prijzen voor nu. ZEPHYR houdt het net op nul tot er weer prijzen zijn.",
 			reserve: "Bewaarde prijzen: de prijsbron heeft nog geen prijs voor nu.",
 			indicative: "De prijzen van morgen zijn nog niet bekend. Het plan voor morgen is indicatief (patroon van vandaag, gestreept).",
+			indicative_forecast: "De prijzen van morgen zijn nog niet bekend. Het plan voor morgen rekent met de verwachting van jeroen.nl (gestreept).",
 			no_quarters: "Geen prijzen voor deze periode.",
 			now_short: "nu",
 			indicative_short: "indicatief",
@@ -1485,6 +1486,7 @@ var Xe = {
 			no_prices: "No prices for now. ZEPHYR keeps the grid at zero until prices are back.",
 			reserve: "Saved prices: the price source has no price for now yet.",
 			indicative: "Tomorrow's prices are not known yet. The plan for tomorrow is indicative (today's pattern, striped).",
+			indicative_forecast: "Tomorrow's prices are not known yet. The plan for tomorrow uses the jeroen.nl forecast (striped).",
 			no_quarters: "No prices for this period.",
 			now_short: "now",
 			indicative_short: "indicative",
@@ -2614,7 +2616,10 @@ var H = class extends D {
 	}
 	notes(e, t) {
 		let n = [];
-		e.state === "no_prices" && n.push(w`<p class="note warn">${this.tr("plan.no_prices")}</p>`), e.state === "price_reserve" && n.push(w`<p class="note">${this.tr("plan.reserve")}</p>`), !t && this.period !== "today" && n.push(w`<p class="note">${this.tr("plan.indicative")}</p>`);
+		if (e.state === "no_prices" && n.push(w`<p class="note warn">${this.tr("plan.no_prices")}</p>`), e.state === "price_reserve" && n.push(w`<p class="note">${this.tr("plan.reserve")}</p>`), !t && this.period !== "today") {
+			let t = e.price_forecast, r = t?.mode === "use" && t.slots.length ? "plan.indicative_forecast" : "plan.indicative";
+			n.push(w`<p class="note">${this.tr(r)}</p>`);
+		}
 		let r = e.curtail_mode === "curtail_off" ? Ct(e.quarters, this.timeZone) : null;
 		return r && r.cost >= .01 && n.push(w`<p class="note warn negnote">
           ${this.tr(`plan.neg_${r.when}`, {
