@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### 0.8.128 — Prices: note names the forecast when the plan uses it
+With the jeroen.nl forecast on *Gebruiken*, tomorrow's striped quarters are the forecast, not today's pattern. The note under the price chart said *patroon van vandaag*; it now reads *rekent met de verwachting van jeroen.nl*. With *Indicatief* or without a forecast the old text stays.
+
 ### 0.8.127 — Sidebar: Zephyr
 The menu item in the HA sidebar reads *Zephyr* instead of *ZEPHYR* (less loud). The integration name, the device and the documentation keep ZEPHYR.
 

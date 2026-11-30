@@ -97,6 +97,7 @@
     "no_prices": "No prices for now. ZEPHYR keeps the grid at zero until prices are back.",
     "reserve": "Saved prices: the price source has no price for now yet.",
     "indicative": "Tomorrow's prices are not known yet. The plan for tomorrow is indicative (today's pattern, striped).",
+    "indicative_forecast": "Tomorrow's prices are not known yet. The plan for tomorrow uses the jeroen.nl forecast (striped).",
     "no_quarters": "No prices for this period.",
     "now_short": "now",
     "indicative_short": "indicative",

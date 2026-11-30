@@ -240,8 +240,15 @@ export class ZephyrPricesPlan extends LitElement {
       notes.push(html`<p class="note warn">${this.tr("plan.no_prices")}</p>`);
     if (view.state === "price_reserve")
       notes.push(html`<p class="note">${this.tr("plan.reserve")}</p>`);
-    if (!tomorrow && this.period !== "today")
-      notes.push(html`<p class="note">${this.tr("plan.indicative")}</p>`);
+    if (!tomorrow && this.period !== "today") {
+      // With the forecast in use, tomorrow's striped quarters are the forecast, not today's pattern.
+      const fc = view.price_forecast;
+      const key =
+        fc?.mode === "use" && fc.slots.length
+          ? "plan.indicative_forecast"
+          : "plan.indicative";
+      notes.push(html`<p class="note">${this.tr(key)}</p>`);
+    }
     // Negative export prices ahead while nothing is curtailed (B45): one notice with a link to the setting.
     const neg =
       view.curtail_mode === "curtail_off"

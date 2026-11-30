@@ -97,6 +97,7 @@
     "no_prices": "Geen prijzen voor nu. ZEPHYR houdt het net op nul tot er weer prijzen zijn.",
     "reserve": "Bewaarde prijzen: de prijsbron heeft nog geen prijs voor nu.",
     "indicative": "De prijzen van morgen zijn nog niet bekend. Het plan voor morgen is indicatief (patroon van vandaag, gestreept).",
+    "indicative_forecast": "De prijzen van morgen zijn nog niet bekend. Het plan voor morgen rekent met de verwachting van jeroen.nl (gestreept).",
     "no_quarters": "Geen prijzen voor deze periode.",
     "now_short": "nu",
     "indicative_short": "indicatief",
