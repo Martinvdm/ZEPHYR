@@ -61,7 +61,7 @@ async def test_panel_registered_while_loaded(hass: HomeAssistant, fake_sets: Fak
     kwargs = frontend["register"].await_args.kwargs
     assert kwargs["frontend_url_path"] == PANEL_URL
     assert kwargs["webcomponent_name"] == WEBCOMPONENT
-    assert kwargs["sidebar_title"] == "ZEPHYR"
+    assert kwargs["sidebar_title"] == "Zephyr"
     assert kwargs["require_admin"] is False
     assert kwargs["module_url"].startswith("/zephyr_static/zephyr-panel.js?v=")
 

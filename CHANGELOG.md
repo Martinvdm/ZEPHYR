@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### 0.8.127 — Sidebar: Zephyr
+The menu item in the HA sidebar reads *Zephyr* instead of *ZEPHYR* (less loud). The integration name, the device and the documentation keep ZEPHYR.
+
 ### 0.8.126 — Air conditioner on, estimate follows (panel)
 An air conditioner without a W or A meter has no power after a restart until the first counter step (up to ~15 min); it no longer shows as 0 W (mock approved 30-11).
 - **Plan, card Now:** *Airco aan · niet uit de accu* with the label *schatting volgt* (tooltip: the power follows at the first counter step); with more, *Slaapkamer aan · schatting volgt* among the running ones.
