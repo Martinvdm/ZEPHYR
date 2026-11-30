@@ -153,6 +153,8 @@ class SetView:
     report: SetReport | None
     online: bool
     enabled: bool = True
+    capacity_kwh: float = 0.0
+    """Usable capacity (kWh); the twin keeps its own SOC with it (0: the real SOC)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -238,6 +240,8 @@ class ZephyrEngine:
         them once the set accepted them (``counters_record``)."""
         self.day_of: Callable[[float], str | None] = lambda _now: None
         """Local calendar day for the day totals of the counters (set by the HA layer)."""
+        self.clock: Callable[[], str | None] = lambda: None
+        """Wall-clock time (ISO) for the twin's resyncs (set by the HA layer)."""
         self._price_block: Reason | None = None
         self._align_p1 = False
         self._grid_history: deque[tuple[float, float]] = deque(maxlen=100)
@@ -265,6 +269,19 @@ class ZephyrEngine:
         self._grid_charge_stopped = -1e9
         self._exporting = False
         self.tally_virtual = GridTally()
+        self._twin_reset()
+
+    def _twin_reset(self) -> None:
+        self._real_wh = [0.0, 0.0]
+        """Real battery AC energy in shadow mode: charged, delivered (Wh)."""
+        self._real_at: float | None = None
+        self._twin_day: str | None = None
+        self._twin_day_start: dict[str, float] | None = None
+        self._twin_last_totals: dict[str, float] | None = None
+        self.twin_days: deque[dict[str, Any]] = deque(maxlen=7)
+        """Per local day: measured (current system) against the twin (OPDRACHT-tweeling-soc-profiel §2.2)."""
+        self._twin_empty: deque[tuple[float, float]] = deque()
+        """(time, seconds) the twin was empty while the house asked for power, the last 24 h."""
 
     def enable_twin(self) -> None:
         """Shadow mode: work with a virtual set that follows ZEPHYR's commands (core/twin.py)."""
@@ -282,6 +299,7 @@ class ZephyrEngine:
         measured = sum(v.report.battery_power_ac for v in sets if v.report is not None and v.online)
         self._sets = {key: _SetState(counters=state.counters) for key, state in self._sets.items()}
         self.tally_virtual = GridTally()
+        self._twin_reset()
         if live:
             self._twins = None
             self._real_battery = None
@@ -547,6 +565,16 @@ class ZephyrEngine:
     def _twin_views(self, now: float, sets: Sequence[SetView]) -> list[SetView]:
         """The real sets with their battery swapped for the twin; remembers the real power."""
         assert self._twins is not None
+        if self._real_at is not None and self._real_battery is not None and 0 < now - self._real_at < 120:
+            wh = self._real_battery * (now - self._real_at) / 3600
+            self._real_wh[0 if wh > 0 else 1] += abs(wh)
+        if self._twin_day is not None and self._real_at is not None and self.twin_empty_now():
+            gap = now - self._real_at
+            if 0 < gap < 120 and (self._p1_value or 0.0) > 50:
+                self._twin_empty.append((now, gap))
+        while self._twin_empty and now - self._twin_empty[0][0] > 86400:
+            self._twin_empty.popleft()
+        self._real_at = now
         self._real_battery = sum(v.report.battery_power_ac for v in sets if v.report is not None and v.online)
         self._battery_history.append((now, self._real_battery))
         while self._battery_history and now - self._battery_history[0][0] > BATTERY_HISTORY_FOR:
@@ -558,7 +586,77 @@ class ZephyrEngine:
                 continue
             twin = self._twins.setdefault(v.key, TwinSet(self.settings))
             twin.settings = self.settings
-            out.append(replace(v, report=twin.view(v.report, now)))
+            twin.capacity_kwh = v.capacity_kwh
+            out.append(replace(v, report=twin.view(v.report, now, self.clock())))
+        self._twin_day_roll(now, sets)
+        return out
+
+    def twin_soc(self) -> float | None:
+        """The twins' own SOC (capacity-weighted), None when not known or not in shadow mode."""
+        if self._twins is None:
+            return None
+        known = [t for t in self._twins.values() if t.soc is not None]
+        capacity = sum(t.capacity_kwh for t in known)
+        return sum(t.energy_kwh or 0.0 for t in known) / capacity * 100 if capacity > 0 else None
+
+    def twin_empty_now(self) -> bool:
+        """A twin with its own SOC is at the minimum."""
+        assert self._twins is not None
+        return any(t.soc is not None and t.soc <= self.settings.min_soc + 0.5 for t in self._twins.values())
+
+    def _twin_totals(self, sets: Sequence[SetView]) -> dict[str, float]:
+        assert self._twins is not None
+        real = [v for v in sets if v.report is not None and v.online and v.capacity_kwh > 0]
+        return {
+            "import_wh_measured": self.tally_measured.import_wh,
+            "export_wh_measured": self.tally_measured.export_wh,
+            "import_wh_zephyr": self.tally_virtual.import_wh,
+            "export_wh_zephyr": self.tally_virtual.export_wh,
+            "charged_wh_measured": self._real_wh[0],
+            "delivered_wh_measured": self._real_wh[1],
+            "charged_wh_zephyr": sum(t.charged_wh for t in self._twins.values()),
+            "delivered_wh_zephyr": sum(t.delivered_wh for t in self._twins.values()),
+            "content_kwh_measured": sum(v.report.soc / 100 * v.capacity_kwh for v in real if v.report is not None),
+            "content_kwh_zephyr": sum(t.energy_kwh or 0.0 for t in self._twins.values()),
+        }
+
+    def _twin_day_roll(self, now: float, sets: Sequence[SetView]) -> None:
+        """Close the day at local midnight (§2.2) and set the twins equal to the real sets (§2.1)."""
+        day = self.day_of(now)
+        if day is None:
+            return
+        totals = self._twin_totals(sets)
+        self._twin_last_totals = totals
+        if self._twin_day is None:
+            self._twin_day, self._twin_day_start = day, totals
+            return
+        if day == self._twin_day:
+            return
+        self.twin_days.append(self._twin_day_view(self._twin_day, totals, complete=True))
+        assert self._twins is not None
+        reports = {v.key: v.report for v in sets if v.report is not None and v.online}
+        for key, twin in self._twins.items():
+            report = reports.get(key)
+            if report is not None:
+                twin.resync(report, "midnight", self.clock())
+        self._twin_day, self._twin_day_start = day, self._twin_totals(sets)
+        self._twin_last_totals = self._twin_day_start
+
+    def _twin_day_view(self, day: str, end: Mapping[str, float], complete: bool) -> dict[str, Any]:
+        start = self._twin_day_start or end
+        out: dict[str, Any] = {"day": day, "complete": complete}
+        for key, value in end.items():
+            if key.startswith("content_"):
+                out[f"{key}_start"] = round(start[key], 3)
+                out[f"{key}_end"] = round(value, 3)
+            else:
+                out[key] = round(value - start[key], 1)
+        # A twin that ends emptier "wins" on import: the difference in content, to correct for.
+        out["content_diff_kwh"] = round(
+            (out["content_kwh_zephyr_end"] - out["content_kwh_zephyr_start"])
+            - (out["content_kwh_measured_end"] - out["content_kwh_measured_start"]),
+            3,
+        )
         return out
 
     def twin_summary(self) -> dict[str, float] | None:
@@ -572,6 +670,25 @@ class ZephyrEngine:
             "export_wh_zephyr": round(self.tally_virtual.export_wh, 1),
             "battery_w_real": round(self._real_battery or 0.0),
             "battery_w_twin": round(sum(t.power for t in self._twins.values())),
+            **self._twin_soc_summary(),
+        }
+
+    def _twin_soc_summary(self) -> dict[str, Any]:
+        """Own SOC of the twin, its resyncs and the day comparison (OPDRACHT-tweeling-soc-profiel)."""
+        assert self._twins is not None
+        known = [t for t in self._twins.values() if t.soc is not None]
+        capacity = sum(t.capacity_kwh for t in known)
+        energy = sum(t.energy_kwh or 0.0 for t in known)
+        resyncs = sorted((r for t in self._twins.values() for r in t.resyncs), key=lambda r: str(r.get("at")))
+        days = list(self.twin_days)
+        if self._twin_day is not None and self._twin_last_totals is not None:
+            days.append(self._twin_day_view(self._twin_day, self._twin_last_totals, complete=False))
+        return {
+            "soc_twin": round(energy / capacity * 100, 1) if capacity > 0 else None,
+            "energy_twin_kwh": round(energy, 3) if capacity > 0 else None,
+            "empty_s_24h": round(sum(s for _, s in self._twin_empty)),
+            "resyncs": resyncs[-10:],
+            "days": days,
         }
 
     # --- parts --------------------------------------------------------------

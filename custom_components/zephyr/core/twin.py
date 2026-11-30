@@ -24,6 +24,13 @@ controller waits that much longer after a command (``extra_settle``).
 Simulation with another controller driving the set: 86-110 writes, 98 live;
 grid import and export within a few Wh per half hour.
 
+Own state of charge (OPDRACHT-tweeling-soc-profiel §2.1): the twin keeps its own energy content,
+started from the real set and changed by its own power (in × η_in, out ÷ η_out). Its full and empty
+follow that content, not the real SOC: a twin that delivers while the real set stands still runs
+empty, as a live set would. It is set equal to the real set again at local midnight and whenever
+the real set becomes full or empty (``resyncs``: how far the twin had drifted). The planner keeps
+using the real SOC. No own use in standby (V16: not measurable, < ~7 W).
+
 Known limits: the delay is an estimate (the real poll age varies); the set's
 own PV inputs are counted with the real set.
 """
@@ -32,7 +39,9 @@ from __future__ import annotations
 
 from collections import deque
 from dataclasses import dataclass, field, replace
+from typing import Any
 
+from .energy_counters import ETA_IN, ETA_OUT
 from .models import AcMode, PackState, SetReport
 from .settings import Settings
 
@@ -54,6 +63,16 @@ class TwinSet:
     min_soc: float | None = None
     max_soc: float | None = None
     standby: bool = True
+    capacity_kwh: float = 0.0
+    """Usable capacity of the real set (0: unknown, then the real SOC is used)."""
+    energy_kwh: float | None = None
+    """Own energy content (kWh); None until the first report with a capacity."""
+    charged_wh: float = 0.0
+    """AC energy into the twin since the start (Wh)."""
+    delivered_wh: float = 0.0
+    resyncs: deque[dict[str, Any]] = field(default_factory=lambda: deque(maxlen=20))
+    _real_edge: str | None = None
+    """``full`` / ``empty`` while the real set is there (a resync happens on the way in)."""
     _wake_at: float | None = None
     _at: float | None = None
     _history: deque[tuple[float, float]] = field(default_factory=lambda: deque(maxlen=200))
@@ -90,7 +109,10 @@ class TwinSet:
             self._at = now
         dt = now - self._at
         if dt > 0:
+            self._integrate(dt)
             target = self._target(now)
+            if self._blocked(target):
+                target = 0.0
             if target * self.power < 0:
                 target = 0.0  # through zero on a change of direction
             up = abs(target) > abs(self.power)
@@ -101,6 +123,67 @@ class TwinSet:
         if not self._history or self._history[-1][0] < now:
             self._history.append((now, self.power))
         return self.power
+
+    def _integrate(self, dt: float) -> None:
+        """The energy of the power held over ``dt`` seconds; an empty or full twin stops (as a set does)."""
+        wh = self.power * dt / 3600
+        if self.energy_kwh is not None and self.capacity_kwh > 0:
+            kwh = wh / 1000
+            change = kwh * ETA_IN if kwh > 0 else kwh / ETA_OUT
+            room = self.capacity_kwh - self.energy_kwh if change > 0 else self.energy_kwh
+            if abs(change) > room:
+                wh *= room / abs(change) if change else 0.0
+                change = room if change > 0 else -room
+                self.power = 0.0
+            self.energy_kwh = min(max(self.energy_kwh + change, 0.0), self.capacity_kwh)
+        if wh > 0:
+            self.charged_wh += wh
+        else:
+            self.delivered_wh -= wh
+
+    def _blocked(self, target: float) -> bool:
+        """The own content does not allow ``target`` (empty and delivering, full and charging)."""
+        if self.energy_kwh is None or self.capacity_kwh <= 0:
+            return False
+        if target < 0:
+            return self.energy_kwh <= 1e-9
+        return target > 0 and self.energy_kwh >= self.capacity_kwh - 1e-9
+
+    @property
+    def soc(self) -> float | None:
+        """Own state of charge in % (None: not known yet)."""
+        if self.energy_kwh is None or self.capacity_kwh <= 0:
+            return None
+        return self.energy_kwh / self.capacity_kwh * 100
+
+    def resync(self, real: SetReport, reason: str, at: str | None = None) -> None:
+        """Set the content equal to the real set; remember how far the twin had drifted."""
+        if self.capacity_kwh <= 0:
+            return
+        real_kwh = real.soc / 100 * self.capacity_kwh
+        if self.energy_kwh is not None:
+            self.resyncs.append({"at": at, "reason": reason, "twin_kwh": round(self.energy_kwh, 3), "real_kwh": round(real_kwh, 3)})
+        self.energy_kwh = real_kwh
+
+    def _check_real(self, real: SetReport, at: str | None) -> None:
+        """Start from the real set; resync when it becomes full or empty."""
+        if self.capacity_kwh <= 0:
+            return
+        start = self.energy_kwh is None
+        if start:
+            self.energy_kwh = real.soc / 100 * self.capacity_kwh
+        top = real.max_soc if real.max_soc is not None else 100.0
+        bottom = real.min_soc if real.min_soc is not None else 0.0
+        edge = (
+            "full"
+            if real.soc >= min(top, 100.0) - 0.5 or real.soc_limit_charge_stopped
+            else "empty"
+            if real.soc <= bottom + 0.5 or real.soc_limit_discharge_stopped
+            else None
+        )
+        if edge is not None and edge != self._real_edge and not start:
+            self.resync(real, edge, at)
+        self._real_edge = edge
 
     def power_at(self, now: float, t: float) -> float:
         """The power at an earlier time ``t`` (from the history)."""
@@ -117,12 +200,15 @@ class TwinSet:
         """The power as the set would report it (``report_lag`` behind)."""
         return self.power_at(now, now - self.settings.report_lag)
 
-    def view(self, real: SetReport, now: float) -> SetReport:
-        """The real report with the battery swapped for the twin."""
+    def view(self, real: SetReport, now: float, at: str | None = None) -> SetReport:
+        """The real report with the battery (power and, with a capacity, SOC) swapped for the twin."""
+        self.advance(now)
+        self._check_real(real, at)
+        soc = self.soc
         p = self.reported(now)
         charge, deliver = max(p, 0.0), max(-p, 0.0)
         relay = 0 if self.standby else 2 if self.ac_mode is AcMode.CHARGE else 1
-        return replace(
+        view = replace(
             real,
             battery_power_ac=p,
             grid_input_power=charge,
@@ -138,6 +224,9 @@ class TwinSet:
             min_soc=self.min_soc if self.min_soc is not None else real.min_soc,
             max_soc=self.max_soc if self.max_soc is not None else real.max_soc,
         )
+        if soc is None:
+            return view
+        return replace(view, soc=soc, soc_limit_charge_stopped=False, soc_limit_discharge_stopped=False)
 
 
 @dataclass(slots=True)
