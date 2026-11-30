@@ -56,6 +56,8 @@ from .core.price_window import parse_nordpool_raw
 from .core.quarter_fill import (
     FULL_SHARE,
     NIGHT,
+    SHORT_GAP,
+    SHORT_GAP_S,
     Part,
     QuarterFill,
     fill_gap,
@@ -162,6 +164,9 @@ class CostRecorder:
         """entity → [boundary (ISO UTC), kWh]: the reading at the last quarter boundary."""
         self._corrections_log: list[dict[str, Any]] = []
         self._gap_here = False
+        self._gap_here_long = False
+        self._short_gap_quarters: set[str] = set()
+        """Quarters filled by the own counters only over short gaps of the set (not estimated)."""
         self._excluded_total: float | None = None
         self._airco_totals: dict[str, float] = {}
         """B41: the excluded load's energy total at the last quarter close (None until the first close)."""
@@ -429,8 +434,9 @@ class CostRecorder:
         if own is not None and self._gap_here:
             # The set was unreadable for a while: the own counters filled that part (SPEC-tellers T2).
             for name in ("charge_kwh", "discharge_kwh"):
-                fill.methods.setdefault(name, "counter")
-            fill.causes.append("set")
+                fill.methods.setdefault(name, "counter" if self._gap_here_long else SHORT_GAP)
+            if self._gap_here_long:
+                fill.causes.append("set")
         imp, exp = values["import_kwh"], values["export_kwh"]
         charge, discharge = values["charge_kwh"], values["discharge_kwh"]
         solar: float | None = None
@@ -1248,6 +1254,8 @@ class CostRecorder:
         corrections: dict[str, dict[str, float]] = {}
         filled = dict.fromkeys(ENERGY_TOTAL_KEYS, 0.0)
         self._gap_here = False
+        self._gap_here_long = False
+        long_quarters: set[str] = set()
         energy = self.runtime.energy
         if energy is None:
             return corrections, filled
@@ -1256,9 +1264,14 @@ class CostRecorder:
                 continue
             gap_start, gap_end = datetime.fromisoformat(gap["start"]), datetime.fromisoformat(gap["end"])
             recent = start - gap_start <= MAX_CORRECTION_AGE
+            # A short gap (a restart of the set or HA, ≤ 2 min) is filled but not an estimate.
+            short = (gap_end - gap_start).total_seconds() <= SHORT_GAP_S
             for quarter, share in gap_shares(gap_start, gap_end).items():
+                if not short:
+                    long_quarters.add(quarter.isoformat())
                 if quarter >= start:
-                    self._gap_here = True  # this quarter: the counter delta already holds it (estimated)
+                    self._gap_here = True  # this quarter: the counter delta already holds it
+                    self._gap_here_long = self._gap_here_long or not short
                     continue
                 for key in ENERGY_TOTAL_KEYS:
                     kwh = float(gap["kwh"].get(key, 0.0)) * share
@@ -1272,6 +1285,7 @@ class CostRecorder:
                 {"start": gap["start"], "end": gap["end"], "method": gap.get("method"), "kwh": gap["kwh"], "corrected": recent}
             )
         self._corrections_log = self._corrections_log[-20:]
+        self._short_gap_quarters = {q for q in corrections if q not in long_quarters}
         return corrections, filled
 
     def _correct(self, corrections: dict[str, dict[str, float]], updates: Mapping[str, Mapping[str, Any]]) -> bool:
@@ -1299,7 +1313,9 @@ class CostRecorder:
             _days_in_month,
             tz,
             dt_util.utcnow().isoformat(timespec="seconds"),
+            short=self._short_gap_quarters,
         )
+        self._short_gap_quarters = set()
         if result is None:
             LOGGER.debug("Cost log: gap correction not possible (quarters missing or from before 0.8.31): %s", corrections)
             return False

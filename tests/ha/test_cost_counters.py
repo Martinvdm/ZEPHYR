@@ -71,3 +71,25 @@ async def test_quarters_from_the_counters_and_a_gap_corrected(
     assert from_counters == pytest.approx(total - first_reading, abs=0.02)
     diag = await async_get_config_entry_diagnostics(hass, entry)
     assert diag["costs"]["gap_corrections"][-1]["corrected"] is True
+
+
+async def test_short_gap_of_the_set_stays_measured(hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory) -> None:
+    """A gap of about a minute (restart of the set) is filled by the counters, not estimated."""
+    entry = await _charging(hass, fake_sets, freezer)
+    costs = entry.runtime_data.costs
+    await _run(hass, freezer, 10)  # 12:00
+    await _run(hass, freezer, 900)  # 12:15
+    await _run(hass, freezer, 300)  # 12:20
+    answer = fake_sets.answers[HOST]
+    fake_sets.fail(HOST)
+    await _run(hass, freezer, 60)
+    fake_sets.answers[HOST] = answer
+    await _run(hass, freezer, 540)  # 12:30 closes the quarter with the gap
+    await _run(hass, freezer, 900)  # 12:45
+    quarter = next(r for r in costs.current if r["start"].startswith("2026-11-25T11:15"))
+    assert quarter["status"] == "measured"
+    assert "estimated" not in quarter
+    assert set(quarter["fill"].values()) == {"short_gap"}
+    assert "set" not in (quarter.get("fill_causes") or [])
+    diag = await async_get_config_entry_diagnostics(hass, entry)
+    assert diag["energy_counters"]["sets"][0]["gaps"], "the gap itself is still logged"

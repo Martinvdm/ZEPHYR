@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### 0.8.129 — Cost log: a short gap of the set is not an estimate
+A gap of at most 2 minutes in the readings of the set (a restart of the set or HA) is filled by the own energy counters as before, but the quarter now stays *measured*. Before, a single minute made the whole quarter *estimated* (3 of 9 estimated quarters in the export of 30-11).
+- New fill method `short_gap` (`SHORT_GAP_S` = 120 s); like `night` it does not count as an estimate, also not in the completion from the statistics.
+- Live (gap in the closing quarter) and afterwards (`reevaluate(..., short=...)`): no `estimated` flag, no cause `set`; the gap itself stays in the diagnostics.
+- A quarter that also has a longer gap stays *estimated* with `counter`.
+- Applies to new quarters; older ones keep their status (the length of their gap was not stored).
+
 ### 0.8.128 — Prices: note names the forecast when the plan uses it
 With the jeroen.nl forecast on *Gebruiken*, tomorrow's striped quarters are the forecast, not today's pattern. The note under the price chart said *patroon van vandaag*; it now reads *rekent met de verwachting van jeroen.nl*. With *Indicatief* or without a forecast the old text stays.
 

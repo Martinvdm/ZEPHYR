@@ -299,3 +299,10 @@ def test_csv_has_the_fill_and_its_causes() -> None:
     header, line = rows.splitlines()
     assert header.endswith(",source,fill,fill_causes")
     assert line.endswith(",statistics,charge_kwh:statistics solar_ext_kwh:night,set")
+
+
+def test_short_gap_with_statistics_is_measured() -> None:
+    from zephyr_core.cost_complete import measured_from_counters
+
+    record = {"status": "estimated", "fill": {"charge_kwh": "short_gap", "discharge_kwh": "statistics"}, "price_source": "nordpool"}
+    assert measured_from_counters(record) == "measured"
