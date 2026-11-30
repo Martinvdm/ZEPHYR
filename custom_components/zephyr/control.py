@@ -41,6 +41,8 @@ from .const import (
     CONF_P1_ENTITY,
     CONF_P1_EXPORT,
     CONF_P1_IMPORT,
+    CONF_P1_PHASE,
+    CONF_P1_PHASE_EXPORT,
     CONF_P1_SOURCE,
     CONF_PRICE_ENTITY,
     CONF_RESERVE_SOC,
@@ -58,6 +60,7 @@ from .const import (
 from .core.aircos import AircoConfig, aircos_from_options, meter_kind, meter_value
 from .core.engine import Mode, Reason, ReasonCode, SetView, StepResult, ZephyrEngine
 from .core.excluded_load import ExcludedLoad, ExcludedLoads, exclusion_for_controller
+from .core.grid_history import GridHistory
 from .core.price_window import NO_PRICES, PriceDecision, decide, parse_nordpool_raw
 from .core.self_use import (
     DEFAULT_MINUTES,
@@ -125,6 +128,12 @@ class ZephyrControl:
             self.p1_pair = (options[CONF_P1_IMPORT], options[CONF_P1_EXPORT])
         self.p1_entity: str | None = None if self.p1_pair else options.get(CONF_P1_ENTITY)
         self._pair_pending: Callable[[], None] | None = None
+        self.phase_entities: list[tuple[str | None, str | None]] = [
+            (options.get(imp) or None, (options.get(exp) or None) if self.p1_pair else None)
+            for imp, exp in zip(CONF_P1_PHASE, CONF_P1_PHASE_EXPORT, strict=True)
+        ]
+        """Per phase (power or import, export): optional, only for the grid history (diagnostics)."""
+        self.grid_history = GridHistory(lambda: dt_util.utcnow().isoformat(timespec="seconds"))
         self.engine = ZephyrEngine(settings_from_options(entry.options), Mode.ZERO_METER)
         self.user_max_soc = self.engine.settings.max_soc
         self.calibration_active = False
@@ -572,6 +581,17 @@ class ZephyrControl:
             self._p1_gap_since = None
         self.p1_watts, self.p1_at = watts, now
         self.engine.p1_reported(now, watts)
+        self.grid_history.add(now, watts, self._phase_watts())
+
+    def _phase_watts(self) -> list[float | None]:
+        out: list[float | None] = []
+        for power, export in self.phase_entities:
+            value = _p1_watts(self.hass.states.get(power)) if power else None
+            if value is not None and export:
+                back = _p1_watts(self.hass.states.get(export))
+                value = None if back is None else value - back
+            out.append(value)
+        return out
 
     def p1_gaps_view(self, now: float) -> dict[str, Any]:
         """Short P1 hiccups (invalid state, then a value again), for control.p1_profile."""

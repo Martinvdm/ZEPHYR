@@ -446,7 +446,13 @@
           "price_forecast_entity": "Planner: price forecast (jeroen.nl)",
           "price_forecast_mode": "Planner: use of the price forecast",
           "price_forecast_days": "Planner: forecast days",
-          "price_forecast_value": "Planner: value from the forecast band"
+          "price_forecast_value": "Planner: value from the forecast band",
+          "p1_l1_entity": "Power phase L1 (optional)",
+          "p1_l1_export_entity": "Export phase L1 (optional)",
+          "p1_l2_entity": "Power phase L2 (optional)",
+          "p1_l2_export_entity": "Export phase L2 (optional)",
+          "p1_l3_entity": "Power phase L3 (optional)",
+          "p1_l3_export_entity": "Export phase L3 (optional)"
         },
         "data_description": {
           "p1_entity": "A meter that reports every second controls best. With corrections (EV, air conditioning) you can choose the corrected sensor of your current setup.",
@@ -492,7 +498,13 @@
           "price_forecast_entity": "Optional. The price sensor of the HACS integration ha-jeroen-nl (with your own jeroen.nl API key). ZEPHYR then also looks past the known Nord Pool prices. Nord Pool always leads; ZEPHYR fetches nothing from jeroen.nl itself.",
           "price_forecast_mode": "Indicative: the plan stays as without the forecast; the diagnostics show what ZEPHYR would do with it. Take into account: the planner uses the forecast to plan (for example charging tonight for an expensive day after tomorrow); blocks on forecast quarters stay indicative. The forecast can be off in level; its trend is usually clear.",
           "price_forecast_days": "How many days past the last known price (0–2).",
-          "price_forecast_value": "Low (p10 of the 80 % band, careful: no charging on an optimistic guess) or the middle."
+          "price_forecast_value": "Low (p10 of the 80 % band, careful: no charging on an optimistic guess) or the middle.",
+          "p1_l1_entity": "Diagnostics only. One P1 sensor: power on L1 (+ import, − export). Two P1 sensors: the import on L1.",
+          "p1_l1_export_entity": "Only with two P1 sensors: export on L1.",
+          "p1_l2_entity": "Diagnostics only. One P1 sensor: power on L2 (+ import, − export). Two P1 sensors: the import on L2.",
+          "p1_l2_export_entity": "Only with two P1 sensors: export on L2.",
+          "p1_l3_entity": "Diagnostics only. One P1 sensor: power on L3 (+ import, − export). Two P1 sensors: the import on L3.",
+          "p1_l3_export_entity": "Only with two P1 sensors: export on L3."
         }
       }
     },

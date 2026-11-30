@@ -21,6 +21,8 @@ from .const import (
     CONF_NUMBER,
     CONF_PRODUCT,
     CONF_SERIAL,
+    CONF_SET_NAME,
+    CONF_SET_PHASE,
     DOMAIN,
     LOGGER,
     SCAN_INTERVAL_IDLE,
@@ -28,7 +30,7 @@ from .const import (
 from .core.client import ZendureClient, ZendureError
 from .core.device_table import CapacityResult, model_info, set_capacity
 from .core.health import SetHealth
-from .core.models import SetReport, SetStatus
+from .core.models import AcMode, SetReport, SetStatus
 from .core.totals import SetSnapshot
 from .core.zensdk import ZenSdkError, derive_status, parse_report
 
@@ -40,6 +42,13 @@ HISTORY_EVERY_S: Final = 30.0
 HISTORY_ROWS: Final = 2880
 """24 hours of rows every 30 s."""
 HISTORY_COLUMNS: Final = ("time", "soc", "battery_w", "solar_w", "ac_mode", "input_limit", "output_limit")
+EVENTS_KEPT: Final = 100
+REACHED_SHARE: Final = 0.5
+"""A new limit counts as reached when the set charges or delivers at least this share of it."""
+REACHED_MIN_W: Final = 50
+"""Limits below this are 'off': no start to time."""
+REACHED_WAIT_S: Final = 60.0
+"""After this long without reaching the limit: a 'not_reached' event."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -81,6 +90,15 @@ class SetCoordinator(DataUpdateCoordinator[SetData]):
         """M7a: per HISTORY_EVERY_S a row (time, SOC, AC power + charging, solar, acMode, in/out
         limit), the last 24 h: how another controller spreads power over the sets (diagnostics)."""
         self._history_at: float | None = None
+        self.name_own: str | None = subentry.data.get(CONF_SET_NAME) or None
+        self.phase: str | None = subentry.data.get(CONF_SET_PHASE) or None
+        self.events: deque[list[Any]] = deque(maxlen=EVENTS_KEPT)
+        """Per set, as it happens: [monotonic time, kind, details]. Kinds: ``limit`` (inputLimit,
+        outputLimit or acMode changed: the commands of whoever steers), ``reached`` (first read
+        with at least half the new limit, ``after_s`` = measured start time), ``not_reached``,
+        ``standby`` and ``wake``. For tuning the distributor (OPDRACHT-sets-naam-fase §4)."""
+        self._pending: dict[str, Any] | None = None
+        self._last_status: SetStatus | None = None
         super().__init__(
             hass,
             LOGGER,
@@ -94,6 +112,54 @@ class SetCoordinator(DataUpdateCoordinator[SetData]):
     def model_name(self) -> str:
         info = model_info(self.product)
         return info.name if info else self.product or "Zendure"
+
+    @property
+    def display_name(self) -> str:
+        """The own name, or "Set {n}"."""
+        return self.name_own or f"Set {self.number}"
+
+    def _watch_events(self, now: float, old: SetReport | None, report: SetReport) -> None:
+        """Limit changes, the moment they are reached (start time) and standby changes."""
+        if old is not None and (old.input_limit, old.output_limit, old.ac_mode) != (
+            report.input_limit,
+            report.output_limit,
+            report.ac_mode,
+        ):
+            self.events.append(
+                [
+                    now,
+                    "limit",
+                    {
+                        "ac_mode": None if report.ac_mode is None else int(report.ac_mode),
+                        "input": [old.input_limit, report.input_limit],
+                        "output": [old.output_limit, report.output_limit],
+                    },
+                ]
+            )
+            target = report.input_limit if report.ac_mode == AcMode.CHARGE else report.output_limit
+            self._pending = (
+                {"at": now, "ac_mode": report.ac_mode, "target": target} if target is not None and target >= REACHED_MIN_W else None
+            )
+        pending = self._pending
+        if pending is None:
+            return
+        charging = pending["ac_mode"] == AcMode.CHARGE
+        power = (report.grid_input_power if charging else report.output_home_power) or 0.0
+        if power >= REACHED_SHARE * pending["target"]:
+            self.events.append([now, "reached", {"after_s": round(now - pending["at"], 1), "w": round(power)}])
+            self._pending = None
+        elif now - pending["at"] >= REACHED_WAIT_S:
+            self.events.append([now, "not_reached", {"target": pending["target"], "w": round(power)}])
+            self._pending = None
+
+    def _watch_standby(self, now: float, status: SetStatus) -> None:
+        if status == SetStatus.OFFLINE:
+            return
+        last = self._last_status
+        self._last_status = status
+        if last is None or (last == SetStatus.STANDBY) == (status == SetStatus.STANDBY):
+            return
+        self.events.append([now, "standby" if status == SetStatus.STANDBY else "wake", {}])
 
     @property
     def mismatch_issue_id(self) -> str:
@@ -152,6 +218,7 @@ class SetCoordinator(DataUpdateCoordinator[SetData]):
                     report.output_home_power,
                 ):
                     self.report_changed_at = now
+                self._watch_events(now, old, report)
                 self._last_report = report
                 self._last_raw = raw
                 if self._history_at is None or now - self._history_at >= HISTORY_EVERY_S:
@@ -170,7 +237,9 @@ class SetCoordinator(DataUpdateCoordinator[SetData]):
                 if not self.product:
                     self.product = report.product
         self.health.check_stale(now)
-        return self._build(mismatch)
+        data = self._build(mismatch)
+        self._watch_standby(now, data.status)
+        return data
 
     @property
     def unknown_pack_issue_id(self) -> str:

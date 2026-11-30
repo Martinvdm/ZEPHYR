@@ -1,4 +1,4 @@
-"""Config flow: one ZEPHYR installation with up to three sets as subentries."""
+"""Config flow: one ZEPHYR installation with up to six sets as subentries."""
 
 from __future__ import annotations
 
@@ -53,6 +53,8 @@ from .const import (
     CONF_P1_ENTITY,
     CONF_P1_EXPORT,
     CONF_P1_IMPORT,
+    CONF_P1_PHASE,
+    CONF_P1_PHASE_EXPORT,
     CONF_P1_SOURCE,
     CONF_PLAN_ALLOW_EXPORT,
     CONF_PLAN_BUFFER,
@@ -137,7 +139,12 @@ def _set_data(number: int, host: str, report: SetReport) -> dict[str, Any]:
 
 def _set_title(number: int, report: SetReport) -> str:
     info = model_info(report.product)
-    return f"Set {number} · {info.name if info else report.product}"
+    return set_title(number, info.name if info else report.product)
+
+
+def set_title(number: int, model: str, name: str | None = None) -> str:
+    """Subentry title: the own name (or "Set n") and the model."""
+    return f"{name or f'Set {number}'} · {model}"
 
 
 def _placeholders(host: str, report: SetReport) -> dict[str, str]:
@@ -583,6 +590,8 @@ class ZephyrOptionsFlow(OptionsFlow):
                     CONF_P1_ENTITY,
                     CONF_P1_IMPORT,
                     CONF_P1_EXPORT,
+                    *CONF_P1_PHASE,
+                    *CONF_P1_PHASE_EXPORT,
                     CONF_SOLAR_FORECAST,
                     CONF_SOLAR_ENERGY,
                     CONF_SOLAR_POWER,
@@ -618,6 +627,10 @@ class ZephyrOptionsFlow(OptionsFlow):
         supplier = options.get(CONF_TARIFF_SUPPLIER, TARIFF_OWN)
         if supplier not in {c["value"] for c in suppliers}:
             supplier = TARIFF_OWN
+        phase_fields: dict[Any, Any] = {
+            vol.Optional(key, description={"suggested_value": options.get(key)}): _power_sensor()
+            for key in (*CONF_P1_PHASE, *CONF_P1_PHASE_EXPORT)
+        }
         schema = vol.Schema(
             {
                 vol.Required(CONF_P1_SOURCE, default=source): selector.SelectSelector(
@@ -626,6 +639,7 @@ class ZephyrOptionsFlow(OptionsFlow):
                 vol.Optional(CONF_P1_ENTITY, description={"suggested_value": single}): _power_sensor(),
                 vol.Optional(CONF_P1_IMPORT, description={"suggested_value": options.get(CONF_P1_IMPORT) or pair_import}): _power_sensor(),
                 vol.Optional(CONF_P1_EXPORT, description={"suggested_value": options.get(CONF_P1_EXPORT) or pair_export}): _power_sensor(),
+                **phase_fields,
                 vol.Optional(
                     CONF_SOLAR_FORECAST, description={"suggested_value": options.get(CONF_SOLAR_FORECAST) or solar_forecast}
                 ): selector.EntitySelector(selector.EntitySelectorConfig(domain="sensor")),

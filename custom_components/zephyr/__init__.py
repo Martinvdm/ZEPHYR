@@ -73,6 +73,8 @@ class ZephyrRuntime:
     """Consumers in view on the screen Stroom (plugs of the appliances, airco)."""
     options: dict[str, Any] = field(default_factory=dict)
     """The options in use; a change of only live fields is applied without a reload (UI-7)."""
+    quiet_updates: int = 0
+    """Subentry updates that only change how a set is shown (name, phase): no reload for those."""
 
     def totals(self) -> Totals:
         return compute_totals((c.snapshot() for c in self.coordinators.values()), time.monotonic())
@@ -348,6 +350,10 @@ async def _async_options_updated(hass: HomeAssistant, entry: ZephyrConfigEntry) 
     runtime = entry.runtime_data
     new = dict(entry.options)
     changed = {k for k in set(new) | set(runtime.options) if new.get(k) != runtime.options.get(k)}
+    if not changed and runtime.quiet_updates > 0:
+        # Name or phase of a set from the panel (zephyr/sets/update): applied already.
+        runtime.quiet_updates -= 1
+        return
     if not changed or any(k not in BY_KEY or BY_KEY[k].reload for k in changed):
         # No option changed (a set was added or renamed) or a source changed: start again.
         # The running control is handed over (handover.py); the log keeps why.

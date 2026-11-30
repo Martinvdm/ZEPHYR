@@ -235,7 +235,8 @@ async def test_plan_command_without_price_source(hass: HomeAssistant, fake_sets:
 
 
 async def test_sets_command(hass: HomeAssistant, fake_sets: FakeSets, hass_ws_client: WebSocketGenerator) -> None:
-    """zephyr/sets: one set with its four packs, cell balance and history, no serial numbers (UI-4)."""
+    """zephyr/sets: one set with its four packs, cell balance and history; the set's own serial and
+    IP to tell sets apart (Bjorn 1-12), no pack serials (UI-4)."""
     entry = await _install_with_p1(hass, fake_sets)
     for coordinator in entry.runtime_data.coordinators.values():
         await coordinator.async_refresh()  # a report after the pack recorder started
@@ -267,7 +268,9 @@ async def test_sets_command(hass: HomeAssistant, fake_sets: FakeSets, hass_ws_cl
     text = json.dumps(view)
     for serial in {p.serial for p in entry.runtime_data.coordinators[s["id"]].data.report.packs}:
         assert serial not in text
-    assert entry.runtime_data.coordinators[s["id"]].data.report.serial not in text
+    coordinator = entry.runtime_data.coordinators[s["id"]]
+    assert s["serial"] == coordinator.data.report.serial and s["host"] == coordinator.host
+    assert s["name"] is None and s["phase"] is None
 
 
 async def test_battery_days_command(hass: HomeAssistant, fake_sets: FakeSets, hass_ws_client: WebSocketGenerator) -> None:
@@ -334,3 +337,58 @@ async def _first_now(client: Any) -> dict[str, Any]:
     assert (await client.receive_json())["success"] is True
     data: dict[str, Any] = (await client.receive_json())["event"]["data"]
     return data
+
+
+async def test_set_name_and_phase(hass: HomeAssistant, fake_sets: FakeSets, hass_ws_client: WebSocketGenerator) -> None:
+    """Own name and phase per set from the panel: stored, title updated, no reload; the name,
+    serial and IP stay out of the diagnostics (OPDRACHT-sets-naam-fase)."""
+    import dataclasses
+
+    from custom_components.zephyr.core.models import AcMode
+    from custom_components.zephyr.diagnostics import async_get_config_entry_diagnostics
+
+    entry = await _install_with_p1(hass, fake_sets)
+    runtime = entry.runtime_data
+    key, coordinator = next(iter(runtime.coordinators.items()))
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id({"type": "zephyr/sets/update", "sets": [{"id": key, "name": "Schuur links", "phase": "L5"}]})
+    assert (await client.receive_json())["success"] is False
+    await client.send_json_auto_id({"type": "zephyr/sets/update", "sets": [{"id": key, "name": " Schuur links ", "phase": "L2"}]})
+    msg = await client.receive_json()
+    assert msg["success"] is True and msg["result"] == {"changed": 1, "reload": False}
+    await hass.async_block_till_done()
+    assert entry.runtime_data is runtime  # not reloaded
+    subentry = entry.subentries[coordinator.subentry_id]
+    assert subentry.data["name"] == "Schuur links" and subentry.data["phase"] == "L2"
+    assert subentry.title.startswith("Schuur links · ")
+    assert coordinator.display_name == "Schuur links" and coordinator.phase == "L2"
+    await client.send_json_auto_id({"type": "zephyr/sets"})
+    s = (await client.receive_json())["result"]["sets"][0]
+    assert s["name"] == "Schuur links" and s["phase"] == "L2"
+
+    # A command from someone else, reached two reads later: the start time.
+    old = coordinator.data.report
+    new = dataclasses.replace(old, ac_mode=AcMode.DELIVER, output_limit=800, output_home_power=0.0)
+    coordinator._watch_events(100.0, old, new)
+    coordinator._watch_events(105.0, new, new)
+    coordinator._watch_events(110.0, new, dataclasses.replace(new, output_home_power=600.0))
+    kinds = [e[1] for e in coordinator.events]
+    assert kinds == ["limit", "reached"]
+    assert coordinator.events[-1][2]["after_s"] == 10.0
+
+    diag = await async_get_config_entry_diagnostics(hass, entry)
+    text = json.dumps(diag)
+    assert "Schuur links" not in text
+    assert coordinator.serial not in text and coordinator.host not in text
+    d = diag["sets"][0]
+    assert d["phase"] == "L2" and d["config"]["name_set"] is True
+    assert [e[1] for e in d["events"]] == ["limit", "reached"]
+    assert diag["history_grid"]["columns"][:2] == ["time", "grid_avg_w"]
+
+    # Clearing goes back to "Set 1", still without a reload.
+    await client.send_json_auto_id({"type": "zephyr/sets/update", "sets": [{"id": key, "name": "", "phase": None}]})
+    assert (await client.receive_json())["success"] is True
+    await hass.async_block_till_done()
+    assert entry.runtime_data is runtime
+    assert coordinator.display_name == "Set 1" and coordinator.phase is None
+    assert entry.subentries[coordinator.subentry_id].title.startswith("Set 1 · ")
