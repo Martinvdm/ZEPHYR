@@ -86,6 +86,10 @@ class ReasonCode(StrEnum):
     PLAN_EXPORT = "plan_export"
 
 
+DELIBERATE_CHARGE = frozenset({ReasonCode.FAST_CHARGE, ReasonCode.RECHARGE_MIN, ReasonCode.RESERVE_CHARGE, ReasonCode.PLAN_CHARGE})
+"""Reasons for charging from the grid on purpose (not counted as the battery working against the meter)."""
+
+
 REASON_TEXT: dict[ReasonCode, tuple[str, str]] = {
     ReasonCode.STANDBY_MODE: ("Standby mode.", "Modus Standby."),
     ReasonCode.P1_MISSING: (
@@ -240,6 +244,7 @@ class ZephyrEngine:
         them once the set accepted them (``counters_record``)."""
         self.day_of: Callable[[float], str | None] = lambda _now: None
         """Local calendar day for the day totals of the counters (set by the HA layer)."""
+        self.last_reason: ReasonCode | None = None
         self.clock: Callable[[], str | None] = lambda: None
         """Wall-clock time (ISO) for the twin's resyncs (set by the HA layer)."""
         self._price_block: Reason | None = None
@@ -547,6 +552,7 @@ class ZephyrEngine:
                 if cmd.key in self._twins:
                     self._twins[cmd.key].apply(now, cmd.props)
         action = Action.HOLD if waiting_for_p1 else self._action(total, reason)
+        self.last_reason = reason.code
         return StepResult(
             mode=self.mode,
             action=action,
@@ -590,6 +596,12 @@ class ZephyrEngine:
             out.append(replace(v, report=twin.view(v.report, now, self.clock())))
         self._twin_day_roll(now, sets)
         return out
+
+    @property
+    def deliberate_grid_charge(self) -> bool:
+        """Charging from the grid on purpose: fast charge, a planned grid charge or the price reserve."""
+        last = self.last_reason
+        return self.mode is Mode.FAST_CHARGE or self._grid_charging or (last is not None and last in DELIBERATE_CHARGE)
 
     def twin_soc(self) -> float | None:
         """The twins' own SOC (capacity-weighted), None when not known or not in shadow mode."""

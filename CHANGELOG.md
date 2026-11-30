@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### 0.8.132 — Cost log: the battery against the meter; quarters without any price get one later
+OPDRACHT-accu-naar-net §3.1 and §4. In a tester's export the battery delivered 1.83 kWh in the evening while 0.36 kWh went to the grid and 0.56 kWh came from it in the same quarters (probably cooking in cycles with a slow P1). Per quarter that cannot be told apart from an ordinary change in use; per second it can.
+- **New per quarter** (from the second-by-second integration, also when the totals come from the meter counters): `export_while_discharging_kwh` (export while the batteries delivered) and `import_while_charging_kwh` (import while they charged, not during a deliberate grid charge: fast charge, plan, reserve, recharge to the minimum; in shadow mode always counted). In the day totals, the CSV export and the diagnostics (`costs.against_meter`: per hour of the last 24 h, per day of the last 7).
+- **Quarters without any price** (a new log that started before the price sensor had a value: no neighbour to interpolate from) are marked with the cause `price` and get Nord Pool's (or after an hour EnergyZero's) price as soon as one is known, like interpolated prices; also in the whole-log price check. Without a chosen price sensor nothing is fetched.
+
 ### 0.8.131 — Consumption profile: plugs of kind *other* stay in the house
 OPDRACHT-tweeling-soc-profiel §1.2 / §2.3. At a tester the planner expected half the real use (4.5 kWh against 6.6–8.7 kWh a day). Cause: nine smart plugs were set up as appliances, among them a router, a TV with HA, a fridge and a freezer, all kind *other*. The run meter counts a plug that stays above 5 W as one long run, so their whole use came off the house profile (B36), while the planner never adds them back: they are never planned.
 - Only plugs of a dishwasher, washer or dryer are learned apart from the house (live, in the fill from the recorder, and in `appliance_plugs`). A plug of kind *other* is house use.

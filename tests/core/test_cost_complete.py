@@ -297,8 +297,8 @@ def test_csv_has_the_fill_and_its_causes() -> None:
         [{"start": "x", "fill": {"solar_ext_kwh": "night", "charge_kwh": "statistics"}, "fill_causes": ["set"], "source": "statistics"}]
     )
     header, line = rows.splitlines()
-    assert header.endswith(",source,fill,fill_causes")
-    assert line.endswith(",statistics,charge_kwh:statistics solar_ext_kwh:night,set")
+    assert header.endswith(",source,fill,fill_causes,export_while_discharging_kwh,import_while_charging_kwh")
+    assert line.endswith(",statistics,charge_kwh:statistics solar_ext_kwh:night,set,,")
 
 
 def test_short_gap_with_statistics_is_measured() -> None:

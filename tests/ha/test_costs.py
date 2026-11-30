@@ -741,3 +741,21 @@ async def test_battery_statistics_from_own_counters_first_and_gone_counters(
         got = await costs._battery_statistics(dt_util.utcnow(), dt_util.utcnow())
     assert asked == ["sensor.gone_charge", "sensor.zephyr_energy_charged"]
     assert got == {"q1": (0.5, 0.0), "q2": (0.3, 0.0)}
+
+
+async def test_quarters_without_any_price_get_one_later(hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory) -> None:
+    """OPDRACHT-accu-naar-net §4: a new log whose price sensor had no value yet: its first quarters
+    have no price at all (no neighbour to interpolate from); they get Nord Pool's later."""
+    entry = await _setup(hass, fake_sets, freezer)
+    await _run(hass, freezer, 10)
+    await _run(hass, freezer, 900)
+    costs = entry.runtime_data.costs
+    bare = costs.current[-1]
+    # As such a quarter is stored: no market, no cost, the cause "price".
+    for key in ("market", "buy", "sell", "cost", "price_source"):
+        bare.pop(key, None)
+    bare.update({"cost": None, "fill_causes": ["price"]})
+    await costs._retry_prices()
+    priced = next(r for r in costs.current if r["start"] == bare["start"])
+    assert priced["market"] == pytest.approx(0.10) and priced["cost"] is not None
+    assert priced["price_source"] == "nordpool" and "price" not in (priced.get("fill_causes") or [])

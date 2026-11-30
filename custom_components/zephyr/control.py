@@ -658,6 +658,11 @@ class ZephyrControl:
 
     # --- live mode (PLAN-M4b §2.2) ---------------------------------------------
 
+    @property
+    def deliberate_grid_charge(self) -> bool:
+        """ZEPHYR charges from the grid on purpose now (live only): plan, fast charge or reserve."""
+        return not self.shadow and self.engine.deliberate_grid_charge
+
     def _views(self) -> list[SetView]:
         return [
             SetView(
