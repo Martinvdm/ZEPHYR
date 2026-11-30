@@ -49,6 +49,8 @@
 
 Vereisten: HEMS uit in de Zendure-app; Home Assistant 2026.1 of nieuwer.
 
+Overstappen van de pakketten van Gielz of de Forecasting-fork: [oude entiteiten en hun vervanger](docs/migratie-nl.md).
+
 ## Ondersteunde sets en accu's
 - Sets met de lokale zenSDK-API: SolarFlow 800, 800 Plus, 800 Pro, 1600 AC+, 2400 AC, 2400 AC+, 2400 Pro en 4000 AC+. Tot nu toe getest: 2400 Pro en 2400 AC+.
 - Accu's worden herkend aan hun serienummer: AB1000, AB1000S, AB2000(S/X), AB3000X, AB3000L en de ingebouwde accu's van de 2400 Pro, 2400 AC+, 4000 AC+ en AIO 2400.

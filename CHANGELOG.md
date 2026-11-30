@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### 0.8.125 — Migration table: old entities and what replaces them
+B3, OPEN-niet-gebouwd 6.4. Documentation only.
+- `docs/migratie-nl.md` and `docs/migration-en.md`: per entity of the Gielz packages and the Forecasting fork the ZEPHYR entity, setting or action that replaces it (mode and control, battery, energy for the Energy dashboard, planner, savings and costs, diagnostics), with the real entity ids of ZEPHYR. Linked from both READMEs.
+
 ### 0.8.124 — Release tests; a reload keeps what the planner learned just before
 SPEC-planner §10.2 (releasecontrole), OPEN-niet-gebouwd 6.5.
 - **Fix found by the new upgrade test:** a reload of ZEPHYR (*Bewaren en herstarten*, or after changing a source) lost what the planner had learned in the last minute: its memory (profile hours, price reserve, calibration count, expectations) was saved on a delay of up to 60 s, and the next start loaded the file from before. The unload now writes it at once.
