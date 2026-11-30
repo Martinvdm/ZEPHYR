@@ -1034,6 +1034,10 @@ export class ZephyrPanel extends LitElement {
         ?admin=${this.admin}
         .states=${this.hass?.states}
         .backfill=${this.backfillSavings}
+        @zephyr-open-settings=${(e: CustomEvent<string>) => {
+          this.openGroup = e.detail;
+          this.show("settings");
+        }}
       ></zephyr-savings>`;
     }
     if (this.view === "diagnostics") {
