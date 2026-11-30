@@ -64,8 +64,12 @@ class Battery:
     eta_out: float = 0.93
     reserve_kwh: float = 0.0
     """Buffer (B37): the bottom part of ``capacity_kwh`` the planner never plans to deliver from.
-    Charging into it is allowed; energy in it is worth the mean buy price (``plan``), so it is
-    refilled when that is cheaper than buying the shortfall later."""
+    Charging into it is allowed; energy in it is worth more than any charge in the horizon
+    (``plan``), so it is always refilled, at the cheapest moment (Bjorn 30-11)."""
+
+
+BUFFER_MARGIN = 0.15
+"""€/kWh above the dearest charge in the horizon: the buffer always wins a refill (B37, 30-11)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -192,9 +196,11 @@ def plan(
     grid = [cap * i / n for i in range(n + 1)]
     # End value: what is left is worth the cheapest price in the horizon (§3.3).
     end_price = min(s.buy for s in slots) * (1.0 if cfg.allow_export else battery.eta_out)
-    # B37: energy in the buffer is worth what a shortfall would cost later (mean buy price).
+    # B37, Bjorn 30-11: the buffer is a safety stock that is always refilled within the horizon,
+    # at the cheapest moment (solar first). Its energy is worth more than charging it can cost
+    # anywhere in the horizon, so the plan charges the buffer on top of what it would charge anyway.
     reserve = min(battery.reserve_kwh, cap)
-    reserve_price = max(sum(s.buy for s in slots) / len(slots) * battery.eta_out, end_price)
+    reserve_price = (max(s.buy for s in slots) + cfg.grid_charge_cost) / max(battery.eta_in, 0.5) + BUFFER_MARGIN
 
     def end_value(e: float) -> float:
         return -(min(e, reserve) * reserve_price + max(e - reserve, 0.0) * end_price)

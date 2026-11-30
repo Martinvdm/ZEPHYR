@@ -257,9 +257,10 @@ def test_buffer_status_in_the_outcome() -> None:
     status = make_plan(_horizon(markets, now), short, now, cfg).buffer
     assert status is not None and status["short"] and status["kwh"] == 1.0 and status["now_kwh"] == 0.2
     assert status["refill_by"] == "grid" and status["refill_at"] is not None
+    # Flat prices: refilled all the same (a safety stock, Bjorn 30-11).
     flat = [(t, 0.30, ind) for t, _, ind in markets]
-    none = make_plan(_horizon(flat, now), short, now, cfg).buffer
-    assert none is not None and none["refill_at"] is None and none["reason"] == "no_cheap_moment"
+    still = make_plan(_horizon(flat, now), short, now, cfg).buffer
+    assert still is not None and still["refill_at"] is not None
     full = BatteryInput(capacity_kwh=10.0, soc=50.0, min_soc=10.0, max_soc=90.0, charge_kw=2.4, deliver_kw=2.4, buffer=10.0)
     assert make_plan(_horizon(markets, now), full, now, cfg).buffer == {"kwh": 1.0, "now_kwh": 1.0, "short": False}
 

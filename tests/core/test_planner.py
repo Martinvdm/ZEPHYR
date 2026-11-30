@@ -161,9 +161,32 @@ def test_buffer_is_refilled_in_a_cheap_hour_not_in_an_expensive_one() -> None:
     result = plan([dear, cheap, dear, dear], battery, 0.2, cfg)  # 0.8 kWh short of the buffer
     assert result.actions[0] is not Action.CHARGE and result.actions[1] is Action.CHARGE
     assert result.steps[1].energy_after >= 1.0 - 1e-6
-    # Flat prices: refilling never pays, the buffer waits (for solar).
-    flat = plan([dear] * 4, battery, 0.2, cfg)
-    assert Action.CHARGE not in flat.actions
+    # Flat prices: the buffer is still refilled (a safety stock, Bjorn 30-11), not left for solar.
+    flat_q = Slot(hours=0.25, buy=0.40, sell=0.05, load_kwh=0.05, solar_kwh=0.0)
+    flat = plan([flat_q] * 16, battery, 0.2, cfg)
+    assert flat.steps[-1].energy_after >= 1.0 - 0.2  # within one step of the planner's energy grid
+
+
+def test_the_buffer_is_charged_on_top_of_a_profitable_charge() -> None:
+    """Bjorn 30-11: with a buffer the plan charges more, in the cheapest hours (night cheap, evening dear)."""
+    from zephyr_core.planner import Action, Battery, PlannerSettings, Slot, plan
+
+    def q(buy: float, load: float) -> Slot:
+        return Slot(hours=0.25, buy=buy, sell=0.05, load_kwh=load / 4, solar_kwh=0.0)
+
+    slots = [q(0.33, 0.2)] * 16 + [q(0.38, 0.3)] * 48 + [q(0.45, 0.6)] * 24 + [q(0.38, 0.3)] * 8
+    cfg = PlannerSettings(wear_cost=0.03)
+
+    def run(reserve: float) -> tuple[float, list[Action]]:
+        battery = Battery(capacity_kwh=11.0, charge_kw=2.4, deliver_kw=2.4, eta_in=0.92, eta_out=0.88, reserve_kwh=reserve)
+        result = plan(slots, battery, 0.0, cfg)
+        return sum(s.grid_charged for s in result.steps), result.actions
+
+    without, _ = run(0.0)
+    with_buffer, actions = run(1.1)
+    assert without > 0
+    assert with_buffer == pytest.approx(without + 1.1 / 0.92, abs=0.4)
+    assert all(a is not Action.CHARGE for a in actions[16:])  # only in the cheap night
 
 
 def _blocks(actions: list[Action]) -> int:
