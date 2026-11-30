@@ -412,6 +412,11 @@
         "help": "Leveringskosten en netbeheer min heffingskorting.",
         "more": "Vaste leveringskosten + netbeheerkosten − vermindering energiebelasting, per maand en inclusief btw. Staat op je jaarafrekening of tariefkaart. Alleen voor het kostenlogboek; verandert het plan niet."
       },
+      "tariff_advance_month": {
+        "label": "Termijnbedrag per maand",
+        "help": "Je maandelijkse voorschot.",
+        "more": "Het bedrag dat je elke maand vooruitbetaalt aan je energieleverancier, inclusief btw. Besparing laat zien of de rekening deze maand naar verwachting lager of hoger uitkomt. Leeg = niet vergelijken."
+      },
       "plan_wear_cost": {
         "label": "Slijtagekosten",
         "help": "Per kWh door de accu.",
