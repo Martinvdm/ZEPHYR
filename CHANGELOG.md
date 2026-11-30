@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### 0.8.135 — Price source: found, checked against EnergyZero, one recommended (backend)
+IDEE-prijsbron-automatisch (Bjorn 30-11). ZEPHYR needs the bare day-ahead price per kWh and adds markup, energy tax and VAT itself; a sensor with VAT or a markup made them count twice without anyone noticing.
+- **Found by integration, not by name:** sensors of Nord Pool (HACS: the ones with `raw_today`; HA itself: the current price per area), and per integration one line for ENTSO-E, EnergyZero, easyEnergy (not readable yet) and suppliers' integrations (Tibber, Zonneplan, Frank Energie, Energie VanOns, Essent, Mijndomein Energie, ZonderGas: all-in, not a source).
+- **Checked on content:** today's prices of each readable sensor, per hour, next to EnergyZero's bare prices: `bare`, `vat` (≈ 1.21 ×), `cents`, `markup` (fixed amount higher) or `different`; also the resolution (15 or 60 min).
+- **Recommended:** the first bare one, Nord Pool (HACS) before Nord Pool of HA.
+- WebSocket `zephyr/price_sources` (for the panel's choice list, UI chat) and a repair issue `price_source_not_bare` for the chosen sensor, with the reason and the suggestion; checked two minutes after the start and daily at 14:05. EnergyZero is asked once a day.
+
 ### 0.8.134 — Card *Energierekening* on Besparing (panel)
 OPDRACHT-energierekening, on `bill` from 0.8.133; mock approved 30-11.
 - **Month:** the expected bill (≈ whole euros) with a bar *tot nu · rest van de maand · vaste kosten*, the rows behind it (*nog n dagen × gem. € x per dag (laatste n dagen)*), imported/exported so far, and the bill without battery and without battery and solar, with what the battery saves.

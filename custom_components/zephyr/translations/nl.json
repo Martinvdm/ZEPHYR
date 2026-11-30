@@ -391,6 +391,10 @@
     "leftover_stopped": {
       "title": "Set na de herstart stilgezet",
       "description": "Na de herstart van Home Assistant voerde een set nog zijn laatste opdracht uit (laden of leveren, {power} W), terwijl ZEPHYR in de schaduwmodus wachtte. Na een minuut heeft ZEPHYR die set op 0 W gezet, zoals bij het uitzetten van live sturen. Zet live sturen weer aan als ZEPHYR de accu moet sturen; deze melding verdwijnt dan."
+    },
+    "price_source_not_bare": {
+      "title": "De prijssensor is niet de kale marktprijs",
+      "description": "De gekozen prijssensor {entity} lijkt niet de kale marktprijs per kWh te geven (reden: {reason}; vat = met btw, markup = met opslag of energiebelasting, cents = in centen, different = wijkt af van EnergyZero). ZEPHYR telt opslag, energiebelasting en btw zelf op, dus nu tellen ze dubbel. Kies in ZEPHYR → Instellingen → Bronnen een sensor met de kale prijs, bij Nord Pool (HACS) bijvoorbeeld de variant die eindigt op _3_10_0. Voorstel: {suggestion}."
     }
   },
   "options": {

@@ -292,6 +292,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ZephyrConfigEntry) -> bo
     entry.async_on_unload(runtime.control.async_start())
     entry.async_on_unload(await runtime.tariffs.async_start())
     entry.async_on_unload(await runtime.costs.async_start())
+    from .price_sources import async_schedule as price_source_checks
+
+    for unsub in price_source_checks(hass, entry):
+        entry.async_on_unload(unsub)
 
     from .curtail import CurtailManager
 
