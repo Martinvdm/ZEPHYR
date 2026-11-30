@@ -295,7 +295,8 @@ class CostRecorder:
         if flows is None:
             self.meter.sample(now, grid, None)
         else:
-            self.meter.sample(now, grid, flows.charge, flows.deliver, flows.solar, flows.complete)
+            deliberate = control is not None and control.deliberate_grid_charge
+            self.meter.sample(now, grid, flows.charge, flows.deliver, flows.solar, flows.complete, deliberate)
 
     def _open(self, start: datetime) -> None:
         self.open_start = start
@@ -478,6 +479,9 @@ class CostRecorder:
         )
         if self.solar_entity:
             record["solar_ext_kwh"] = None if ext is None else round(ext, 4)
+        if market is None and self.price_entity:
+            # No price at all yet (start of a new log): mark it; ``_retry_prices`` fills it later.
+            record["fill_causes"] = sorted({*(record.get("fill_causes") or []), "price"})
         if price_source is not None:
             record["price_source"] = price_source
             if price_source == "interpolated":
@@ -486,6 +490,10 @@ class CostRecorder:
         if basis:
             record["fill_basis"] = basis  # to refine the fill once the next quarter is known
         record["soc"] = None if totals.soc is None else round(totals.soc, 1)
+        if measured.grid_seconds > 0 and measured.battery_seconds > 0:
+            # OPDRACHT-accu-naar-net §3.1: from the P1 power, also when the totals come from counters.
+            record["export_while_discharging_kwh"] = round(measured.export_while_discharging_kwh, 4)
+            record["import_while_charging_kwh"] = round(measured.import_while_charging_kwh, 4)
         if self.runtime.vacation is not None and self.runtime.vacation.was(start):
             record["vacation"] = True  # B42: filter vacations out of overviews; the planner learns apart
         excluded = self.runtime.control.excluded if self.runtime.control is not None else None
@@ -899,9 +907,13 @@ class CostRecorder:
 
     async def _retry_prices(self, _event: Any = None) -> None:
         """Replace interpolated prices by real ones: Nord Pool, after an hour EnergyZero (step 3)."""
+        if not self.price_entity:
+            return  # no price source chosen: nothing to fill a price from
         now = dt_util.utcnow()
         oldest = (now - MAX_CORRECTION_AGE).isoformat()
-        waiting = [r for r in self.current if r.get("price_source") == "interpolated" and r.get("start", "") >= oldest]
+        # Also quarters without any price (a new log that started before the price sensor had a
+        # value): they get a price as soon as one is known (OPDRACHT-accu-naar-net §4).
+        waiting = [r for r in self.current if _needs_price(r) and r.get("start", "") >= oldest]
         if not waiting:
             return
         state = price_state(self.hass, self.price_entity) if self.price_entity else None
@@ -953,7 +965,7 @@ class CostRecorder:
                 start = record.get("start", "")
                 if start >= settled:
                     continue
-                if record.get("price_source") == "interpolated" or ((since is None or start >= since) and record.get("market") is not None):
+                if _needs_price(record) or ((since is None or start >= since) and record.get("market") is not None):
                     wanted.add(dt_util.as_local(datetime.fromisoformat(start)).date())
         summary: dict[str, Any] = {"time": now.isoformat(timespec="seconds"), "version": PRICE_CHECK_VERSION}
         replaced = off_count = 0
@@ -980,7 +992,7 @@ class CostRecorder:
                 if ez is None:
                     continue
                 market: float | None = record.get("market")
-                interpolated = record.get("price_source") == "interpolated"
+                interpolated = _needs_price(record)
                 off = (
                     not interpolated
                     and market is not None
@@ -1618,4 +1630,27 @@ class CostRecorder:
             "history_filled": self.repaired,
             "last_closed": None if self.last_closed is None else self.last_closed.isoformat(),
             "plan_check": self.plan_check(7),
+            "against_meter": self.against_meter(),
         }
+
+    def against_meter(self) -> dict[str, Any]:
+        """Per hour of the last 24 h and per day of the last 7: the battery against the meter (§3.1)."""
+        cutoff = (dt_util.utcnow() - timedelta(hours=24)).isoformat()
+        hours: dict[str, dict[str, float]] = {}
+        for record in self.current[-200:]:
+            if str(record.get("start", "")) < cutoff or record.get("export_while_discharging_kwh") is None:
+                continue
+            hour = dt_util.as_local(datetime.fromisoformat(record["start"])).strftime("%Y-%m-%d %H:00")
+            item = hours.setdefault(hour, {"export_while_discharging_kwh": 0.0, "import_while_charging_kwh": 0.0})
+            for name in item:
+                item[name] = round(item[name] + float(record.get(name) or 0.0), 4)
+        days = {
+            day: {name: total[name] for name in ("export_while_discharging_kwh", "import_while_charging_kwh") if name in total}
+            for day, total in sorted(self.days.items())[-7:]
+        }
+        return {"hours": hours, "days": {d: v for d, v in days.items() if v}}
+
+
+def _needs_price(record: Mapping[str, Any]) -> bool:
+    """An interpolated price, or none at all: to be replaced by a real one."""
+    return record.get("price_source") == "interpolated" or ("cost" in record and record.get("market") is None)

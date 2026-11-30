@@ -102,12 +102,17 @@ class QuarterMeter:
     set_solar_kwh: float = 0.0
     grid_seconds: float = 0.0
     battery_seconds: float = 0.0
+    export_while_discharging_kwh: float = 0.0
+    """Export while the batteries delivered: battery energy that went to the grid (OPDRACHT-accu-naar-net)."""
+    import_while_charging_kwh: float = 0.0
+    """Import while the batteries charged, outside a deliberate grid charge."""
     _last_t: float | None = None
     _grid_w: float | None = None
     _charge_w: float | None = None
     _deliver_w: float = 0.0
     _solar_w: float = 0.0
     _battery_complete: bool = True
+    _deliberate: bool = False
 
     def sample(
         self,
@@ -117,12 +122,14 @@ class QuarterMeter:
         deliver_w: float = 0.0,
         set_solar_w: float = 0.0,
         battery_complete: bool = True,
+        deliberate: bool = False,
     ) -> None:
         """``grid_w``: + import, − export (None = no fresh P1).
 
         ``charge_w`` / ``deliver_w``: AC power into and out of the batteries, both ≥ 0
         (``charge_w`` None = no set counts). ``set_solar_w``: the sets' own PV. A sample
         counts towards the battery coverage only when ``battery_complete`` (all sets counted).
+        ``deliberate``: ZEPHYR charges from the grid on purpose (plan, fast charge, reserve).
         """
         if self._last_t is not None:
             dt = now - self._last_t
@@ -138,15 +145,21 @@ class QuarterMeter:
                     self.charge_kwh += max(self._charge_w, 0.0) / 1000 * hours
                     self.discharge_kwh += max(self._deliver_w, 0.0) / 1000 * hours
                     self.set_solar_kwh += max(self._solar_w, 0.0) / 1000 * hours
+                    if self._grid_w is not None:
+                        # Both ways at once within the second: the battery works against the meter.
+                        self.export_while_discharging_kwh += min(max(-self._grid_w, 0.0), max(self._deliver_w, 0.0)) / 1000 * hours
+                        if not self._deliberate:
+                            self.import_while_charging_kwh += min(max(self._grid_w, 0.0), max(self._charge_w, 0.0)) / 1000 * hours
         self._last_t = now
         self._grid_w, self._charge_w, self._deliver_w = grid_w, charge_w, deliver_w
-        self._solar_w, self._battery_complete = set_solar_w, battery_complete
+        self._solar_w, self._battery_complete, self._deliberate = set_solar_w, battery_complete, deliberate
 
     def take(self, now: float) -> QuarterMeter:
         """Close the quarter at ``now``: return what was measured and start a new one (values held)."""
-        self.sample(now, self._grid_w, self._charge_w, self._deliver_w, self._solar_w, self._battery_complete)
+        self.sample(now, self._grid_w, self._charge_w, self._deliver_w, self._solar_w, self._battery_complete, self._deliberate)
         done = replace(self)
         self.import_kwh = self.export_kwh = self.charge_kwh = self.discharge_kwh = self.set_solar_kwh = 0.0
+        self.export_while_discharging_kwh = self.import_while_charging_kwh = 0.0
         self.grid_seconds = self.battery_seconds = 0.0
         return done
 
@@ -435,6 +448,9 @@ def add_to_day(day: dict[str, float], record: Mapping[str, Any]) -> None:
         day["price_interpolated"] = day.get("price_interpolated", 0) + 1
     for name in SUM_FIELDS:
         day[name] = day.get(name, 0.0) + float(record.get(name) or 0.0)
+    for name in AGAINST_FIELDS:
+        if record.get(name) is not None:
+            day[name] = round(day.get(name, 0.0) + float(record[name]), 4)
     if record.get("cost") is None:
         day["no_price"] = day.get("no_price", 0) + 1
     else:
@@ -702,10 +718,16 @@ def to_csv(records: Iterable[Mapping[str, Any]]) -> str:
         row["source"] = record.get("source") or ""
         row["fill"] = " ".join(f"{flow}:{method}" for flow, method in sorted(fill.items())) if isinstance(fill, Mapping) else ""
         row["fill_causes"] = " ".join(str(c) for c in record.get("fill_causes") or [])
+        for name in AGAINST_FIELDS:
+            row[name] = "" if record.get(name) is None else record[name]
         writer.writerow(row)
     return out.getvalue()
 
 
-CSV_EXTRA: Final = ("source", "fill", "fill_causes")
+AGAINST_FIELDS: Final = ("export_while_discharging_kwh", "import_while_charging_kwh")
+"""Per quarter, from the second-by-second integration: the battery working against the meter
+(OPDRACHT-accu-naar-net §3.1). Distribution only; the totals stay those of the meter counters."""
+
+CSV_EXTRA: Final = ("source", "fill", "fill_causes", *AGAINST_FIELDS)
 """CSV only: where a quarter's energy came from (``statistics``), how each flow was filled
 (``charge_kwh:statistics solar_ext_kwh:night``) and why (OPDRACHT-nacht-geschat)."""
