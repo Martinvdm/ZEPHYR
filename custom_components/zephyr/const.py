@@ -9,7 +9,8 @@ DOMAIN: Final = "zephyr"
 LOGGER = logging.getLogger(__package__)
 
 SUBENTRY_SET: Final = "set"
-MAX_SETS: Final = 3
+MAX_SETS: Final = 6
+"""B27 (later 6), 1-12-2026 for a tester with 6 × SolarFlow 800. Control beyond the first set: M7b."""
 
 CONF_HOST: Final = "host"
 CONF_SERIAL: Final = "serial"

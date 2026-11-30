@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### 0.8.140 — Up to 6 sets; per-set history and offline episodes in the diagnostics (M7a)
+For a tester with 6× SF800 (likely 2 per phase). This step only reads and diagnoses; the control still drives the sets as before, a distributor per set follows in M7b (shadow) and M7c (live).
+- Limit raised from 3 to 6 sets (config flow and panel).
+- Per set a history row every 30 s for 24 h (time, SOC, battery power, solar, AC mode, input and output limit), in the diagnostics as `sets[].history` (columns + rows, no entity ids).
+- Per set the last 20 offline episodes (`sets[].health.episodes`, as seconds ago and duration).
+
 ### 0.8.139 — Plan: *Accu leeg* instead of *Leveren* when there is nothing to deliver
 The action band showed *Leveren* (orange) for quarters where the plan says deliver but the battery sits at min_SOC + buffer: the SOC line stayed flat and nothing came out (Bjorn 30-11, with a 10 % buffer the whole day orange).
 - `plan_view`: a planned quarter with action deliver, less than 5 Wh delivered and the house asking power gets `empty: true`.

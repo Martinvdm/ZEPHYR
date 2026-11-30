@@ -197,7 +197,7 @@
     "switches_n": "{n} in 24 h",
     "limits": "Limits in the set",
     "add": "+ Add set",
-    "max_sets": "At most 3 sets",
+    "max_sets": "At most 6 sets",
     "in_set": "Batteries in the set",
     "pack_power_note": "Power on the battery side · − = delivering",
     "built_in": "Built-in",

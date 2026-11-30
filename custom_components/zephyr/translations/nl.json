@@ -22,7 +22,7 @@
     },
     "abort": {
       "already_configured": "Deze set hoort al bij ZEPHYR.",
-      "max_sets": "ZEPHYR ondersteunt maximaal 3 sets.",
+      "max_sets": "ZEPHYR ondersteunt maximaal 6 sets.",
       "set_added": "Set {number} is toegevoegd aan ZEPHYR.",
       "cannot_connect": "De set is niet bereikbaar."
     }
@@ -59,7 +59,7 @@
       },
       "abort": {
         "already_configured": "Deze set hoort al bij ZEPHYR.",
-        "max_sets": "ZEPHYR ondersteunt maximaal 3 sets.",
+        "max_sets": "ZEPHYR ondersteunt maximaal 6 sets.",
         "reconfigure_successful": "De capaciteit is opgeslagen."
       }
     },
