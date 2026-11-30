@@ -49,6 +49,8 @@
 
 Requirements: HEMS turned off in the Zendure app; Home Assistant 2026.1 or newer.
 
+Moving from the Gielz packages or the Forecasting fork: [old entities and what replaces them](docs/migration-en.md).
+
 ## Supported sets and batteries
 - Sets with the local zenSDK API: SolarFlow 800, 800 Plus, 800 Pro, 1600 AC+, 2400 AC, 2400 AC+, 2400 Pro and 4000 AC+. Tested so far: 2400 Pro and 2400 AC+.
 - Batteries are recognised by their serial number: AB1000, AB1000S, AB2000(S/X), AB3000X, AB3000L and the built-in batteries of the 2400 Pro, 2400 AC+, 4000 AC+ and AIO 2400.
