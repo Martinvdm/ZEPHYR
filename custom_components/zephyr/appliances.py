@@ -221,9 +221,20 @@ class ApplianceManager:
             if was != appliance.running:
                 self._changed(replan=False)
 
+    @staticmethod
+    def _apart(appliance: Appliance) -> bool:
+        """Its use is learned apart from the house (B36): a plug on a dishwasher, washer or dryer.
+
+        Not an appliance of kind *other*: those are often always on (router, fridge, TV), are not
+        planned as runs, and their use belongs in the house profile. Taking it out made a tester's
+        profile half the real use (OPDRACHT-tweeling-soc-profiel §1.2)."""
+        return bool(appliance.power_entity) and appliance.kind != OTHER
+
     def _integrate(self, appliance: Appliance, until: datetime) -> None:
         if appliance.power_w is not None and appliance.power_since is not None and until > appliance.power_since:
-            self._energy_kwh += appliance.meter.add(appliance.power_since, until, appliance.power_w)
+            kwh = appliance.meter.add(appliance.power_since, until, appliance.power_w)
+            if self._apart(appliance):
+                self._energy_kwh += kwh
         appliance.power_since = until
 
     async def async_history_ready(self, timeout: float = 30.0) -> None:
@@ -234,12 +245,12 @@ class ApplianceManager:
 
     def run_energy_per_hour(self) -> dict[datetime, float]:
         """kWh of the known runs (plugs only) per hour in UTC, for the planner's fill from the recorder."""
-        return hourly_energy(run for a in self.appliances.values() if a.power_entity for run in a.runs)
+        return hourly_energy(run for a in self.appliances.values() if self._apart(a) for run in a.runs)
 
     @property
     def plug_entities(self) -> list[str]:
-        """Power sensors of the plugs, sorted: their use is left out of the house profile."""
-        return sorted(a.power_entity for a in self.appliances.values() if a.power_entity)
+        """Power sensors of the plugs whose use is left out of the house profile, sorted."""
+        return sorted(a.power_entity for a in self.appliances.values() if a.power_entity and self._apart(a))
 
     def take_energy(self, now: datetime | None = None) -> float:
         """kWh the plugs used since the last call (the planner takes it every closed quarter)."""

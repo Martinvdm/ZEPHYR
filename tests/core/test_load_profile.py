@@ -103,3 +103,17 @@ def test_hour_energy_leaves_out_the_appliance_plugs() -> None:
     hour = HourEnergy(datetime(2026, 11, 27, 12, tzinfo=UTC), 2.0, 0.0, 0.5, 0.0, excluded_kwh=0.5, appliance_kwh=1.2)
     assert hour.house_kwh == 0.8
     assert HourEnergy(hour.start, 0.5, 0.0, 0.0, 0.0, appliance_kwh=1.2).house_kwh == 0.0
+
+
+def test_steering_survives_a_restart() -> None:
+    from zephyr_core.load_profile import WORKDAY, LoadProfile
+
+    profile = LoadProfile()
+    for hour in range(6):
+        profile.learn(WORKDAY, hour, 0.2)
+    for hour in range(6, 9):
+        profile.learn(WORKDAY, hour, 0.4)
+    before = profile.steering()
+    assert before > 1.0
+    again = LoadProfile.from_dict(profile.as_dict())
+    assert again.steering() == before

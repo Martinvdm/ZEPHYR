@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### 0.8.131 — Consumption profile: plugs of kind *other* stay in the house
+OPDRACHT-tweeling-soc-profiel §1.2 / §2.3. At a tester the planner expected half the real use (4.5 kWh against 6.6–8.7 kWh a day). Cause: nine smart plugs were set up as appliances, among them a router, a TV with HA, a fridge and a freezer, all kind *other*. The run meter counts a plug that stays above 5 W as one long run, so their whole use came off the house profile (B36), while the planner never adds them back: they are never planned.
+- Only plugs of a dishwasher, washer or dryer are learned apart from the house (live, in the fill from the recorder, and in `appliance_plugs`). A plug of kind *other* is house use.
+- Because the list of plugs changes, the profile is filled again from the recorder at the next start (existing rule for changed plugs).
+- The steering during the day (the last three hours against the expectation) is kept over a restart; before, a restart undid it.
+- An appliance of kind *other* that you do plan counts its planned run on top of the profile (as a dishwasher without a plug).
+
 ### 0.8.129 — Cost log: a short gap of the set is not an estimate
 A gap of at most 2 minutes in the readings of the set (a restart of the set or HA) is filled by the own energy counters as before, but the quarter now stays *measured*. Before, a single minute made the whole quarter *estimated* (3 of 9 estimated quarters in the export of 30-11).
 - New fill method `short_gap` (`SHORT_GAP_S` = 120 s); like `night` it does not count as an estimate, also not in the completion from the statistics.
