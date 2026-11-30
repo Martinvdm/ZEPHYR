@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### 0.8.139 — Plan: *Accu leeg* instead of *Leveren* when there is nothing to deliver
+The action band showed *Leveren* (orange) for quarters where the plan says deliver but the battery sits at min_SOC + buffer: the SOC line stayed flat and nothing came out (Bjorn 30-11, with a 10 % buffer the whole day orange).
+- `plan_view`: a planned quarter with action deliver, less than 5 Wh delivered and the house asking power gets `empty: true`.
+- Panel: such quarters form their own hatched band *Accu leeg*, with a legend item (only when it occurs) and the tooltip *Accu leeg: leveren zodra er weer lading is*. Past quarters keep what really happened.
+- The control itself does not change: the regulator still delivers as soon as there is charge.
+
 ### 0.8.138 — Settings: inverter outside the sets in its own box (panel)
 Mock approved 30-11 (Bjorn).
 - **Own box** under *Zonoverschot bij negatieve prijs* (only with *ZEPHYR knijpt af*, as before): *Omvormer buiten de sets*, with a short explanation and on the right which way is chosen.

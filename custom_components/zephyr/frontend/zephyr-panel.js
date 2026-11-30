@@ -735,6 +735,8 @@ var Xe = {
 			legend_past: "Lichter = voorbij (wat er echt gebeurde)",
 			mode_note: "Zo zou het plan zijn. ZEPHYR volgt nu de modus {mode}.",
 			shadow_note: "ZEPHYR rekent dit plan mee, maar stuurt de accu niet (schaduwmodus).",
+			tip_empty: "Accu leeg: leveren zodra er weer lading is",
+			legend_empty: "Accu leeg (niets meer boven minimum en buffer)",
 			legend_soc_past: "SOC gemeten",
 			actual: "werkelijk",
 			no_record: "Niet vastgelegd (HA stond uit)",
@@ -1541,6 +1543,8 @@ var Xe = {
 			legend_past: "Lighter = past (what actually happened)",
 			mode_note: "This is what the plan would be. ZEPHYR now follows the mode {mode}.",
 			shadow_note: "ZEPHYR calculates this plan but does not control the battery (shadow mode).",
+			tip_empty: "Battery empty: delivers as soon as there is charge again",
+			legend_empty: "Battery empty (nothing left above minimum and buffer)",
 			legend_soc_past: "SOC measured",
 			actual: "actual",
 			no_record: "Not recorded (HA was off)",
@@ -2373,9 +2377,9 @@ function dt(e, t = Date.now()) {
 function ft(e) {
 	let t = [];
 	return e.forEach((e, n) => {
-		let r = t[t.length - 1];
-		r && r.action === e.action && r.past === e.past ? r.count += 1 : t.push({
-			action: e.action,
+		let r = t[t.length - 1], i = e.empty && !e.past ? "empty" : e.action;
+		r && r.action === i && r.past === e.past ? r.count += 1 : t.push({
+			action: i,
 			past: e.past,
 			from: n,
 			count: 1
@@ -2575,6 +2579,7 @@ function B(e) {
 		case "deliver": return "var(--z-deliver)";
 		case "export": return "var(--z-export)";
 		case "hold": return "repeating-linear-gradient(45deg, var(--z-hold-a) 0 3px, var(--z-hold-b) 3px 6px)";
+		case "empty": return "repeating-linear-gradient(-45deg, var(--z-muted) 0 2px, transparent 2px 6px)";
 		default: return "var(--z-muted)";
 	}
 }
@@ -2876,7 +2881,7 @@ var H = class extends D {
 		e.preventDefault();
 	}
 	tooltip(e, t, n) {
-		let r = (t + .5) / n * 100, i = (r > 60 ? "right" : "left") == "left" ? `left:calc(${r}% + 10px)` : `right:calc(${100 - r}% + 10px)`, a = e.action ? this.tr(`action.${e.action}`) + (e.past ? ` (${this.tr("plan.actual")})` : e.indicative ? ` (${this.tr("plan.indicative_short")})` : "") : e.past ? this.tr("plan.no_record") : null;
+		let r = (t + .5) / n * 100, i = (r > 60 ? "right" : "left") == "left" ? `left:calc(${r}% + 10px)` : `right:calc(${100 - r}% + 10px)`, a = e.action ? (e.empty && !e.past ? this.tr("plan.tip_empty") : this.tr(`action.${e.action}`)) + (e.past ? ` (${this.tr("plan.actual")})` : e.indicative ? ` (${this.tr("plan.indicative_short")})` : "") : e.past ? this.tr("plan.no_record") : null;
 		return w`<div class="tip" role="status" style=${i}>
       <strong
         >${I(e.start, this.locale, this.timeZone)}
@@ -2928,6 +2933,7 @@ var H = class extends D {
       ${n(B("deliver"), "action.deliver")}
       ${n(B("hold"), "action.hold")}
       ${n(B("export"), "action.export")}
+      ${e.some((e) => e.empty && !e.past) ? n(B("empty"), "plan.legend_empty") : E}
       ${n("var(--z-solar)", "plan.legend_solar")}
       ${n("var(--z-solar)", "plan.legend_solar_over", "sw over")}
       ${t ? n("var(--z-red, #d64545)", "plan.legend_negative") : E}

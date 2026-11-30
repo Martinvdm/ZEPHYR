@@ -208,3 +208,30 @@ def test_planner_step_reports_the_spilled_solar() -> None:
     curtailed = step(slot, battery, 10.0, Action.HOLD, curtail=True)
     assert curtailed.spill == pytest.approx(0.9) and curtailed.cost == pytest.approx(0.0)
     assert step(slot, battery, 5.0, Action.HOLD).spill == pytest.approx(0.0)
+
+
+def test_deliver_without_energy_is_marked_empty() -> None:
+    """The plan says deliver, but the battery is at min_SOC + buffer: the panel shows *Accu leeg*."""
+    from dataclasses import replace
+
+    today = datetime(2026, 11, 30, tzinfo=TZ)
+    day = [0.40] * 24  # dear all day: nothing to charge for
+    prices = market_slots({"raw_today": _raw(today, day), "raw_tomorrow": _raw(today + timedelta(days=1), day)})
+    now = today + timedelta(hours=22, minutes=7)
+    markets = horizon_markets(prices, now, TZ)
+    slots = build_horizon(
+        markets,
+        now,
+        buy=lambda t, m: m + 0.12,
+        sell=lambda t, m, d: m,
+        load=lambda t, a: 0.1,
+        solar=lambda t: 0.0,
+        daylight=lambda t: False,
+    )
+    outcome = make_plan(slots, replace(BAT, soc=10.0, buffer=0.0), now, PlannerSettings())
+    future = [q for q in plan_quarters(outcome, prices, now, TZ, **_fns()) if not q["past"] and "action" in q]
+    delivering = [q for q in future if q["action"] == "deliver"]
+    assert delivering and all(q.get("empty") for q in delivering)
+    full = make_plan(slots, replace(BAT, soc=90.0, buffer=0.0), now, PlannerSettings())
+    first = next(q for q in plan_quarters(full, prices, now, TZ, **_fns()) if not q["past"] and q.get("action") == "deliver")
+    assert "empty" not in first

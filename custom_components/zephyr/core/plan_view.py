@@ -15,6 +15,7 @@ from datetime import UTC, datetime, timedelta, tzinfo
 from typing import Any
 
 from .forecast_plan import ACTION_KEYS, QUARTER, PlanOutcome, quarter_floor
+from .planner import Action
 from .price_window import PriceSlot
 
 BuyFn = Callable[[datetime, float], float]
@@ -59,6 +60,16 @@ def local_midnight(now: datetime, tz: tzinfo, days: int = 0) -> datetime:
     return datetime(day.year, day.month, day.day, tzinfo=tz).astimezone(UTC)
 
 
+EMPTY_KWH = 0.005
+"""Less than this delivered in a quarter that asks for power: the battery is at its floor."""
+
+
+def _empty(action: Action, step: Any, slot: Any) -> bool:
+    """The plan says deliver, but the battery has nothing left above min_SOC (+ buffer): *Accu leeg*."""
+    need = float(slot.load_kwh) - float(slot.solar_kwh)
+    return action is Action.DELIVER and step.delivered < EMPTY_KWH and need > EMPTY_KWH
+
+
 def plan_quarters(
     outcome: PlanOutcome | None,
     prices: Sequence[PriceSlot],
@@ -95,6 +106,7 @@ def plan_quarters(
                 "appliances": round(slot.appliance_kwh, 3),
                 "indicative": slot.indicative,
                 **_surplus(slot.sell, step.spill, curtail),
+                **({"empty": True} if _empty(action, step, slot) else {}),
             }
 
     out: list[dict[str, Any]] = []

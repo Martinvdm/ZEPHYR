@@ -111,6 +111,8 @@
     "legend_past": "Lichter = voorbij (wat er echt gebeurde)",
     "mode_note": "Zo zou het plan zijn. ZEPHYR volgt nu de modus {mode}.",
     "shadow_note": "ZEPHYR rekent dit plan mee, maar stuurt de accu niet (schaduwmodus).",
+    "tip_empty": "Accu leeg: leveren zodra er weer lading is",
+    "legend_empty": "Accu leeg (niets meer boven minimum en buffer)",
     "legend_soc_past": "SOC gemeten",
     "actual": "werkelijk",
     "no_record": "Niet vastgelegd (HA stond uit)",
