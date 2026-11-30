@@ -86,3 +86,41 @@ async def test_a_price_sensor_with_vat_gets_a_repair_issue(
     await hass.async_block_till_done()
     await async_check(hass, hass.config_entries.async_get_entry(entry.entry_id))
     assert ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_NOT_BARE) is None
+
+
+async def test_energyzero_is_read_through_its_action(
+    hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory, aioclient_mock: AiohttpClientMocker
+) -> None:
+    from homeassistant.core import ServiceCall, SupportsResponse
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+    from custom_components.zephyr.price_sources import async_sources
+
+    entry = await _setup(hass, fake_sets, freezer)
+    ez = MockConfigEntry(domain="energyzero", data={})
+    ez.add_to_hass(hass)
+    registry = er.async_get(hass)
+    for key in ("current_market_price", "current_all_in_price", "average_market_price"):
+        registry.async_get_or_create("sensor", "energyzero", key, config_entry=ez, suggested_object_id=f"energyzero_{key}")
+    start = dt_util.now().replace(hour=0, minute=0, second=0, microsecond=0)
+
+    async def get_prices(call: ServiceCall) -> dict[str, Any]:
+        assert call.data["incl_vat"] is False
+        return {
+            "prices": [
+                {
+                    "price": round(0.08 + 0.002 * (q // 4), 5),
+                    "start": (start + timedelta(minutes=15 * q)).isoformat(),
+                    "end": (start + timedelta(minutes=15 * (q + 1))).isoformat(),
+                }
+                for q in range(96)
+            ]
+        }
+
+    hass.services.async_register("energyzero", "get_energy_prices", get_prices, supports_response=SupportsResponse.ONLY)
+    _reference(aioclient_mock)
+    found = await async_sources(hass, entry)
+    ours = [c for c in found["candidates"] if c.get("kind") == "energyzero"]
+    assert len(ours) == 1 and ours[0]["entity"] == "sensor.energyzero_current_market_price"
+    assert ours[0]["readable"] is True and ours[0]["status"] == "bare" and ours[0]["resolution_minutes"] == 15
+    assert found["recommended"] == "sensor.energyzero_current_market_price"
