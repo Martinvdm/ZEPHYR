@@ -92,3 +92,13 @@ def test_solar_at_night_is_filled_with_night_and_is_no_estimate() -> None:
     assert done is not None and done.method == NIGHT and done.added == 0.0
     assert QuarterFill(methods={"solar_ext_kwh": NIGHT}).status == "measured"
     assert QuarterFill(methods={"solar_ext_kwh": NIGHT, "charge_kwh": "interpolated"}).status == "estimated"
+
+
+def test_short_gap_is_not_an_estimate() -> None:
+    from zephyr_core.quarter_fill import SHORT_GAP, QuarterFill
+
+    fill = QuarterFill()
+    fill.methods["charge_kwh"] = SHORT_GAP
+    assert fill.status == "measured"
+    fill.methods["discharge_kwh"] = "counter"
+    assert fill.status == "estimated"

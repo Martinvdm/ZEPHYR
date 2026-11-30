@@ -37,6 +37,11 @@ OWN_RATE: Final = "own_rate"
 NONE: Final = "none"
 NIGHT: Final = "night"
 """Solar outside daylight: 0 by definition, no estimate (OPDRACHT-nacht-geschat)."""
+SHORT_GAP: Final = "short_gap"
+"""The set was unreadable for at most ``SHORT_GAP_S``; the own counters filled it. No estimate."""
+SHORT_GAP_S: Final = 120.0
+NOT_ESTIMATES: Final = frozenset({NIGHT, SHORT_GAP})
+"""Fill methods that do not make a quarter estimated."""
 
 STATUS_MEASURED: Final = "measured"
 STATUS_ESTIMATED: Final = "estimated"
@@ -159,7 +164,7 @@ class QuarterFill:
     def status(self) -> str:
         if any(m == NONE for m in self.methods.values()):
             return STATUS_MISSING
-        return STATUS_ESTIMATED if any(m != NIGHT for m in self.methods.values()) else STATUS_MEASURED
+        return STATUS_ESTIMATED if any(m not in NOT_ESTIMATES for m in self.methods.values()) else STATUS_MEASURED
 
     def as_record(self) -> dict[str, Any]:
         out: dict[str, Any] = {"status": self.status}

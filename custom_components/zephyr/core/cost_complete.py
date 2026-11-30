@@ -33,6 +33,7 @@ from .costs import QUARTER_SECONDS, Pools, QuarterInput, Tariffs, evaluate, quar
 from .quarter_fill import (
     INTERPOLATED,
     NIGHT,
+    SHORT_GAP,
     STATUS_ESTIMATED,
     STATUS_MEASURED,
     STATUS_MISSING,
@@ -80,7 +81,7 @@ def measured_from_counters(record: dict[str, Any]) -> str:
     tellers; OPDRACHT-oude-kwartieren-net eis 2). ``estimated`` only for a real estimate."""
     status = record["status"]
     methods = set((record.get("fill") or {}).values())
-    if status == STATUS_MISSING or not methods or not methods <= {STATISTICS, NIGHT}:
+    if status == STATUS_MISSING or not methods or not methods <= {STATISTICS, NIGHT, SHORT_GAP}:
         return STATUS_ESTIMATED if status != STATUS_MISSING and methods & ESTIMATING else str(status)
     if record.get("price_source") == "interpolated":
         return STATUS_ESTIMATED  # (``estimated`` follows from the status, so it is no reason itself)

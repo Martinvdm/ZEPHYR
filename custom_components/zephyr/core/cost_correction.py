@@ -15,6 +15,7 @@ from datetime import date, datetime, timedelta, tzinfo
 from typing import Any, Final
 
 from .costs import Pools, QuarterInput, Tariffs, add_to_day, evaluate
+from .quarter_fill import SHORT_GAP
 
 QUARTER: Final = timedelta(minutes=15)
 MAX_AGE: Final = timedelta(hours=48)
@@ -67,13 +68,15 @@ def reevaluate(
     days_in_month: Callable[[date], int],
     tz: tzinfo,
     corrected_at: str,
+    short: frozenset[str] | set[str] = frozenset(),
 ) -> tuple[Pools, list[tuple[dict[str, Any], dict[str, Any]]]] | None:
     """Evaluate ``records`` again from the first corrected quarter; changes them in place.
 
     ``corrections``: extra kWh per quarter start (ISO) for ``charged``, ``discharged``,
     ``solar``, ``import`` and ``export`` (negative: less); ``market`` replaces the price.
     Returns the pools after the last quarter and the (old, new) pairs, or None when nothing
-    could be corrected (no such quarter, or inputs missing).
+    could be corrected (no such quarter, or inputs missing). ``short``: quarters whose counter
+    fill came only from short gaps of the set (``SHORT_GAP_S``): filled, but not estimated.
     """
     first = next((i for i, r in enumerate(records) if r.get("start") in corrections), None)
     if first is None or "pools" not in records[first]:
@@ -93,17 +96,23 @@ def reevaluate(
         if "market" in extra:
             new["corrected_at"] = corrected_at  # a real price replaced an interpolated one
         if any(k != "market" for k in extra):
-            new["estimated"] = True
             new["corrected_at"] = corrected_at
             counted = {k: v for k, v in COUNTER_FLOWS.items() if extra.get(k)}
+            brief = old["start"] in short and set(extra) <= {*COUNTER_FLOWS, "market"}
+            if not brief:
+                new["estimated"] = True
             if counted:  # a counter gap of the set filled this quarter (SPEC-tellers T2)
                 fill = dict(new.get("fill") or {})
                 for name in counted.values():
-                    fill.setdefault(name, "counter")
+                    if brief:
+                        fill.setdefault(name, SHORT_GAP)
+                    else:
+                        fill[name] = "counter" if fill.get(name) == SHORT_GAP else fill.get(name, "counter")
                 new["fill"] = fill
-                new["fill_causes"] = sorted({*(new.get("fill_causes") or []), "set"})
-                if new.get("status") in (None, "measured"):
-                    new["status"] = "estimated"
+                if not brief:
+                    new["fill_causes"] = sorted({*(new.get("fill_causes") or []), "set"})
+                    if new.get("status") in (None, "measured"):
+                        new["status"] = "estimated"
         records[index] = new
         changes.append((old, new))
     return pools, changes

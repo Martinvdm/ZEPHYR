@@ -89,3 +89,28 @@ def test_quarters_without_inputs_are_not_corrected() -> None:
     del records[0]["pools"]
     assert reevaluate(records, {records[0]["start"]: {"charged": 0.1}}, _tariffs, _month, UTC, "x") is None
     assert reevaluate(records, {"2020-01-01T00:00:00+00:00": {"charged": 0.1}}, _tariffs, _month, UTC, "x") is None
+
+
+def test_short_set_gap_is_filled_but_measured() -> None:
+    """A gap of the set of ≤ 2 min (restart) fills the quarter with ``short_gap``; no estimate."""
+    records, _ = _log([0.2, 0.2], [0.0, 0.0])
+    start = records[1]["start"]
+    result = reevaluate(records, {start: {"charged": 0.01}}, _tariffs, _month, UTC, "x", short={start})
+    assert result is not None
+    new = records[1]
+    assert new["fill"] == {"charge_kwh": "short_gap"}
+    assert new.get("status", "measured") == "measured"
+    assert "estimated" not in new
+    assert "set" not in (new.get("fill_causes") or [])
+    assert new["corrected_at"] == "x"
+
+
+def test_long_set_gap_stays_an_estimate() -> None:
+    records, _ = _log([0.2, 0.2], [0.0, 0.0])
+    start = records[1]["start"]
+    assert reevaluate(records, {start: {"charged": 0.05}}, _tariffs, _month, UTC, "x") is not None
+    new = records[1]
+    assert new["fill"] == {"charge_kwh": "counter"}
+    assert new["status"] == "estimated"
+    assert new["estimated"] is True
+    assert "set" in new["fill_causes"]
