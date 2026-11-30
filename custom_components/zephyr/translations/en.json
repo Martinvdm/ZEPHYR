@@ -391,6 +391,10 @@
     "leftover_stopped": {
       "title": "Set stopped after the restart",
       "description": "After Home Assistant restarted, a set was still running its last command (charging or delivering, {power} W) while ZEPHYR waited in shadow mode. After a minute ZEPHYR set it to 0 W, as when live control is turned off. Turn live control back on if ZEPHYR should control the battery; this message then goes away."
+    },
+    "price_source_not_bare": {
+      "title": "The price sensor is not the bare market price",
+      "description": "The chosen price sensor {entity} does not seem to give the bare market price per kWh (reason: {reason}; vat = with VAT, markup = with a markup or energy tax, cents = in cents, different = differs from EnergyZero). ZEPHYR adds markup, energy tax and VAT itself, so they now count twice. In ZEPHYR → Settings → Sources, choose a sensor with the bare price, for Nord Pool (HACS) for example the variant ending in _3_10_0. Suggestion: {suggestion}."
     }
   },
   "options": {

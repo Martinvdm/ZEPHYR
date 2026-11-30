@@ -42,6 +42,7 @@ PLAN_MODES: Final = [Mode.STANDBY, Mode.ZERO_METER, Mode.FAST_CHARGE, Mode.FAST_
 def async_setup(hass: HomeAssistant) -> None:
     async_register_command(hass, ws_subscribe)
     async_register_command(hass, ws_plan)
+    async_register_command(hass, ws_price_sources)
     async_register_command(hass, ws_sets)
     async_register_command(hass, ws_battery_days)
     async_register_command(hass, ws_settings_get)
@@ -1345,3 +1346,22 @@ async def ws_costs_csv(hass: HomeAssistant, connection: ActiveConnection, msg: d
         msg["id"],
         {"filename": f"zephyr_costs_{start.isoformat()}_{end.isoformat()}.csv", "rows": len(records), "csv": to_csv(records)},
     )
+
+
+@websocket_command({vol.Required("type"): "zephyr/price_sources"})
+@async_response
+async def ws_price_sources(hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]) -> None:
+    """Price sources found in HA, checked against EnergyZero, with the recommended one (IDEE-prijsbron-automatisch)."""
+    from .price_sources import async_check
+
+    entry = _entry(hass)
+    if entry is None:
+        connection.send_error(msg["id"], "not_loaded", "ZEPHYR is not loaded")
+        return
+    connection.send_result(msg["id"], await async_check(hass, entry) or await _sources(hass, entry))
+
+
+async def _sources(hass: HomeAssistant, entry: ZephyrConfigEntry) -> dict[str, Any]:
+    from .price_sources import async_sources
+
+    return await async_sources(hass, entry)
