@@ -27,7 +27,7 @@ from homeassistant.util import dt as dt_util
 from .const import CONF_PRICE_ENTITY, DOMAIN, LOGGER
 from .core.forecast_plan import market_slots
 from .core.price_source import BARE, UNKNOWN, Verdict, classify, hourly, resolution_minutes
-from .prices import NORDPOOL, price_state, raw_from_response
+from .prices import ENERGYZERO, NORDPOOL, async_fetch_day, price_state, raw_from_response
 
 if TYPE_CHECKING:
     from . import ZephyrConfigEntry
@@ -46,7 +46,7 @@ SUPPLIERS: Final = {
     "zondergas": "ZonderGas",
 }
 """Integrations of suppliers (all-in prices): not a source; later a check (§5b of the price assignment)."""
-ORDER: Final = ("nordpool_hacs", "nordpool_core")
+ORDER: Final = ("nordpool_hacs", "nordpool_core", "energyzero")
 _REFERENCE: Final = "price_reference"
 
 
@@ -79,6 +79,14 @@ async def _core_today(hass: HomeAssistant, config_entry: str, area: str) -> list
         LOGGER.debug("Nord Pool prices for the source check not available: %s", err)
         return []
     return [(s.start, s.price) for s in market_slots({"raw_today": raw_from_response(response, area), "unit": "EUR/kWh"})]
+
+
+def _energyzero_sensor(registry: er.EntityRegistry, config_entry: str) -> str | None:
+    """The sensor that stands for EnergyZero in the list: its current market price, else the first."""
+    sensors = sorted(e.entity_id for e in registry.entities.values() if e.config_entry_id == config_entry and e.domain == "sensor")
+    market = [s for s in sensors if "market" in s and "current" in s] or [s for s in sensors if "market" in s]
+    chosen = market or sensors
+    return chosen[0] if chosen else None
 
 
 def _today(slots: list[tuple[datetime, float]]) -> list[tuple[datetime, float]]:
@@ -114,6 +122,19 @@ async def async_sources(hass: HomeAssistant, entry: ZephyrConfigEntry) -> dict[s
                 slots = [(s.start, s.price) for s in market_slots(shown.attributes)]
             else:
                 slots = await _core_today(hass, reg.config_entry_id, area)
+        elif platform == ENERGYZERO and reg.config_entry_id:
+            key: tuple[str, str | None] = (platform, reg.config_entry_id)
+            ours = _energyzero_sensor(registry, reg.config_entry_id)
+            if key in listed or reg.entity_id != ours:
+                continue  # one line per integration: its market price sensor
+            listed.add(key)
+            item.update({"integration": "EnergyZero", "kind": "energyzero", "readable": True})
+            try:
+                raw = await async_fetch_day(hass, (ENERGYZERO, reg.config_entry_id, None), dt_util.now().date())
+            except Exception as err:  # an older EnergyZero without quarters, or away
+                LOGGER.debug("EnergyZero prices for the source check not available: %s", err)
+                raw = []
+            slots = [(s.start, s.price) for s in market_slots({"raw_today": raw, "unit": "EUR/kWh"})]
         elif platform in MARKET or platform in SUPPLIERS:
             key = (platform, reg.config_entry_id)
             if key in listed:

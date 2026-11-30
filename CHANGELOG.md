@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### 0.8.136 — EnergyZero as price source
+IDEE-prijsbron-automatisch. HA's own EnergyZero integration can now be the price source. Its sensors include VAT and only know now and next, so ZEPHYR takes the day from its action `energyzero.get_energy_prices` with `incl_vat: false`, `price_type: market` and `interval: quarter` (fields seen in a running HA, 30-11): the bare market price per quarter, today and tomorrow, refreshed like HA's own Nord Pool.
+- Choose any EnergyZero sensor as price sensor; diagnostics `prices.action_source`.
+- In `zephyr/price_sources` EnergyZero is readable now: one line (its current market price sensor), checked like the others.
+- Order of the recommendation: Nord Pool (HACS), Nord Pool of HA, EnergyZero.
+
 ### 0.8.135 — Price source: found, checked against EnergyZero, one recommended (backend)
 IDEE-prijsbron-automatisch (Bjorn 30-11). ZEPHYR needs the bare day-ahead price per kWh and adds markup, energy tax and VAT itself; a sensor with VAT or a markup made them count twice without anyone noticing.
 - **Found by integration, not by name:** sensors of Nord Pool (HACS: the ones with `raw_today`; HA itself: the current price per area), and per integration one line for ENTSO-E, EnergyZero, easyEnergy (not readable yet) and suppliers' integrations (Tibber, Zonneplan, Frank Energie, Energie VanOns, Essent, Mijndomein Energie, ZonderGas: all-in, not a source).

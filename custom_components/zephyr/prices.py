@@ -41,6 +41,79 @@ def core_nordpool(hass: HomeAssistant, entity: str | None) -> tuple[str, str] | 
     return reg.config_entry_id, reg.unique_id.split("-", 1)[0]
 
 
+ENERGYZERO: Final = "energyzero"
+
+
+def action_source(hass: HomeAssistant, entity: str | None) -> tuple[str, str, str | None] | None:
+    """(integration, config entry, area) of a price sensor whose day prices come from an action.
+
+    HA's own Nord Pool (current price per area) and EnergyZero (any of its sensors: the action
+    gives the bare market price per quarter, the sensors themselves include VAT).
+    """
+    nordpool = core_nordpool(hass, entity)
+    if nordpool is not None:
+        return NORDPOOL, nordpool[0], nordpool[1]
+    if not entity:
+        return None
+    reg = er.async_get(hass).async_get(entity)
+    if reg is not None and reg.platform == ENERGYZERO and reg.config_entry_id is not None:
+        return ENERGYZERO, reg.config_entry_id, None
+    return None
+
+
+def raw_from_energyzero(response: Mapping[str, Any] | None) -> list[dict[str, Any]]:
+    """EnergyZero's action answer as ``raw_today`` items (€/kWh): the first list of periods with
+    ``price``, ``start`` and ``end`` (``start`` inclusive, ``end`` exclusive)."""
+
+    def periods(value: Any) -> list[Any] | None:
+        if isinstance(value, list) and value and all(isinstance(v, Mapping) and "price" in v for v in value):
+            return value
+        if isinstance(value, Mapping):
+            for inner in value.values():
+                found = periods(inner)
+                if found is not None:
+                    return found
+        return None
+
+    out: list[dict[str, Any]] = []
+    for item in periods(response) or []:
+        start = item.get("start") or item.get("timestamp")
+        if item.get("price") is None or start is None or item.get("end") is None:
+            continue
+        out.append({"start": str(start), "end": str(item["end"]), "value": round(float(item["price"]), 6)})
+    return out
+
+
+async def async_fetch_day(hass: HomeAssistant, source: tuple[str, str, str | None], day: date) -> list[dict[str, Any]]:
+    """The bare market prices of ``day`` from the source's action; raises when it fails."""
+    kind, entry_id, area = source
+    if kind == ENERGYZERO:
+        start = datetime.combine(day, datetime.min.time())
+        response = await hass.services.async_call(
+            ENERGYZERO,
+            "get_energy_prices",
+            {
+                "config_entry": entry_id,
+                "incl_vat": False,
+                "price_type": "market",
+                "interval": "quarter",
+                "start": start.strftime("%Y-%m-%d %H:%M:%S"),
+                "end": (start + timedelta(days=1) - timedelta(seconds=1)).strftime("%Y-%m-%d %H:%M:%S"),
+            },
+            blocking=True,
+            return_response=True,
+        )
+        return raw_from_energyzero(response)
+    response = await hass.services.async_call(
+        NORDPOOL,
+        "get_prices_for_date",
+        {"config_entry": entry_id, "date": day, "areas": [area]},
+        blocking=True,
+        return_response=True,
+    )
+    return raw_from_response(response, area or "")
+
+
 def _days(hass: HomeAssistant, entity: str) -> dict[str, list[dict[str, Any]]] | None:
     cache: dict[str, dict[str, list[dict[str, Any]]]] = hass.data.get(DOMAIN, {}).get(_CACHE, {})
     return cache.get(entity)
@@ -81,12 +154,12 @@ class CoreNordPool:
         self.hass = hass
         self.entity = entity
         self._on_new = on_new
-        self.source: tuple[str, str] | None = None
+        self.source: tuple[str, str, str | None] | None = None
         self.last_error: str | None = None
         self._asked: datetime | None = None
 
     async def async_start(self) -> Callable[[], None]:
-        self.source = core_nordpool(self.hass, self.entity)
+        self.source = action_source(self.hass, self.entity)
         if self.source is None or self.entity is None:
             return lambda: None
         self.hass.data.setdefault(DOMAIN, {}).setdefault(_CACHE, {}).setdefault(self.entity, {})
@@ -121,7 +194,6 @@ class CoreNordPool:
         """Ask for every day of today and tomorrow that is not known yet."""
         if self.source is None or self.entity is None:
             return
-        entry_id, area = self.source
         days = _days(self.hass, self.entity)
         if days is None:
             return
@@ -130,7 +202,7 @@ class CoreNordPool:
         for day in (today, today + timedelta(days=1)):
             if days.get(day.isoformat()):
                 continue
-            items = await self._fetch_day(entry_id, area, day)
+            items = await self._fetch_day(self.source, day)
             if items:
                 days[day.isoformat()] = items
                 new = True
@@ -139,27 +211,22 @@ class CoreNordPool:
         if new:
             self._on_new()
 
-    async def _fetch_day(self, entry_id: str, area: str, day: date) -> list[dict[str, Any]]:
+    async def _fetch_day(self, source: tuple[str, str, str | None], day: date) -> list[dict[str, Any]]:
         try:
-            response = await self.hass.services.async_call(
-                NORDPOOL,
-                "get_prices_for_date",
-                {"config_entry": entry_id, "date": day, "areas": [area]},
-                blocking=True,
-                return_response=True,
-            )
+            items = await async_fetch_day(self.hass, source, day)
         except Exception as err:  # tomorrow is not published yet, or the service is away
             self.last_error = f"{day}: {err}"
-            LOGGER.debug("Nord Pool prices for %s: %s", day, err)
+            LOGGER.debug("%s prices for %s: %s", source[0], day, err)
             return []
         self.last_error = None
-        return raw_from_response(response, area)
+        return items
 
     def diagnostics(self) -> dict[str, Any]:
         days = _days(self.hass, self.entity) if self.entity else None
         return {
-            "core_nordpool": self.source is not None,
-            "area": None if self.source is None else self.source[1],
+            "core_nordpool": self.source is not None and self.source[0] == NORDPOOL,
+            "action_source": None if self.source is None else self.source[0],
+            "area": None if self.source is None else self.source[2],
             "days": {day: len(items) for day, items in (days or {}).items()},
             "last_error": self.last_error,
         }
