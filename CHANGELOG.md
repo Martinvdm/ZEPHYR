@@ -9,6 +9,14 @@ OPDRACHT-tweeling-soc-profiel §1.2 / §2.3. At a tester the planner expected ha
 - The steering during the day (the last three hours against the expectation) is kept over a restart; before, a restart undid it.
 - An appliance of kind *other* that you do plan counts its planned run on top of the profile (as a dishwasher without a plug).
 
+### 0.8.130 — Shadow mode: the twin keeps its own state of charge
+OPDRACHT-tweeling-soc-profiel §2.1–2.2. Found in a tester's diagnostic: the twin used the real SOC for full and empty, so while the real set stood still the twin kept delivering (6.3 kWh in a day from 5.3 kWh usable) and the shadow comparison looked far too good.
+- **Own content:** the twin starts from the real set's content and changes it with its own power (in × η_in, out ÷ η_out). Full and empty follow that content; an empty twin stops delivering, a full one stops charging. The planner keeps using the real SOC.
+- **Resync** to the real set at local midnight and whenever the real set becomes full or empty; each resync is kept with how far the twin had drifted (`twin.resyncs`).
+- **Day comparison** (`twin.days`, last 7 days and today so far): import, export, charged and delivered for the current system and the twin, the content at the start and end of both, and `content_diff_kwh` (a twin that ends emptier must not "win" on import).
+- Diagnostics: `soc_twin`, `energy_twin_kwh`, `empty_s_24h` (twin empty while the house asked > 50 W) and `soc_twin` per decision.
+- No own use in standby (V16: not measurable via the set, < ~7 W). Without a known capacity the twin keeps the real SOC as before.
+
 ### 0.8.129 — Cost log: a short gap of the set is not an estimate
 A gap of at most 2 minutes in the readings of the set (a restart of the set or HA) is filled by the own energy counters as before, but the quarter now stays *measured*. Before, a single minute made the whole quarter *estimated* (3 of 9 estimated quarters in the export of 30-11).
 - New fill method `short_gap` (`SHORT_GAP_S` = 120 s); like `night` it does not count as an estimate, also not in the completion from the statistics.

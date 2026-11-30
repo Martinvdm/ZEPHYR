@@ -150,6 +150,7 @@ class ZephyrControl:
             writer.on_written = partial(self._count_written, key)
             writer.on_superseded = partial(self._count_superseded, key)
         self.engine.day_of = lambda _now: dt_util.now().date().isoformat()
+        self.engine.clock = lambda: dt_util.utcnow().isoformat(timespec="seconds")
         self._writes_store: Store[dict[str, Any]] = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}.writes")
         self.live_since: float | None = None
         self.price_entity: str | None = options.get(CONF_PRICE_ENTITY)
@@ -664,6 +665,7 @@ class ZephyrControl:
                 number=c.number,
                 report=c.data.report if c.data else None,
                 online=bool(c.data and c.data.online),
+                capacity_kwh=c.data.capacity.capacity_kwh if c.data and c.data.capacity else 0.0,
             )
             for key, c in self.runtime.coordinators.items()
         ]
@@ -1067,6 +1069,7 @@ class ZephyrControl:
                             "p1_measured": None if result.measured_grid_power is None else round(result.measured_grid_power),
                             "battery_real": round(sum(v.report.battery_power_ac for v in views if v.report and v.online)),
                             **(self.engine.twin_alignment(now) or {}),
+                            **({"soc_twin": round(soc, 1)} if (soc := self.engine.twin_soc()) is not None else {}),
                         }
                         if self.engine.twin_enabled
                         else {}
