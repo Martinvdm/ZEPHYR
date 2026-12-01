@@ -398,3 +398,38 @@ describe("curtailing and the entity picker", () => {
     expect(wrongDomain("SolarEdge", "number")).toBeNull();
   });
 });
+
+describe("relay per cause and appliance runs (OPDRACHT-ui-zonneladen-apparaten)", () => {
+  it("has a label and a tooltip per cause, and the run texts, in both languages", async () => {
+    const { RELAY_CAUSES } = await import("../src/diag");
+    const nlj = (await import("../src/locales/nl.json")).default as Record<
+      string,
+      any
+    >;
+    const enj = (await import("../src/locales/en.json")).default as Record<
+      string,
+      any
+    >;
+    expect([...RELAY_CAUSES]).toEqual([
+      "start",
+      "stop",
+      "direction",
+      "standby",
+      "set",
+    ]);
+    for (const loc of [nlj, enj]) {
+      for (const c of RELAY_CAUSES) {
+        expect(loc.diag[`cause_${c}`]).toBeTruthy();
+        expect(loc.diag[`cause_${c}_tip`]).toBeTruthy();
+      }
+      for (const k of [
+        "run_reason_too_small",
+        "run_reason_no_heating",
+        "appl_base_load",
+        "appl_base_w",
+        "relay_mismatch",
+      ])
+        expect(loc.diag[k]).toBeTruthy();
+    }
+  });
+});
