@@ -461,3 +461,28 @@ async def test_solar_thresholds_are_live_settings(hass: HomeAssistant, fake_sets
     assert view["saldering_until"] == ("2027-01-01" if dt_util.now().date() < date(2027, 1, 1) else None)
     sources = next(g for g in view["groups"] if g["key"] == "sources")
     assert [f["section"] for f in sources["fields"] if f["key"] in changes] == ["solar"] * 4
+
+
+async def test_grid_guard_settings_and_phase_readings(hass: HomeAssistant, fake_sets: FakeSets, hass_ws_client: WebSocketGenerator) -> None:
+    """OPDRACHT-max-vermogen-en-netgrens B: fuse and margin live; the current sensor reaches the guard."""
+    entry = await _install_with_p1(hass, fake_sets)
+    hass.states.async_set("sensor.p1_current", "12.5", {"device_class": "current", "unit_of_measurement": "A"})
+    hass.states.async_set("sensor.p1_voltage", "238", {"device_class": "voltage", "unit_of_measurement": "V"})
+    client = await hass_ws_client(hass)
+    changes = {"main_fuse": 35, "fuse_margin": 90, "group_fuse": 16, "p1_l1_current_entity": "sensor.p1_current"}
+    changes |= {"p1_l1_voltage_entity": "sensor.p1_voltage"}
+    await client.send_json_auto_id({"type": "zephyr/settings/set", "changes": changes})
+    msg = await client.receive_json()
+    assert msg["result"]["ok"] is True, msg
+    await hass.async_block_till_done()
+    control = entry.runtime_data.control
+    settings = control.engine.settings
+    assert (settings.main_fuse, settings.fuse_margin, settings.group_fuse) == (35, 90, 16)
+    assert control.engine.grid_guard.limit_a == 31.5
+    phases = control._phases()
+    assert len(phases) == 1 and phases[0].current == 12.5 and phases[0].voltage == 238.0
+    from custom_components.zephyr.diagnostics import async_get_config_entry_diagnostics
+
+    diag = await async_get_config_entry_diagnostics(hass, entry)
+    guard = diag["control"]["grid_guard"]
+    assert guard["limit_a"] == 31.5 and guard["current_sensors"] == 1 and guard["cap_w"] is None

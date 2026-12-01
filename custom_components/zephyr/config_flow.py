@@ -43,20 +43,26 @@ from .const import (
     CONF_EXCLUDED_CLIMATE,
     CONF_EXCLUDED_ENERGY,
     CONF_EXCLUDED_MODES,
+    CONF_FUSE_MARGIN,
     CONF_GRID_PHASES,
+    CONF_GROUP_FUSE,
     CONF_HOST,
     CONF_LIVE_OFF_AFTER_RESTART,
+    CONF_MAIN_FUSE,
     CONF_MAX_CHARGE_POWER,
     CONF_MAX_DELIVER_POWER,
+    CONF_MAX_GRID_IMPORT,
     CONF_MAX_SOC,
     CONF_MIN_SOC,
     CONF_NUMBER,
+    CONF_P1_CURRENT,
     CONF_P1_ENTITY,
     CONF_P1_EXPORT,
     CONF_P1_IMPORT,
     CONF_P1_PHASE,
     CONF_P1_PHASE_EXPORT,
     CONF_P1_SOURCE,
+    CONF_P1_VOLTAGE,
     CONF_PLAN_ALLOW_EXPORT,
     CONF_PLAN_BUFFER,
     CONF_PLAN_CHARGE_START_COST,
@@ -599,6 +605,8 @@ class ZephyrOptionsFlow(OptionsFlow):
                     CONF_P1_EXPORT,
                     *CONF_P1_PHASE,
                     *CONF_P1_PHASE_EXPORT,
+                    *CONF_P1_CURRENT,
+                    *CONF_P1_VOLTAGE,
                     CONF_SOLAR_FORECAST,
                     CONF_SOLAR_ENERGY,
                     CONF_SOLAR_POWER,
@@ -616,6 +624,8 @@ class ZephyrOptionsFlow(OptionsFlow):
                 for key in (
                     CONF_MAX_CHARGE_POWER,
                     CONF_MAX_DELIVER_POWER,
+                    CONF_MAX_GRID_IMPORT,
+                    CONF_GROUP_FUSE,
                     CONF_TARIFF_FIXED_MONTH,
                     CONF_TARIFF_ADVANCE_MONTH,
                     CONF_TARIFF_MARKUP_IMPORT,
@@ -644,6 +654,22 @@ class ZephyrOptionsFlow(OptionsFlow):
         phase_fields: dict[Any, Any] = {
             vol.Optional(key, description={"suggested_value": options.get(key)}): _power_sensor()
             for key in (*CONF_P1_PHASE, *CONF_P1_PHASE_EXPORT)
+        }
+        # OPDRACHT-max-vermogen-en-netgrens B: the grid guard.
+        phase_fields |= {
+            vol.Optional(key, description={"suggested_value": options.get(key)}): selector.EntitySelector(
+                selector.EntitySelectorConfig(domain="sensor", device_class=device_class)
+            )
+            for keys, device_class in ((CONF_P1_CURRENT, SensorDeviceClass.CURRENT), (CONF_P1_VOLTAGE, SensorDeviceClass.VOLTAGE))
+            for key in keys
+        }
+        phase_fields |= {
+            vol.Required(CONF_MAIN_FUSE, default=options.get(CONF_MAIN_FUSE, defaults.main_fuse)): _box(6, 100, 1, "A"),
+            vol.Required(CONF_FUSE_MARGIN, default=options.get(CONF_FUSE_MARGIN, defaults.fuse_margin)): _box(50, 100, 1, "%"),
+            vol.Optional(CONF_MAX_GRID_IMPORT, description={"suggested_value": options.get(CONF_MAX_GRID_IMPORT)}): _box(
+                1000, 50000, 10, "W"
+            ),
+            vol.Optional(CONF_GROUP_FUSE, description={"suggested_value": options.get(CONF_GROUP_FUSE)}): _box(6, 63, 1, "A"),
         }
         phases = options.get(CONF_GRID_PHASES) or (
             GRID_PHASES_THREE if any(options.get(k) for k in (*CONF_P1_PHASE, *CONF_P1_PHASE_EXPORT)) else GRID_PHASES_ONE

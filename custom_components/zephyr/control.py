@@ -34,17 +34,23 @@ from .const import (
     CONF_EXCLUDED_CLIMATE,
     CONF_EXCLUDED_ENERGY,
     CONF_EXCLUDED_MODES,
+    CONF_FUSE_MARGIN,
     CONF_GRID_PHASES,
+    CONF_GROUP_FUSE,
+    CONF_MAIN_FUSE,
     CONF_MAX_CHARGE_POWER,
     CONF_MAX_DELIVER_POWER,
+    CONF_MAX_GRID_IMPORT,
     CONF_MAX_SOC,
     CONF_MIN_SOC,
+    CONF_P1_CURRENT,
     CONF_P1_ENTITY,
     CONF_P1_EXPORT,
     CONF_P1_IMPORT,
     CONF_P1_PHASE,
     CONF_P1_PHASE_EXPORT,
     CONF_P1_SOURCE,
+    CONF_P1_VOLTAGE,
     CONF_PRICE_ENTITY,
     CONF_SOLAR_ENERGY,
     CONF_SOLAR_MIN_ON,
@@ -66,6 +72,7 @@ from .const import (
 from .core.aircos import AircoConfig, MeterGroup, aircos_from_options, meter_groups, meter_kind, meter_value
 from .core.engine import Mode, SetView, StepResult, ZephyrEngine
 from .core.excluded_load import ExcludedLoad, ExcludedLoads, exclusion_for_controller
+from .core.grid_guard import PhaseReading
 from .core.grid_history import GridHistory
 from .core.self_use import (
     DEFAULT_MINUTES,
@@ -92,6 +99,15 @@ if TYPE_CHECKING:
 LIVE_HISTORY = 20
 WATCH_REPORTS_FOR = 30.0
 """s after a command during which every new report of the sets is logged too."""
+
+
+def _number(state: State | None) -> float | None:
+    if state is None or state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN, ""):
+        return None
+    try:
+        return float(state.state)
+    except ValueError:
+        return None
 
 
 def _p1_watts(state: State | None) -> float | None:
@@ -139,7 +155,12 @@ class ZephyrControl:
         if options.get(CONF_GRID_PHASES, GRID_PHASES_ONE) != GRID_PHASES_THREE:
             # One phase: the per-phase sensors are kept in the options but not used.
             self.phase_entities = [(None, None)] * len(CONF_P1_PHASE)
-        """Per phase (power or import, export): optional, only for the grid history (diagnostics)."""
+        """Per phase (power or import, export): optional, for the grid history (diagnostics) and the grid guard."""
+        self.three_phases = options.get(CONF_GRID_PHASES, GRID_PHASES_ONE) == GRID_PHASES_THREE
+        count = 3 if self.three_phases else 1
+        self.current_entities: list[str | None] = [options.get(k) or None for k in CONF_P1_CURRENT[:count]]
+        self.voltage_entities: list[str | None] = [options.get(k) or None for k in CONF_P1_VOLTAGE[:count]]
+        """Current and voltage per phase for the grid guard (OPDRACHT-max-vermogen-en-netgrens B)."""
         self.grid_history = GridHistory(lambda: dt_util.utcnow().isoformat(timespec="seconds"))
         self.engine = ZephyrEngine(settings_from_options(entry.options), Mode.ZERO_METER)
         self.user_max_soc = self.engine.settings.max_soc
@@ -591,6 +612,20 @@ class ZephyrControl:
         self.p1_watts, self.p1_at = watts, now
         self.engine.p1_reported(now, watts)
         self.grid_history.add(now, watts, self._phase_watts())
+
+    def _phases(self) -> list[PhaseReading]:
+        """Current, power and voltage per phase for the grid guard; one phase: the P1 total."""
+        watts = self._phase_watts() if self.three_phases else [self.p1_watts]
+        out = []
+        for index, (current, voltage) in enumerate(zip(self.current_entities, self.voltage_entities, strict=True)):
+            out.append(
+                PhaseReading(
+                    current=_number(self.hass.states.get(current)) if current else None,
+                    power=watts[index] if index < len(watts) else None,
+                    voltage=_number(self.hass.states.get(voltage)) if voltage else None,
+                )
+            )
+        return out
 
     def _phase_watts(self) -> list[float | None]:
         out: list[float | None] = []
@@ -1075,6 +1110,7 @@ class ZephyrControl:
             excluded_load=excluded,
             export_blocked=curtail.export_blocked if curtail is not None else None,
             solar_value=solar_value,
+            phases=self._phases(),
         )
         if not self.shadow:
             self._check_reports(now)
@@ -1320,6 +1356,10 @@ def _limits(options: Mapping[str, Any]) -> dict[str, Any]:
         CONF_MAX_CHARGE_POWER: _total(options.get(CONF_MAX_CHARGE_POWER)),
         CONF_MAX_DELIVER_POWER: _total(options.get(CONF_MAX_DELIVER_POWER)),
         **_solar(options),
+        CONF_MAIN_FUSE: float(options.get(CONF_MAIN_FUSE, defaults.main_fuse)),
+        CONF_FUSE_MARGIN: float(options.get(CONF_FUSE_MARGIN, defaults.fuse_margin)),
+        CONF_MAX_GRID_IMPORT: _total(options.get(CONF_MAX_GRID_IMPORT)),
+        CONF_GROUP_FUSE: _amps(options.get(CONF_GROUP_FUSE)),
         CONF_MIN_SOC: float(options.get(CONF_MIN_SOC, defaults.min_soc)),
         CONF_MAX_SOC: float(options.get(CONF_MAX_SOC, defaults.max_soc)),
         CONF_TARGET_GRID_DELIVER: float(options.get(CONF_TARGET_GRID_DELIVER, defaults.target_grid_deliver)),
@@ -1340,6 +1380,14 @@ def _solar(options: Mapping[str, Any]) -> dict[str, Any]:
     return out
 
 
+def _amps(value: Any) -> float | None:
+    try:
+        amps = float(value)
+    except (TypeError, ValueError):
+        return None
+    return amps if amps > 0 else None
+
+
 def _total(value: Any) -> int | None:
     """A total maximum from the options: None (empty) or 0 = automatic."""
     try:
@@ -1358,4 +1406,7 @@ def settings_from_options(options: Mapping[str, Any]) -> Settings:
     for key in (CONF_MAX_CHARGE_POWER, CONF_MAX_DELIVER_POWER):
         changes[key] = _total(options.get(key))
     changes.update(_solar(options))
+    changes.update(
+        {k: v for k, v in _limits(options).items() if k in (CONF_MAIN_FUSE, CONF_FUSE_MARGIN, CONF_MAX_GRID_IMPORT, CONF_GROUP_FUSE)}
+    )
     return Settings().with_changes(**changes)

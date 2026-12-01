@@ -28,18 +28,24 @@ from .const import (
     CONF_EXCLUDED_CLIMATE,
     CONF_EXCLUDED_ENERGY,
     CONF_EXCLUDED_MODES,
+    CONF_FUSE_MARGIN,
     CONF_GRID_PHASES,
+    CONF_GROUP_FUSE,
     CONF_LIVE_OFF_AFTER_RESTART,
+    CONF_MAIN_FUSE,
     CONF_MAX_CHARGE_POWER,
     CONF_MAX_DELIVER_POWER,
+    CONF_MAX_GRID_IMPORT,
     CONF_MAX_SOC,
     CONF_MIN_SOC,
+    CONF_P1_CURRENT,
     CONF_P1_ENTITY,
     CONF_P1_EXPORT,
     CONF_P1_IMPORT,
     CONF_P1_PHASE,
     CONF_P1_PHASE_EXPORT,
     CONF_P1_SOURCE,
+    CONF_P1_VOLTAGE,
     CONF_PLAN_ALLOW_EXPORT,
     CONF_PLAN_BUFFER,
     CONF_PLAN_CHARGE_START_COST,
@@ -169,6 +175,25 @@ FIELDS: Final[tuple[Field, ...]] = (
     *(
         Field(key, "sources", "entity", device_class="power", optional=True, reload=True, show_if=_P1_PAIR, section="meter")
         for key in CONF_P1_PHASE_EXPORT
+    ),
+    # OPDRACHT-max-vermogen-en-netgrens B: the grid guard while charging from the grid. Live.
+    Field(CONF_MAIN_FUSE, "sources", "number", _S.main_fuse, "A", 6, 100, 1, section="meter"),
+    Field(CONF_FUSE_MARGIN, "sources", "number", _S.fuse_margin, "%", 50, 100, 1, section="meter"),
+    Field(CONF_MAX_GRID_IMPORT, "sources", "number", None, "W", 1000, 50000, 10, optional=True, section="meter"),
+    Field(CONF_GROUP_FUSE, "sources", "number", None, "A", 6, 63, 1, optional=True, section="meter"),
+    *(
+        Field(
+            key,
+            "sources",
+            "entity",
+            device_class=device_class,
+            optional=True,
+            reload=True,
+            show_if=None if index == 0 else _THREE_PHASES,
+            section="meter",
+        )
+        for keys, device_class in ((CONF_P1_CURRENT, "current"), (CONF_P1_VOLTAGE, "voltage"))
+        for index, key in enumerate(keys)
     ),
     Field(CONF_PRICE_ENTITY, "sources", "entity", optional=True, reload=True, section="prices"),
     Field(CONF_SOLAR_FORECAST, "sources", "entity", optional=True, reload=True, section="solar"),

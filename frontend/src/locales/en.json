@@ -610,6 +610,56 @@
         "label": "Minimum on-time",
         "help": "After a start the battery keeps charging at least this long.",
         "more": "After a start the battery keeps charging at least this long (at the minimum). Full or a change in the plan does stop it. Default 5 min. 0 = off."
+      },
+      "main_fuse": {
+        "label": "Main fuse",
+        "help": "Amps per phase of your main fuse, e.g. 35 for 1 × 35 A.",
+        "more": "On the meter or in the meter cupboard. When ZEPHYR charges from the grid (plan L or fast charging) it keeps the current per phase below main fuse × margin. If the house stays above it for more than 5 s, the battery charges less; after 60 s of calm it goes back up step by step."
+      },
+      "fuse_margin": {
+        "label": "Margin on the fuse",
+        "help": "How much of the main fuse ZEPHYR may use while charging from the grid.",
+        "more": "Default 90 %. With 35 A that is 31.5 A, about 7.25 kW on one phase."
+      },
+      "max_grid_import": {
+        "label": "Maximum grid import",
+        "help": "Optional, in W: the import ZEPHYR does not exceed while charging from the grid. Empty = no limit.",
+        "more": "Handy if you think in watts rather than amps, or have a capacity tariff. Works next to the main fuse: the strictest limit counts."
+      },
+      "group_fuse": {
+        "label": "Circuit of the sets",
+        "help": "Optional: the circuit (A) the sets share, e.g. 16. Empty = no limit.",
+        "more": "The sets together then charge and deliver no more than circuit × 230 V × margin (16 A: about 3.3 kW)."
+      },
+      "p1_l1_current_entity": {
+        "label": "Current phase L1",
+        "help": "Optional: the current (A) on phase L1, e.g. Current phase 1 of the HomeWizard P1.",
+        "more": "The most accurate for guarding the main fuse. Without a current sensor ZEPHYR uses power ÷ voltage."
+      },
+      "p1_l2_current_entity": {
+        "label": "Current phase L2",
+        "help": "Optional: the current (A) on phase L2.",
+        "more": "See Current phase L1."
+      },
+      "p1_l3_current_entity": {
+        "label": "Current phase L3",
+        "help": "Optional: the current (A) on phase L3.",
+        "more": "See Current phase L1."
+      },
+      "p1_l1_voltage_entity": {
+        "label": "Voltage phase L1",
+        "help": "Optional: the voltage (V) on phase L1.",
+        "more": "Without a current sensor ZEPHYR uses power ÷ this voltage; without a voltage 230 V."
+      },
+      "p1_l2_voltage_entity": {
+        "label": "Voltage phase L2",
+        "help": "Optional: the voltage (V) on phase L2.",
+        "more": "See Voltage phase L1."
+      },
+      "p1_l3_voltage_entity": {
+        "label": "Voltage phase L3",
+        "help": "Optional: the voltage (V) on phase L3.",
+        "more": "See Voltage phase L1."
       }
     },
     "restarting": "ZEPHYR is restarting with the new settings…",

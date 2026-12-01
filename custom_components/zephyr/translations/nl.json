@@ -475,7 +475,17 @@
           "solar_start_power": "Laden uit zon: startdrempel",
           "solar_start_window": "Laden uit zon: startvenster",
           "solar_stop_delay": "Laden uit zon: stopvertraging",
-          "solar_min_on": "Laden uit zon: minimale aan-tijd"
+          "solar_min_on": "Laden uit zon: minimale aan-tijd",
+          "main_fuse": "Hoofdzekering",
+          "fuse_margin": "Marge op de zekering",
+          "max_grid_import": "Maximale netafname",
+          "group_fuse": "Groep van de sets",
+          "p1_l1_current_entity": "Stroom fase L1",
+          "p1_l2_current_entity": "Stroom fase L2",
+          "p1_l3_current_entity": "Stroom fase L3",
+          "p1_l1_voltage_entity": "Spanning fase L1",
+          "p1_l2_voltage_entity": "Spanning fase L2",
+          "p1_l3_voltage_entity": "Spanning fase L3"
         },
         "data_description": {
           "p1_entity": "Een meter die elke seconde meldt, regelt het nauwkeurigst. Met correcties (EV, airco) kun je de gecorrigeerde sensor van je huidige systeem kiezen.",
@@ -531,7 +541,17 @@
           "solar_start_power": "Gemiddeld overschot over het startvenster voordat het laden begint. 0 = starten zodra het overschot boven het minimumvermogen ligt.",
           "solar_start_window": "Over hoeveel seconden het overschot wordt gemiddeld.",
           "solar_stop_delay": "Hoe lang je meer dan 50 W afneemt voordat het laden stopt. Een korte dip zet het laden op het minimum in plaats van uit. 0 = meteen stoppen.",
-          "solar_min_on": "Na een start blijft de accu minstens zo lang laden (op het minimum). Vol of een wissel in het plan stopt het laden wel. 0 = uit."
+          "solar_min_on": "Na een start blijft de accu minstens zo lang laden (op het minimum). Vol of een wissel in het plan stopt het laden wel. 0 = uit.",
+          "main_fuse": "Ampère per fase van je hoofdzekering, bijv. 35 bij 1 × 35 A.",
+          "fuse_margin": "Welk deel van de hoofdzekering ZEPHYR mag gebruiken bij laden uit het net.",
+          "max_grid_import": "Optioneel, in W: de afname die ZEPHYR niet overschrijdt bij laden uit het net. Leeg = geen grens.",
+          "group_fuse": "Optioneel: de groep (A) waarop de sets samen zitten, bijv. 16. Leeg = geen grens.",
+          "p1_l1_current_entity": "Optioneel: de stroom (A) op fase L1, bijv. Stroom fase 1 van de HomeWizard P1.",
+          "p1_l2_current_entity": "Optioneel: de stroom (A) op fase L2.",
+          "p1_l3_current_entity": "Optioneel: de stroom (A) op fase L3.",
+          "p1_l1_voltage_entity": "Optioneel: de spanning (V) op fase L1.",
+          "p1_l2_voltage_entity": "Optioneel: de spanning (V) op fase L2.",
+          "p1_l3_voltage_entity": "Optioneel: de spanning (V) op fase L3."
         }
       }
     },

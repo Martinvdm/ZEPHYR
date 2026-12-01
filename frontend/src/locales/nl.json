@@ -610,6 +610,56 @@
         "label": "Minimale aan-tijd",
         "help": "Na een start blijft de accu minstens zo lang laden.",
         "more": "Na een start blijft de accu minstens zo lang laden (op het minimum). Vol of een wissel in het plan stopt het laden wel. Standaard 5 min. 0 = uit."
+      },
+      "main_fuse": {
+        "label": "Hoofdzekering",
+        "help": "Ampère per fase van je hoofdzekering, bijv. 35 bij 1 × 35 A.",
+        "more": "Staat op de meter of in de meterkast. Laadt ZEPHYR uit het net (plan L of snel laden), dan houdt hij de stroom per fase onder hoofdzekering × marge. Gaat het huis er langer dan 5 s boven, dan laadt de accu minder; na 60 s rustig weer stapsgewijs meer."
+      },
+      "fuse_margin": {
+        "label": "Marge op de zekering",
+        "help": "Welk deel van de hoofdzekering ZEPHYR mag gebruiken bij laden uit het net.",
+        "more": "Standaard 90 %. Bij 35 A is dat 31,5 A, ongeveer 7,25 kW op één fase."
+      },
+      "max_grid_import": {
+        "label": "Maximale netafname",
+        "help": "Optioneel, in W: de afname die ZEPHYR niet overschrijdt bij laden uit het net. Leeg = geen grens.",
+        "more": "Handig als je liever in watt denkt dan in ampère, of een capaciteitstarief hebt. Werkt naast de hoofdzekering: de strengste grens telt."
+      },
+      "group_fuse": {
+        "label": "Groep van de sets",
+        "help": "Optioneel: de groep (A) waarop de sets samen zitten, bijv. 16. Leeg = geen grens.",
+        "more": "De sets samen laden en leveren dan niet meer dan groep × 230 V × marge (16 A: ongeveer 3,3 kW)."
+      },
+      "p1_l1_current_entity": {
+        "label": "Stroom fase L1",
+        "help": "Optioneel: de stroom (A) op fase L1, bijv. Stroom fase 1 van de HomeWizard P1.",
+        "more": "Het nauwkeurigst voor de bewaking van de hoofdzekering. Zonder stroomsensor rekent ZEPHYR vermogen ÷ spanning."
+      },
+      "p1_l2_current_entity": {
+        "label": "Stroom fase L2",
+        "help": "Optioneel: de stroom (A) op fase L2.",
+        "more": "Zie Stroom fase L1."
+      },
+      "p1_l3_current_entity": {
+        "label": "Stroom fase L3",
+        "help": "Optioneel: de stroom (A) op fase L3.",
+        "more": "Zie Stroom fase L1."
+      },
+      "p1_l1_voltage_entity": {
+        "label": "Spanning fase L1",
+        "help": "Optioneel: de spanning (V) op fase L1.",
+        "more": "Zonder stroomsensor rekent ZEPHYR de stroom als vermogen ÷ deze spanning; zonder spanning met 230 V."
+      },
+      "p1_l2_voltage_entity": {
+        "label": "Spanning fase L2",
+        "help": "Optioneel: de spanning (V) op fase L2.",
+        "more": "Zie Spanning fase L1."
+      },
+      "p1_l3_voltage_entity": {
+        "label": "Spanning fase L3",
+        "help": "Optioneel: de spanning (V) op fase L3.",
+        "more": "Zie Spanning fase L1."
       }
     },
     "restarting": "ZEPHYR start opnieuw met de nieuwe instellingen…",
