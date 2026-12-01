@@ -675,7 +675,7 @@
       "curtail": "Curtail"
     },
     "group_sub": {
-      "battery": "min, max, calibration",
+      "battery": "sets, min, max, calibration",
       "tariffs": "supplier, tax, VAT",
       "corrections": "heat pump, air conditioners, boiler",
       "vacation": "nobody home",
@@ -694,7 +694,11 @@
     "curtail_other": {
       "switch": "Rather a power limit? Clear the switch (×) and the choice comes back.",
       "number": "Rather a switch? Clear the limit (×) and the choice comes back."
-    }
+    },
+    "sets_one": "Set",
+    "sets_many": "Sets",
+    "sets_sub": "name and phase",
+    "sets_unknown": "Phase unknown for {sets}: ZEPHYR then assumes the worst case."
   },
   "airco": {
     "blocked": "Air conditioner {kw} · not from the battery",
