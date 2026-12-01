@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### 0.8.176 — Tariffs: markup within saldering hidden once saldering has ended
+Follow-up of OPDRACHT-ui-tarieven-tabel.
+- `settings/get` sends `saldering_until` (as `zephyr/savings`): the end date while it is still ahead, `null` once it has ended.
+- The panel hides *Opslag teruglevering binnen saldering* when it is `null` (from 1-1-2027). An older backend sends nothing: the field stays.
+- Tests: the value in `settings/get`; when the panel hides the field.
 ### 0.8.175 — A set maximum changed by another system in Diagnose → Events
 OPDRACHT-setgrens-gebeurtenis-diagnose.
 - `zephyr/events` lists the `max_limit` events of every set next to the log's events, newest first, at most 100: `{"time", "kind": "max_limit", "set": n, "charge": [old, new] | null, "deliver": [old, new] | null}`. The time is the wall time of the change (UTC with offset, as the other events), also after a restart (shadow store).

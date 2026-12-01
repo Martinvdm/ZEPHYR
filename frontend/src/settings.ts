@@ -250,6 +250,11 @@ export const MAX_POWER_KEYS = [
   "max_deliver_power",
 ] as const;
 
+/** Saldering has ended: the backend says so with `saldering_until: null` (an older backend sends nothing). */
+export function salderingEnded(view: SettingsView | null | undefined): boolean {
+  return !!view && "saldering_until" in view && view.saldering_until === null;
+}
+
 export function groupSections(fields: SettingField[]): string[] {
   const out: string[] = [];
   for (const f of fields)
@@ -276,6 +281,8 @@ export function draftToSave(
 export interface SettingsView {
   /** The sets' minimum power (W), for the hint under Laden uit zon (0.8.170). */
   min_power?: number | null;
+  /** End of saldering while still ahead; null once ended (then the markup within it is hidden). */
+  saldering_until?: string | null;
   groups: SettingsGroup[];
   house?: HouseDevice[];
   house_picture?: HousePicture | null;
@@ -1343,6 +1350,9 @@ export class ZephyrSettings extends LitElement {
       (f.key === "excluded_energy_entity" ||
         f.key === "excluded_climate_entity")
     )
+      return false;
+    // After saldering (1-1-2027) the markup within it no longer applies (OPDRACHT-ui-tarieven-tabel).
+    if (f.key === "tariff_markup_export_in_saldo" && salderingEnded(this.view))
       return false;
     // Max power (total): for now only with more than one set (Bjorn 1-12), or once it is set.
     if (

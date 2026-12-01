@@ -645,7 +645,23 @@ def settings_view(hass: HomeAssistant, entry: ZephyrConfigEntry) -> dict[str, An
         "aircos": _aircos_view(hass, entry),
         # OPDRACHT-zonneladen-instelbaar: for the hint below the solar thresholds.
         "min_power": runtime.control.engine.settings.min_power if runtime.control is not None else None,
+        # The panel hides the markup within saldering once it has ended (as in zephyr/savings).
+        "saldering_until": _saldering_until(runtime.costs),
     }
+
+
+def _saldering_until(costs: Any) -> str | None:
+    """End of saldering while it is still ahead, else None (ended). Without the cost log the default end."""
+    from dataclasses import fields
+
+    from .core.costs import Tariffs
+
+    today = dt_util.now().date()
+    if costs is not None:
+        until = costs.tariffs.tariffs_for(today).saldering_until
+    else:
+        until = next(f.default for f in fields(Tariffs) if f.name == "saldering_until")
+    return until.isoformat() if until > today else None
 
 
 def _vacation(hass: HomeAssistant, entry: ZephyrConfigEntry) -> dict[str, Any] | None:

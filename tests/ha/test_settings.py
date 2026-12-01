@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import date
 from typing import Any
 
 import pytest
@@ -456,5 +457,7 @@ async def test_solar_thresholds_are_live_settings(hass: HomeAssistant, fake_sets
     await client.send_json_auto_id({"type": "zephyr/settings/get"})
     view = (await client.receive_json())["result"]
     assert view["min_power"] == 100
+    # Before 1-1-2027 the panel still shows the markup within saldering; after it, None (hidden).
+    assert view["saldering_until"] == ("2027-01-01" if dt_util.now().date() < date(2027, 1, 1) else None)
     sources = next(g for g in view["groups"] if g["key"] == "sources")
     assert [f["section"] for f in sources["fields"] if f["key"] in changes] == ["solar"] * 4
