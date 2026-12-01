@@ -80,8 +80,11 @@ class ReasonCode(StrEnum):
     TEMPERATURE = "temperature"
     CALIBRATING = "calibrating"
     NOT_EXPENSIVE = "not_expensive"
+    """No longer given (0.8.152); kept for old logs."""
     NO_PRICES = "no_prices"
+    """No longer given (0.8.152); kept for old logs."""
     RESERVE_CHARGE = "reserve_charge"
+    """No longer given (0.8.152); kept for old logs."""
     PLAN_CHARGE = "plan_charge"
     PLAN_CHARGE_WAIT = "plan_charge_wait"
     PLAN_HOLD = "plan_hold"
@@ -252,7 +255,6 @@ class ZephyrEngine:
         self._price_block: Reason | None = None
         self._align_p1 = False
         self._grid_history: deque[tuple[float, float]] = deque(maxlen=100)
-        self._reserve_charge: tuple[int, float] | None = None
         self._started: float | None = None
         self._p1_changed_at: float | None = None
         self._p1_gaps: deque[float] = deque(maxlen=30)
@@ -442,17 +444,15 @@ class ZephyrEngine:
         sets: Sequence[SetView],
         *,
         discharge_blocked: bool = False,
-        price_block: Reason | None = None,
-        reserve_charge: tuple[int, float] | None = None,
         plan_action: PlanAction | None = None,
         excluded_load: float = 0.0,
         export_blocked: bool | None = None,
     ) -> StepResult:
         """One control step.
 
-        ``price_block``: delivering is not allowed now because of the prices (PLAN-M4b §2.6), with
-        the reason to show. ``reserve_charge``: (power W, reserve %) to charge from the grid now.
-        Both only apply to zero-meter control. ``plan_action``: the planner's action for now
+        Zero-meter control delivers what the battery has and charges only from solar surplus,
+        whatever the prices (Bjorn 1-12; the price window and reserve of PLAN-M4b §2.6 are gone).
+        ``plan_action``: the planner's action for now
         (mode Dynamic Forecasting; None = no plan, zero on the meter). ``excluded_load``: power (W)
         of a load the battery may not feed (B41, the air conditioner while heating); zero-meter
         control does not deliver for it. ``export_blocked``: block (True) or allow (False) the
@@ -461,8 +461,7 @@ class ZephyrEngine:
         """
         s = self.settings
         self._export_blocked = export_blocked
-        self._price_block = price_block if self.mode is Mode.ZERO_METER else None
-        self._reserve_charge = reserve_charge if self.mode is Mode.ZERO_METER else None
+        self._price_block = None
         self._plan = plan_action if self.mode is Mode.FORECAST else None
         self._excluded_load = max(0.0, excluded_load)
         self._excluded_now = 0.0
@@ -861,12 +860,6 @@ class ZephyrEngine:
             power = min(s.recharge_below_min_power, int(charge)) // 10 * 10
             self.controller.reset(now)
             return power, Reason(ReasonCode.RECHARGE_MIN, {"power": power})
-
-        # Reserve (soft): charge from the grid in a cheap hour, up to the reserve (PLAN-M4b §2.6).
-        if self._reserve_charge is not None and charge > 0 and r.soc < self._reserve_charge[1]:
-            power = min(self._reserve_charge[0], int(charge)) // 10 * 10
-            self.controller.reset(now)
-            return power, Reason(ReasonCode.RESERVE_CHARGE, {"power": power, "reserve": round(self._reserve_charge[1])})
 
         battery = sum(v.report.battery_power_ac for v in usable if v.report is not None)
         grid = self._controller_grid(now, battery)

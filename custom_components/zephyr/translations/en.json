@@ -306,9 +306,6 @@
       "p1_ok": {
         "name": "P1 meter"
       },
-      "expensive_hour": {
-        "name": "Expensive hour (delivering allowed)"
-      },
       "appliance_running": {
         "name": "Running"
       }
@@ -421,9 +418,6 @@
           "max_soc": "Maximum state of charge",
           "live_off_after_restart": "Live control off after a restart (test phase)",
           "price_entity": "Price sensor (Nord Pool)",
-          "expensive_hours": "Deliver in the most expensive hours",
-          "reserve_soc": "Reserve",
-          "min_price": "Minimum price to deliver",
           "tariff_markup_import": "Import margin (excl. VAT, empty = table)",
           "tariff_markup_export": "Export margin (excl. VAT, empty = table)",
           "tariff_fixed_month": "Fixed costs per month (incl. VAT)",
@@ -471,10 +465,7 @@
           "excluded_climate_entity": "Optional. The climate entity of that air conditioner: it tells at once whether it runs and in which mode. Without it, the load is never fed from the battery.",
           "excluded_hvac_modes": "Modes in which the air conditioner may not be fed from the battery. Default: heating.",
           "live_off_after_restart": "Off (default): after a restart live control comes back on its own as soon as the P1 reports and the sets are online (if it was on). On: it stays off and you switch it on yourself.",
-          "price_entity": "Optional. With a Nord Pool sensor (the HACS Nord Pool integration with the prices in its attributes, or the current price of Home Assistant's own Nord Pool integration) zero-meter control delivers only in the most expensive hours of the day. Without it ZEPHYR delivers whenever the house asks.",
-          "expensive_hours": "Hours per day in which ZEPHYR may deliver: the most expensive according to Nord Pool.",
-          "reserve_soc": "Extra charge that may be used freely: below it ZEPHYR charges in the cheapest hours before the next expensive block. In the expensive hours it delivers down to the minimum SOC. 0 = off.",
-          "min_price": "Optional, bare Nord Pool price: never deliver below it, not even in the most expensive hours.",
+          "price_entity": "Optional. A Nord Pool sensor (the HACS Nord Pool integration with the prices in its attributes, or the current price of Home Assistant's own Nord Pool integration) for the planner (Dynamic Forecasting) and the cost log. Zero on the meter does not look at prices: it delivers what the battery has and charges only from solar surplus.",
           "tariff_markup_import": "Added to the market price for every kWh you draw. Empty: your supplier's value from the central tariff table. With own tariffs: empty = 0.",
           "tariff_markup_export": "Added to the market price for every kWh you export outside net metering; negative = a fee. Empty: the table's value.",
           "tariff_fixed_month": "Optional: standing charges + grid operator − energy tax reduction. Only shown next to the totals, to compare with your annual bill.",

@@ -286,7 +286,6 @@
       "tariffs": "Tarieven",
       "planner": "Planner",
       "corrections": "Grote verbruikers",
-      "zero_meter": "Nul op de meter zonder planner",
       "testing": "Testfase",
       "vacation": "Vakantie",
       "house": "Apparaten"
@@ -461,21 +460,6 @@
         "label": "Buffer",
         "help": "Deel van de accu dat de planner niet inplant.",
         "more": "Standaard 0 %; bijv. 10 % als je een reserve wilt voor onverwacht verbruik. De planner plant dit deel niet in; de regelaar mag het wel gebruiken als het verbruik hoger uitvalt. Daarna vult de planner het bij als dat goedkoop kan."
-      },
-      "expensive_hours": {
-        "label": "Dure uren",
-        "help": "Zonder planner: alleen in de N duurste uren leveren.",
-        "more": "Standaard 4: de accu levert alleen in de 4 duurste uren van de dag en houdt de lading verder vast. Alleen in de modus Nul op de meter met een prijssensor; Dynamische Forecasting kiest zelf."
-      },
-      "reserve_soc": {
-        "label": "Reserve",
-        "help": "Zonder planner: bijladen tot dit percentage vóór de dure uren.",
-        "more": "Standaard 20 %: vóór de dure uren laadt ZEPHYR bij tot dit percentage. Alleen zonder planner; met Dynamische Forecasting telt het als buffer."
-      },
-      "min_price": {
-        "label": "Minimumprijs",
-        "help": "Zonder planner: niet leveren onder deze prijs.",
-        "more": "Bijv. € 0,25: onder deze prijs (all-in, per kWh) levert de accu niet. Leeg = geen minimum."
       },
       "live_off_after_restart": {
         "label": "Live sturen uit na een herstart (testfase)",
@@ -677,7 +661,6 @@
       "corrections": "warmtepomp, airco's, boiler",
       "vacation": "niemand thuis",
       "house": "plaatje, verdiepingen, apparaten",
-      "zero_meter": "dure uren, reserve",
       "testing": "live na herstart"
     },
     "curtail_box": "Omvormer buiten de sets",

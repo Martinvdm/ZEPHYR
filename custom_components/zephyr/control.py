@@ -34,10 +34,8 @@ from .const import (
     CONF_EXCLUDED_CLIMATE,
     CONF_EXCLUDED_ENERGY,
     CONF_EXCLUDED_MODES,
-    CONF_EXPENSIVE_HOURS,
     CONF_GRID_PHASES,
     CONF_MAX_SOC,
-    CONF_MIN_PRICE,
     CONF_MIN_SOC,
     CONF_P1_ENTITY,
     CONF_P1_EXPORT,
@@ -46,12 +44,9 @@ from .const import (
     CONF_P1_PHASE_EXPORT,
     CONF_P1_SOURCE,
     CONF_PRICE_ENTITY,
-    CONF_RESERVE_SOC,
     CONF_SOLAR_ENERGY,
     CONF_SOLAR_POWER,
     DEFAULT_EXCLUDED_MODES,
-    DEFAULT_EXPENSIVE_HOURS,
-    DEFAULT_RESERVE_SOC,
     DOMAIN,
     GRID_PHASES_ONE,
     GRID_PHASES_THREE,
@@ -61,10 +56,9 @@ from .const import (
     SCAN_INTERVAL_IDLE,
 )
 from .core.aircos import AircoConfig, aircos_from_options, meter_kind, meter_value
-from .core.engine import Mode, Reason, ReasonCode, SetView, StepResult, ZephyrEngine
+from .core.engine import Mode, SetView, StepResult, ZephyrEngine
 from .core.excluded_load import ExcludedLoad, ExcludedLoads, exclusion_for_controller
 from .core.grid_history import GridHistory
-from .core.price_window import NO_PRICES, PriceDecision, decide, parse_nordpool_raw
 from .core.self_use import (
     DEFAULT_MINUTES,
     MAX_MINUTES,
@@ -82,7 +76,6 @@ from .core.stroom import ZERO_REASONS, RegulationLog, ZeroScore
 from .core.zensdk import power_command, standby_command
 from .handover import Handover, park, take
 from .log_file import FLUSH_EVERY, MAX_LINES, LogFile
-from .prices import price_state
 from .writer import SetWriter
 
 if TYPE_CHECKING:
@@ -169,11 +162,6 @@ class ZephyrControl:
         self._writes_store: Store[dict[str, Any]] = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}.writes")
         self.live_since: float | None = None
         self.price_entity: str | None = options.get(CONF_PRICE_ENTITY)
-        self.expensive_hours = int(options.get(CONF_EXPENSIVE_HOURS, DEFAULT_EXPENSIVE_HOURS))
-        self.reserve_soc = float(options.get(CONF_RESERVE_SOC, DEFAULT_RESERVE_SOC))
-        self.min_price: float | None = options.get(CONF_MIN_PRICE)
-        self.price: PriceDecision | None = None
-        self._price_at = -1e9
         self._foreign: deque[float] = deque(maxlen=20)
         self._checked_report: dict[str, int | None] = {}
         self.test: dict[str, Any] | None = None
@@ -298,9 +286,6 @@ class ZephyrControl:
         if self.calibration_active:
             limits["max_soc"] = 100.0
         self.engine.update_settings(self.engine.settings.with_changes(**limits))
-        self.expensive_hours = int(options.get(CONF_EXPENSIVE_HOURS, DEFAULT_EXPENSIVE_HOURS))
-        self.reserve_soc = float(options.get(CONF_RESERVE_SOC, DEFAULT_RESERVE_SOC))
-        self.min_price = options.get(CONF_MIN_PRICE)
         self.solar_power_entities = list(options.get(CONF_SOLAR_POWER) or [])
 
     def set_calibration(self, active: bool, rest: bool) -> None:
@@ -1049,7 +1034,6 @@ class ZephyrControl:
     def async_step(self) -> None:
         now = time.monotonic()
         views = self._views()
-        price_block, reserve_charge = self._price_inputs(now, views)
         plan_action = None
         planner = self.runtime.planner
         if self.engine.mode is Mode.FORECAST and planner is not None:
@@ -1062,8 +1046,6 @@ class ZephyrControl:
             now,
             views,
             discharge_blocked=self.calibration_rest,
-            price_block=price_block,
-            reserve_charge=reserve_charge,
             plan_action=plan_action,
             excluded_load=excluded,
             export_blocked=curtail.export_blocked if curtail is not None else None,
@@ -1150,27 +1132,6 @@ class ZephyrControl:
             "content_age_s": None if content_age is None else round(max(content_age, 0.0), 1),
         }
 
-    # --- prices: deliver in the most expensive hours, reserve (PLAN-M4b §2.6) ----------
-
-    def _price_inputs(self, now: float, views: list[SetView]) -> tuple[Reason | None, tuple[int, float] | None]:
-        if not self.price_entity:
-            self.price = None
-            return None, None
-        if now - self._price_at >= 30 or self.price is None:
-            self._price_at = now
-            self.price = self._decide_prices(views)
-        decision = self.price
-        if not decision.have_prices:
-            return Reason(ReasonCode.NO_PRICES), None
-        block = None
-        if not decision.expensive:
-            nxt = "-" if decision.next_expensive is None else dt_util.as_local(decision.next_expensive).strftime("%H:%M")
-            block = Reason(ReasonCode.NOT_EXPENSIVE, {"next": nxt})
-        charge = None
-        if decision.reserve_charge:
-            charge = (int(self._charge_kw(views) * 1000), self.reserve_soc)
-        return block, charge
-
     def _charge_kw(self, views: list[SetView]) -> float:
         limits = [v.report.charge_max_limit or 2400 for v in views if v.report is not None and v.online]
         settings_max = self.engine.settings.max_charge_power
@@ -1191,24 +1152,6 @@ class ZephyrControl:
         """(charge, deliver) kW of the online sets within the settings, for the planner."""
         views = self._views()
         return self._charge_kw(views), self._deliver_kw(views)
-
-    def _decide_prices(self, views: list[SetView]) -> PriceDecision:
-        assert self.price_entity is not None
-        state = price_state(self.hass, self.price_entity)
-        if state is None:
-            return NO_PRICES
-        slots = parse_nordpool_raw(state.attributes.get("raw_today")) + parse_nordpool_raw(state.attributes.get("raw_tomorrow"))
-        totals = self.runtime.totals()
-        return decide(
-            slots,
-            dt_util.now(),
-            hours=self.expensive_hours,
-            min_price=self.min_price,
-            soc=totals.soc,
-            reserve_soc=self.reserve_soc,
-            capacity_kwh=totals.capacity_kwh or 0.0,
-            charge_kw=self._charge_kw(views),
-        )
 
     # --- checks while live: a second controller, smartMode (PLAN-M4b §2.2, §2.7) ---------
 

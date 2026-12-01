@@ -54,11 +54,8 @@ CONF_EXCLUDED_AIRCOS: Final = "excluded_aircos"
 """List of the air conditioners (OPDRACHT-meerdere-aircos); airco 1 also in the two options above."""
 DEFAULT_EXCLUDED_MODES: Final = ["heat"]
 HVAC_MODE_CHOICES: Final = ["heat", "cool", "dry", "fan_only", "heat_cool", "auto"]
-CONF_EXPENSIVE_HOURS: Final = "expensive_hours"
-CONF_RESERVE_SOC: Final = "reserve_soc"
-CONF_MIN_PRICE: Final = "min_price"
-DEFAULT_EXPENSIVE_HOURS: Final = 4
-DEFAULT_RESERVE_SOC: Final = 20
+REMOVED_PRICE_WINDOW_KEYS: Final = ("expensive_hours", "reserve_soc", "min_price")
+"""Options of the price window of zero-meter control, removed in 0.8.152 (migration 1.5)."""
 CONF_LIVE_OFF_AFTER_RESTART: Final = "live_off_after_restart"
 """Test phase (PLAN-M4b L5): live control stays off after a restart until the user switches it on."""
 

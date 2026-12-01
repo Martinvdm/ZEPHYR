@@ -43,12 +43,10 @@ from .const import (
     CONF_EXCLUDED_CLIMATE,
     CONF_EXCLUDED_ENERGY,
     CONF_EXCLUDED_MODES,
-    CONF_EXPENSIVE_HOURS,
     CONF_GRID_PHASES,
     CONF_HOST,
     CONF_LIVE_OFF_AFTER_RESTART,
     CONF_MAX_SOC,
-    CONF_MIN_PRICE,
     CONF_MIN_SOC,
     CONF_NUMBER,
     CONF_P1_ENTITY,
@@ -69,7 +67,6 @@ from .const import (
     CONF_PRICE_FORECAST_MODE,
     CONF_PRICE_FORECAST_VALUE,
     CONF_PRODUCT,
-    CONF_RESERVE_SOC,
     CONF_SERIAL,
     CONF_SOLAR_ENERGY,
     CONF_SOLAR_FORECAST,
@@ -85,11 +82,9 @@ from .const import (
     CURTAIL_MODES,
     CURTAIL_OFF,
     DEFAULT_EXCLUDED_MODES,
-    DEFAULT_EXPENSIVE_HOURS,
     DEFAULT_PLAN_CHARGE_START_COST,
     DEFAULT_PLAN_GRID_CHARGE_COST,
     DEFAULT_PLAN_WEAR_COST,
-    DEFAULT_RESERVE_SOC,
     DOMAIN,
     GRID_PHASES_ONE,
     GRID_PHASES_THREE,
@@ -163,7 +158,7 @@ class ZephyrConfigFlow(ConfigFlow, domain=DOMAIN):
     """Install ZEPHYR by adding the first set (by hand or via discovery)."""
 
     VERSION = 1
-    MINOR_VERSION = 4
+    MINOR_VERSION = 5
 
     def __init__(self) -> None:
         self._host: str | None = None
@@ -611,7 +606,6 @@ class ZephyrOptionsFlow(OptionsFlow):
                     if not user_input.get(key):
                         data.pop(key, None)
                 for key in (
-                    CONF_MIN_PRICE,
                     CONF_TARIFF_FIXED_MONTH,
                     CONF_TARIFF_ADVANCE_MONTH,
                     CONF_TARIFF_MARKUP_IMPORT,
@@ -682,17 +676,6 @@ class ZephyrOptionsFlow(OptionsFlow):
                 vol.Required(CONF_MAX_SOC, default=options.get(CONF_MAX_SOC, defaults.max_soc)): _percent(70, 100),
                 vol.Optional(CONF_PRICE_ENTITY, description={"suggested_value": price}): selector.EntitySelector(
                     selector.EntitySelectorConfig(domain="sensor")
-                ),
-                vol.Required(
-                    CONF_EXPENSIVE_HOURS, default=options.get(CONF_EXPENSIVE_HOURS, DEFAULT_EXPENSIVE_HOURS)
-                ): selector.NumberSelector(
-                    selector.NumberSelectorConfig(min=1, max=12, step=1, unit_of_measurement="h", mode=selector.NumberSelectorMode.BOX)
-                ),
-                vol.Required(CONF_RESERVE_SOC, default=options.get(CONF_RESERVE_SOC, DEFAULT_RESERVE_SOC)): _percent(0, 80),
-                vol.Optional(CONF_MIN_PRICE, description={"suggested_value": options.get(CONF_MIN_PRICE)}): selector.NumberSelector(
-                    selector.NumberSelectorConfig(
-                        min=-1, max=2, step=0.01, unit_of_measurement="€/kWh", mode=selector.NumberSelectorMode.BOX
-                    )
                 ),
                 vol.Required(CONF_TARIFF_SUPPLIER, default=supplier): selector.SelectSelector(
                     selector.SelectSelectorConfig(options=suppliers, mode=selector.SelectSelectorMode.DROPDOWN)

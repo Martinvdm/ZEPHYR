@@ -92,16 +92,6 @@ views:
             name: Laadtoestand
           - entity: sensor.zephyr_action
             name: Actie
-          - entity: binary_sensor.zephyr_expensive_hour
-            name: Duur uur
-          - type: attribute
-            entity: binary_sensor.zephyr_expensive_hour
-            attribute: next_expensive
-            name: Volgende dure uur
-          - type: attribute
-            entity: binary_sensor.zephyr_expensive_hour
-            attribute: reserve_charge
-            name: Nu bijladen voor de reserve
           - entity: binary_sensor.zephyr_p1_ok
             name: P1 meldt
           - entity: binary_sensor.zephyr_set_1_online

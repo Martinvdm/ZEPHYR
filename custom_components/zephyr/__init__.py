@@ -34,6 +34,7 @@ from .const import (
     DOMAIN,
     GRID_PHASES_ONE,
     GRID_PHASES_THREE,
+    REMOVED_PRICE_WINDOW_KEYS,
     SUBENTRY_SET,
     TARIFF_OWN,
     installation_model,
@@ -258,6 +259,10 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry[Any]) -> b
             filled = any(options.get(k) for k in (*CONF_P1_PHASE, *CONF_P1_PHASE_EXPORT))
             options[CONF_GRID_PHASES] = GRID_PHASES_THREE if filled else GRID_PHASES_ONE
         hass.config_entries.async_update_entry(entry, options=options, minor_version=4)
+    if entry.minor_version < 5:
+        # 1.5 (0.8.152): zero-meter control no longer has a price window or a reserve (Bjorn 1-12).
+        options = {k: v for k, v in entry.options.items() if k not in REMOVED_PRICE_WINDOW_KEYS}
+        hass.config_entries.async_update_entry(entry, options=options, minor_version=5)
     return True
 
 

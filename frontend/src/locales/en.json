@@ -286,7 +286,6 @@
       "tariffs": "Tariffs",
       "planner": "Planner",
       "corrections": "Large consumers",
-      "zero_meter": "Zero on the meter without planner",
       "testing": "Test phase",
       "vacation": "Vacation",
       "house": "Appliances"
@@ -461,21 +460,6 @@
         "label": "Buffer",
         "help": "Part of the battery the planner keeps free.",
         "more": "Default 0 %; e.g. 10 % if you want a reserve for unexpected consumption. The planner does not plan this part; the controller may use it when consumption turns out higher. The planner then refills it when that is cheap."
-      },
-      "expensive_hours": {
-        "label": "Expensive hours",
-        "help": "Without planner: only deliver in the N most expensive hours.",
-        "more": "Default 4: the battery only delivers in the 4 most expensive hours of the day and holds its charge otherwise. Only in the mode Zero on the meter with a price sensor; Dynamic Forecasting chooses itself."
-      },
-      "reserve_soc": {
-        "label": "Reserve",
-        "help": "Without planner: charge to this level before the expensive hours.",
-        "more": "Default 20 %: before the expensive hours ZEPHYR charges up to this percentage. Only without the planner; with Dynamic Forecasting it counts as buffer."
-      },
-      "min_price": {
-        "label": "Minimum price",
-        "help": "Without planner: do not deliver below this price.",
-        "more": "E.g. € 0.25: below this price (all-in, per kWh) the battery does not deliver. Empty = no minimum."
       },
       "live_off_after_restart": {
         "label": "Live control off after a restart (test phase)",
@@ -677,7 +661,6 @@
       "corrections": "heat pump, air conditioners, boiler",
       "vacation": "nobody home",
       "house": "picture, floors, appliances",
-      "zero_meter": "expensive hours, reserve",
       "testing": "live after restart"
     },
     "curtail_box": "Inverter outside the sets",

@@ -32,7 +32,7 @@ def test_modified() -> None:
     assert not is_modified(min_soc, {})
     assert not is_modified(min_soc, {"min_soc": min_soc.default})
     assert is_modified(min_soc, {"min_soc": 15})
-    assert not is_modified(BY_KEY["min_price"], {"min_price": None})
+    assert not is_modified(BY_KEY["tariff_fixed_month"], {"tariff_fixed_month": None})
     assert is_modified(BY_KEY["plan_allow_export"], {"plan_allow_export": True})
 
 
@@ -154,13 +154,13 @@ def test_apply_changes_rejects(changes: dict[str, Any], error: tuple[str, str]) 
 
 def test_apply_changes_stores_like_the_options_flow() -> None:
     result = apply_changes(
-        {**BASE, "min_price": 0.1, "plan_buffer": 10},
-        {"min_soc": "15", "plan_wear_cost": 0.021, "min_price": None, "excluded_hvac_modes": ["cool", "heat", "heat"]},
+        {**BASE, "tariff_fixed_month": 0.1, "plan_buffer": 10},
+        {"min_soc": "15", "plan_wear_cost": 0.021, "tariff_fixed_month": None, "excluded_hvac_modes": ["cool", "heat", "heat"]},
         reset=["plan_buffer"],
     )
     assert result.errors == {}
     assert result.options == {**BASE, "min_soc": 15.0, "plan_wear_cost": 0.021, "excluded_hvac_modes": ["heat", "cool"]}
-    assert set(result.changed) == {"min_soc", "plan_wear_cost", "min_price", "plan_buffer", "excluded_hvac_modes"}
+    assert set(result.changed) == {"min_soc", "plan_wear_cost", "tariff_fixed_month", "plan_buffer", "excluded_hvac_modes"}
     assert result.reload is True  # the air-conditioner modes are a source setting
     assert apply_changes(BASE, {"min_soc": 15}).reload is False
     assert apply_changes(BASE, {"p1_entity": P1}).changed == ()
@@ -242,9 +242,7 @@ async def test_live_settings_reach_engine_planner_and_tariffs(
             "changes": {
                 "min_soc": 20,
                 "max_soc": 90,
-                "reserve_soc": 40,
-                "expensive_hours": 3,
-                "min_price": 0.25,
+                "tariff_fixed_month": 12.5,
                 "tariff_markup_import": 0.02,
             },
         }
@@ -252,13 +250,13 @@ async def test_live_settings_reach_engine_planner_and_tariffs(
     assert (await client.receive_json())["result"]["ok"] is True
     await hass.async_block_till_done()
     assert (control.engine.settings.min_soc, control.engine.settings.max_soc) == (20, 90)
-    assert (control.reserve_soc, control.expensive_hours, control.min_price) == (40, 3, 0.25)
+    assert tariffs.fixed_month == 12.5
     assert tariffs.tariffs_for(dt_util.now().date()).markup_import == 0.02
-    await client.send_json_auto_id({"type": "zephyr/settings/set", "reset": ["min_soc", "min_price"]})
-    assert (await client.receive_json())["result"]["changed"] == ["min_soc", "min_price"]
+    await client.send_json_auto_id({"type": "zephyr/settings/set", "reset": ["min_soc", "tariff_fixed_month"]})
+    assert (await client.receive_json())["result"]["changed"] == ["min_soc", "tariff_fixed_month"]
     await hass.async_block_till_done()
     assert control.engine.settings.min_soc == BY_KEY["min_soc"].default
-    assert control.min_price is None
+    assert tariffs.fixed_month == 0.0
     assert entry.runtime_data is runtime
 
 

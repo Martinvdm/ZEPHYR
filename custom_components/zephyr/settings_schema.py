@@ -28,11 +28,9 @@ from .const import (
     CONF_EXCLUDED_CLIMATE,
     CONF_EXCLUDED_ENERGY,
     CONF_EXCLUDED_MODES,
-    CONF_EXPENSIVE_HOURS,
     CONF_GRID_PHASES,
     CONF_LIVE_OFF_AFTER_RESTART,
     CONF_MAX_SOC,
-    CONF_MIN_PRICE,
     CONF_MIN_SOC,
     CONF_P1_ENTITY,
     CONF_P1_EXPORT,
@@ -51,7 +49,6 @@ from .const import (
     CONF_PRICE_FORECAST_ENTITY,
     CONF_PRICE_FORECAST_MODE,
     CONF_PRICE_FORECAST_VALUE,
-    CONF_RESERVE_SOC,
     CONF_SOLAR_ENERGY,
     CONF_SOLAR_FORECAST,
     CONF_SOLAR_POWER,
@@ -67,11 +64,9 @@ from .const import (
     CURTAIL_OFF,
     CURTAIL_ZEPHYR,
     DEFAULT_EXCLUDED_MODES,
-    DEFAULT_EXPENSIVE_HOURS,
     DEFAULT_PLAN_CHARGE_START_COST,
     DEFAULT_PLAN_GRID_CHARGE_COST,
     DEFAULT_PLAN_WEAR_COST,
-    DEFAULT_RESERVE_SOC,
     GRID_PHASES_ONE,
     GRID_PHASES_THREE,
     HVAC_MODE_CHOICES,
@@ -81,7 +76,7 @@ from .const import (
 )
 from .core.settings import Settings
 
-GROUPS: Final = ("battery", "sources", "tariffs", "planner", "corrections", "vacation", "house", "zero_meter", "testing")
+GROUPS: Final = ("battery", "sources", "tariffs", "planner", "corrections", "vacation", "house", "testing")
 
 
 @dataclass(frozen=True, slots=True)
@@ -215,9 +210,6 @@ FIELDS: Final[tuple[Field, ...]] = (
     ),
     Field(CONF_CURTAIL_INVERTER_W, "planner", "number", 0, "W", 0, 100000, 1, reload=True, show_if=_ZEPHYR_CURTAILS, section="curtail"),
     Field(CONF_VACATION_AWAY, "vacation", "bool", False, reload=True),
-    Field(CONF_EXPENSIVE_HOURS, "zero_meter", "number", DEFAULT_EXPENSIVE_HOURS, "h", 1, 12, 1),
-    Field(CONF_RESERVE_SOC, "zero_meter", "number", DEFAULT_RESERVE_SOC, "%", 0, 80, 1),
-    Field(CONF_MIN_PRICE, "zero_meter", "number", None, "€/kWh", -1, 2, 0.01, optional=True),
     Field(CONF_LIVE_OFF_AFTER_RESTART, "testing", "bool", False),
 )
 

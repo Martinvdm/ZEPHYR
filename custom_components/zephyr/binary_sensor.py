@@ -6,9 +6,11 @@ from typing import Any
 
 from homeassistant.components.binary_sensor import BinarySensorDeviceClass, BinarySensorEntity
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import ZephyrConfigEntry, ZephyrRuntime
+from .const import DOMAIN
 from .coordinator import SetCoordinator
 from .entity import ZephyrApplianceEntity, ZephyrControlEntity, ZephyrSetEntity
 
@@ -22,7 +24,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: ZephyrConfigEntry, async
                     [ZephyrApplianceRunningSensor(appliances, appliance, entry, "running", "binary_sensor")],
                     config_subentry_id=appliance.id,
                 )
-    async_add_entities([ZephyrP1Sensor(entry.runtime_data, entry), ZephyrExpensiveHourSensor(entry.runtime_data, entry)])
+    # 0.8.152: "Duur uur" is gone with the price window of zero-meter control; remove the old entity.
+    registry = er.async_get(hass)
+    old = registry.async_get_entity_id("binary_sensor", DOMAIN, f"{entry.entry_id}_expensive_hour")
+    if old is not None:
+        registry.async_remove(old)
+    async_add_entities([ZephyrP1Sensor(entry.runtime_data, entry)])
     for subentry_id, coordinator in entry.runtime_data.coordinators.items():
         async_add_entities(
             [ZephyrOnlineSensor(coordinator, entry), ZephyrFaultSensor(coordinator, entry)],
@@ -81,40 +88,6 @@ class ZephyrP1Sensor(ZephyrControlEntity, BinarySensorEntity):
     def extra_state_attributes(self) -> dict[str, Any]:
         result = self._control.result
         return {"source": self._control.p1_entity, "interval_s": result.p1_interval if result else None}
-
-
-class ZephyrExpensiveHourSensor(ZephyrControlEntity, BinarySensorEntity):
-    """On in one of the most expensive hours (delivering allowed, PLAN-M4b §2.6).
-
-    Unavailable without a price sensor in the options.
-    """
-
-    _attr_icon = "mdi:cash-clock"
-
-    def __init__(self, runtime: ZephyrRuntime, entry: ZephyrConfigEntry) -> None:
-        super().__init__(runtime, entry, "expensive_hour", "binary_sensor")
-
-    @property
-    def available(self) -> bool:
-        return self._control.price_entity is not None
-
-    @property
-    def is_on(self) -> bool:
-        price = self._control.price
-        return bool(price and price.expensive)
-
-    @property
-    def extra_state_attributes(self) -> dict[str, Any]:
-        price = self._control.price
-        info = price.as_dict() if price else {}
-        return {
-            "price_now": info.get("price_now"),
-            "next_expensive": info.get("next_expensive"),
-            "reserve_charge": info.get("reserve_charge"),
-            "reserve_slots": info.get("reserve_slots"),
-            "expensive_hours": self._control.expensive_hours,
-            "reserve_soc": self._control.reserve_soc,
-        }
 
 
 class ZephyrApplianceRunningSensor(ZephyrApplianceEntity, BinarySensorEntity):
