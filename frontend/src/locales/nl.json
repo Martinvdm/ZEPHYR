@@ -276,7 +276,17 @@
     "recognise_help": "Het serienummer staat op het typeplaatje van de omvormer en in de Zendure-app. Herkennen: zet een apparaat aan en kijk welke set het vermogen ziet veranderen. De fase is nodig om bij netladen de hoofdzekering te bewaken.",
     "cancel": "Annuleren",
     "save": "Opslaan",
-    "packs_1": "1 accu"
+    "packs_1": "1 accu",
+    "max_charge": "Laden max {w}",
+    "max_deliver": "Leveren max {w}",
+    "model_max": "(model: {w})",
+    "limits_more": "Meer over het maximale vermogen",
+    "limits_lower": "De set meldt zelf {w}. Dat is waarschijnlijk ingesteld in de Zendure-app of door een ander systeem. ZEPHYR houdt zich aan wat de set meldt.",
+    "blocked_charge": "Laden geblokkeerd (0 W): de set meldt max laden 0 W.",
+    "blocked_deliver": "Leveren geblokkeerd (0 W): de set meldt max leveren 0 W.",
+    "limit_changed_charge": "laden gewijzigd om {time} (was {w})",
+    "limit_changed_deliver": "leveren gewijzigd om {time} (was {w})",
+    "together": "Samen"
   },
   "settings": {
     "title": "Instellingen",
@@ -753,7 +763,12 @@
     "section_sub": {
       "solar_charge": "ZEPHYR laadt pas uit de zon als het overschot een tijdje groot genoeg is, en stopt pas als je een tijdje stroom afneemt. Zo schakelt de accu minder vaak aan en uit: dat spaart het relais en levert bij een klein overschot weinig op."
     },
-    "solar_below_min": "Onder het minimumvermogen ({w} W) start de accu toch pas bij het minimum."
+    "solar_below_min": "Onder het minimumvermogen ({w} W) start de accu toch pas bij het minimum.",
+    "auto": "automatisch",
+    "auto_sets": "Automatisch: {w} ({build}, zoals de sets melden).",
+    "auto_set": "Automatisch: {w}, zoals de set meldt.",
+    "auto_own": "Eigen maximum; automatisch zou {w} zijn.",
+    "auto_above": "Hoger dan de sets toestaan; ZEPHYR gebruikt {w}."
   },
   "airco": {
     "blocked": "Airco {kw} · niet uit de accu",

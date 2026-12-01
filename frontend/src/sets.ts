@@ -4,7 +4,16 @@ import "./set-edit";
 import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { property, state } from "lit/decorators.js";
 
-import { clock, day, euro, kwh, percent, sameDay, signedWatts } from "./format";
+import {
+  clock,
+  day,
+  euro,
+  kwh,
+  percent,
+  sameDay,
+  signedWatts,
+  watts,
+} from "./format";
 import { t, type Lang } from "./i18n";
 import { actionFill } from "./theme";
 
@@ -56,9 +65,41 @@ export interface SetInfo {
   solar_w: number | null;
   enclosure_temp: number | null;
   limits: { min: number | null; max: number | null } | null;
+  /** Max charge/deliver power: what the set reports and what its model can (OPDRACHT-ui-setgrenzen). */
+  power_limits?: { charge: PowerLimit; deliver: PowerLimit } | null;
+  /** Last change of a reported limit by someone else, with the value before. */
+  limit_changed_at?: string | null;
+  limit_previous?: { charge?: number | null; deliver?: number | null } | null;
   last_full: string | null;
   relays_24h: number | null;
   packs: Pack[];
+}
+
+export interface PowerLimit {
+  reported: number | null;
+  model: number | null;
+}
+
+/** Sum of the reported limits of the online sets (as ZEPHYR uses them), or null when none known. */
+export function limitTotal(
+  sets: SetInfo[],
+  key: "charge" | "deliver",
+): number | null {
+  const v = sets
+    .filter((s) => s.online)
+    .map((s) => s.power_limits?.[key]?.reported)
+    .filter((x): x is number => typeof x === "number");
+  return v.length ? v.reduce((a, b) => a + b, 0) : null;
+}
+
+/** Changed by someone else in the last 24 h. */
+export function limitRecent(
+  at: string | null | undefined,
+  nowMs: number,
+): boolean {
+  if (!at) return false;
+  const t = Date.parse(at);
+  return Number.isFinite(t) && nowMs - t < 24 * 3600_000 && nowMs >= t;
 }
 
 export interface Activity {
@@ -279,6 +320,7 @@ export class ZephyrSets extends LitElement {
   @property({ attribute: false }) reload?: () => Promise<void>;
   /** With 2 or more sets: the set whose batteries are shown under the cards. */
   @state() private openSet: string | null = null;
+  @state() private limitTip: string | null = null;
   @state() private editing: string | null = null;
   /** Open the shared edit dialog for a set. */
   private openEdit(s: SetInfo): void {
@@ -317,7 +359,7 @@ export class ZephyrSets extends LitElement {
       ${this.renderSummary(sum, view.sets)}
       ${
         many
-          ? html`${this.renderPhases(view.sets)}
+          ? html`${this.renderPhases(view.sets)} ${this.renderTotal(view.sets)}
               <div class="grid">
                 ${view.sets.map((s) => this.renderCompact(s))}
               </div>
@@ -459,6 +501,107 @@ export class ZephyrSets extends LitElement {
     >`;
   }
 
+  /** "Laden max 800 W · Leveren max 800 W", the model when lower, a block at 0 W, a recent change. */
+  private renderLimits(s: SetInfo): TemplateResult | typeof nothing {
+    const pl = s.power_limits;
+    // For now only with more than one set (Bjorn 1-12); a blocked set (0 W) is always shown.
+    if (!pl || (this.view?.sets.length ?? 0) < 2) return this.renderBlocked(s);
+    const open = this.limitTip === s.id;
+    const prev = s.limit_previous;
+    const recent = limitRecent(s.limit_changed_at, Date.now()) && prev;
+    const part = (key: "charge" | "deliver") => {
+      const l = pl[key];
+      if (l.reported === null) return nothing;
+      const lower = l.model !== null && l.reported > 0 && l.reported < l.model;
+      return html`<span class=${l.reported === 0 ? "lim zero" : "lim"}
+        >${this.tr(`sets.max_${key}`, { w: watts(l.reported, this.locale) })}${
+          lower
+            ? html` <span class="muted"
+                  >${this.tr("sets.model_max", { w: watts(l.model as number, this.locale) })}</span
+                >
+                <button
+                  type="button"
+                  class=${open ? "info on" : "info"}
+                  aria-expanded=${open ? "true" : "false"}
+                  aria-label=${this.tr("sets.limits_more")}
+                  @click=${(e: Event) => {
+                    e.stopPropagation();
+                    this.limitTip = open ? null : s.id;
+                  }}
+                >
+                  i
+                </button>`
+            : nothing
+        }</span
+      >`;
+    };
+    return html`<div class="limits">
+      ${part("charge")} ${part("deliver")}
+      ${
+        open
+          ? html`<p class="more" role="note">
+              ${this.tr("sets.limits_lower", {
+                w: watts(
+                  (pl.charge.reported ?? pl.deliver.reported) as number,
+                  this.locale,
+                ),
+              })}
+            </p>`
+          : nothing
+      }
+      ${this.renderBlocked(s)}
+      ${
+        recent
+          ? html`<span class="muted small"
+              >${(["charge", "deliver"] as const)
+                .filter((k) => prev?.[k] != null)
+                .map((k) =>
+                  this.tr(`sets.limit_changed_${k}`, {
+                    time: clock(
+                      s.limit_changed_at as string,
+                      this.locale,
+                      this.timeZone,
+                    ),
+                    w: watts(prev?.[k] as number, this.locale),
+                  }),
+                )
+                .join(" · ")}</span
+            >`
+          : nothing
+      }
+    </div>`;
+  }
+
+  /** Orange line when a set reports 0 W: charging (or delivering) is blocked by someone else. */
+  private renderBlocked(s: SetInfo): TemplateResult | typeof nothing {
+    const pl = s.power_limits;
+    if (!pl) return nothing;
+    const keys = (["charge", "deliver"] as const).filter(
+      (k) => pl[k].reported === 0,
+    );
+    return keys.length
+      ? html`${keys.map(
+          (k) =>
+            html`<span class="warnl">${this.tr(`sets.blocked_${k}`)}</span>`,
+        )}`
+      : nothing;
+  }
+
+  /** With 2 or more sets: what they can together (as the planner uses it). */
+  private renderTotal(sets: SetInfo[]): TemplateResult | typeof nothing {
+    const c = limitTotal(sets, "charge");
+    const d = limitTotal(sets, "deliver");
+    if (c === null && d === null) return nothing;
+    return html`<section class="card phases total">
+      <b>${this.tr("sets.together")}</b>
+      <span
+        >${this.tr("sets.max_charge", { w: c === null ? "–" : watts(c, this.locale) })}
+        ·
+        ${this.tr("sets.max_deliver", { w: d === null ? "–" : watts(d, this.locale) })}</span
+      >
+    </section>`;
+  }
+
   /** With 2 or more sets: the sets per phase (OPDRACHT-ui-sets-naam-fase §5). */
   private renderPhases(sets: SetInfo[]): TemplateResult {
     const groups = byPhase(sets);
@@ -522,6 +665,7 @@ export class ZephyrSets extends LitElement {
       <div class="bar thin" aria-hidden="true">
         <div class="fill" style="width:${s.soc ?? 0}%"></div>
       </div>
+      ${this.renderBlocked(s)}
     </article>`;
   }
 
@@ -550,6 +694,7 @@ export class ZephyrSets extends LitElement {
         </div>
         <span class="chip ${status}">${this.tr(`sets.status.${status}`)}</span>
       </div>
+      ${this.renderLimits(s)}
       ${
         s.soc === null
           ? html`<p class="text">${this.tr("battery.unknown")}</p>`
@@ -980,6 +1125,58 @@ export class ZephyrSets extends LitElement {
       gap: 6px 16px;
       padding: 12px 16px;
       font-size: 13px;
+    }
+    .limits {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 13.5px;
+    }
+    .lim {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+    .lim .muted {
+      font-size: 12px;
+    }
+    .lim.zero {
+      color: var(--z-warn-text);
+    }
+    .warnl {
+      display: block;
+      margin-top: 4px;
+      padding: 4px 10px;
+      border-radius: 8px;
+      background: var(--z-warn-bg, #fdf0dc);
+      color: var(--z-warn-text, #7a4a06);
+      font-size: 12.5px;
+    }
+    .limits .more {
+      margin: 0;
+      padding: 8px 12px;
+      border-radius: 10px;
+      background: var(--z-info-bg);
+      font-size: 12.5px;
+    }
+    .small {
+      font-size: 12px;
+    }
+    .info {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      border: 1px solid var(--z-accent, #4a8cff);
+      background: none;
+      color: var(--z-accent, #4a8cff);
+      font: italic 600 11px/1 serif;
+      cursor: pointer;
+      padding: 0;
+    }
+    .info.on {
+      background: var(--z-accent, #4a8cff);
+      color: #fff;
     }
     .phases .warn {
       flex-basis: 100%;
