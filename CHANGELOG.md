@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### 0.8.170 — Thresholds for charging from solar adjustable
+OPDRACHT-zonneladen-instelbaar (backend; the panel shows the fields from the schema).
+- Four settings under Battery, live without a reload, also in the options screen: start threshold (W, default 250), start window (s, 30), stop delay (s, 30), minimum on-time (min, 5). 0 switches the threshold off.
+- The values are in the diagnostics (`control.settings`).
+
 ### 0.8.169 — Max charging and delivering power (total) adjustable
 OPDRACHT-max-vermogen-en-netgrens part A (question of a tester with 3 × SF 800 Plus on 1 × 35 A).
 - Two settings under Battery: *Max charging power (total)* and *Max delivering power (total)*, in W. Empty = automatic, the sum of what the sets report. Live, without a reload; also as number entities (0 = automatic), so an automation can change them.

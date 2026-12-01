@@ -74,6 +74,12 @@ CONF_MAX_SOC = "max_soc"
 CONF_MAX_CHARGE_POWER: Final = "max_charge_power"
 """W, total of all sets; empty = the sum of what the sets report (OPDRACHT-max-vermogen-en-netgrens A)."""
 CONF_MAX_DELIVER_POWER: Final = "max_deliver_power"
+CONF_SOLAR_START_POWER: Final = "solar_start_power"
+CONF_SOLAR_START_WINDOW: Final = "solar_start_window"
+CONF_SOLAR_STOP_DELAY: Final = "solar_stop_delay"
+CONF_SOLAR_MIN_ON: Final = "solar_min_on"
+"""Minutes in the options; seconds in ``Settings`` (OPDRACHT-zonneladen-instelbaar)."""
+SOLAR_KEYS: Final = (CONF_SOLAR_START_POWER, CONF_SOLAR_START_WINDOW, CONF_SOLAR_STOP_DELAY, CONF_SOLAR_MIN_ON)
 
 # Tariffs (B38, P4): energy tax and VAT come from the central table; the margins are the
 # user's own values, €/kWh excl. VAT, empty = the table's value for the chosen supplier.

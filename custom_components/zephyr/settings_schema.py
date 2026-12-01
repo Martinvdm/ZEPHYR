@@ -53,7 +53,11 @@ from .const import (
     CONF_PRICE_FORECAST_VALUE,
     CONF_SOLAR_ENERGY,
     CONF_SOLAR_FORECAST,
+    CONF_SOLAR_MIN_ON,
     CONF_SOLAR_POWER,
+    CONF_SOLAR_START_POWER,
+    CONF_SOLAR_START_WINDOW,
+    CONF_SOLAR_STOP_DELAY,
     CONF_TARGET_GRID_CHARGE,
     CONF_TARGET_GRID_DELIVER,
     CONF_TARIFF_ADVANCE_MONTH,
@@ -148,6 +152,11 @@ FIELDS: Final[tuple[Field, ...]] = (
     # OPDRACHT-max-vermogen-en-netgrens A: total of all sets, empty = what the sets report.
     Field(CONF_MAX_CHARGE_POWER, "battery", "number", None, "W", 0, 10000, 10, optional=True),
     Field(CONF_MAX_DELIVER_POWER, "battery", "number", None, "W", 0, 10000, 10, optional=True),
+    # OPDRACHT-zonneladen-instelbaar: charging from solar starts and stops calmly; 0 = off.
+    Field(CONF_SOLAR_START_POWER, "battery", "number", _S.solar_start_power, "W", 0, 1000, 10),
+    Field(CONF_SOLAR_START_WINDOW, "battery", "number", _S.solar_start_window, "s", 0, 300, 5),
+    Field(CONF_SOLAR_STOP_DELAY, "battery", "number", _S.solar_stop_delay, "s", 0, 300, 5),
+    Field(CONF_SOLAR_MIN_ON, "battery", "number", round(_S.solar_min_on / 60), "min", 0, 30, 1),
     Field(CONF_P1_SOURCE, "sources", "select", P1_SOURCE_SINGLE, options=(P1_SOURCE_SINGLE, P1_SOURCE_PAIR), reload=True, section="meter"),
     Field(CONF_P1_ENTITY, "sources", "entity", device_class="power", optional=True, reload=True, show_if=_P1_SINGLE, section="meter"),
     Field(CONF_P1_IMPORT, "sources", "entity", device_class="power", optional=True, reload=True, show_if=_P1_PAIR, section="meter"),

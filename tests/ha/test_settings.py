@@ -436,3 +436,20 @@ async def test_max_power_total_auto_value_and_entity(hass: HomeAssistant, fake_s
     await hass.async_block_till_done()
     assert "max_charge_power" not in entry.options
     assert entry.runtime_data.control.engine.settings.max_charge_power is None
+
+
+async def test_solar_thresholds_are_live_settings(hass: HomeAssistant, fake_sets: FakeSets, hass_ws_client: WebSocketGenerator) -> None:
+    """OPDRACHT-zonneladen-instelbaar: the four thresholds reach the controller without a reload; minutes → seconds."""
+    entry = await _install_with_p1(hass, fake_sets)
+    runtime = entry.runtime_data
+    settings = runtime.control.engine.settings
+    assert (settings.solar_start_power, settings.solar_start_window, settings.solar_stop_delay, settings.solar_min_on) == (250, 30, 30, 300)
+    client = await hass_ws_client(hass)
+    changes = {"solar_start_power": 0, "solar_start_window": 60, "solar_stop_delay": 0, "solar_min_on": 10}
+    await client.send_json_auto_id({"type": "zephyr/settings/set", "changes": changes})
+    msg = await client.receive_json()
+    assert msg["result"]["ok"] is True and msg["result"]["reload"] is False
+    await hass.async_block_till_done()
+    assert entry.runtime_data is runtime
+    settings = runtime.control.engine.settings
+    assert (settings.solar_start_power, settings.solar_start_window, settings.solar_stop_delay, settings.solar_min_on) == (0, 60, 0, 600)

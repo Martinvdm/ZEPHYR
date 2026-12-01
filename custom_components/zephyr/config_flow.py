@@ -72,7 +72,11 @@ from .const import (
     CONF_SERIAL,
     CONF_SOLAR_ENERGY,
     CONF_SOLAR_FORECAST,
+    CONF_SOLAR_MIN_ON,
     CONF_SOLAR_POWER,
+    CONF_SOLAR_START_POWER,
+    CONF_SOLAR_START_WINDOW,
+    CONF_SOLAR_STOP_DELAY,
     CONF_TARGET_GRID_CHARGE,
     CONF_TARGET_GRID_DELIVER,
     CONF_TARIFF_ADVANCE_MONTH,
@@ -690,6 +694,18 @@ class ZephyrOptionsFlow(OptionsFlow):
                     vol.Optional(key, description={"suggested_value": options.get(key)}): _box(0, 10000, 10, "W")
                     for key in (CONF_MAX_CHARGE_POWER, CONF_MAX_DELIVER_POWER)
                 },
+                vol.Required(CONF_SOLAR_START_POWER, default=options.get(CONF_SOLAR_START_POWER, defaults.solar_start_power)): _box(
+                    0, 1000, 10, "W"
+                ),
+                vol.Required(CONF_SOLAR_START_WINDOW, default=options.get(CONF_SOLAR_START_WINDOW, defaults.solar_start_window)): _box(
+                    0, 300, 5, "s"
+                ),
+                vol.Required(CONF_SOLAR_STOP_DELAY, default=options.get(CONF_SOLAR_STOP_DELAY, defaults.solar_stop_delay)): _box(
+                    0, 300, 5, "s"
+                ),
+                vol.Required(CONF_SOLAR_MIN_ON, default=options.get(CONF_SOLAR_MIN_ON, round(defaults.solar_min_on / 60))): _box(
+                    0, 30, 1, "min"
+                ),
                 vol.Optional(CONF_PRICE_ENTITY, description={"suggested_value": price}): selector.EntitySelector(
                     selector.EntitySelectorConfig(domain="sensor")
                 ),
