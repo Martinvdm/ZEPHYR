@@ -27,6 +27,10 @@ CONF_P1_ENTITY: Final = "p1_entity"
 CONF_P1_SOURCE: Final = "p1_source"
 CONF_P1_IMPORT: Final = "p1_import_entity"
 CONF_P1_EXPORT: Final = "p1_export_entity"
+CONF_GRID_PHASES: Final = "grid_phases"
+"""Grid connection: one phase or three; the per-phase sensors only count with three (Bjorn 1-12)."""
+GRID_PHASES_ONE: Final = "1"
+GRID_PHASES_THREE: Final = "3"
 CONF_P1_PHASE: Final = ("p1_l1_entity", "p1_l2_entity", "p1_l3_entity")
 """Optional power per phase: signed (one P1 sensor) or the import part (two P1 sensors)."""
 CONF_P1_PHASE_EXPORT: Final = ("p1_l1_export_entity", "p1_l2_export_entity", "p1_l3_export_entity")

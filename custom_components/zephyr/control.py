@@ -35,6 +35,7 @@ from .const import (
     CONF_EXCLUDED_ENERGY,
     CONF_EXCLUDED_MODES,
     CONF_EXPENSIVE_HOURS,
+    CONF_GRID_PHASES,
     CONF_MAX_SOC,
     CONF_MIN_PRICE,
     CONF_MIN_SOC,
@@ -52,6 +53,8 @@ from .const import (
     DEFAULT_EXPENSIVE_HOURS,
     DEFAULT_RESERVE_SOC,
     DOMAIN,
+    GRID_PHASES_ONE,
+    GRID_PHASES_THREE,
     LOGGER,
     P1_SOURCE_PAIR,
     SCAN_INTERVAL_ACTIVE,
@@ -132,6 +135,9 @@ class ZephyrControl:
             (options.get(imp) or None, (options.get(exp) or None) if self.p1_pair else None)
             for imp, exp in zip(CONF_P1_PHASE, CONF_P1_PHASE_EXPORT, strict=True)
         ]
+        if options.get(CONF_GRID_PHASES, GRID_PHASES_ONE) != GRID_PHASES_THREE:
+            # One phase: the per-phase sensors are kept in the options but not used.
+            self.phase_entities = [(None, None)] * len(CONF_P1_PHASE)
         """Per phase (power or import, export): optional, only for the grid history (diagnostics)."""
         self.grid_history = GridHistory(lambda: dt_util.utcnow().isoformat(timespec="seconds"))
         self.engine = ZephyrEngine(settings_from_options(entry.options), Mode.ZERO_METER)

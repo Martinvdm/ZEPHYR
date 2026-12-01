@@ -454,7 +454,8 @@
           "p1_l2_export_entity": "Export phase L2 (optional)",
           "p1_l3_entity": "Power phase L3 (optional)",
           "p1_l3_export_entity": "Export phase L3 (optional)",
-          "tariff_markup_export_in_saldo": "Export margin within net metering (excl. VAT, empty = table)"
+          "tariff_markup_export_in_saldo": "Export margin within net metering (excl. VAT, empty = table)",
+          "grid_phases": "Grid connection"
         },
         "data_description": {
           "p1_entity": "A meter that reports every second controls best. With corrections (EV, air conditioning) you can choose the corrected sensor of your current setup.",
@@ -504,7 +505,8 @@
           "p1_l2_export_entity": "Only with two P1 sensors: export on L2.",
           "p1_l3_entity": "Diagnostics only. One P1 sensor: power on L3 (+ import, − export). Two P1 sensors: the import on L3.",
           "p1_l3_export_entity": "Only with two P1 sensors: export on L3.",
-          "tariff_markup_export_in_saldo": "Within net metering (until 2027). Empty: the table's value, otherwise the import margin."
+          "tariff_markup_export_in_saldo": "Within net metering (until 2027). Empty: the table's value, otherwise the import margin.",
+          "grid_phases": "How many phases your connection has (on the meter: 1×35 A or 3×25 A). The per-phase sensors only count with 3 phases."
         }
       }
     },
@@ -567,6 +569,12 @@
         "afternoon": "Afternoon (12–18 h)",
         "evening": "Evening (18–24 h)",
         "night": "Night (0–6 h)"
+      }
+    },
+    "grid_phases": {
+      "options": {
+        "1": "1 phase",
+        "3": "3 phases"
       }
     }
   },

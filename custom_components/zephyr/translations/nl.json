@@ -454,7 +454,8 @@
           "p1_l2_export_entity": "Teruglevering fase L2 (optioneel)",
           "p1_l3_entity": "Vermogen fase L3 (optioneel)",
           "p1_l3_export_entity": "Teruglevering fase L3 (optioneel)",
-          "tariff_markup_export_in_saldo": "Opslag teruglevering binnen saldering (excl. btw, leeg = tabel)"
+          "tariff_markup_export_in_saldo": "Opslag teruglevering binnen saldering (excl. btw, leeg = tabel)",
+          "grid_phases": "Netaansluiting"
         },
         "data_description": {
           "p1_entity": "Een meter die elke seconde meldt, regelt het nauwkeurigst. Met correcties (EV, airco) kun je de gecorrigeerde sensor van je huidige systeem kiezen.",
@@ -504,7 +505,8 @@
           "p1_l2_export_entity": "Alleen met twee P1-sensoren: teruglevering op L2.",
           "p1_l3_entity": "Alleen voor de diagnose. Eén P1-sensor: vermogen op L3 (+ afname, − teruglevering). Twee P1-sensoren: de afname op L3.",
           "p1_l3_export_entity": "Alleen met twee P1-sensoren: teruglevering op L3.",
-          "tariff_markup_export_in_saldo": "Binnen de saldering (tot 2027). Leeg: de waarde uit de tabel, anders de inkoopvergoeding."
+          "tariff_markup_export_in_saldo": "Binnen de saldering (tot 2027). Leeg: de waarde uit de tabel, anders de inkoopvergoeding.",
+          "grid_phases": "Hoeveel fasen je aansluiting heeft (op de meter: 1×35 A of 3×25 A). De sensoren per fase tellen alleen bij 3 fasen."
         }
       }
     },
@@ -567,6 +569,12 @@
         "afternoon": "Middag (12–18 uur)",
         "evening": "Avond (18–24 uur)",
         "night": "Nacht (0–6 uur)"
+      }
+    },
+    "grid_phases": {
+      "options": {
+        "1": "1 fase",
+        "3": "3 fasen"
       }
     }
   },

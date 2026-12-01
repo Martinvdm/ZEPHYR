@@ -132,6 +132,16 @@ export function fieldVisible(
   return typeof v === "string" && f.show_if.values.includes(v);
 }
 
+/** Per-phase sensors: shown together in one box, only with a three-phase connection. */
+export const PHASE_KEYS = [
+  "p1_l1_entity",
+  "p1_l2_entity",
+  "p1_l3_entity",
+  "p1_l1_export_entity",
+  "p1_l2_export_entity",
+  "p1_l3_export_entity",
+] as const;
+
 export const CURTAIL_KEYS = [
   "curtail_switch",
   "curtail_number",
@@ -1256,17 +1266,70 @@ export class ZephyrSettings extends LitElement {
   private renderFields(fields: SettingField[]): TemplateResult[] {
     const isCurtail = (f: SettingField) =>
       (CURTAIL_KEYS as readonly string[]).includes(f.key);
+    const isPhase = (f: SettingField) =>
+      (PHASE_KEYS as readonly string[]).includes(f.key);
     const curtail = fields.filter((f) => isCurtail(f) && this.visible(f));
+    const grid = this.fieldByKey("grid_phases");
+    const threePhases = grid ? this.shown(grid) === "3" : true;
+    const phases = fields.filter((f) => isPhase(f) && this.visible(f));
     const out: TemplateResult[] = [];
     let boxed = false;
+    let phaseBoxed = false;
     for (const f of fields) {
-      if (!isCurtail(f)) out.push(this.renderField(f));
+      if (isPhase(f)) {
+        if (!phaseBoxed && threePhases && phases.length) {
+          phaseBoxed = true;
+          out.push(this.renderPhaseBox(phases));
+        }
+      } else if (!isCurtail(f)) out.push(this.renderField(f));
       else if (!boxed && curtail.length) {
         boxed = true;
         out.push(this.renderCurtailBox(curtail));
       }
     }
     return out;
+  }
+
+  /** Power per phase in one box, L1–L3 with import and export side by side (Bjorn 1-12). */
+  private renderPhaseBox(fields: SettingField[]): TemplateResult {
+    const by = (key: string) => fields.find((f) => f.key === key);
+    const pair = fields.some((f) => f.key.endsWith("_export_entity"));
+    const cell = (f: SettingField | undefined) => {
+      if (!f) return html`<span></span>`;
+      const id = `f-${f.key}`;
+      return html`<div class="pcell">
+        <label class="sr" for=${id}
+          >${this.tr(`settings.fields.${f.key}.label`)}</label
+        >
+        ${this.control(f, id)}
+        ${
+          this.errors[f.key]
+            ? html`<span class="error" role="alert"
+                >${this.errorText(f, this.errors[f.key])}</span
+              >`
+            : nothing
+        }
+      </div>`;
+    };
+    return html`<li class="pbox">
+      <div class="cbh">
+        <b>${this.tr("settings.phase_box")}</b>
+        <span>${this.tr("settings.phase_box_sub")}</span>
+      </div>
+      <div class=${pair ? "pgrid pair" : "pgrid"}>
+        <span></span>
+        <span class="ph"
+          >${this.tr(pair ? "settings.phase_import" : "settings.phase_power")}</span
+        >
+        ${pair ? html`<span class="ph">${this.tr("settings.phase_export")}</span>` : nothing}
+        ${[1, 2, 3].map(
+          (n) =>
+            html`<b class="pl">L${n}</b>${cell(by(`p1_l${n}_entity`))}${
+                pair ? cell(by(`p1_l${n}_export_entity`)) : nothing
+              }`,
+        )}
+      </div>
+    </li>`;
   }
 
   private renderCurtailBox(fields: SettingField[]): TemplateResult {
@@ -2305,6 +2368,54 @@ export class ZephyrSettings extends LitElement {
         flex-basis: 100%;
         order: 3;
       }
+    }
+    li.pbox {
+      display: block;
+      margin: 8px 0 4px;
+      padding: 12px 14px;
+      border: 1px solid var(--z-border);
+      border-radius: 12px;
+      background: var(--z-track);
+    }
+    .pgrid {
+      display: grid;
+      grid-template-columns: 40px minmax(0, 1fr);
+      gap: 8px 10px;
+      align-items: center;
+      margin-top: 10px;
+    }
+    .pgrid.pair {
+      grid-template-columns: 40px minmax(0, 1fr) minmax(0, 1fr);
+    }
+    .pgrid .ph {
+      color: var(--z-muted);
+      font-size: 11.5px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+    .pcell {
+      min-width: 0;
+    }
+    .pcell .entityrow,
+    .pcell .pickwrap {
+      display: flex;
+      width: 100%;
+      min-width: 0;
+    }
+    .pcell .pickwrap {
+      flex: 1;
+    }
+    .pcell input.pick {
+      width: 100%;
+      max-width: none;
+    }
+    .sr {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
     }
     li.cbox {
       display: block;
