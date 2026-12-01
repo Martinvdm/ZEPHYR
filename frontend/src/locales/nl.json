@@ -925,7 +925,11 @@
       "second_controller": "Iets anders stuurt de set ook (tweede regelaar)",
       "excluded_on": "Airco buiten de accu: {kw}",
       "excluded_off": "Airco niet meer buiten de accu",
-      "flash": "{set}: {cause} in flash geschreven"
+      "flash": "{set}: {cause} in flash geschreven",
+      "max_limit": "{set}: {parts} W (niet door ZEPHYR)",
+      "max_limit_blocked": "{set}: {parts} W (geblokkeerd, niet door ZEPHYR)",
+      "max_charge": "max laden {from} → {to}",
+      "max_deliver": "leveren {from} → {to}"
     },
     "cause": {
       "standby": "standby",

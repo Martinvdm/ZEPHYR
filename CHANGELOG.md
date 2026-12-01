@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### 0.8.183 — Panel: a set maximum changed by another system in Gebeurtenissen
+OPDRACHT-setgrens-gebeurtenis-diagnose §2, on 0.8.175.
+- Diagnose → Gebeurtenissen: *Schuur links: max laden 1.000 → 800 W (niet door ZEPHYR)*, with both directions *max laden 1.000 → 800, leveren 800 → 600 W*; to 0 W *(geblokkeerd, niet door ZEPHYR)*. Label *Let op*.
+- Tests: the texts and the label.
 ### 0.8.182 — Panel: appliance runs, base load and relay switches per day
 OPDRACHT-ui-zonneladen-apparaten §1–§3 (mock approved), on 0.8.174.
 - **Diagnose → Apparaatprofielen:** per appliance the last runs (5, then *alle n runs*): start, duration, kWh, peak and *telt mee* / *telt niet* with the reason (too little energy; no heating element ≥ 1 000 W); *Basis van de stekker: 8 W*; an i at dishwasher, washer and dryer explaining what counts as a run.

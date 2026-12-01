@@ -433,3 +433,34 @@ describe("relay per cause and appliance runs (OPDRACHT-ui-zonneladen-apparaten)"
     }
   });
 });
+
+describe("set maximum changed by another system (max_limit)", () => {
+  const ev = (x: object) =>
+    ({
+      time: "2026-12-01T14:32:00Z",
+      kind: "max_limit",
+      set: 1,
+      ...x,
+    }) as never;
+  it("says what changed, per direction", async () => {
+    const { maxLimitText, eventKind } = await import("../src/diag");
+    expect(
+      maxLimitText(ev({ charge: [1000, 800], deliver: null }), "nl", "nl-NL", {
+        1: "Schuur links",
+      }),
+    ).toBe("Schuur links: max laden 1.000 → 800 W (niet door ZEPHYR)");
+    expect(
+      maxLimitText(
+        ev({ charge: [1000, 800], deliver: [800, 600] }),
+        "nl",
+        "nl-NL",
+      ),
+    ).toBe(
+      "Set 1: max laden 1.000 → 800, leveren 800 → 600 W (niet door ZEPHYR)",
+    );
+    expect(maxLimitText(ev({ charge: [800, 0] }), "en", "en-GB")).toBe(
+      "Set 1: max charge 800 → 0 W (blocked, not by ZEPHYR)",
+    );
+    expect(eventKind(ev({}))).toBe("warning");
+  });
+});
