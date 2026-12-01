@@ -2,7 +2,9 @@
 
 Testers update often; each update restarted the 24 h of per-set history, the events, the
 offline episodes and the grid rows. Now they are saved every 15 minutes and at unload, and
-read back at the start. Times that are monotonic in memory are stored as wall-clock times.
+read back at the start. A restart of Home Assistant (an update) does not unload the entry, so
+a delayed save is always pending: HA writes it, with a fresh snapshot, when it stops (diagnosis
+Qempzor 1-12: up to 15 minutes were lost). Times that are monotonic in memory are stored as wall-clock times.
 Rows older than 24 hours are dropped. Kept in Home Assistant's storage only (never in the
 diagnostics as such: those show the data without entity ids or serial numbers).
 """
@@ -78,11 +80,24 @@ class ShadowStore:
             }
         return data
 
+    def _safe_snapshot(self) -> dict[str, Any]:
+        try:
+            return self.snapshot()
+        except Exception as err:  # never let saving shadow data break anything
+            LOGGER.debug("Shadow data snapshot failed: %s", err)
+            return {"saved_at": time.time(), "sets": {}}
+
+    @callback
+    def _arm(self) -> None:
+        """A save that waits until the next interval, or until HA stops (final write)."""
+        self._store.async_delay_save(self._safe_snapshot, SAVE_EVERY.total_seconds())
+
     async def async_save(self, _now: datetime | None = None) -> None:
         try:
             await self._store.async_save(self.snapshot())
         except Exception as err:  # never let saving shadow data break anything
             LOGGER.debug("Shadow data not saved: %s", err)
+        self._arm()  # async_save cancels a pending delayed save: arm it again
 
     async def async_restore(self, distributor_too: bool = True) -> None:
         """Read the saved data back into empty structures (a handed-over engine keeps its own distributor)."""
@@ -145,4 +160,5 @@ class ShadowStore:
 
     @callback
     def async_start(self) -> Callable[[], None]:
+        self._arm()
         return async_track_time_interval(self.hass, self.async_save, SAVE_EVERY)
