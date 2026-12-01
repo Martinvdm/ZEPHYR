@@ -32,6 +32,24 @@ export interface DiagSet {
   relay_24h: number | null;
   failed_24h: number;
   last_error: string | null;
+  /** Per day (oldest first): own relay switches by cause, and what the set did itself. */
+  days?: CounterDay[];
+}
+
+export const RELAY_CAUSES = [
+  "start",
+  "stop",
+  "direction",
+  "standby",
+  "set",
+] as const;
+
+export interface CounterDay {
+  day: string;
+  relay: number | null;
+  relay_commanded: number;
+  relay_by_cause: Partial<Record<(typeof RELAY_CAUSES)[number], number>>;
+  relay_mismatch?: boolean;
 }
 
 export interface ProfileDay {

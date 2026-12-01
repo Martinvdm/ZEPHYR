@@ -21,6 +21,7 @@ import {
   type PeakDay,
 } from "./diag";
 import type { AppliancesView, ApplianceItem } from "./appliances";
+import { RELAY_CAUSES, type DiagSet } from "./diag";
 import { iconKey } from "./appliances";
 import { clock, day, kwh, number, percent, sameDay } from "./format";
 import { t, type Lang } from "./i18n";
@@ -55,6 +56,8 @@ export class ZephyrDiagnostics extends LitElement {
   @property() timeZone = "UTC";
   @property({ attribute: false }) appliances?: AppliancesView;
   @state() private peakInfo = false;
+  @state() private runsOpen = new Set<string>();
+  @state() private kindTip: string | null = null;
   @state() private allGapsOpen = false;
   @property({ type: Boolean }) admin = false;
   @property({ attribute: false }) download?: () => Promise<void>;
@@ -419,7 +422,57 @@ export class ZephyrDiagnostics extends LitElement {
           )}
         </tbody>
       </table>
-      <p class="muted small">${this.tr("diag.counters_note")}</p>`;
+      <p class="muted small">${this.tr("diag.counters_note")}</p>
+      ${view.sets.map((s) => this.renderRelayDays(s))}`;
+  }
+
+  /** Relay switches per day by cause (OPDRACHT-ui-zonneladen-apparaten §3). */
+  private renderRelayDays(s: DiagSet): TemplateResult | typeof nothing {
+    const days = (s.days ?? []).slice(-7);
+    if (!days.length) return nothing;
+    const n = (v: number | null | undefined) =>
+      v === null || v === undefined ? "–" : String(v);
+    const name =
+      this.setNames[s.number] ?? `${this.tr("diag.set")} ${s.number}`;
+    return html`<h3 class="rdh">
+        ${this.tr("diag.relay_days", { set: name })}
+      </h3>
+      <table class="rdays">
+        <thead>
+          <tr>
+            <th scope="col">${this.tr("diag.day")}</th>
+            ${RELAY_CAUSES.map(
+              (c) =>
+                html`<th scope="col" title=${this.tr(`diag.cause_${c}_tip`)}>
+                  ${this.tr(`diag.cause_${c}`)}
+                </th>`,
+            )}
+            <th scope="col">${this.tr("diag.relay_total")}</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${days
+            .slice()
+            .reverse()
+            .map(
+              (d) =>
+                html`<tr>
+                  <th scope="row">
+                    ${day(d.day + "T12:00:00", this.locale, this.timeZone)}
+                  </th>
+                  ${RELAY_CAUSES.map((c) => html`<td>${n(d.relay_by_cause[c])}</td>`)}
+                  <td class=${d.relay_mismatch ? "bad" : ""}>
+                    ${n(d.relay)}${d.relay_mismatch ? html` <span title=${this.tr("diag.relay_mismatch")}>!</span>` : nothing}
+                  </td>
+                </tr>`,
+            )}
+        </tbody>
+      </table>
+      ${
+        days.some((d) => d.relay_mismatch)
+          ? html`<p class="warnl small">${this.tr("diag.relay_mismatch")}</p>`
+          : nothing
+      }`;
   }
 
   private renderPeaks(days: PeakDay[]): TemplateResult {
@@ -513,11 +566,104 @@ export class ZephyrDiagnostics extends LitElement {
         <span class="muted small"
           >${this.tr(`diag.kind_${iconKey(a.kind)}`)}</span
         >
+        ${
+          [
+            "dishwasher",
+            "washer",
+            "dryer_condenser",
+            "dryer_heat_pump",
+          ].includes(a.kind)
+            ? html`<button
+                type="button"
+                class=${this.kindTip === a.id ? "info on" : "info"}
+                aria-expanded=${this.kindTip === a.id ? "true" : "false"}
+                aria-label=${this.tr("diag.appl_kind_more")}
+                @click=${() => (this.kindTip = this.kindTip === a.id ? null : a.id)}
+              >
+                i
+              </button>`
+            : nothing
+        }
         ${a.running ? html`<span class="chip on">${this.tr("diag.appl_running")}</span>` : nothing}
       </div>
       <p class="muted small">${facts.join(" · ")}</p>
+      ${this.kindTip === a.id ? html`<p class="more small" role="note">${this.tr("diag.appl_kind_tip")}</p>` : nothing}
+      ${a.base_load ? html`<p class="note small">${this.tr("diag.appl_base_load")}</p>` : nothing}
       ${a.profile_w && a.profile_w.length ? this.profileChart(a.profile_w) : nothing}
+      ${this.applianceRuns(a)}
     </li>`;
+  }
+
+  /** The last runs: counted or not and why (OPDRACHT-ui-zonneladen-apparaten §2). */
+  private applianceRuns(a: ApplianceItem): TemplateResult | typeof nothing {
+    const runs = (a.runs ?? []).slice().reverse();
+    if (!runs.length && !a.base_w) return nothing;
+    const all = this.runsOpen.has(a.id);
+    const shown = all ? runs : runs.slice(0, 5);
+    const w = (v: number) =>
+      `${new Intl.NumberFormat(this.locale).format(Math.round(v))} W`;
+    return html`${
+      runs.length
+        ? html`<table class="aruns">
+            <thead>
+              <tr>
+                <th scope="col">${this.tr("diag.run_start")}</th>
+                <th scope="col">${this.tr("diag.run_minutes")}</th>
+                <th scope="col">kWh</th>
+                <th scope="col">${this.tr("diag.run_peak")}</th>
+                <th scope="col">${this.tr("diag.run_counts")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${shown.map(
+                (r) =>
+                  html`<tr class=${r.counted ? "" : "off"}>
+                    <td>
+                      ${day(r.start, this.locale, this.timeZone)}
+                      ${clock(r.start, this.locale, this.timeZone)}
+                    </td>
+                    <td>${r.minutes} min</td>
+                    <td>${kwh(r.kwh, this.locale, 2)}</td>
+                    <td>${w(r.peak_w)}</td>
+                    <td>
+                      ${
+                        r.counted
+                          ? this.tr("diag.run_counted")
+                          : html`${this.tr("diag.run_not_counted")}<br /><span
+                                class="muted small"
+                                >${this.tr(`diag.run_reason_${r.reason ?? "other"}`)}</span
+                              >`
+                      }
+                    </td>
+                  </tr>`,
+              )}
+            </tbody>
+          </table>`
+        : nothing
+    }
+    ${
+      runs.length > 5
+        ? html`<button
+            type="button"
+            class="link small"
+            @click=${() => {
+              const next = new Set(this.runsOpen);
+              if (all) next.delete(a.id);
+              else next.add(a.id);
+              this.runsOpen = next;
+            }}
+          >
+            ${this.tr(all ? "diag.runs_less" : "diag.runs_all", { n: runs.length })}
+          </button>`
+        : nothing
+    }
+    ${
+      a.base_w && a.base_w > 0
+        ? html`<p class="muted small">
+            ${this.tr("diag.appl_base_w", { w: w(a.base_w) })}
+          </p>`
+        : nothing
+    }`;
   }
 
   private profileChart(w: number[]): TemplateResult {
@@ -1109,6 +1255,44 @@ export class ZephyrDiagnostics extends LitElement {
     }
     .res .x {
       color: var(--z-warn-text);
+    }
+    table.rdays,
+    table.aruns {
+      margin-top: 6px;
+      font-size: 12.5px;
+    }
+    table.aruns td:first-child,
+    table.aruns th:first-child,
+    table.aruns td:last-child,
+    table.aruns th:last-child {
+      text-align: left;
+    }
+    .ahead button.info {
+      width: 22px;
+      min-width: 22px;
+      height: 22px;
+      font-size: 11px;
+    }
+    button.link {
+      background: none;
+      border: 0;
+      padding: 4px 0;
+      color: var(--z-accent);
+      cursor: pointer;
+      font: inherit;
+    }
+    table.aruns tr.off td {
+      color: var(--z-muted);
+    }
+    h3.rdh {
+      margin: 16px 0 2px;
+      font-size: 13px;
+    }
+    p.more {
+      margin: 4px 0;
+      padding: 8px 12px;
+      border-radius: 10px;
+      background: var(--z-info-bg);
     }
     .warnl {
       font-size: 12px;

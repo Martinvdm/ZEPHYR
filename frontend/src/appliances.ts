@@ -16,6 +16,14 @@ export interface ApplianceItem {
   running: boolean | null;
   profile: "learned" | "default" | string;
   runs_seen: number;
+  /** Runs seen on the plug that did not count (too small, no heating element). */
+  runs_ignored?: number;
+  /** Kind *other*, always on, no run in 7 days: part of the base use (not to plan). */
+  base_load?: boolean;
+  /** The last 20 runs (OPDRACHT-ui-zonneladen-apparaten §2). */
+  runs?: ApplianceRun[];
+  /** The plug's own base power (W). */
+  base_w?: number;
   kwh: number;
   minutes: number;
   profile_w?: number[];
@@ -23,6 +31,15 @@ export interface ApplianceItem {
   /** Parts of the day a run may lie in: morning, afternoon, evening, night (Bjorn 29-11). */
   parts?: string[];
   after_washer?: boolean;
+}
+
+export interface ApplianceRun {
+  start: string;
+  minutes: number;
+  kwh: number;
+  peak_w: number;
+  counted: boolean;
+  reason: "too_small" | "no_heating" | string | null;
 }
 
 export interface PlannedRunView {

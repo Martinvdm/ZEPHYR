@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### 0.8.182 — Panel: appliance runs, base load and relay switches per day
+OPDRACHT-ui-zonneladen-apparaten §1–§3 (mock approved), on 0.8.174.
+- **Diagnose → Apparaatprofielen:** per appliance the last runs (5, then *alle n runs*): start, duration, kWh, peak and *telt mee* / *telt niet* with the reason (too little energy; no heating element ≥ 1 000 W); *Basis van de stekker: 8 W*; an i at dishwasher, washer and dryer explaining what counts as a run.
+- **Base load:** *Dit apparaat draait altijd; het zit al in het basisverbruik.* in Apparaatprofielen and under the appliance in Instellingen → Apparaten. (Kind *other* never had a plan button.)
+- **Schrijfacties:** per set *Relais per dag* for the last 7 days: Start, Stop, Richting, Standby, Set zelf and the set's own total; a day with a difference above 2 gets a red ! and an orange line.
+- Tests: causes and texts in both languages.
 ### 0.8.181 — Panel: tariffs with a fixed or variable contract
 On 0.8.179 (V18).
 - With *Vast of variabel contract* the margins on the market price (*Inkoopvergoeding*, *Opslag teruglevering*, *… binnen saldering*) are hidden: they do not apply. They follow the choice at once, before saving.

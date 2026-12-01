@@ -764,6 +764,7 @@ export class ZephyrSettings extends LitElement {
                     : this.tr("settings.appl_airco")
                 }</small
               >
+              ${x?.base_load ? html`<small class="note">${this.tr("settings.appl_base_load")}</small>` : nothing}
             </div>
             <div class="hfields">
               ${
