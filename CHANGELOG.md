@@ -11,6 +11,10 @@ The tariff table and the all-in rules now come from `cardinal808/energieprijzen-
 - **Repair** *Tarief ontbreekt* when the supplier does not publish the export margin (now NextEnergy, Frank, Energiedirect) and it is not filled in; until then export outside net metering counts at the market price. The import price is never blocked.
 - **Test vectors** of the publication (1-12-2026 and 5-1-2027) in the CI, for the core and for ZEPHYR's own path.
 - Quarters already in the cost log keep their prices; only new quarters (and corrections) use the new rules.
+### 0.8.145 — Instellingen: block *Sets* in Accu en grenzen (panel)
+OPDRACHT-ui-sets-naam-fase §2 (rest); mock 1-12. (0.8.144 is left for the builder chat.)
+- **Block *Sets*** (one set: *Set*) at the top of Accu en grenzen: per set the name, model · …1234 (with one set also batteries and kWh), the phase badge and a pencil (admin); offline sets dimmed; with more sets a line when a phase is unknown. Menu line *sets, min, max, kalibratie*.
+- **One edit dialog** for Accu and Instellingen: `zephyr-set-edit` (moved out of `sets.ts`), with the live power every 3 s while open and the name field focused.
 
 ### 0.8.143 — Sets: own name, phase and recognising a set (panel)
 OPDRACHT-ui-sets-naam-fase, on the backend of 0.8.142; mock 1-12.

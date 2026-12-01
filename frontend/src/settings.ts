@@ -18,6 +18,15 @@ import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { property, state } from "lit/decorators.js";
 
 import { t, type Lang } from "./i18n";
+import "./set-edit";
+import {
+  byPhase,
+  setLabel,
+  shortSerial,
+  type Phase,
+  type SetInfo,
+  type SetsView,
+} from "./sets";
 import {
   aircoName,
   draftErrors,
@@ -234,6 +243,13 @@ export class ZephyrSettings extends LitElement {
   @state() private group = 0;
   /** Open this group once (set from a link elsewhere in the panel). */
   @property({ attribute: false }) openGroup: string | null = null;
+  /** The sets, for the block *Sets* in Accu en grenzen (OPDRACHT-ui-sets-naam-fase §2). */
+  @property({ attribute: false }) sets?: SetsView;
+  @property({ attribute: false }) saveSets?: (
+    sets: { id: string; name: string | null; phase: Phase | null }[],
+  ) => Promise<void>;
+  @property({ attribute: false }) reloadSets?: () => Promise<void>;
+  @state() private editingSet: string | null = null;
   private openedFor: string | null = null;
 
   private applyOpenGroup(changed: Map<string, unknown>): void {
@@ -459,6 +475,7 @@ export class ZephyrSettings extends LitElement {
         }
         ${current.key === "house" ? this.renderHouse(view.house ?? [], view.can_edit) : nothing}
         ${current.key === "corrections" && view.aircos ? this.renderAircos(view.can_edit) : nothing}
+        ${current.key === "battery" && this.sets?.sets.length ? this.renderSets(this.sets.sets, view.can_edit) : nothing}
         ${this.renderSections(current)}
         <ul>
           ${this.renderFields(this.sectionFields(current))}
@@ -1003,6 +1020,77 @@ export class ZephyrSettings extends LitElement {
                 </span>
               </div>
             </div>`
+          : nothing
+      }
+    </section>`;
+  }
+
+  /** Block *Sets* at the top of Accu en grenzen: one line per set, the pencil opens the shared dialog. */
+  private renderSets(sets: SetInfo[], canEdit: boolean): TemplateResult {
+    const many = sets.length > 1;
+    const unknown = many
+      ? (byPhase(sets).find((g) => g.phase === "?")?.sets ?? [])
+      : [];
+    const editing = sets.find((s) => s.id === this.editingSet);
+    const packs = (n: number) =>
+      this.tr(n === 1 ? "sets.packs_1" : "sets.packs_n", { n });
+    return html`<section class="setsblk" aria-labelledby="sb-title">
+      <div class="sbh">
+        <b id="sb-title"
+          >${this.tr(many ? "settings.sets_many" : "settings.sets_one")}</b
+        >
+        <span>${this.tr("settings.sets_sub")}</span>
+      </div>
+      <ul>
+        ${sets.map((s) => {
+          const short = shortSerial(s.serial);
+          const p = s.phase ?? "?";
+          return html`<li class=${s.online ? "" : "off"}>
+            <span class="sn">${setLabel(s, this.uiLang)}</span>
+            <span class="sm"
+              >${s.model}${short ? ` · ${short}` : ""}${!many && s.packs.length ? ` · ${packs(s.packs.length)}` : ""}${
+                !many && s.capacity_kwh
+                  ? ` · ${new Intl.NumberFormat(this.locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(s.capacity_kwh)} kWh`
+                  : ""
+              }${s.online ? "" : ` · ${this.tr("sets.status.offline").toLowerCase()}`}</span
+            >
+            <span class="ph ${p === "?" ? "unk" : p}"
+              >${p === "?" ? this.tr("sets.phase_unknown") : p}</span
+            >
+            ${
+              canEdit && this.saveSets
+                ? html`<button
+                    type="button"
+                    class="pen"
+                    aria-label=${this.tr("sets.edit_aria", { name: setLabel(s, this.uiLang) })}
+                    @click=${() => (this.editingSet = s.id)}
+                  >
+                    ✎
+                  </button>`
+                : nothing
+            }
+          </li>`;
+        })}
+      </ul>
+      ${
+        unknown.length
+          ? html`<p class="warnl">
+              ${this.tr("settings.sets_unknown", {
+                sets: unknown.map((s) => setLabel(s, this.uiLang)).join(", "),
+              })}
+            </p>`
+          : nothing
+      }
+      ${
+        editing
+          ? html`<zephyr-set-edit
+              .set=${editing}
+              .uiLang=${this.uiLang}
+              .locale=${this.locale}
+              .save=${this.saveSets}
+              .reload=${this.reloadSets}
+              @close=${() => (this.editingSet = null)}
+            ></zephyr-set-edit>`
           : nothing
       }
     </section>`;
@@ -2133,6 +2221,90 @@ export class ZephyrSettings extends LitElement {
       background: var(--z-card);
       color: var(--z-text);
       font: inherit;
+    }
+    .setsblk {
+      margin: 0 0 14px;
+      border: 1px solid var(--z-border);
+      border-radius: 12px;
+    }
+    .sbh {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 4px 12px;
+      padding: 12px 14px 6px;
+    }
+    .sbh span {
+      color: var(--z-muted);
+      font-size: 12.5px;
+    }
+    .setsblk ul li {
+      flex-wrap: nowrap;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 14px;
+    }
+    .setsblk li.off {
+      opacity: 0.6;
+    }
+    .sn {
+      min-width: 140px;
+      font-weight: 600;
+    }
+    .sm {
+      flex: 1;
+      min-width: 0;
+      color: var(--z-muted);
+      font-size: 13px;
+    }
+    .ph {
+      padding: 1px 8px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .ph.L1 {
+      background: color-mix(in srgb, #f2a900 22%, transparent);
+    }
+    .ph.L2 {
+      background: color-mix(in srgb, #3d7be6 26%, transparent);
+    }
+    .ph.L3 {
+      background: color-mix(in srgb, #16917a 28%, transparent);
+    }
+    .ph.unk {
+      background: var(--z-track);
+      color: var(--z-muted);
+    }
+    .pen {
+      display: inline-grid;
+      place-items: center;
+      width: 30px;
+      height: 30px;
+      padding: 0;
+      border: 1px solid var(--z-border);
+      border-radius: 8px;
+      background: none;
+      color: var(--z-muted);
+      font: inherit;
+      cursor: pointer;
+    }
+    .setsblk .warnl {
+      margin: 0;
+      padding: 0 14px 12px;
+      color: var(--z-warn-text);
+      font-size: 12.5px;
+    }
+    @media (max-width: 600px) {
+      .setsblk ul li {
+        flex-wrap: wrap;
+      }
+      .sm {
+        flex-basis: 100%;
+        order: 3;
+      }
     }
     li.cbox {
       display: block;
