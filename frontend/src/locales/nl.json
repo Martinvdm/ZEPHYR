@@ -142,7 +142,8 @@
     "fc_action_X": "terugleveren",
     "fc_label": "Verwacht",
     "fc_stats": "gem. {avg} · laagst {lowat} · hoogst {at}",
-    "fc_info": "alleen ter info"
+    "fc_info": "alleen ter info",
+    "legend_price_bands": "Prijs: goedkoop · normaal · duur"
   },
   "blocks": {
     "title": "Blokken",

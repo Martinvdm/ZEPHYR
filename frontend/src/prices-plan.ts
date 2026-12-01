@@ -14,7 +14,9 @@ import { property, state } from "lit/decorators.js";
 import { clock, day, euro, kwh, numberFormat, percent } from "./format";
 import { t, type Lang } from "./i18n";
 import {
+  bandColor,
   bands,
+  priceBands,
   forecastDays,
   forecastMode,
   forecastPaths,
@@ -309,6 +311,11 @@ export class ZephyrPricesPlan extends LitElement {
 
   private chart(quarters: Quarter[]): TemplateResult {
     const n = quarters.length;
+    // Colour per price, measured per day over all its quarters (also those not shown).
+    const priceBand = priceBands(
+      this.view?.quarters ?? quarters,
+      this.timeZone,
+    );
     const s = scale(quarters);
     // The forecast band must fit too (it can run above the pattern of today).
     const shownFrom = quarters.length
@@ -386,10 +393,14 @@ export class ZephyrPricesPlan extends LitElement {
             if (q.buy === null) return nothing;
             const b = bar(q.buy, s);
             const cls = `bar${q.past ? " past" : ""}${q.indicative ? " ind" : ""}${i === now ? " cur" : ""}${i === focus ? " focus" : ""}`;
+            const tint =
+              i === now || i === focus
+                ? null
+                : bandColor(priceBand.get(q.start));
             const neg = q.sell !== null && q.sell < 0 ? bar(q.sell, s) : null;
             return html`<div
                 class=${cls}
-                style="left:${pct(i)};width:${pct(1)};bottom:${b.bottom}%;height:${b.height}%"
+                style="left:${pct(i)};width:${pct(1)};bottom:${b.bottom}%;height:${b.height}%${tint ? `;--bar:${tint}` : ""}"
               ></div>
               ${neg ? html`<div class=${`neg${q.past ? " past" : ""}`} style="left:${pct(i)};width:${pct(1)};bottom:${neg.bottom}%;height:${neg.height}%"></div>` : nothing}
               ${(q.curtail_kwh ?? 0) > 0 ? html`<span class="cut" style="left:${pct(i + 0.5)}" title=${this.tr("plan.curtail_mark")}></span>` : nothing}`;
@@ -511,7 +522,9 @@ export class ZephyrPricesPlan extends LitElement {
         ? `left:calc(${left}% + 10px)`
         : `right:calc(${100 - left}% + 10px)`;
     const action = q.action
-      ? (q.empty && !q.past ? this.tr("plan.tip_empty") : this.tr(`action.${q.action}`)) +
+      ? (q.empty && !q.past
+          ? this.tr("plan.tip_empty")
+          : this.tr(`action.${q.action}`)) +
         (q.past
           ? ` (${this.tr("plan.actual")})`
           : q.indicative
@@ -579,7 +592,18 @@ export class ZephyrPricesPlan extends LitElement {
         >${this.tr(key)}</span
       >`;
     return html`<div class="legend">
-      ${item("var(--z-bar)", "plan.legend_price")}
+      <span class="li"
+        ><span
+          class="sw"
+          style="background:${bandColor({ band: "cheap", k: 0.6 })}"
+        ></span
+        ><span class="sw" style="background:var(--z-bar)"></span
+        ><span
+          class="sw"
+          style="background:${bandColor({ band: "dear", k: 0.6 })}"
+        ></span
+        >${this.tr("plan.legend_price_bands")}</span
+      >
       ${item(actionFill("charge"), "action.charge")}
       ${item(actionFill("deliver"), "action.deliver")}
       ${item(actionFill("hold"), "action.hold")}
@@ -781,7 +805,7 @@ export class ZephyrPricesPlan extends LitElement {
         position: absolute;
         box-sizing: border-box;
         border-left: 0.5px solid var(--z-card);
-        background: var(--z-bar);
+        background: var(--bar, var(--z-bar));
       }
       .bar.past {
         opacity: 0.4;
@@ -816,7 +840,7 @@ export class ZephyrPricesPlan extends LitElement {
       .bar.ind {
         background: repeating-linear-gradient(
           45deg,
-          var(--z-bar) 0 3px,
+          var(--bar, var(--z-bar)) 0 3px,
           transparent 3px 6px
         );
         opacity: 0.7;

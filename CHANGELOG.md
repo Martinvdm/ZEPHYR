@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### 0.8.186 — Plan: price bars in colour, cheap to dear
+Bjorn 2-12, mock approved.
+- Each price bar is measured against the mean of its own day: **green** from 10 % below, **red** from 10 % above, grey in between; deeper towards the day's cheapest or dearest price. A flat day stays grey; with *48 uur* each day is measured apart (over all its quarters).
+- The bars of *nu* and the pointed quarter keep their own colour; past quarters stay dimmed and forecast quarters striped (in their colour).
+- Legend: *Prijs: goedkoop · normaal · duur* with three swatches.
+- Tests: `priceBands`, `bandColor`.
+
 ### 0.8.185 — Curtailing: one captain for the inverter
 RAPPORT-scan-kapiteins #2.
 - **Shadow mode writes nothing to the inverter** (number and switch). The panel view carries `writing` and `wanted` (the % ZEPHYR would set), for the UI to show *zou nu afknijpen naar 45 %*.

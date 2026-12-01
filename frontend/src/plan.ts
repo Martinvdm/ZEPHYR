@@ -239,8 +239,7 @@ export function bands(quarters: Quarter[]): Band[] {
   quarters.forEach((q, i) => {
     const last = out[out.length - 1];
     const action = q.empty && !q.past ? "empty" : q.action;
-    if (last && last.action === action && last.past === q.past)
-      last.count += 1;
+    if (last && last.action === action && last.past === q.past) last.count += 1;
     else out.push({ action, past: q.past, from: i, count: 1 });
   });
   return out;
@@ -514,4 +513,64 @@ export function solarCharge(
       ).toISOString()
     : sun[sun.length - 1].end;
   return { start, end, kwh };
+}
+
+/**
+ * Price colour per quarter (Bjorn 2-12): against the mean of its own day, green from 10 % below,
+ * red from 10 % above, grey in between. `k` (0–1) goes from that limit to the day's cheapest or
+ * dearest price, for a deeper colour. A flat day stays grey.
+ */
+export const PRICE_BAND = 0.1;
+export type PriceBand = { band: "cheap" | "mid" | "dear"; k: number };
+
+export function priceBands(
+  quarters: { start: string; buy: number | null }[],
+  timeZone: string,
+  share = PRICE_BAND,
+): Map<string, PriceBand> {
+  const days = new Map<string, number[]>();
+  for (const q of quarters) {
+    if (q.buy === null) continue;
+    const key = dayKey(q.start, timeZone);
+    const list = days.get(key);
+    if (list) list.push(q.buy);
+    else days.set(key, [q.buy]);
+  }
+  const stats = new Map(
+    [...days].map(([key, v]) => {
+      const mean = v.reduce((a, b) => a + b, 0) / v.length;
+      return [key, { mean, lo: Math.min(...v), hi: Math.max(...v) }];
+    }),
+  );
+  const out = new Map<string, PriceBand>();
+  for (const q of quarters) {
+    if (q.buy === null) continue;
+    const d = stats.get(dayKey(q.start, timeZone));
+    if (!d) continue;
+    // Below or above the mean by `share` of its size (a mean ≤ 0: no colour).
+    const step = Math.abs(d.mean) * share;
+    const low = d.mean - step;
+    const high = d.mean + step;
+    if (d.mean > 0 && q.buy <= low)
+      out.set(q.start, {
+        band: "cheap",
+        k: d.lo < low ? (low - q.buy) / (low - d.lo) : 1,
+      });
+    else if (d.mean > 0 && q.buy >= high)
+      out.set(q.start, {
+        band: "dear",
+        k: d.hi > high ? (q.buy - high) / (d.hi - high) : 1,
+      });
+    else out.set(q.start, { band: "mid", k: 0 });
+  }
+  return out;
+}
+
+/** The colour of a price band: deeper green or red towards the day's extreme; grey in between. */
+export function bandColor(b: PriceBand | undefined): string | null {
+  if (!b || b.band === "mid") return null;
+  const k = Math.max(0, Math.min(1, b.k));
+  return b.band === "cheap"
+    ? `hsl(150 ${Math.round(35 + 30 * k)}% ${Math.round(52 - 18 * k)}%)`
+    : `hsl(358 ${Math.round(45 + 30 * k)}% ${Math.round(62 - 18 * k)}%)`;
 }

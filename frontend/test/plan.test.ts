@@ -20,6 +20,8 @@ import {
   type PlanBlock,
   type Period,
   type Quarter,
+  bandColor,
+  priceBands,
 } from "../src/plan";
 
 const TZ = "Europe/Amsterdam";
@@ -136,12 +138,10 @@ describe("plan helpers", () => {
   });
 
   it("draws the measured SOC before now in pieces, broken where HA was off", () => {
-    const qs = today
-      .slice(0, 84)
-      .map((q, i) => ({
-        ...q,
-        soc: i < 80 && i !== 40 ? 60 - i * 0.1 : q.soc,
-      }));
+    const qs = today.slice(0, 84).map((q, i) => ({
+      ...q,
+      soc: i < 80 && i !== 40 ? 60 - i * 0.1 : q.soc,
+    }));
     const lines = pastSocLines(qs, 52);
     expect(lines).toHaveLength(2);
     expect(lines[0].split(" ")).toHaveLength(40);
@@ -314,13 +314,62 @@ describe("solar into the battery (OPDRACHT-zon-in-blokken)", () => {
 describe("empty battery in the band", () => {
   it("shows planned deliver quarters without energy as their own band", () => {
     const q = (action: "deliver" | "charge", empty = false, past = false) =>
-      ({ start: "x", past, market: 0.1, buy: 0.3, sell: 0.1, action, soc: 10, solar: 0, load: 0.1, indicative: false, empty }) as Quarter;
-    const out = bands([q("deliver", false), q("deliver", true), q("deliver", true), q("charge")]);
+      ({
+        start: "x",
+        past,
+        market: 0.1,
+        buy: 0.3,
+        sell: 0.1,
+        action,
+        soc: 10,
+        solar: 0,
+        load: 0.1,
+        indicative: false,
+        empty,
+      }) as Quarter;
+    const out = bands([
+      q("deliver", false),
+      q("deliver", true),
+      q("deliver", true),
+      q("charge"),
+    ]);
     expect(out.map((b) => [b.action, b.count])).toEqual([
       ["deliver", 1],
       ["empty", 2],
       ["charge", 1],
     ]);
     expect(bands([q("deliver", true, true)])[0].action).toBe("deliver");
+  });
+});
+
+describe("price colour per day (Bjorn 2-12)", () => {
+  const at = (h: number, buy: number | null, day = 2) => ({
+    start: new Date(Date.UTC(2026, 11, day, h - 1)).toISOString(),
+    buy,
+  });
+  it("is green from 10 % below the day's mean, red from 10 % above, grey between", () => {
+    // mean 0.30: green ≤ 0.27, red ≥ 0.33
+    const qs = [at(1, 0.2), at(2, 0.27), at(3, 0.3), at(4, 0.33), at(5, 0.4)];
+    const b = priceBands(qs, "Europe/Amsterdam");
+    expect(b.get(qs[0].start)).toEqual({ band: "cheap", k: 1 });
+    expect(b.get(qs[1].start)?.band).toBe("cheap");
+    expect(b.get(qs[1].start)?.k).toBeCloseTo(0);
+    expect(b.get(qs[2].start)?.band).toBe("mid");
+    expect(b.get(qs[3].start)?.band).toBe("dear");
+    expect(b.get(qs[4].start)).toEqual({ band: "dear", k: 1 });
+  });
+  it("keeps a flat day grey and measures each day apart", () => {
+    const flat = [at(1, 0.3), at(2, 0.31), at(3, 0.305)];
+    const other = [at(1, 0.1, 3), at(2, 0.5, 3)];
+    const b = priceBands([...flat, ...other], "Europe/Amsterdam");
+    for (const q of flat) expect(b.get(q.start)?.band).toBe("mid");
+    expect(b.get(other[0].start)?.band).toBe("cheap");
+    expect(b.get(other[1].start)?.band).toBe("dear");
+  });
+  it("colours only cheap and dear", () => {
+    expect(bandColor({ band: "mid", k: 0 })).toBeNull();
+    expect(bandColor(undefined)).toBeNull();
+    expect(bandColor({ band: "cheap", k: 1 })).toMatch(/^hsl\(150 /);
+    expect(bandColor({ band: "dear", k: 0 })).toMatch(/^hsl\(358 /);
   });
 });
