@@ -754,12 +754,47 @@ def events_view(entry: ZephyrConfigEntry) -> dict[str, Any]:
     return {
         "entry_id": entry.entry_id,
         "shadow": control.shadow,
-        "events": events_from_log(control.log),
+        "events": _with_set_events(events_from_log(control.log), runtime),
         "sets": sets,
         "profile": _profile(runtime.planner),
         "energy": runtime.energy.diagnostics() if runtime.energy is not None else None,
         "peaks": [{"day": day, **values} for day, values in sorted(control.peak_days.items())],
     }
+
+
+def _with_set_events(events: list[dict[str, Any]], runtime: Any) -> list[dict[str, Any]]:
+    """The log's events plus each set's ``max_limit`` (a maximum changed by another system;
+    OPDRACHT-setgrens-gebeurtenis-diagnose), newest first, at most ``MAX_EVENTS``."""
+    from datetime import UTC, datetime
+
+    from .core.events import MAX_EVENTS
+
+    now_mono, now_wall = time.monotonic(), time.time()
+    extra = []
+    for coordinator in runtime.coordinators.values():
+        for at, kind, details in list(coordinator.events):
+            if kind != "max_limit" or at is None:
+                continue
+            wall = datetime.fromtimestamp(now_wall - (now_mono - at), UTC).isoformat(timespec="seconds")
+            extra.append(
+                {
+                    "time": wall,
+                    "kind": "max_limit",
+                    "set": coordinator.number,
+                    "charge": details.get("charge"),
+                    "deliver": details.get("deliver"),
+                }
+            )
+    if not extra:
+        return events
+
+    def moment(event: dict[str, Any]) -> float:
+        try:
+            return datetime.fromisoformat(str(event.get("time"))).timestamp()
+        except ValueError:
+            return 0.0
+
+    return sorted([*events, *extra], key=moment, reverse=True)[:MAX_EVENTS]
 
 
 def _days(counts: Mapping[str, Any]) -> list[Any]:

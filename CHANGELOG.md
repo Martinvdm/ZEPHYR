@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### 0.8.175 — A set maximum changed by another system in Diagnose → Events
+OPDRACHT-setgrens-gebeurtenis-diagnose.
+- `zephyr/events` lists the `max_limit` events of every set next to the log's events, newest first, at most 100: `{"time", "kind": "max_limit", "set": n, "charge": [old, new] | null, "deliver": [old, new] | null}`. The time is the wall time of the change (UTC with offset, as the other events), also after a restart (shadow store).
+
 ### 0.8.174 — Appliance runs and relay switches per cause for the panel
 OPDRACHT-apparaten-relais-naar-paneel.
 - `zephyr/appliances`: per appliance the last 20 runs (`start`, `minutes`, `kwh`, `peak_w`, `counted`, `reason`; no profile) and `base_w`, as in the diagnostics.
