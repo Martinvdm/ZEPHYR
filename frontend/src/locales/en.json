@@ -580,6 +580,26 @@
         "label": "Max delivering power (total)",
         "help": "All sets together, in W. Empty = automatic: the sum of what the sets report.",
         "more": "ZEPHYR shares this total over the sets; each set keeps its own maximum. Also an entity (0 = automatic)."
+      },
+      "solar_start_power": {
+        "label": "Charging from solar: start threshold",
+        "help": "Mean surplus over the start window before charging starts. 0 = start once the surplus is above the minimum power.",
+        "more": "ZEPHYR only charges from solar once the surplus has been large enough for a while, and only stops once you have taken power from the grid for a while. The battery switches on and off less often: that spares the relay, and a small surplus yields little. Default 250 W. Below the minimum power (100 W) the battery still starts at the minimum."
+      },
+      "solar_start_window": {
+        "label": "Charging from solar: start window",
+        "help": "Over how many seconds the surplus is averaged.",
+        "more": "Default 30 s."
+      },
+      "solar_stop_delay": {
+        "label": "Charging from solar: stop delay",
+        "help": "How long you take more than 50 W from the grid before charging stops. A short dip lowers charging to the minimum instead of stopping it. 0 = stop at once.",
+        "more": "Default 30 s."
+      },
+      "solar_min_on": {
+        "label": "Charging from solar: minimum on-time",
+        "help": "After a start the battery keeps charging at least this long (at the minimum). Full or a change of plan still stops it. 0 = off.",
+        "more": "Default 5 minutes."
       }
     },
     "restarting": "ZEPHYR is restarting with the new settings…",

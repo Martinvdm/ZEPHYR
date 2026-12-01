@@ -53,7 +53,11 @@ from .const import (
     CONF_PRICE_FORECAST_VALUE,
     CONF_SOLAR_ENERGY,
     CONF_SOLAR_FORECAST,
+    CONF_SOLAR_MIN_ON,
     CONF_SOLAR_POWER,
+    CONF_SOLAR_START_POWER,
+    CONF_SOLAR_START_WINDOW,
+    CONF_SOLAR_STOP_DELAY,
     CONF_TARGET_GRID_CHARGE,
     CONF_TARGET_GRID_DELIVER,
     CONF_TARIFF_ADVANCE_MONTH,
@@ -182,6 +186,11 @@ FIELDS: Final[tuple[Field, ...]] = (
     Field(CONF_PRICE_FORECAST_VALUE, "sources", "select", "low", options=("low", "mid"), show_if=_HAS_FORECAST, section="prices"),
     Field(CONF_SOLAR_ENERGY, "sources", "entity", device_class="energy", optional=True, reload=True, section="solar"),
     Field(CONF_SOLAR_POWER, "sources", "entities", device_class="power", optional=True, section="solar"),
+    # OPDRACHT-zonneladen-instelbaar: charging from solar starts and stops calmly; 0 = off. Live (Bjorn 1-12: under Sources → Solar).
+    Field(CONF_SOLAR_START_POWER, "sources", "number", _S.solar_start_power, "W", 0, 1000, 10, section="solar"),
+    Field(CONF_SOLAR_START_WINDOW, "sources", "number", _S.solar_start_window, "s", 0, 300, 5, section="solar"),
+    Field(CONF_SOLAR_STOP_DELAY, "sources", "number", _S.solar_stop_delay, "s", 0, 300, 5, section="solar"),
+    Field(CONF_SOLAR_MIN_ON, "sources", "number", round(_S.solar_min_on / 60), "min", 0, 30, 1, section="solar"),
     Field(CONF_EXCLUDED_ENERGY, "corrections", "entity", device_class="energy", optional=True, reload=True),
     Field(CONF_EXCLUDED_CLIMATE, "corrections", "entity", optional=True, reload=True, domain="climate", show_if=_HAS_COUNTER),
     Field(

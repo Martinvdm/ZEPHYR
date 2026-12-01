@@ -47,7 +47,11 @@ from .const import (
     CONF_P1_SOURCE,
     CONF_PRICE_ENTITY,
     CONF_SOLAR_ENERGY,
+    CONF_SOLAR_MIN_ON,
     CONF_SOLAR_POWER,
+    CONF_SOLAR_START_POWER,
+    CONF_SOLAR_START_WINDOW,
+    CONF_SOLAR_STOP_DELAY,
     CONF_TARGET_GRID_CHARGE,
     CONF_TARGET_GRID_DELIVER,
     DEFAULT_EXCLUDED_MODES,
@@ -1315,11 +1319,25 @@ def _limits(options: Mapping[str, Any]) -> dict[str, Any]:
     return {
         CONF_MAX_CHARGE_POWER: _total(options.get(CONF_MAX_CHARGE_POWER)),
         CONF_MAX_DELIVER_POWER: _total(options.get(CONF_MAX_DELIVER_POWER)),
+        **_solar(options),
         CONF_MIN_SOC: float(options.get(CONF_MIN_SOC, defaults.min_soc)),
         CONF_MAX_SOC: float(options.get(CONF_MAX_SOC, defaults.max_soc)),
         CONF_TARGET_GRID_DELIVER: float(options.get(CONF_TARGET_GRID_DELIVER, defaults.target_grid_deliver)),
         CONF_TARGET_GRID_CHARGE: float(options.get(CONF_TARGET_GRID_CHARGE, defaults.target_grid_charge)),
     }
+
+
+def _solar(options: Mapping[str, Any]) -> dict[str, Any]:
+    """The thresholds of charging from solar (OPDRACHT-zonneladen-instelbaar); minimum on-time in minutes."""
+    defaults = Settings()
+    out: dict[str, Any] = {
+        CONF_SOLAR_START_POWER: int(float(options.get(CONF_SOLAR_START_POWER, defaults.solar_start_power))),
+        CONF_SOLAR_START_WINDOW: float(options.get(CONF_SOLAR_START_WINDOW, defaults.solar_start_window)),
+        CONF_SOLAR_STOP_DELAY: float(options.get(CONF_SOLAR_STOP_DELAY, defaults.solar_stop_delay)),
+    }
+    minutes = options.get(CONF_SOLAR_MIN_ON)
+    out[CONF_SOLAR_MIN_ON] = defaults.solar_min_on if minutes is None else float(minutes) * 60
+    return out
 
 
 def _total(value: Any) -> int | None:
@@ -1339,4 +1357,5 @@ def settings_from_options(options: Mapping[str, Any]) -> Settings:
     changes: dict[str, Any] = {key: float(options[key]) for key in LIVE_SETTING_KEYS if key in options}
     for key in (CONF_MAX_CHARGE_POWER, CONF_MAX_DELIVER_POWER):
         changes[key] = _total(options.get(key))
+    changes.update(_solar(options))
     return Settings().with_changes(**changes)

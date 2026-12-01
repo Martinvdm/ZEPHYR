@@ -580,6 +580,26 @@
         "label": "Max leververmogen (totaal)",
         "help": "Alle sets samen, in W. Leeg = automatisch: de som van wat de sets melden.",
         "more": "ZEPHYR verdeelt dit totaal over de sets; elke set houdt zijn eigen maximum. Ook als entiteit (0 = automatisch)."
+      },
+      "solar_start_power": {
+        "label": "Laden uit zon: startdrempel",
+        "help": "Gemiddeld overschot over het startvenster voordat het laden begint. 0 = starten zodra het overschot boven het minimumvermogen ligt.",
+        "more": "ZEPHYR laadt pas uit de zon als het overschot een tijdje groot genoeg is, en stopt pas als je een tijdje stroom afneemt. Zo schakelt de accu minder vaak aan en uit: dat spaart het relais en levert bij een klein overschot weinig op. Standaard 250 W. Onder het minimumvermogen (100 W) start de accu toch pas bij het minimum."
+      },
+      "solar_start_window": {
+        "label": "Laden uit zon: startvenster",
+        "help": "Over hoeveel seconden het overschot wordt gemiddeld.",
+        "more": "Standaard 30 s."
+      },
+      "solar_stop_delay": {
+        "label": "Laden uit zon: stopvertraging",
+        "help": "Hoe lang je meer dan 50 W afneemt voordat het laden stopt. Een korte dip zet het laden op het minimum in plaats van uit. 0 = meteen stoppen.",
+        "more": "Standaard 30 s."
+      },
+      "solar_min_on": {
+        "label": "Laden uit zon: minimale aan-tijd",
+        "help": "Na een start blijft de accu minstens zo lang laden (op het minimum). Vol of een wissel in het plan stopt het laden wel. 0 = uit.",
+        "more": "Standaard 5 minuten."
       }
     },
     "restarting": "ZEPHYR start opnieuw met de nieuwe instellingen…",
