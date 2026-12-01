@@ -107,3 +107,18 @@ async def test_bad_download_keeps_the_table(hass: HomeAssistant, aioclient_mock:
     _publish(aioclient_mock, broken)
     assert not await REAL_FETCH(provider)
     assert provider.origin == "bundled" and provider.rejected
+
+
+async def test_old_stored_table_does_not_block_the_start(hass: HomeAssistant, hass_storage: dict[str, Any]) -> None:
+    """0.8.148: the store of the old table (version 1, format 1) must not stop ZEPHYR from loading."""
+    hass_storage["zephyr.test.tariff_table"] = {
+        "version": 1,
+        "minor_version": 1,
+        "key": "zephyr.test.tariff_table",
+        "data": {"fetched_at": "2026-11-25T00:00:00+00:00", "supplier": "zonneplan", "data": {"format": 1}},
+    }
+    provider = TariffProvider(hass, "test", {"tariff_supplier": "tibber"})
+    await provider.async_start()
+    assert provider.origin == "bundled" and provider.table is not None
+    await hass.async_block_till_done()
+    assert "zephyr.test.tariff_table" not in hass_storage
