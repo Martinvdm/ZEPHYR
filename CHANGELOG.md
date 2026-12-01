@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### 0.8.180 — Panel: grid guard only with more than one set; clearer texts
+Bjorn 1-12, on the grid guard of 0.8.177/0.8.178.
+- **One set:** *Hoofdzekering*, *Marge op de zekering* and *Stroom/Spanning per fase* hidden (unless something is filled in); the guard keeps working with the defaults (35 A or 25 A × 90 %). *Maximale netafname* stays for everyone.
+- **Maximale netafname:** below it *Aanbevolen met een laadpaal of warmtepomp* (blue when a charge point is known). The explanation now says what it does: only while charging from the grid, ZEPHYR only lowers its own charging, the main fuse is always guarded and the lowest limit counts, and with a capacity tariff it keeps the battery from raising the peak but does not lower it. Same in the HA field description.
+- **Hoofdzekering** and **Marge**: the explanation says it only applies while charging from the grid.
+- **Fix:** under an empty *Hoofdzekering* it said *Automatisch: 35 W, zoals de set meldt*; now *Automatisch: 35 A, de gangbare zekering bij 1 fase* (or *25 A per fase* with three phases).
+- Tests: which fields count as the grid guard.
 ### 0.8.179 — Tariff core 0.10.0 and a fixed or variable contract
 VERZOEK-zephyr-kern-0.10-vast-contract (prices chat).
 - **Core 0.10.0** of energieprijzen-nl-be vendored (was 0.7.0), with the current table (33 NL suppliers) and the published test vectors, including the fixed-contract vectors. New in the core: a cap on the solar bonus (`solar_bonus_max`, e.g. Budget Thuis from 2027), the fixed contract and `min_core`.

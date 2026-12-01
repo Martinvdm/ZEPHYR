@@ -616,17 +616,17 @@
       "main_fuse": {
         "label": "Main fuse",
         "help": "Amps per phase of your main fuse. Empty = by your connection: 35 A on one phase, 25 A on three.",
-        "more": "On the meter or in the meter cupboard; in the Netherlands usually 1 × 35 A or 3 × 25 A. When ZEPHYR charges from the grid (plan L or fast charging) it keeps the current per phase below main fuse × margin. If the house stays above it for more than 5 s, the battery charges less; after 60 s of calm it goes back up step by step."
+        "more": "On the meter or in the meter cupboard; in the Netherlands usually 1 × 35 A or 3 × 25 A. Only while charging from the grid (plan L or fast charging): ZEPHYR keeps the current per phase below main fuse × margin. If the house stays above it for more than 5 s, the battery charges less; after 60 s of calm it goes back up step by step. ZEPHYR only lowers its own charging; what the house draws itself, it cannot limit."
       },
       "fuse_margin": {
         "label": "Margin on the fuse",
         "help": "How much of the main fuse ZEPHYR may use while charging from the grid.",
-        "more": "Default 90 %. With 35 A that is 31.5 A, about 7.25 kW on one phase."
+        "more": "Default 90 %. With 35 A that is 31.5 A, about 7.25 kW on one phase. Only while charging from the grid."
       },
       "max_grid_import": {
         "label": "Maximum grid import",
-        "help": "Optional, in W: the import ZEPHYR does not exceed while charging from the grid. Empty = no limit.",
-        "more": "Handy if you think in watts rather than amps, or have a capacity tariff. Works next to the main fuse: the strictest limit counts."
+        "help": "Optional, in W: the total import ZEPHYR does not exceed while charging from the grid. Empty = no limit.",
+        "more": "While charging from the grid ZEPHYR keeps the total import (house + battery) below this value by charging less. ZEPHYR only lowers its own charging: what the house or a charge point draws itself, it cannot limit. The main fuse is always guarded (empty = 35 A on one phase, 25 A on three, × the margin); the lowest limit counts. With a capacity tariff this keeps the battery from raising your peak; it does not lower the peak. Example: 1 × 35 A ≈ 7,000 W with margin; if your car charges at 7.4 kW, fill in e.g. 7,000 W."
       },
       "group_fuse": {
         "label": "Circuit of the sets",
@@ -845,7 +845,10 @@
     "auto_sets": "Automatic: {w} ({build}, as the sets report).",
     "auto_set": "Automatic: {w}, as the set reports.",
     "auto_own": "Own maximum; automatic would be {w}.",
-    "auto_above": "Higher than the sets allow; ZEPHYR uses {w}."
+    "auto_above": "Higher than the sets allow; ZEPHYR uses {w}.",
+    "auto_fuse_1": "Automatic: {a} A, the usual fuse with 1 phase.",
+    "auto_fuse_3": "Automatic: {a} A per phase, the usual fuse with 3 phases.",
+    "grid_import_tip": "Recommended with a charge point or heat pump."
   },
   "airco": {
     "blocked": "Air conditioner {kw} · not from the battery",

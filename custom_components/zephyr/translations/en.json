@@ -553,7 +553,7 @@
           "solar_min_on": "After a start the battery keeps charging at least this long (at the minimum). Full or a change of plan still stops it. 0 = off.",
           "main_fuse": "Amps per phase of your main fuse. Empty = by your connection: 35 A on one phase, 25 A on three.",
           "fuse_margin": "How much of the main fuse ZEPHYR may use while charging from the grid.",
-          "max_grid_import": "Optional, in W: the import ZEPHYR does not exceed while charging from the grid. Empty = no limit.",
+          "max_grid_import": "Optional, in W: the total import ZEPHYR does not exceed while charging from the grid. Empty = no limit.",
           "group_fuse": "Optional: the circuit (A) the sets share, e.g. 16. Empty = no limit.",
           "p1_l1_current_entity": "Optional: the current (A) on phase L1, e.g. Current phase 1 of the HomeWizard P1.",
           "p1_l2_current_entity": "Optional: the current (A) on phase L2.",
