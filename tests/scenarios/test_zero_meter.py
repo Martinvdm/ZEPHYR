@@ -121,7 +121,7 @@ def test_b10_restart_while_delivering() -> None:
     sim = Simulation(load=constant(800), sets=[s])
     sim.run(120)
     assert s.power < -500
-    sim.engine = type(sim.engine)(Settings())  # Home Assistant restarted
+    sim.engine = type(sim.engine)(Settings(max_soc=95))  # Home Assistant restarted
     tr = sim.run(120, start=120)
     first = tr.results[0][1]
     assert first.setpoint == 0

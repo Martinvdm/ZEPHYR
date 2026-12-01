@@ -140,7 +140,7 @@ def test_live_fast_discharge_until_empty() -> None:
 
 
 def test_device_soclimit_full_bit_stops_charging() -> None:
-    eng = ZephyrEngine(Settings())
+    eng = ZephyrEngine(Settings(max_soc=95))
     s = SimSet(soc=80.0)
     rep = replace(s.report(0), soc_limit_charge_stopped=True)
     eng.set_live(True, 0.0, [])
@@ -152,7 +152,7 @@ def test_device_soclimit_full_bit_stops_charging() -> None:
 
 
 def test_full_battery_fast_charge_finishes_at_once() -> None:
-    eng = ZephyrEngine(Settings(), Mode.FAST_CHARGE)
+    eng = ZephyrEngine(Settings(max_soc=95), Mode.FAST_CHARGE)
     rep = SimSet(soc=96.0).report(0)
     r = eng.step(0.0, [SetView("0", 1, rep, True)])
     assert r.mode_finished and r.setpoint == 0

@@ -338,7 +338,7 @@
       "max_soc": {
         "label": "Maximum state of charge",
         "help": "Above this the battery stops charging.",
-        "more": "Default 95 %; 90–95 % saves a little wear, 100 % gives about 5 % more usable energy. Now and then the set needs 100 % to reset its SOC reading and balance the cells; see Calibration after days."
+        "more": "Default 100 %: the whole battery is usable and the set reaches 100 % regularly by itself, which resets its SOC reading and balances the cells. 90–95 % saves a little wear but gives about 5 % less usable energy; the set then needs 100 % now and then to reset its SOC reading and balance the cells; see Calibration after days."
       },
       "p1_source": {
         "label": "P1 measurement",

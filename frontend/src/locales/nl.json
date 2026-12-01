@@ -338,7 +338,7 @@
       "max_soc": {
         "label": "Maximaal laadpercentage",
         "help": "Hierboven laadt de accu niet verder.",
-        "more": "Standaard 95 %; 90–95 % scheelt een beetje slijtage, 100 % geeft ± 5 % meer bruikbare energie. De set moet af en toe 100 % halen om de SOC-meting gelijk te zetten en de cellen te balanceren; zie Kalibratie na dagen."
+        "more": "Standaard 100 %: de hele accu is bruikbaar en de set haalt vanzelf geregeld 100 %, wat de SOC-meting gelijk zet en de cellen balanceert. 90–95 % scheelt een beetje slijtage maar geeft ± 5 % minder bruikbare energie; de set moet dan af en toe 100 % halen om de SOC-meting gelijk te zetten en de cellen te balanceren; zie Kalibratie na dagen."
       },
       "p1_source": {
         "label": "P1-meting",

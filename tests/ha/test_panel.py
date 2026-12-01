@@ -123,7 +123,7 @@ async def test_subscribe_sends_now_and_updates(
     assert now["action"] in ("charge", "deliver", "hold", "standby")
     assert set(now["reason"]) == {"nl", "en"}
     assert now["soc"] is not None and now["capacity_kwh"] > 0
-    assert (now["min_soc"], now["max_soc"], now["buffer_pct"]) == (10.0, 95.0, 10.0)
+    assert (now["min_soc"], now["max_soc"], now["buffer_pct"]) == (10.0, 100.0, 10.0)
     assert (now["sets_online"], now["sets_total"]) == (1, 1)
     assert now["price_entity"] is True
     plan = now["plan"]

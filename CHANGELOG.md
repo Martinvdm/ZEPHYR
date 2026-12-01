@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### 0.8.147 — Max SOC 100 % by default
+Bjorn 1-12. The default upper limit goes from 95 % to 100 %: the whole battery is usable, and the set reaches 100 % regularly by itself (SOC reset, cell balancing). Whoever set a value of their own keeps it. Help text updated. The scenario tests keep 95 %, as they were written.
+
 ### 0.8.146 — Tariffs from the central table energieprijzen-nl-be (P4)
 The tariff table and the all-in rules now come from `cardinal808/energieprijzen-nl-be`. Its core **0.7.0** is copied into `core/vendor/energieprijzen_core` (MIT, without `entsoe.py`, not edited here); ZEPHYR has no all-in rules of its own any more.
 - **Fetching:** once a day `meta.json`; only when its sha256 changed `tariffs.json`, checked against that sha256 and on structure (`format` 2, NL, periods per supplier; the full JSON Schema runs in the CI of energieprijzen-nl-be, ZEPHYR needs no `jsonschema`). Order: fetched → last good (kept over restarts) → the copy shipped with this version.
