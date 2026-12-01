@@ -6,6 +6,7 @@ import {
   formatNumber,
   groupSections,
   gridDirection,
+  salderingEnded,
   SOLAR_CHARGE_KEYS,
   solarStartBelowMin,
   MAX_POWER_KEYS,
@@ -202,5 +203,15 @@ describe("max power (total)", () => {
         "auto_above",
       ])
         expect(loc.settings[k]).toBeTruthy();
+  });
+});
+
+describe("markup within saldering", () => {
+  const v = (x: object) => ({ groups: [], ...x }) as never;
+  it("is hidden only once the backend says saldering has ended", () => {
+    expect(salderingEnded(v({ saldering_until: "2027-01-01" }))).toBe(false);
+    expect(salderingEnded(v({ saldering_until: null }))).toBe(true);
+    expect(salderingEnded(v({}))).toBe(false);
+    expect(salderingEnded(null)).toBe(false);
   });
 });
