@@ -479,3 +479,34 @@ def test_repeated_p1_value_keeps_the_moment_of_its_measurement() -> None:
     e.p1_reported(8.0, 80.0)
     alignment = e.twin_alignment(8.0)
     assert alignment is not None and alignment["p1_age_s"] == 3.0  # the measurement of t=5
+
+
+def test_shadow_takeover_writes_nothing_to_the_sets_that_stand_still() -> None:
+    """OPDRACHT-M7b-overname-historie: set 2 delivers 470 W (the other controller), 1 and 3 stand
+    still. ZEPHYR takes set 2 over: no command to set 1 or 3, no standby for set 2."""
+    import dataclasses
+
+    from zephyr_core.models import AcMode
+
+    base = parse_report(load_fixture("deliver_760"))
+    idle = dataclasses.replace(
+        base, battery_power_ac=0.0, output_home_power=0.0, deliver_power_ac=0.0, output_limit=0, input_limit=0, smart_mode=0
+    )
+    running = dataclasses.replace(
+        base, battery_power_ac=-470.0, output_home_power=470.0, deliver_power_ac=470.0, output_limit=470, ac_mode=AcMode.DELIVER
+    )
+    views = [
+        SetView("1", 1, dataclasses.replace(idle, soc=72.0), True, capacity_kwh=3.84),
+        SetView("2", 2, dataclasses.replace(running, soc=68.0), True, capacity_kwh=3.84),
+        SetView("3", 3, dataclasses.replace(idle, soc=69.0), True, capacity_kwh=3.84),
+    ]
+    e = ZephyrEngine(Settings(max_soc=95))
+    e.enable_twin()
+    for t in range(0, 30):
+        e.p1_reported(float(t), 0.0)
+        result = e.step(float(t), views)
+        for c in result.commands:
+            assert c.kind in ("soc_limits",) or c.key == "2", c
+            assert not (c.key == "2" and c.kind == "standby"), c
+    view = e.distributor_view(30.0)
+    assert view is not None and view["takeover"]["sets"] == ["2"] and view["active"] == ["2"]

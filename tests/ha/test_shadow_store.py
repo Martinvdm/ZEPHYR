@@ -1,0 +1,52 @@
+"""Per-set shadow data over a reload and a restart (OPDRACHT-M7b-overname-historie §2)."""
+
+from __future__ import annotations
+
+import time
+from datetime import timedelta
+from typing import Any
+
+from homeassistant.core import HomeAssistant
+from homeassistant.util import dt as dt_util
+
+from .conftest import FakeSets
+from .test_shadow import _install_with_p1
+
+
+def _fill(entry: Any) -> None:
+    coordinator = next(iter(entry.runtime_data.coordinators.values()))
+    now_iso = dt_util.utcnow().isoformat(timespec="seconds")
+    coordinator.history.clear()
+    coordinator.history.extend([[now_iso, 60.0, -470, 0, 1, 0, 470, -470] for _ in range(5)])
+    coordinator.events.append([time.monotonic() - 100, "limit", {"output": [0, 470]}])
+    coordinator.health.episodes.append([time.monotonic() - 3000, time.monotonic() - 2900])
+    control = entry.runtime_data.control
+    control.grid_history.rows.extend([[now_iso, 5, -20, 40] for _ in range(3)])
+    control.engine.distributor.counts["added"] = 4
+
+
+async def test_history_survives_a_reload_and_a_restart(hass: HomeAssistant, fake_sets: FakeSets, hass_storage: dict[str, Any]) -> None:
+    entry = await _install_with_p1(hass, fake_sets)
+    _fill(entry)
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    coordinator = next(iter(entry.runtime_data.coordinators.values()))
+    assert len(coordinator.history) >= 5 and coordinator.history[0][-1] == -470
+    assert [e[1] for e in coordinator.events][:1] == ["limit"]
+    assert len(coordinator.health.episodes) == 1
+    assert len(entry.runtime_data.control.grid_history.rows) >= 3
+
+    # A restart: the saved data comes back; a row older than 24 h is dropped.
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()
+    key = f"zephyr.{entry.entry_id}.shadow_data"
+    stored = hass_storage[key]["data"]
+    first = next(iter(stored["sets"].values()))
+    old = (dt_util.utcnow() - timedelta(hours=25)).isoformat(timespec="seconds")
+    first["history"].insert(0, [old, 50.0, 0, 0, 1, 0, 0, 0])
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    coordinator = next(iter(entry.runtime_data.coordinators.values()))
+    times = [r[0] for r in coordinator.history]
+    assert old not in times and sum(1 for r in coordinator.history if r[-1] == -470) == 5
+    assert entry.runtime_data.control.engine.distributor.counts["added"] >= 4

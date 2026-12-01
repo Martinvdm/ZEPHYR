@@ -61,6 +61,7 @@ if TYPE_CHECKING:
     from .pack_recorder import PackRecorder
     from .planner_runner import PlanRunner
     from .prices import CoreNordPool
+    from .shadow_store import ShadowStore
     from .solar_recorder import SolarRecorder
     from .stroom_devices import StroomDevices
     from .tariff_provider import TariffProvider
@@ -87,6 +88,8 @@ class ZephyrRuntime:
     prices: CoreNordPool | None = None
     """Prices from HA's own Nord Pool integration, when the price sensor is one of its sensors."""
     house: StroomDevices | None = None
+    shadow_store: ShadowStore | None = None
+    """Per-set history, events, grid rows and distributor numbers over a reload or restart (M7b)."""
     """Consumers in view on the screen Stroom (plugs of the appliances, airco)."""
     options: dict[str, Any] = field(default_factory=dict)
     """The options in use; a change of only live fields is applied without a reload (UI-7)."""
@@ -334,6 +337,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: ZephyrConfigEntry) -> bo
     entry.async_on_unload(lambda: ir.async_delete_issue(hass, DOMAIN, foreign.ISSUE_ID))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(runtime.control.async_start())
+    from .shadow_store import ShadowStore
+
+    runtime.shadow_store = ShadowStore(hass, entry.entry_id, runtime)
+    # A handed-over engine (reload) keeps its own distributor; after a restart it comes from storage.
+    await runtime.shadow_store.async_restore(distributor_too=not runtime.control.handed_over)
+    entry.async_on_unload(runtime.shadow_store.async_start())
     entry.async_on_unload(await runtime.tariffs.async_start())
     entry.async_on_unload(await runtime.costs.async_start())
     from .price_sources import async_schedule as price_source_checks
@@ -366,6 +375,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: ZephyrConfigEntry) -> b
     from .panel import async_remove_panel
 
     async_remove_panel(hass, entry.entry_id, final=entry.disabled_by is not None)
+    if entry.runtime_data.shadow_store is not None:
+        await entry.runtime_data.shadow_store.async_save()
     if entry.runtime_data.costs is not None:
         await entry.runtime_data.costs.async_save()
     if entry.runtime_data.planner is not None:

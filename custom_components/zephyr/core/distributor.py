@@ -45,6 +45,8 @@ BALANCE_K: Final = 2.0
 MIN_SHARE_W: Final = 100
 PV_FIRST_W: Final = 50.0
 FAST_STAGGER: Final = 3.0
+TAKEOVER_W: Final = 50.0
+"""A set that charges or delivers at least this much is running: the distributor takes it over."""
 ROUND_W: Final = 10
 
 NORMAL: Final = "normal"
@@ -95,6 +97,8 @@ class DistResult:
     setpoints: dict[str, int]
     transition: bool
     active: tuple[str, ...]
+    adopted: tuple[str, ...] = ()
+    """Sets taken over this step as they really run (start, or another controller switched)."""
 
 
 class Distributor:
@@ -113,6 +117,16 @@ class Distributor:
         """Grid energy while a set was starting (the started sets could not cover it), Wh."""
         self.last_violation: str | None = None
         self._last_share: dict[str, int] = {}
+        self._fresh = True
+        """Not started yet (or reset): the first step takes over the sets that really run."""
+        self.takeover: dict[str, Any] | None = None
+        self._last_real: tuple[str, ...] = ()
+        self.counts["followed"] = 0
+        self.counts["would_swap"] = 0
+        self.would_swap: list[dict[str, Any]] = []
+        """Shadow mode: when ZEPHYR would have swapped on its own (last 20), with the SOCs."""
+        self._would_pair: tuple[str, str] | None = None
+        self._follow = False
 
     def reset(self) -> None:
         """Back to no active set (one set, standby, mode change)."""
@@ -120,6 +134,7 @@ class Distributor:
         self.direction = 0
         self._add_since = self._add_fast_since = self._remove_since = None
         self._swap_out = None
+        self._fresh = True
         for state in self._states.values():
             state.start_at = None
 
@@ -160,12 +175,60 @@ class Distributor:
 
     # --- step -------------------------------------------------------------------
 
-    def step(self, now: float, target: int, sets: Sequence[DistSet], mode: str = NORMAL) -> DistResult:
+    def _adopt(self, now: float, keys: list[str], direction: int, real: Mapping[str, float], by_key: Mapping[str, DistSet]) -> None:
+        """Take the sets that really run as the active ones, in their own direction (SPEC §7.2)."""
+        ranked = [k for k in self._rank_keys(by_key, direction) if k in keys]
+        for key in list(self.active):
+            if key not in ranked:
+                self._stop(key, now)
+        for key in ranked:
+            state = self._state(key)
+            if key not in self.active:
+                self.active.append(key)
+                state.on_since = now
+            state.start_at = None
+        self.active.sort(key=ranked.index)
+        self.direction = direction
+        self._swap_out = None
+        self._add_since = self._add_fast_since = self._remove_since = None
+        self._last_share = {k: int(abs(real[k]) // ROUND_W * ROUND_W) for k in ranked}
+
+    def step(
+        self,
+        now: float,
+        target: int,
+        sets: Sequence[DistSet],
+        mode: str = NORMAL,
+        *,
+        real: Mapping[str, float] | None = None,
+        follow: bool = False,
+    ) -> DistResult:
+        """``real``: AC power the sets really run at (in shadow mode not the twins'); default their
+        ``power``. ``follow``: shadow mode, another controller drives the sets: when it switches
+        sets, follow it; ZEPHYR's own swaps are only counted (``would_swap``)."""
         dt = 0.0 if self._at is None else max(0.0, now - self._at)
         self._at = now
         by_key = {s.key: s for s in sets}
         direction = (target > 0) - (target < 0)
         demand = abs(target)
+        self._follow = follow
+        power = dict(real) if real is not None else {s.key: s.power for s in sets}
+        running = sorted(k for k in by_key if abs(power.get(k, 0.0)) >= TAKEOVER_W)
+        real_direction = (sum(power[k] for k in running) > 0) - (sum(power[k] for k in running) < 0)
+        adopted: tuple[str, ...] = ()
+        if self._fresh:
+            self._fresh = False
+            if running and real_direction:
+                self._adopt(now, running, real_direction, power, by_key)
+                adopted = tuple(self.active)
+                self.takeover = {"at": now, "sets": list(adopted), "power": {k: round(power[k]) for k in adopted}}
+            self._last_real = tuple(running)
+        elif follow:
+            if running and tuple(running) != self._last_real and (real_direction == self.direction or not self.active):
+                self._adopt(now, running, real_direction, power, by_key)
+                adopted = tuple(self.active)
+                self.counts["followed"] += 1
+            self._last_real = tuple(running)
 
         if direction == 0:
             # Nothing asked: every set to 0 W. Who was active stays known for a quick return in
@@ -174,7 +237,7 @@ class Distributor:
                 state = self._state(key)
                 if key not in by_key or state.on_since is None or now - state.on_since >= MIN_ON:
                     self._stop(key, now)
-            return self._result({}, sets, False)
+            return self._result({}, sets, False, adopted=adopted)
 
         if direction != self.direction:
             # §4.8: all to 0, then the first set of the new direction; no minimum on-time.
@@ -232,7 +295,7 @@ class Distributor:
             delivered = sum(max(0.0, by_key[k].power * direction) for k in self.active if k in by_key)
             self.transition_wh += max(0.0, demand - delivered) * dt / 3600
         setpoints = {k: v * direction for k, v in shares.items()}
-        return self._result(setpoints, sets, transition, target)
+        return self._result(setpoints, sets, transition, target, adopted)
 
     def _rested(self, key: str, now: float) -> bool:
         off = self._state(key).off_since
@@ -270,6 +333,9 @@ class Distributor:
         # Remove the last in the ranking when the others can do it at 60 %.
         if len(self.active) > 1:
             order = [k for k in self._rank_keys(by_key, direction) if k in self.active]
+            if self._follow:
+                # Shadow mode: keep the sets the other controller runs; remove one of ZEPHYR's own first.
+                order = [k for k in order if k in self._last_real] + [k for k in order if k not in self._last_real]
             last = order[-1]
             rest = capacity - by_key[last].limit(direction)
             on = self._state(last).on_since
@@ -289,8 +355,19 @@ class Distributor:
             better = (candidate.soc - worst.soc) * (1 if direction < 0 else -1)
             on = self._state(worst.key).on_since
             if better >= SWAP_SOC and (on is None or now - on >= MIN_ON):
+                if self._follow:
+                    # Shadow mode: the other controller chooses the sets; count what ZEPHYR would do.
+                    pair = (worst.key, candidate.key)
+                    if pair != self._would_pair:
+                        self._would_pair = pair
+                        self.counts["would_swap"] += 1
+                        entry = {"at": now, "from": worst.key, "to": candidate.key, "soc_from": worst.soc, "soc_to": candidate.soc}
+                        self.would_swap = [*self.would_swap, entry][-20:]
+                    return
                 self._swap_out = worst.key
                 self._start(candidate.key, now)
+                return
+            self._would_pair = None
 
     def _rank_keys(self, by_key: Mapping[str, DistSet], direction: int) -> list[str]:
         return [s.key for s in self._rank(list(by_key.values()), direction)]
@@ -369,13 +446,15 @@ class Distributor:
                 shares[key] += take
                 missing -= take
 
-    def _result(self, setpoints: dict[str, int], sets: Sequence[DistSet], transition: bool, target: int = 0) -> DistResult:
+    def _result(
+        self, setpoints: dict[str, int], sets: Sequence[DistSet], transition: bool, target: int = 0, adopted: tuple[str, ...] = ()
+    ) -> DistResult:
         out = {s.key: setpoints.get(s.key, 0) for s in sets}
         problem = self._check(out, sets, target, transition)
         if problem is not None:
             self.counts["violations"] += 1
             self.last_violation = problem
-        return DistResult(out, transition, tuple(self.active))
+        return DistResult(out, transition, tuple(self.active), adopted)
 
     def _check(self, out: Mapping[str, int], sets: Sequence[DistSet], target: int, transition: bool) -> str | None:
         """§4.2 invariants. Rule 2 has room for the cover during a start-up (§4.6)."""
@@ -397,6 +476,8 @@ class Distributor:
             "counts": dict(self.counts),
             "transition_wh": round(self.transition_wh, 1),
             "last_violation": self.last_violation,
+            "takeover": None if self.takeover is None else {**self.takeover, "ago_s": round(now - self.takeover["at"])},
+            "would_swap": [{**w, "ago_s": round(now - w["at"])} for w in self.would_swap],
             "sets": {
                 key: {
                     "starts_1h": len([t for t in s.starts if now - t < 3600]),

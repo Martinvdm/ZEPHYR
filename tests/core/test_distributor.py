@@ -214,3 +214,65 @@ def test_shares_respect_the_minimum_and_the_maximum(demand: int) -> None:
     assert all(v <= 800 for v in values)
     assert sum(values) == min(abs(demand), 2400) // 10 * 10
     assert dist.counts["violations"] == 0
+
+
+# --- takeover of the real state (OPDRACHT-M7b-overname-historie §1) ------------------------------
+
+
+def _three(soc: tuple[float, float, float], power2: float = -470.0) -> list[DistSet]:
+    return [
+        DistSet("1", 1, soc[0], 3.84, 800, 800, 0.0),
+        DistSet("2", 2, soc[1], 3.84, 800, 800, power2),
+        DistSet("3", 3, soc[2], 3.84, 800, 800, 0.0),
+    ]
+
+
+def test_takeover_keeps_the_set_that_runs() -> None:
+    """Set 2 delivers 470 W, 1 and 3 stand still, SOC 72/68/69 (4 points): set 2 stays the one."""
+    dist = Distributor()
+    result = dist.step(0.0, -470, _three((72.0, 68.0, 69.0)))
+    assert result.adopted == ("2",) and result.active == ("2",)
+    assert result.setpoints == {"1": 0, "2": -470, "3": 0}
+    assert dist.takeover is not None and dist.takeover["sets"] == ["2"]
+    for t in range(1, 1200):
+        result = dist.step(float(t), -470, _three((72.0, 68.0, 69.0)))
+    assert result.active == ("2",) and dist.counts["swaps"] == 0
+
+
+def test_takeover_then_a_swap_by_the_rules_not_at_once() -> None:
+    """SOC 75/68/69 (7 points): first the takeover; the swap waits for the minimum on-time."""
+    dist = Distributor()
+    sets = _three((75.0, 68.0, 69.0))
+    assert dist.step(0.0, -470, sets).active == ("2",)
+    for t in range(1, 299):
+        assert dist.step(float(t), -470, sets).active == ("2",)
+    # After 5 minutes: set 1 starts (first on), set 2 still gives power until set 1 runs.
+    result = dist.step(300.0, -470, sets)
+    assert "1" in result.active and "2" in result.active
+    started = [replace(s, power=-470.0) if s.key == "1" else s for s in sets]
+    result = dist.step(305.0, -470, started)
+    assert result.active == ("1",) and dist.counts["swaps"] == 1
+
+
+def test_nothing_runs_then_the_ranking_as_before() -> None:
+    dist = Distributor()
+    result = dist.step(0.0, -470, _three((72.0, 68.0, 69.0), power2=0.0))
+    assert result.adopted == () and result.active == ("1",)
+
+
+def test_shadow_follows_the_other_controller_and_counts_own_swaps() -> None:
+    """Shadow mode: the other controller moves from set 2 to set 3 → follow, not a would-swap.
+    Later ZEPHYR itself would prefer set 1 (7 points better) → would_swap +1, but it keeps following."""
+    dist = Distributor()
+    twins = _three((70.0, 68.0, 69.0), power2=0.0)
+    real = {"1": 0.0, "2": -470.0, "3": 0.0}
+    assert dist.step(0.0, -470, twins, real=real, follow=True).active == ("2",)
+    real = {"1": 0.0, "2": 0.0, "3": -470.0}
+    result = dist.step(10.0, -470, twins, real=real, follow=True)
+    assert result.active == ("3",) and result.adopted == ("3",) and dist.counts["followed"] == 1
+    assert dist.counts["would_swap"] == 0
+    better = _three((76.0, 68.0, 69.0), power2=0.0)
+    for t in range(11, 400):
+        result = dist.step(float(t), -470, better, real=real, follow=True)
+    assert result.active == ("3",)  # no own swap in shadow mode
+    assert dist.counts["would_swap"] == 1 and dist.would_swap[0]["to"] == "1"
