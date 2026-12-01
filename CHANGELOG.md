@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### 0.8.162 — Charging from solar starts and stops calmly; own starts count as relay switches
+OPDRACHT-zonneladen-airco-relais-apparaten §1 and §3, from the diagnostics of 1-12 (cloudy day, 100–200 W surplus: 14–15 charge starts a day, 41 relay switches, ~100 Wh stored).
+- **Start on a lasting surplus:** charging from solar starts only when the surplus averages ≥ 250 W over 30 s (`solar_start_power`, `solar_start_window`). Not for a set that already charges (another controller, shadow mode).
+- **Stop on a lasting import:** a short dip lowers charging to the minimum (100 W) instead of 0; it stops after 30 s of import > 50 W on the meter (`solar_stop_delay`). Not for a real demand (≥ 250 W, a kettle): that stops at once as before.
+- **Minimum on-time 5 min** after a start (`solar_min_on`), at least at the minimum; full, a plan change or a lost P1 still stop it.
+- **Value check under H (Dynamic Forecasting):** solar is only stored when the export price now is lower than the price of the plan's next delivering quarter × η_in × η_out; without a delivering quarter it is exported. Not in *Zero on the meter*: storing solar is the point there.
+- New reason `charging_solar_skipped` (surplus; under H also `sell` and `value_later`), NL + EN.
+- **Relay count:** `relay_commanded` now counts every own command that takes a set from idle to charging or delivering, back to idle (0 W or standby) or to the other direction, not only `acMode` swaps. Per day `relay_by_cause` (start, stop, direction, standby, and `set`: what the set did on its own). A takeover counts nothing.
+- Simulation: the meter value moves ±1 W between reports, as a real one does (a perfectly steady value looked like a meter that is too slow).
+
 ### 0.8.161 — Distributor takes over the real state; shadow data survives reloads and restarts
 OPDRACHT-M7b-overname-historie, from the diagnostics of the tester with 3 × SF 800 Plus (shadow mode next to another controller).
 - **Takeover (SPEC §7.2):** when the distributor starts (HA start, reload, mode change), the sets that really run (|P| ≥ 50 W) become the active ones, in their own direction, without a start-up. Sets that stand still get no command and no standby write. A swap follows the normal rules afterwards (≥ 5 SOC points, minimum on-time from the takeover). Before, it started from the SOC ranking and would have swapped sets for nothing (seen: set 1 instead of the running set 2, 4 points apart).

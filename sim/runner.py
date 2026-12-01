@@ -58,6 +58,9 @@ class Simulation:
     """The meter interval varies uniformly by up to ± this many seconds (fixed seed)."""
     step_interval: float | None = None
     """How often ZEPHYR steps (Home Assistant: 1 s). None: on every P1 report."""
+    p1_noise: float = 1.0
+    """A real meter's value moves a little between reports (± this many W, alternating). A perfectly
+    steady value looks like a meter that reports every 30 s and more: ZEPHYR would call it too slow."""
     p1_outages: list[tuple[float, float]] = field(default_factory=list)
     """(start, end) periods without P1 reports."""
     poll_interval: float = 2.0
@@ -84,6 +87,7 @@ class Simulation:
         next_step = start
         next_poll = start
         rng = random.Random(1)
+        p1_count = 0
         reports = {i: s.report(start) for i, s in enumerate(self.sets)}
         pending: list[tuple[float, int, dict[str, int]]] = []
         steps_total = round(duration / self.dt)
@@ -102,9 +106,11 @@ class Simulation:
             if self.now >= next_p1:
                 next_p1 += self.p1_interval + (rng.uniform(-self.p1_jitter, self.p1_jitter) if self.p1_jitter else 0.0)
                 if not any(a <= self.now < b for a, b in self.p1_outages):
-                    self.engine.p1_reported(self.now, self.grid())
+                    p1_count += 1
+                    measured = self.grid() + (self.p1_noise if p1_count % 2 else -self.p1_noise)
+                    self.engine.p1_reported(self.now, measured)
                     if self.observer is not None:
-                        self.observer.p1_reported(self.now, self.grid())
+                        self.observer.p1_reported(self.now, measured)
                 due_step = self.step_interval is None
             if self.step_interval is not None and self.now >= next_step:
                 next_step += self.step_interval

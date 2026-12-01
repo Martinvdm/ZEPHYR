@@ -188,7 +188,9 @@ def test_short_load_while_charging_does_not_swap_direction() -> None:
     assert all(sp >= 0 for sp in _setpoints_after(tr, 0))  # never delivered
     back = _first(tr, 100, lambda sp: sp > 0)
     assert back is not None and back - 100 <= 6  # charging again at once, no switch_delay
-    assert energy_wh(tr, +1, 60, 100) < 3
+    # Charging stays at min_power during the load (OPDRACHT-zonneladen §1.2.2/§1.2.3): ~250 W
+    # import for 40 s instead of two relay switches.
+    assert energy_wh(tr, +1, 60, 100) < 4
 
 
 def test_real_demand_still_swaps_after_switch_delay() -> None:
@@ -205,7 +207,8 @@ def test_real_demand_still_swaps_after_switch_delay() -> None:
 
 def test_small_demand_after_idle_window_is_delivered() -> None:
     """After sunset: once the set was idle for reverse_window, a small demand is delivered again."""
-    sim = Simulation(load=constant(400), solar=steps((0, 1200), (60, 220)))
+    # Without the minimum on-time of charging from solar, which would hold 100 W until 5 min after the start.
+    sim = Simulation(load=constant(400), solar=steps((0, 1200), (60, 220)), settings=Settings(max_soc=95, solar_min_on=0))
     tr = sim.run(300)
     at = {round(t): r for t, r in tr.results}
     assert at[50].setpoint > 0

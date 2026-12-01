@@ -12,6 +12,7 @@ corrected twice (TOETS-specificaties).
 
 from __future__ import annotations
 
+from collections import deque
 from dataclasses import dataclass
 from enum import StrEnum
 
@@ -96,6 +97,12 @@ class ZeroMeterController:
         self._last_demand = 0.0
         self._active_at = -1e9
         """Last time the setpoint was not 0 (for ``reverse_window``)."""
+        self._surplus: deque[tuple[float, float]] = deque()
+        """(time, charge demand) while idle: the start needs a lasting surplus (OPDRACHT-zonneladen §1.2.1)."""
+        self._charge_on_at = -1e9
+        self._import_since: float | None = None
+        self.solar_waiting: float | None = None
+        """Mean solar surplus (W) while a start from solar is held back; None otherwise."""
 
     @property
     def charging_side(self) -> bool:
@@ -126,6 +133,10 @@ class ZeroMeterController:
         self._deviation_since = None
         self._last_demand = 0.0
         self._active_at = -1e9
+        self._surplus.clear()
+        self._charge_on_at = -1e9
+        self._import_since = None
+        self.solar_waiting = None
 
     # --- helpers -------------------------------------------------------
 
@@ -262,6 +273,23 @@ class ZeroMeterController:
             raw = 0.0
             wanted = Direction.NONE
 
+        # Charging from solar starts only on a lasting surplus (§1.2.1): the mean over the window
+        # must reach solar_start_power. A cloudy day's 100-200 W no longer starts and stops the set.
+        self.solar_waiting = None
+        # Not when the set already charges (another controller started it, shadow): that is no start.
+        if self.setpoint == 0 and wanted is Direction.CHARGE and s.solar_start_power > 0 and battery < s.min_power:
+            self._surplus.append((inp.now, demand_limited))
+            while self._surplus and inp.now - self._surplus[0][0] > s.solar_start_window:
+                self._surplus.popleft()
+            mean = sum(d for _, d in self._surplus) / len(self._surplus)
+            span = inp.now - self._surplus[0][0]
+            if span < s.solar_start_window - max(inp.p1_interval, 1.0) or mean < s.solar_start_power:
+                self.solar_waiting = mean
+                raw = 0.0
+                wanted = Direction.NONE
+        elif self.setpoint == 0:
+            self._surplus.clear()
+
         if small or wanted is Direction.NONE:
             self._start_count = 0
         elif self.setpoint == 0:
@@ -299,6 +327,7 @@ class ZeroMeterController:
             # Hysteresis: an active set stays at the minimum while demand ≥ 80 % of it.
             keep = self.setpoint != 0 and abs(demand_limited) >= 0.8 * s.min_power
             new = s.min_power * (1 if new > 0 else -1) if keep else 0
+        new = self._hold_solar_charge(inp, new, demand_limited)
         self._last_step = inp.now
         if new != self.setpoint:
             self._prev_setpoint = self.setpoint
@@ -311,8 +340,33 @@ class ZeroMeterController:
             self._last_direction = Direction.DELIVER
         if new != 0:
             self._active_at = inp.now
+        if new > 0 and self._prev_setpoint <= 0 and self.setpoint == new and self._setpoint_at == inp.now:
+            self._charge_on_at = inp.now
         self._last_demand = demand
         return ControllerOutput(setpoint=self.setpoint, demand=demand, regulated=True, waiting_for_direction=waiting)
+
+    def _hold_solar_charge(self, inp: ControllerInput, new: int, demand_limited: float) -> int:
+        """Charging from solar stops only after a lasting import (§1.2.2) and not within the minimum
+        on-time (§1.2.3); until then it stays at ``min_power``. Not for a real load that asks the
+        battery to deliver (≥ ``reverse_min_power``), and not when the set may not charge (full)."""
+        s = self.settings
+        if self.setpoint <= 0 or new > 0:
+            self._import_since = None
+            return new
+        if inp.max_charge < s.min_power or demand_limited <= -max(s.reverse_min_power, s.min_power):
+            self._import_since = None
+            return new
+        importing = inp.grid_power > 50  # import from the meter itself, not against the target
+        if importing:
+            self._import_since = self._import_since if self._import_since is not None else inp.now
+        else:
+            self._import_since = None
+        within_min_on = inp.now - self._charge_on_at < s.solar_min_on
+        long_import = self._import_since is not None and inp.now - self._import_since >= s.solar_stop_delay
+        if within_min_on or not long_import:
+            return s.min_power
+        self._import_since = None
+        return new
 
     def _follow_battery(self, battery: float, now: float) -> None:
         """Shadow mode, grid in balance: the set already does the right thing (decided by another

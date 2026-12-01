@@ -184,6 +184,8 @@ class PlanRunner:
         self.reserve: list[PriceSlot] = []
         """Saved prices (§2.1): used after midnight when the source has none for now yet."""
         self.outcome: PlanOutcome | None = None
+        self._eta = 0.93 * 0.93
+        """Round-trip efficiency of the last plan (η_in × η_out), for the solar value check."""
         self.inputs: dict[str, Any] = {}
         self.snapshots: deque[dict[str, Any]] = deque(maxlen=SNAPSHOTS)
         self.known_at: dict[date, datetime] = {}
@@ -319,6 +321,23 @@ class PlanRunner:
             if slot.start <= moment < slot.start + QUARTER:
                 return action
         return None
+
+    def solar_value(self, moment: datetime) -> tuple[float, float | None, float] | None:
+        """For charging from solar under H (OPDRACHT-zonneladen §1.2.4): the export price now, the
+        price of the plan's next delivering quarter (N or X; None without one) and η_in × η_out.
+        None without a plan with prices for now."""
+        outcome = self.outcome
+        if outcome is None or outcome.state in (PlanState.NO_PRICES, PlanState.PRICE_RESERVE):
+            return None
+        sell: float | None = None
+        for slot, action in zip(outcome.slots, outcome.plan.actions, strict=False):
+            if sell is None:
+                if slot.start <= moment < slot.start + QUARTER:
+                    sell = slot.sell
+                continue
+            if action in (Action.DELIVER, Action.EXPORT):
+                return sell, slot.buy, self._eta
+        return (sell, None, self._eta) if sell is not None else None
 
     # --- triggers (§5) -------------------------------------------------------------
 
@@ -571,6 +590,7 @@ class PlanRunner:
             }
         if from_reserve:
             outcome.state = PlanState.PRICE_RESERVE
+        self._eta = battery.eta_in * battery.eta_out
         self._publish(
             outcome,
             {

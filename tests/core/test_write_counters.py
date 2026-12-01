@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import copy
+
 from conftest import load_fixture
 from zephyr_core.counters import SetCounters
-from zephyr_core.engine import Command, SetView, ZephyrEngine
+from zephyr_core.engine import Command, SetView, ZephyrEngine, _SetState
 from zephyr_core.settings import Settings
 from zephyr_core.zensdk import parse_report
 
@@ -66,9 +68,10 @@ def test_relay_reported_commanded_and_pack_state_per_day() -> None:
 def test_a_command_with_the_reported_direction_is_no_relay_switch() -> None:
     e = ZephyrEngine()
     e.p1_reported(0, 300)
-    e.step(0, [_view()])  # reports acMode 2 (deliver) and delivers 760 W
-    counts = e.counters(1)["a"]
-    assert counts["relay_commanded_24h"] == 0
+    e.step(0, [_view()])  # reports acMode 2 (deliver) and delivers 760 W; the first step sends 0 W
+    day = e.counters(1)["a"]["days"]
+    assert e.counters(1)["a"]["relay_commanded_24h"] == 1  # 0 W stops the delivering set
+    assert day == [] or day[0]["relay_by_cause"]["stop"] == 1
 
     # The set reports charging; a large import turns the direction: one commanded switch.
     e2 = ZephyrEngine()
@@ -78,7 +81,10 @@ def test_a_command_with_the_reported_direction_is_no_relay_switch() -> None:
         e2.p1_reported(t, 4000)
         turned += [c for c in e2.step(t, [charging]).commands if c.props.get("acMode") == 2]
     assert turned
-    assert e2.counters(61)["a"]["relay_commanded_24h"] == len(turned)
+    counts = e2.counters(61)["a"]
+    # The first step sends 0 W (stop), then delivering (start); the set keeps reporting charging,
+    # so the command repeats, but a repeat is no new switch.
+    assert counts["relay_commanded_24h"] == 2
 
 
 def test_soc_limits_at_the_first_sight_count_as_startup() -> None:
@@ -104,3 +110,53 @@ def test_live_counting_is_left_to_the_writer() -> None:
     assert r.commands and e.counters(1)["a"]["ram_24h"] == 0
     e.counters_record("a", "power", 1)
     assert e.counters(1)["a"]["ram_24h"] == 1
+
+
+# --- OPDRACHT-zonneladen §3: own starts and stops count as relay switches ------------------
+
+
+def _report_power(power: int) -> SetView:
+    data = copy.deepcopy(load_fixture("charge_2400"))
+    props = data["properties"]
+    props["gridInputPower"] = max(power, 0)
+    props["outputHomePower"] = max(-power, 0)
+    props["outputPackPower"] = max(power, 0)
+    props["packInputPower"] = max(-power, 0)
+    props["electricLevel"] = 60
+    for pack in data["packData"]:
+        pack["socLevel"] = 60
+    return SetView("a", 1, parse_report(data), True)
+
+
+def _relay_day(e: ZephyrEngine, now: float) -> dict[str, int]:
+    days = e.counters(now)["a"]["days"]
+    return days[-1]["relay_by_cause"] if days else {}
+
+
+def test_idle_charge_idle_counts_two_own_switches() -> None:
+    e = ZephyrEngine()
+    e.day_of = lambda now: "d"  # type: ignore[method-assign]
+    state = e._sets.setdefault("a", _SetState())
+    idle = _report_power(0)
+    e._commands(0, [idle], {"a": 0}, False)
+    e._commands(10, [idle], {"a": 100}, False)  # start: inputLimit 0 → 100 W, acMode unchanged
+    e._commands(80, [_report_power(100)], {"a": 0}, False)  # stop
+    assert state.counters.snapshot(90)["relay_commanded_24h"] == 2
+    by_cause = _relay_day(e, 90)
+    assert (by_cause["start"], by_cause["stop"], by_cause["direction"], by_cause["standby"]) == (1, 1, 0, 0)
+
+
+def test_charge_to_deliver_counts_one_and_a_set_stopping_itself_none() -> None:
+    e = ZephyrEngine()
+    e.day_of = lambda now: "d"  # type: ignore[method-assign]
+    state = e._sets.setdefault("a", _SetState())
+    e._commands(0, [_report_power(500)], {"a": 500}, False)  # already charging: no switch
+    e._commands(10, [_report_power(500)], {"a": -400}, False)  # direction
+    assert state.counters.snapshot(20)["relay_commanded_24h"] == 1
+    assert _relay_day(e, 20)["direction"] == 1
+    # The set gets full and stops by itself: reported +1, commanded +0.
+    state.counters.observe_ac_status(1, 30, "d")
+    state.counters.observe_ac_status(0, 40, "d")
+    day = state.counters.snapshot(50)["days"][-1]
+    assert day["relay"] == 1 and day["relay_commanded"] == 1
+    assert day["relay_by_cause"]["set"] == 0  # one reported, one own: nothing left for the set

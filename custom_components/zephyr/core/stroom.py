@@ -26,7 +26,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import Any, Final
 
-ZERO_REASONS: Final = frozenset({"delivering", "charging_solar", "idle_small", "switching"})
+ZERO_REASONS: Final = frozenset({"delivering", "charging_solar", "idle_small", "switching", "charging_solar_skipped"})
 """Reasons of the engine in which it steers the meter to its target."""
 
 BUCKET_SECONDS: Final = 300
