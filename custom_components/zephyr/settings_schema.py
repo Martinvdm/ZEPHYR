@@ -21,6 +21,7 @@ from .const import (
     CONF_CALIBRATION_DAYS,
     CONF_COST_EXPORT_COUNTERS,
     CONF_COST_IMPORT_COUNTERS,
+    CONF_CURTAIL_IN_SHADOW,
     CONF_CURTAIL_INVERTER_W,
     CONF_CURTAIL_MODE,
     CONF_CURTAIL_NUMBER,
@@ -268,6 +269,7 @@ FIELDS: Final[tuple[Field, ...]] = (
         CONF_CURTAIL_NUMBER, "planner", "entity", optional=True, reload=True, domain="number", show_if=_ZEPHYR_CURTAILS, section="curtail"
     ),
     Field(CONF_CURTAIL_INVERTER_W, "planner", "number", 0, "W", 0, 100000, 1, reload=True, show_if=_ZEPHYR_CURTAILS, section="curtail"),
+    Field(CONF_CURTAIL_IN_SHADOW, "planner", "bool", False, reload=True, show_if=_ZEPHYR_CURTAILS, section="curtail"),
     Field(CONF_VACATION_AWAY, "vacation", "bool", False, reload=True),
     Field(CONF_LIVE_OFF_AFTER_RESTART, "testing", "bool", False),
 )

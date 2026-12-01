@@ -513,6 +513,11 @@
         "help": "Nominaal AC-vermogen van die omvormer (W), om de gewenste productie om te zetten in %. 0 = niet ingesteld.",
         "more": "Het AC-vermogen op het typeplaatje, bijv. 5000 W voor een SolarEdge SE5K, 3680 W voor een SE3680H."
       },
+      "curtail_in_shadow": {
+        "label": "Ook afknijpen in schaduwmodus",
+        "help": "Uit: in schaduwmodus berekent ZEPHYR het afknijpen alleen en schrijft niets naar de omvormer.",
+        "more": "Zet aan als een ander systeem de accu stuurt en ZEPHYR alleen de omvormer afknijpt. Buiten een negatieve prijs laat ZEPHYR de omvormer los: alleen een eigen begrenzing zet hij terug op 100 %, en de schakelaar wisselt hij alleen als de prijs omslaat."
+      },
       "calibration_days": {
         "label": "Kalibratie na dagen",
         "help": "Na zoveel dagen zonder 100 % laadt de planner de accu vol en laat hij de set kalibreren.",

@@ -4,6 +4,12 @@ Every quarter the export price of that quarter (market price with the tariffs, a
 log) decides: below zero, surplus solar should not be exported. With mode *ZEPHYR* this blocks
 export of the sets' own PV (``gridReverse``, via the engine) and turns on the chosen switch
 for the inverter; otherwise nothing is written.
+
+One captain (scan #2): in shadow mode nothing goes to the inverter unless the user asked for it
+(``curtail_in_shadow``). Outside a negative price ZEPHYR only undoes its own limit and then lets
+go, and the switch only follows a turn of the price, so another system can drive the inverter.
+Once after a start ZEPHYR syncs the inverter to its wish, since its own limit of before the
+restart is not known.
 """
 
 from __future__ import annotations
@@ -19,6 +25,7 @@ from homeassistant.helpers.sun import is_up
 from homeassistant.util import dt as dt_util
 
 from .const import (
+    CONF_CURTAIL_IN_SHADOW,
     CONF_CURTAIL_INVERTER_W,
     CONF_CURTAIL_MODE,
     CONF_CURTAIL_NUMBER,
@@ -62,7 +69,20 @@ class CurtailManager:
         rated = options.get(CONF_CURTAIL_INVERTER_W)
         self.rated_w: float | None = float(rated) if rated else None
         self.limit_written: int | None = None
+        """Own limit still on the inverter (below 100 %); None = ZEPHYR has let go."""
+        self.in_shadow = bool(options.get(CONF_CURTAIL_IN_SHADOW, False))
+        self.wanted: int | None = None
+        """Limit ZEPHYR would set now at a negative price, also when it may not write."""
+        self._number_synced = False
         self.last_error: str | None = None
+
+    @property
+    def may_write(self) -> bool:
+        """May ZEPHYR drive the inverter now: live, or in shadow mode when asked for."""
+        if self.mode != CURTAIL_ZEPHYR:
+            return False
+        control = self.runtime.control
+        return self.in_shadow or (control is not None and not control.shadow)
 
     @property
     def export_blocked(self) -> bool | None:
@@ -139,9 +159,20 @@ class CurtailManager:
             # Leave room for the batteries to charge from the surplus first (the controller
             # takes it as soon as it sees export).
             wanted = wanted_percent(solar + self._charge_room(), grid, self.rated_w)
+            self.wanted = wanted
+            if not self.may_write:
+                return
         else:
+            self.wanted = None
+            # Back to 100 % only to undo the own limit (also in shadow mode), or once after a start.
+            own = self.limit_written is not None and self.limit_written < 100
+            if not own and (self._number_synced or not self.may_write):
+                return
             wanted = 100
+        self._number_synced = True
         if not should_write(current, wanted):
+            if wanted == 100:
+                self.limit_written = None
             return
         try:
             await self.hass.services.async_call("number", "set_value", {"entity_id": self.number, "value": wanted}, blocking=True)
@@ -149,7 +180,7 @@ class CurtailManager:
             self.last_error = f"{type(err).__name__}: {err}"
             LOGGER.warning("Curtail number %s: %s", self.number, err)
             return
-        self.limit_written = wanted
+        self.limit_written = None if wanted == 100 else wanted
         self.last_error = None
 
     def _charge_room(self) -> float:
@@ -166,9 +197,15 @@ class CurtailManager:
         return room
 
     async def _drive(self, on: bool) -> None:
+        """Switch only when the wish turns; turning the own switch off again is always allowed."""
+        if self._switch_set is on:
+            return
+        if not self.may_write and not (not on and self._switch_set is True):
+            return
         state = self.hass.states.get(self.switch) if self.switch else None
         current = None if state is None else state.state == "on"
-        if current is on and self._switch_set is on:
+        if current is on:
+            self._switch_set = on
             return
         try:
             await self.hass.services.async_call(
@@ -191,6 +228,8 @@ class CurtailManager:
             "percent": self.limit_written if active and self.number is not None else None,
             "switch_on": self._switch_set if active and self.switch is not None else None,
             "export_blocked": bool(self.export_blocked),
+            "writing": self.may_write,
+            "wanted": self.wanted if active and self.number is not None else None,
         }
 
     def diagnostics(self) -> dict[str, Any]:
@@ -200,6 +239,9 @@ class CurtailManager:
             "number_set": self.number is not None,
             "rated_w": self.rated_w,
             "limit_written": self.limit_written,
+            "in_shadow": self.in_shadow,
+            "may_write": self.may_write,
+            "wanted": self.wanted,
             "sell_now": self.sell,
             "negative": self.negative,
             "export_blocked": self.export_blocked,

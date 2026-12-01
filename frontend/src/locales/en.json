@@ -513,6 +513,11 @@
         "help": "Rated AC power of that inverter (W), to turn the wanted production into a %. 0 = not set.",
         "more": "The AC power on the rating plate, e.g. 5000 W for a SolarEdge SE5K, 3680 W for an SE3680H."
       },
+      "curtail_in_shadow": {
+        "label": "Curtail also in shadow mode",
+        "help": "Off: in shadow mode ZEPHYR only calculates curtailing and writes nothing to the inverter.",
+        "more": "Turn on when another system controls the battery and ZEPHYR only curtails the inverter. Outside a negative price ZEPHYR leaves the inverter alone: it only sets its own limit back to 100 %, and switches the switch only when the price turns."
+      },
       "calibration_days": {
         "label": "Calibration after days",
         "help": "After this many days without 100 % the planner charges the battery full and lets the set calibrate.",

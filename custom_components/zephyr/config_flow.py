@@ -36,6 +36,7 @@ from .const import (
     CONF_CAPACITY_OVERRIDE,
     CONF_COST_EXPORT_COUNTERS,
     CONF_COST_IMPORT_COUNTERS,
+    CONF_CURTAIL_IN_SHADOW,
     CONF_CURTAIL_INVERTER_W,
     CONF_CURTAIL_MODE,
     CONF_CURTAIL_NUMBER,
@@ -826,6 +827,7 @@ class ZephyrOptionsFlow(OptionsFlow):
                 vol.Required(CONF_CURTAIL_INVERTER_W, default=options.get(CONF_CURTAIL_INVERTER_W, 0)): selector.NumberSelector(
                     selector.NumberSelectorConfig(min=0, max=100000, step=1, unit_of_measurement="W", mode=selector.NumberSelectorMode.BOX)
                 ),
+                vol.Required(CONF_CURTAIL_IN_SHADOW, default=options.get(CONF_CURTAIL_IN_SHADOW, False)): bool,
                 vol.Required(CONF_VACATION_AWAY, default=options.get(CONF_VACATION_AWAY, False)): bool,
                 vol.Required(CONF_LIVE_OFF_AFTER_RESTART, default=options.get(CONF_LIVE_OFF_AFTER_RESTART, False)): bool,
             }

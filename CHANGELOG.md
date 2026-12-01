@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### 0.8.185 — Curtailing: one captain for the inverter
+RAPPORT-scan-kapiteins #2.
+- **Shadow mode writes nothing to the inverter** (number and switch). The panel view carries `writing` and `wanted` (the % ZEPHYR would set), for the UI to show *zou nu afknijpen naar 45 %*.
+- New setting *Ook afknijpen in schaduwmodus* (Planner → Afknijpen, default off), for who lets another system drive the battery and ZEPHYR only the inverter.
+- **Let go outside a negative price:** ZEPHYR only sets its own limit back to 100 %, then leaves the inverter alone. Before, it wrote 100 % every 10 s and overruled any other limit. Once after a start it syncs the inverter to its wish (its own limit of before the restart is unknown).
+- **Switch only on a turn of the price**, no longer every quarter: turned off by hand during a negative price, it stays off. Its own switch is still turned off again when the price turns, also in shadow mode.
+- Diagnostics: `in_shadow`, `may_write`, `wanted`.
+- Tests: shadow writes nothing, another limit stays after letting go, switch not turned on again, own switch undone in shadow mode.
+
 ### 0.8.184 — Live only with one set (until M7c)
 RAPPORT-scan-kapiteins #1.
 - Live control is refused with more than one set: live gave the whole setpoint to set 1 while the planner counted the power and capacity of all sets. Blocker *Live met meer dan één set komt later (M7c)*; shadow mode keeps working with all sets.

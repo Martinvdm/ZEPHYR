@@ -101,6 +101,7 @@ async def test_zephyr_limits_the_inverter_power(hass: HomeAssistant, fake_sets: 
             "curtail_negative": "curtail_zephyr",
             "curtail_number": NUMBER,
             "curtail_inverter_w": 5000,
+            "curtail_in_shadow": True,  # shadow mode, but asked to curtail anyway
         },
     )
     await hass.async_block_till_done()
@@ -124,3 +125,113 @@ async def test_zephyr_limits_the_inverter_power(hass: HomeAssistant, fake_sets: 
     assert values[-1] == 100
     now = now_snapshot(hass, entry)["curtail"]
     assert not now["active"] and now["percent"] is None and now["mode"] == "curtail_zephyr"
+    # Let go after the own limit is undone: another system's limit stays (scan #2).
+    count = len(values)
+    hass.states.async_set(NUMBER, "60")
+    await _run(hass, freezer, 30, watts=-1000.0)
+    assert len(values) == count
+
+
+async def test_shadow_mode_writes_nothing_to_the_inverter(hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory) -> None:
+    # Scan #2: shadow mode promises no writes; ZEPHYR only shows what it would do.
+    values: list[float] = []
+
+    async def set_value(call: ServiceCall) -> None:
+        values.append(call.data["value"])
+
+    await hass.config.async_set_time_zone("Europe/Amsterdam")
+    freezer.move_to(datetime(2026, 11, 25, 11, 59, 50, tzinfo=dt_util.get_default_time_zone()))
+    entry = await _install_with_p1(hass, fake_sets)
+    hass.states.async_set("sensor.inverter_power", "3000", {"unit_of_measurement": "W"})
+    _prices(hass, 0.10)
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        {
+            "p1_entity": P1,
+            "price_entity": PRICE,
+            "solar_power_entities": ["sensor.inverter_power"],
+            "curtail_negative": "curtail_zephyr",
+            "curtail_number": NUMBER,
+            "curtail_inverter_w": 5000,
+        },
+    )
+    await hass.async_block_till_done()
+    hass.services.async_register("number", "set_value", set_value)
+    hass.states.async_set(NUMBER, "60")  # another system limits the inverter
+    await _run(hass, freezer, 30, watts=-1000.0)
+    assert values == []  # not back to 100 % every 10 s
+    _prices(hass, -0.50)
+    freezer.move_to(datetime(2026, 11, 25, 12, 15, 4, tzinfo=dt_util.get_default_time_zone()))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    await _run(hass, freezer, 30, watts=-1000.0)
+    curtail = entry.runtime_data.curtail
+    assert curtail.negative and values == []
+    now = now_snapshot(hass, entry)["curtail"]
+    assert now["writing"] is False and now["wanted"] is not None and now["percent"] is None
+
+
+async def test_switch_follows_only_a_turn_of_the_price(hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory) -> None:
+    calls: list[str] = []
+
+    async def record(call: ServiceCall) -> None:
+        calls.append(call.service)
+        hass.states.async_set(SWITCH, "on" if call.service == "turn_on" else "off")
+
+    await hass.config.async_set_time_zone("Europe/Amsterdam")
+    freezer.move_to(datetime(2026, 11, 25, 11, 59, 50, tzinfo=dt_util.get_default_time_zone()))
+    entry = await _install_with_p1(hass, fake_sets)
+    _prices(hass, -0.50)
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    await hass.config_entries.options.async_configure(
+        result["flow_id"], {"p1_entity": P1, "price_entity": PRICE, "curtail_negative": "curtail_zephyr", "curtail_switch": SWITCH}
+    )
+    await hass.async_block_till_done()
+    await _run(hass, freezer, 10)
+    await _switch(hass, True)
+    hass.services.async_register("switch", "turn_on", record)
+    hass.services.async_register("switch", "turn_off", record)
+    hass.states.async_set(SWITCH, "off")
+    await _run(hass, freezer, 30)
+    assert calls == ["turn_on"]
+    hass.states.async_set(SWITCH, "off")  # the user turns it off by hand
+    freezer.move_to(datetime(2026, 11, 25, 12, 15, 4, tzinfo=dt_util.get_default_time_zone()))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    await _run(hass, freezer, 10)
+    assert calls == ["turn_on"]  # still negative: not turned on again
+
+
+async def test_own_switch_is_turned_off_after_going_back_to_shadow(
+    hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory
+) -> None:
+    calls: list[str] = []
+
+    async def record(call: ServiceCall) -> None:
+        calls.append(call.service)
+        hass.states.async_set(SWITCH, "on" if call.service == "turn_on" else "off")
+
+    await hass.config.async_set_time_zone("Europe/Amsterdam")
+    freezer.move_to(datetime(2026, 11, 25, 11, 59, 50, tzinfo=dt_util.get_default_time_zone()))
+    entry = await _install_with_p1(hass, fake_sets)
+    _prices(hass, -0.50)
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    await hass.config_entries.options.async_configure(
+        result["flow_id"], {"p1_entity": P1, "price_entity": PRICE, "curtail_negative": "curtail_zephyr", "curtail_switch": SWITCH}
+    )
+    await hass.async_block_till_done()
+    await _run(hass, freezer, 10)
+    await _switch(hass, True)
+    hass.services.async_register("switch", "turn_on", record)
+    hass.services.async_register("switch", "turn_off", record)
+    hass.states.async_set(SWITCH, "off")
+    await _run(hass, freezer, 30)
+    await _switch(hass, False)  # shadow mode
+    _prices(hass, 0.10)
+    freezer.move_to(datetime(2026, 11, 25, 12, 15, 4, tzinfo=dt_util.get_default_time_zone()))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    await _run(hass, freezer, 10)
+    assert calls == ["turn_on", "turn_off"]  # its own switch is undone, then nothing more
+    assert entry.runtime_data.curtail.export_blocked is False
