@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### 0.8.187 — Second controller also seen after a write without limits
+RAPPORT-scan-kapiteins #3.
+- The check of the reported limits used the last write. After a write without limits (`gridReverse`, SOC limits) it had nothing to compare, so another system could drive the set unseen until ZEPHYR sent power again (for instance in standby at night).
+- The writer now keeps the last command **with** limits (power or standby) apart, with its time; the reports are checked against that. The `smartMode` check stays on the last write.
+- `foreign_report` events carry `last_write` (which properties the last write had).
+- Test: another system after a `gridReverse` write stops live.
+
 ### 0.8.186 — Plan: price bars in colour, cheap to dear
 Bjorn 2-12, mock approved.
 - Each price bar is measured against the mean of its own day: **green** from 10 % below, **red** from 10 % above, grey in between; deeper towards the day's cheapest or dearest price. A flat day stays grey; with *48 uur* each day is measured apart (over all its quarters).

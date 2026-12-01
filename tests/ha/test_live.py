@@ -574,3 +574,32 @@ async def test_second_set_while_live_goes_back_to_shadow(hass: HomeAssistant, fa
     assert hass.states.get("switch.zephyr_control").state == "off"
     # The old set got 0 W once at the reload; nothing goes to the new set.
     assert not [p for serial, p in fake_sets.writes if serial == "EEB4AEXAMPLE002" and p.get("smartMode") == 1]
+
+
+async def test_second_controller_seen_after_a_write_without_limits(
+    hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory
+) -> None:
+    # Scan #3: after gridReverse or SOC limits the check used that last write, which has no
+    # limits, so another system could drive the set unseen.
+    from custom_components.zephyr.core.zensdk import grid_reverse_command
+
+    await _install_with_p1(hass, fake_sets)
+    await _p1(hass, freezer, 20)
+    await _switch(hass, True)
+    for _ in range(3):
+        await _p1(hass, freezer, 20)
+    control = hass.config_entries.async_entries(DOMAIN)[0].runtime_data.control
+    writer = next(iter(control.writers.values()))
+    assert await writer.send_now(grid_reverse_command(False))
+    assert writer.last_props == {"gridReverse": 2} and writer.last_limits is not None
+    for i in range(2):
+        fake_sets.answers["10.0.0.10"]["properties"].update({"outputLimit": 1500, "inputLimit": 0})
+        fake_sets.answers["10.0.0.10"]["timestamp"] = 1795500000 + i
+        freezer.tick(timedelta(seconds=10))
+        async_fire_time_changed(hass)
+        await hass.async_block_till_done()
+        await _p1(hass, freezer, 20)
+    await hass.async_block_till_done()
+    assert hass.states.get("switch.zephyr_control").state == "off"
+    foreign = [e for e in control.log if e.get("event") == "foreign_report"]
+    assert foreign and foreign[-1]["last_write"] == ["gridReverse"]
