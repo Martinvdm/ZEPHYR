@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### 0.8.167 — Closed-loop backtest straight from a Home Assistant export (tools only)
+- `tools/backtest_loop.py` builds the quarters from the second data itself when the export has the solar power (`--history` with `--solar-entity`): no hourly files needed. House = P1 + solar − battery.
+- `--soc-entity`: model and loop start from the measured SOC. `--min-soc` / `--max-soc`.
+- `tools/backtest.py` `simulate`: optional start energy.
+
 ### 0.8.166 — Closed-loop backtest (tools only)
 OPDRACHT-backtest-gesloten-lus, step 1–2. No change to the integration itself.
 - `tools/backtest_loop.py`: the planner's plans (same strategy as `tools/backtest.py`, replanned every quarter from the set's SOC) carried out per second by the real engine on a simulated set, next to the planner model. Per day a table (cost model/loop, Δ, maximum SOC gap, solar not stored, demand not served, seconds `plan_charge_wait` / `charging_solar_skipped`, charge starts, flash) and optionally a CSV per quarter. Second data from a Home Assistant history CSV (`--history`), or the quarter values as constant power (said in the output: then without cloud peaks).
