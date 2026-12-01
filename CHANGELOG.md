@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### 0.8.164 — Shadow data also saved when Home Assistant restarts
+OPDRACHT-M7b-overname-historie, check of 0.8.163 (tester with 3 sets): a restart of Home Assistant (an update) does not unload the integration, so the save at unload did not happen and up to 15 minutes of per-set history were lost.
+- A delayed save is always pending; Home Assistant writes it with a fresh snapshot when it stops. The save every 15 minutes and at unload stay.
+
 ### 0.8.163 — The plan's grid import and cost include the air conditioner
 OPDRACHT-zonneladen-airco-relais-apparaten §2. The excluded load (B41, the air conditioner while heating) was left out of the plan's grid figures: `plan_check` import was 2–3 kWh a day too low.
 - `grid_kw` per quarter, `expected_cost`, `plan_cost` and the day-ahead expectations (`ahead_import_kwh`, `ahead_cost`) now include the part of the excluded load that comes from the grid (what the solar leaves after the rest of the house). In a delivering quarter the battery still covers only the rest of the house.

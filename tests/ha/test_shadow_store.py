@@ -50,3 +50,19 @@ async def test_history_survives_a_reload_and_a_restart(hass: HomeAssistant, fake
     times = [r[0] for r in coordinator.history]
     assert old not in times and sum(1 for r in coordinator.history if r[-1] == -470) == 5
     assert entry.runtime_data.control.engine.distributor.counts["added"] >= 4
+
+
+async def test_a_restart_without_unload_still_saves(hass: HomeAssistant, fake_sets: FakeSets, hass_storage: dict[str, Any]) -> None:
+    """An update restarts HA without unloading the entry: the pending save is written when HA stops."""
+    from homeassistant.const import EVENT_HOMEASSISTANT_FINAL_WRITE
+
+    entry = await _install_with_p1(hass, fake_sets)
+    key = f"zephyr.{entry.entry_id}.shadow_data"
+    hass_storage.pop(key, None)
+    _fill(entry)
+    hass.bus.async_fire(EVENT_HOMEASSISTANT_FINAL_WRITE)
+    await hass.async_block_till_done()
+    stored = hass_storage[key]["data"]
+    first = next(iter(stored["sets"].values()))
+    assert sum(1 for r in first["history"] if r[-1] == -470) == 5
+    assert len(stored["grid"]["rows"]) >= 3
