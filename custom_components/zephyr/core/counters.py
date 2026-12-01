@@ -9,7 +9,10 @@ the set accepted it, and a command that a newer one replaced before it was sent 
 ``superseded``. Relay switches come in three kinds:
 
 - ``relay`` (``relay_reported``): changes of ``acStatus`` in the reports, what the set really does;
-- ``relay_commanded``: commands that turn the direction (``acMode``) against what the set reports;
+- ``relay_commanded``: own commands that change the set between idle, charging and delivering
+  (OPDRACHT-zonneladen §3: a start from 0 W closes the relay too, not only an ``acMode`` swap),
+  per day also by cause (``relay_by_cause``: start, stop, direction, standby; ``set``: the rest of
+  ``relay``, what the set did on its own);
 - ``pack_state``: changes between idle, charging and delivering in the reports (a check).
 """
 
@@ -29,6 +32,8 @@ _MAX_EVENTS = 100_000
 FLASH_CAUSES: Final = ("standby", "soc_limits", "startup", "grid_reverse", "test")
 """Causes of flash writes (PLAN-M4b §2.7); ``startup``: SOC limits when the set is first seen."""
 KINDS: Final = ("ram", "flash", "skipped", "superseded", "relay", "relay_commanded", "pack_state")
+RELAY_CAUSES: Final = ("start", "stop", "direction", "standby")
+"""Causes of an own relay switch: idle → active, active → 0 W, charging ↔ delivering, active → standby."""
 
 
 def _events() -> deque[float]:
@@ -69,7 +74,10 @@ class SetCounters:
             del self.days[old]
 
     def record(self, kind: str, now: float, day: str | None = None) -> None:
-        if kind == "power":
+        if kind.startswith("relay_commanded:"):
+            self._count("relay_commanded", now, day)
+            self._day(day, f"relay_by_{kind.partition(':')[2]}")
+        elif kind == "power":
             self._count("ram", now, day)
         elif kind in ("skipped", "superseded", "relay_commanded"):
             self._count(kind, now, day)
@@ -127,10 +135,14 @@ class SetCounters:
         totals = self.days[day]
         view: dict[str, Any] = {"day": day, **{name: totals.get(name, 0) for name in KINDS}}
         view["flash_by_cause"] = {k[6:]: v for k, v in totals.items() if k.startswith("flash_")}
+        by_cause = {cause: totals.get(f"relay_by_{cause}", 0) for cause in RELAY_CAUSES}
         if not reported:
             view["relay"] = None
-        elif abs(view["relay"] - view["relay_commanded"]) > 2:
-            view["relay_mismatch"] = True
+        else:
+            by_cause["set"] = max(0, view["relay"] - view["relay_commanded"])
+            if abs(view["relay"] - view["relay_commanded"]) > 2:
+                view["relay_mismatch"] = True
+        view["relay_by_cause"] = by_cause
         return view
 
     # --- over a restart ------------------------------------------------------------------

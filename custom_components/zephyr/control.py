@@ -1047,9 +1047,12 @@ class ZephyrControl:
         now = time.monotonic()
         views = self._views()
         plan_action = None
+        solar_value = None
         planner = self.runtime.planner
         if self.engine.mode is Mode.FORECAST and planner is not None:
-            plan_action = planner.action_at(dt_util.utcnow())
+            moment = dt_util.utcnow()
+            plan_action = planner.action_at(moment)
+            solar_value = planner.solar_value(moment)
         excluded = self.excluded.power(now) if self.excluded is not None else 0.0
         self._track_peaks()
         curtail = self.runtime.curtail
@@ -1061,6 +1064,7 @@ class ZephyrControl:
             plan_action=plan_action,
             excluded_load=excluded,
             export_blocked=curtail.export_blocked if curtail is not None else None,
+            solar_value=solar_value,
         )
         if not self.shadow:
             self._check_reports(now)

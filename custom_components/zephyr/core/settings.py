@@ -49,6 +49,15 @@ class Settings:
     """W the opposite direction needs before a recently active set swaps (0 = off). Below it the
     set idles at 0 W: a short load while charging from solar stops the charging, but does not
     flip the set to delivering ~150 W for half a minute (two relay switches for ~1 Wh)."""
+    solar_start_power: int = 250
+    """W of solar surplus, averaged over ``solar_start_window``, before charging from solar starts
+    (OPDRACHT-zonneladen §1.2.1): 100-200 W on a cloudy day started and stopped the set every
+    few minutes (41 relay switches a day) for ~100 Wh at a poor efficiency."""
+    solar_start_window: float = 30.0
+    solar_stop_delay: float = 30.0
+    """s of import (> 50 W) before charging from solar stops; a shorter dip lowers it to ``min_power``."""
+    solar_min_on: float = 300.0
+    """s charging from solar stays on after a start (at least ``min_power``), unless full or the mode/plan changes."""
     reverse_window: float = 120.0
     """s after the last non-zero setpoint during which ``reverse_min_power`` applies. After that
     the set counts as idle and the normal ``min_power`` holds again (evening: delivering after charging)."""
@@ -136,6 +145,10 @@ class Settings:
             "switch_delay": (0, 120),
             "reverse_min_power": (0, 1000),
             "reverse_window": (0, 3600),
+            "solar_start_power": (0, 2400),
+            "solar_start_window": (0, 600),
+            "solar_stop_delay": (0, 600),
+            "solar_min_on": (0, 3600),
             "min_command_step": (10, 200),
             "flash_limit_hour": (1, 100),
             "flash_limit_day": (1, 1000),

@@ -70,6 +70,7 @@ class ReasonCode(StrEnum):
     DELIVERING = "delivering"
     CHARGING_SOLAR = "charging_solar"
     IDLE_SMALL = "idle_small"
+    CHARGING_SOLAR_SKIPPED = "charging_solar_skipped"
     FULL = "full"
     EMPTY = "empty"
     BLOCKED = "blocked"
@@ -111,6 +112,10 @@ REASON_TEXT: dict[ReasonCode, tuple[str, str]] = {
     ReasonCode.DELIVERING: ("Delivering {power} W to the house (grid {grid} W).", "Levert {power} W aan het huis (net {grid} W)."),
     ReasonCode.CHARGING_SOLAR: ("Charging {power} W from solar surplus.", "Laadt {power} W uit zonne-overschot."),
     ReasonCode.IDLE_SMALL: ("Demand too small ({power} W): battery idle.", "Vraag te klein ({power} W): accu staat stil."),
+    ReasonCode.CHARGING_SOLAR_SKIPPED: (
+        "Not charging from the solar surplus ({surplus} W): too small or not yet lasting, or exporting now is worth more.",
+        "Laadt niet uit het zonne-overschot ({surplus} W): te klein of nog niet lang genoeg, of nu terugleveren levert meer op.",
+    ),
     ReasonCode.FULL: ("Battery full ({soc} %): charging stopped.", "Accu vol ({soc} %): laden gestopt."),
     ReasonCode.EMPTY: ("Battery empty ({soc} %): delivering stopped.", "Accu leeg ({soc} %): leveren gestopt."),
     ReasonCode.BLOCKED: ("Delivering is blocked.", "Leveren is geblokkeerd."),
@@ -219,6 +224,8 @@ class _SetState:
     """SOC limits checked once since the start: a later check is a settings change, not ``startup``."""
     flash_paused: bool = False
     grid_reverse_sent: tuple[GridReverse, float] | None = None
+    relay_state: int | None = None
+    """Sign of the last own command: 1 charging, -1 delivering, 0 idle or standby (relay count)."""
     counters: SetCounters = field(default_factory=SetCounters)
 
 
@@ -276,6 +283,7 @@ class ZephyrEngine:
         self._p1_history: deque[tuple[float, float]] = deque(maxlen=200)
         self.tally_measured = GridTally()
         self._plan: PlanAction | None = None
+        self._solar_value: tuple[float, float | None, float] | None = None
         self._excluded_load = 0.0
         self._excluded_now = 0.0
         """W of the excluded load taken out of the P1 in the last zero-meter step (B41)."""
@@ -450,6 +458,7 @@ class ZephyrEngine:
         plan_action: PlanAction | None = None,
         excluded_load: float = 0.0,
         export_blocked: bool | None = None,
+        solar_value: tuple[float, float | None, float] | None = None,
     ) -> StepResult:
         """One control step.
 
@@ -460,9 +469,12 @@ class ZephyrEngine:
         of a load the battery may not feed (B41, the air conditioner while heating); zero-meter
         control does not deliver for it. ``export_blocked``: block (True) or allow (False) the
         export of the sets' surplus solar (``gridReverse``) at a negative export price; None =
-        ZEPHYR does not manage it.
+        ZEPHYR does not manage it. ``solar_value``: (export price now, price of the plan's next
+        delivering quarter or None, η_in × η_out) for the value check of charging from solar under
+        H (OPDRACHT-zonneladen §1.2.4); None = no check.
         """
         s = self.settings
+        self._solar_value = solar_value
         self._export_blocked = export_blocked
         self._price_block = None
         self._plan = plan_action if self.mode is Mode.FORECAST else None
@@ -851,14 +863,29 @@ class ZephyrEngine:
                 power = int(deliver) // 10 * 10
                 return -power, Reason(ReasonCode.PLAN_EXPORT, {"power": power})
         if plan is PlanAction.HOLD:
-            return self._zero_meter(now, primary, usable, True)
+            return self._zero_meter(now, primary, usable, True, solar_skip=self._solar_not_worth())
         return self._zero_meter(now, primary, usable, blocked)
 
-    def _zero_meter(self, now: float, primary: SetView, usable: Sequence[SetView], blocked: bool) -> tuple[int, Reason]:
+    def _solar_not_worth(self) -> dict[str, Any] | None:
+        """Under H: storing solar is only worth it when exporting now pays less than the stored kWh
+        later, after losses (§1.2.4). The params for the reason when it is not; None when it is or
+        without prices. Not in plain zero on the meter: storing solar is the point there."""
+        if self._solar_value is None:
+            return None
+        sell, later, eta = self._solar_value
+        if later is not None and sell < later * eta:
+            return None
+        return {"sell": round(sell, 4), "value_later": None if later is None else round(later, 4)}
+
+    def _zero_meter(
+        self, now: float, primary: SetView, usable: Sequence[SetView], blocked: bool, solar_skip: dict[str, Any] | None = None
+    ) -> tuple[int, Reason]:
         s = self.settings
         r = primary.report
         assert r is not None and self._p1_value is not None
         charge, deliver, why = self._group_limits(primary, blocked)
+        if solar_skip is not None:
+            charge = 0.0  # exporting the surplus pays more than storing it (§1.2.4)
 
         # Below the minimum (self-consumption in standby): recharge gently, up to the minimum.
         if r.soc < s.min_soc and charge > 0:
@@ -899,11 +926,16 @@ class ZephyrEngine:
             if self._all_empty(primary):
                 return 0, Reason(ReasonCode.EMPTY, {"soc": round(r.soc)})
             return 0, why or Reason(ReasonCode.BLOCKED)
+        if out.demand > 0 and solar_skip is not None:
+            return 0, Reason(ReasonCode.CHARGING_SOLAR_SKIPPED, {"surplus": round(out.demand), **solar_skip})
         if out.demand > 0 and charge <= 0:
             if self._all_full(primary):
                 return 0, Reason(ReasonCode.FULL, {"soc": round(r.soc)})
             if why is not None:
                 return 0, why
+        if out.demand > 0 and self.controller.solar_waiting is not None:
+            # A surplus that is too small or not lasting yet (§1.2.1): say so, under H too.
+            return 0, Reason(ReasonCode.CHARGING_SOLAR_SKIPPED, {"surplus": round(self.controller.solar_waiting)})
         if blocked and self._price_block is not None:
             # Idle under H (or a price block): say why the plan holds, also while the controller
             # waits for the set to reach 0 W. Before, the reason flipped each second between
@@ -945,6 +977,8 @@ class ZephyrEngine:
             state.last_power = result.setpoints.get(key, 0)
             state.last_sent_at = now
             state.standby = False
+            adopted = result.setpoints.get(key, 0)
+            state.relay_state = (adopted > 0) - (adopted < 0)  # taken over as it runs: no own switch
             r = reports.get(key)
             if r is not None and r.ac_mode is not None:
                 state.last_ac_mode = r.ac_mode
@@ -960,6 +994,7 @@ class ZephyrEngine:
                     # Already idle: no standby command for a set that is standing still.
                     state = self._sets.setdefault(v.key, _SetState())
                     state.standby, state.last_power, state.zero_since = True, 0, now
+                    state.relay_state = 0
         return result.setpoints
 
     def distributor_view(self, now: float) -> dict[str, Any] | None:
@@ -1008,6 +1043,7 @@ class ZephyrEngine:
                 if not state.standby:
                     commands.append(Command(view.key, standby_command(), "standby"))
                     self._record(state, "standby", now)
+                    self._relay(state, r, 0, now, "standby")
                     state.standby = True
                     state.last_power = 0
                     state.last_sent_at = now
@@ -1029,8 +1065,7 @@ class ZephyrEngine:
                 )
             )
             self._record(state, "power", now)
-            if include_ac and direction is not None and r.ac_mode is not None and r.ac_mode is not direction:
-                state.counters.record("relay_commanded", now, self.day_of(now))
+            self._relay(state, r, (target > 0) - (target < 0), now, "stop")
             if direction is not None:
                 state.last_ac_mode = direction
             state.last_power = target
@@ -1038,6 +1073,20 @@ class ZephyrEngine:
             state.standby = False
         self._grid_reverse(now, sets, commands)
         return commands
+
+    def _relay(self, state: _SetState, r: SetReport, new: int, now: float, to_idle: str) -> None:
+        """Count an own relay switch (OPDRACHT-zonneladen §3): every command that takes the set
+        from idle to charging or delivering, back to idle (``to_idle``: stop or standby), or from
+        one direction to the other. Before the first command the set's own report is the start."""
+        old = state.relay_state
+        if old is None:
+            power = r.battery_power_ac
+            old = 1 if power > 50 else -1 if power < -50 else 0
+        state.relay_state = new
+        if new == old:
+            return
+        cause = "start" if old == 0 else to_idle if new == 0 else "direction"
+        state.counters.record(f"relay_commanded:{cause}", now, self.day_of(now))
 
     def _count_peak(self, now: float, held_w: float) -> None:
         """Integrate the part of the grid power the controller does not see (a held peak)."""

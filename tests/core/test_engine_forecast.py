@@ -68,7 +68,7 @@ def test_hold_does_not_deliver() -> None:
 
 def test_hold_still_charges_from_solar_surplus() -> None:
     e = _engine()
-    for t in range(0, 30, 2):
+    for t in range(0, 50, 2):  # a surplus starts after solar_start_window (30 s)
         r = _step(e, t, Plan.HOLD, grid=-1500, view=_view(packInputPower=0, outputHomePower=0, outputLimit=0, acMode=1))
     assert r.setpoint > 0
     assert r.reason.code is ReasonCode.CHARGING_SOLAR
@@ -123,3 +123,57 @@ def test_hold_after_a_charge_block_keeps_its_reason_while_the_set_stops() -> Non
             reasons |= {r.reason.code, between.reason.code}
             assert r.setpoint == between.setpoint == 0
     assert reasons == {ReasonCode.PLAN_HOLD}
+
+
+# --- OPDRACHT-zonneladen §1.2.4: under H only store solar when it is worth more later ---------
+
+_IDLE = {"packInputPower": 0, "outputHomePower": 0, "outputLimit": 0, "acMode": 1}
+
+
+def _hold_with_value(value: tuple[float, float | None, float] | None, seconds: int = 50):  # type: ignore[no-untyped-def]
+    e = _engine()
+    r = None
+    for t in range(0, seconds, 2):
+        e.p1_reported(t, -800.0 - t % 4)
+        r = e.step(t, [_view(**_IDLE)], plan_action=Plan.HOLD, solar_value=value)
+    return r
+
+
+def test_hold_exports_when_the_stored_kwh_is_worth_less_later() -> None:
+    # Salderen + Zonnebonus: export pays €0.446, the next delivering block €0.45 × 0.86.
+    r = _hold_with_value((0.446, 0.45, 0.93 * 0.93))
+    assert r.setpoint == 0
+    assert r.reason.code is ReasonCode.CHARGING_SOLAR_SKIPPED
+    assert r.reason.params["sell"] == 0.446 and r.reason.params["value_later"] == 0.45
+    assert r.reason.params["surplus"] > 700
+
+
+def test_hold_without_a_delivering_block_does_not_store_solar() -> None:
+    r = _hold_with_value((0.10, None, 0.86))
+    assert r.setpoint == 0 and r.reason.code is ReasonCode.CHARGING_SOLAR_SKIPPED
+
+
+def test_hold_stores_solar_when_it_is_worth_more_later() -> None:
+    r = _hold_with_value((0.10, 0.40, 0.93 * 0.93))
+    assert r.setpoint > 0 and r.reason.code is ReasonCode.CHARGING_SOLAR
+
+
+def test_zero_meter_has_no_value_check() -> None:
+    e = ZephyrEngine(Settings(min_soc=10, max_soc=95))
+    r = None
+    for t in range(0, 50, 2):
+        e.p1_reported(t, -300.0 - t % 4)
+        r = e.step(t, [_view(**_IDLE)], solar_value=(0.446, None, 0.86))
+    assert r is not None and r.setpoint > 0  # 300 W lasting: charging
+
+
+def test_a_waiting_surplus_gives_its_reason() -> None:
+    e = ZephyrEngine(Settings(min_soc=10, max_soc=95))
+    r = None
+    for t in range(0, 120, 2):
+        e.p1_reported(t, -150.0 - t % 4)
+        r = e.step(t, [_view(**_IDLE)])
+    assert r is not None and r.setpoint == 0
+    assert r.reason.code is ReasonCode.CHARGING_SOLAR_SKIPPED
+    assert 100 <= r.reason.params["surplus"] <= 140
+    assert "zonne-overschot" in r.reason.text("nl")
