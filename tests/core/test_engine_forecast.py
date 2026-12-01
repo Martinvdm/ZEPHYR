@@ -146,11 +146,14 @@ def test_hold_exports_when_the_stored_kwh_is_worth_less_later() -> None:
     assert r.reason.code is ReasonCode.CHARGING_SOLAR_SKIPPED
     assert r.reason.params["sell"] == 0.446 and r.reason.params["value_later"] == 0.45
     assert r.reason.params["surplus"] > 700
+    assert "terugleveren levert nu € 0,45 op" in r.reason.text("nl") and "later € 0,45 waard" in r.reason.text("nl")
+    assert "exporting pays € 0.45 now" in r.reason.text("en")
 
 
 def test_hold_without_a_delivering_block_does_not_store_solar() -> None:
     r = _hold_with_value((0.10, None, 0.86))
     assert r.setpoint == 0 and r.reason.code is ReasonCode.CHARGING_SOLAR_SKIPPED
+    assert "zonne-overschot" in r.reason.text("nl") and "€" not in r.reason.text("nl")  # no delivering block: no prices
 
 
 def test_hold_stores_solar_when_it_is_worth_more_later() -> None:

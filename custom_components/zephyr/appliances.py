@@ -454,6 +454,9 @@ class ApplianceManager:
             }
             if a.profile_source == "learned":
                 item["profile_w"] = [round(w) for w in profile]
+            # OPDRACHT-apparaten-relais-naar-paneel §1: the last runs and the plug's base, as in the diagnostics.
+            item["runs"] = [r.summary() for r in a.runs[-RUNS_KEPT:]]
+            item["base_w"] = round(a.base_w, 1)
             appliances.append(item)
         planned = []
         for index, p in enumerate(self.planned):

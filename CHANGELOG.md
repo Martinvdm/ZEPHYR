@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### 0.8.172 — Appliance runs and relay switches per cause for the panel
+OPDRACHT-apparaten-relais-naar-paneel.
+- `zephyr/appliances`: per appliance the last 20 runs (`start`, `minutes`, `kwh`, `peak_w`, `counted`, `reason`; no profile) and `base_w`, as in the diagnostics.
+- `zephyr/events`: per set `days`, the counters' day totals of the last 7 days (oldest first) with `relay`, `relay_commanded`, `relay_by_cause` and `relay_mismatch`.
+- Reason `charging_solar_skipped` under H with the value check: the text now names the prices ("exporting pays € 0.45 now, stored it is worth € 0.45 later"). Without a later delivering block the text stays as it was.
+
 ### 0.8.171 — Appliance profiles from real runs
 OPDRACHT-zonneladen-airco-relais-apparaten §4. Learned profiles were far too low: a dishwasher 0.06 kWh per run, a washing machine 0.078 kWh.
 - **Run detection per plug:** a run is above the plug's base + 5 W (base = 10th percentile over the last day, with at least 6 h of history, at most 50 W). A boiling-water tap on the same plug that keeps its water hot no longer stretches a run endlessly; its 1-minute pulses stay out (shorter than 10 min).
