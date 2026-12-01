@@ -414,6 +414,10 @@
     "set_max_charge_zero": {
       "title": "Set {number} kan niet laden",
       "description": "Set {number} meldt een maximaal laadvermogen van 0 W en kan dus niet laden. ZEPHYR verandert deze waarde nooit: een ander systeem (Gielz, een proxy of de Zendure-app) heeft hem zo gezet. De planner zou laden plannen dat niet gebeurt. Zet het maximale laadvermogen van de set terug in dat systeem of in de Zendure-app."
+    },
+    "tariff_table_needs_core": {
+      "title": "De tarieventabel vraagt een nieuwere ZEPHYR",
+      "description": "De tarieventabel vraagt een nieuwere versie van ZEPHYR (rekenkern {needs_core}). ZEPHYR rekent tot de update met de laatst goede tabel. Werk ZEPHYR bij via HACS."
     }
   },
   "options": {
@@ -485,7 +489,12 @@
           "p1_l3_current_entity": "Stroom fase L3",
           "p1_l1_voltage_entity": "Spanning fase L1",
           "p1_l2_voltage_entity": "Spanning fase L2",
-          "p1_l3_voltage_entity": "Spanning fase L3"
+          "p1_l3_voltage_entity": "Spanning fase L3",
+          "tariff_fixed_supply": "Leveringstarief (incl. btw)",
+          "tariff_fixed_supply_offpeak": "Daltarief (incl. btw)",
+          "tariff_offpeak_from": "Daluren",
+          "tariff_fixed_feed_in": "Terugleververgoeding",
+          "tariff_fixed_feed_in_cost": "Terugleverkosten (incl. btw)"
         },
         "data_description": {
           "p1_entity": "Een meter die elke seconde meldt, regelt het nauwkeurigst. Met correcties (EV, airco) kun je de gecorrigeerde sensor van je huidige systeem kiezen.",
@@ -551,7 +560,12 @@
           "p1_l3_current_entity": "Optioneel: de stroom (A) op fase L3.",
           "p1_l1_voltage_entity": "Optioneel: de spanning (V) op fase L1.",
           "p1_l2_voltage_entity": "Optioneel: de spanning (V) op fase L2.",
-          "p1_l3_voltage_entity": "Optioneel: de spanning (V) op fase L3."
+          "p1_l3_voltage_entity": "Optioneel: de spanning (V) op fase L3.",
+          "tariff_fixed_supply": "Per kWh, zoals op je tarievenblad (normaal of enkeltarief), zonder energiebelasting.",
+          "tariff_fixed_supply_offpeak": "Optioneel: per kWh in de daluren. Leeg = enkeltarief.",
+          "tariff_offpeak_from": "Wanneer het daltarief geldt op werkdagen; het weekend is altijd dal.",
+          "tariff_fixed_feed_in": "Wat je per teruggeleverde kWh ontvangt (buiten de saldering). Leeg = nog onbekend.",
+          "tariff_fixed_feed_in_cost": "Optioneel: kosten per teruggeleverde kWh. Leeg = 0."
         }
       }
     },
@@ -620,6 +634,12 @@
       "options": {
         "1": "1 fase",
         "3": "3 fasen"
+      }
+    },
+    "offpeak_from": {
+      "options": {
+        "23": "23:00–07:00 (meest gebruikt)",
+        "21": "21:00–07:00"
       }
     }
   },

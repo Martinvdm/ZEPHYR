@@ -67,10 +67,15 @@ from .const import (
     CONF_TARGET_GRID_CHARGE,
     CONF_TARGET_GRID_DELIVER,
     CONF_TARIFF_ADVANCE_MONTH,
+    CONF_TARIFF_FIXED_FEED_IN,
+    CONF_TARIFF_FIXED_FEED_IN_COST,
     CONF_TARIFF_FIXED_MONTH,
+    CONF_TARIFF_FIXED_SUPPLY,
+    CONF_TARIFF_FIXED_SUPPLY_OFFPEAK,
     CONF_TARIFF_MARKUP_EXPORT,
     CONF_TARIFF_MARKUP_EXPORT_IN_SALDO,
     CONF_TARIFF_MARKUP_IMPORT,
+    CONF_TARIFF_OFFPEAK_FROM,
     CONF_TARIFF_SUPPLIER,
     CONF_VACATION_AWAY,
     CONF_WORKDAY_ENTITY,
@@ -84,8 +89,10 @@ from .const import (
     GRID_PHASES_ONE,
     GRID_PHASES_THREE,
     HVAC_MODE_CHOICES,
+    OFFPEAK_FROM,
     P1_SOURCE_PAIR,
     P1_SOURCE_SINGLE,
+    TARIFF_FIXED,
     TARIFF_OWN,
 )
 from .core.settings import Settings
@@ -149,6 +156,7 @@ _THREE_PHASES: Final = (CONF_GRID_PHASES, (GRID_PHASES_THREE,))
 _ZEPHYR_CURTAILS: Final = (CONF_CURTAIL_MODE, (CURTAIL_ZEPHYR,))
 _HAS_COUNTER: Final = (CONF_EXCLUDED_ENERGY, ("*",))
 _HAS_FORECAST: Final = (CONF_PRICE_FORECAST_ENTITY, ("*",))
+_FIXED: Final = (CONF_TARIFF_SUPPLIER, (TARIFF_FIXED,))
 
 _S = Settings()
 
@@ -236,6 +244,12 @@ FIELDS: Final[tuple[Field, ...]] = (
     Field(CONF_TARIFF_MARKUP_IMPORT, "tariffs", "number", None, "€/kWh", -1, 1, "any", optional=True, tariff=True),
     Field(CONF_TARIFF_MARKUP_EXPORT, "tariffs", "number", None, "€/kWh", -1, 1, "any", optional=True, tariff=True),
     Field(CONF_TARIFF_MARKUP_EXPORT_IN_SALDO, "tariffs", "number", None, "€/kWh", -1, 1, "any", optional=True, tariff=True),
+    # V18 (core 0.9.0): a fixed or variable contract, the amounts per kWh as on the tariff sheet.
+    Field(CONF_TARIFF_FIXED_SUPPLY, "tariffs", "number", None, "€/kWh", 0, 2, "any", optional=True, show_if=_FIXED),
+    Field(CONF_TARIFF_FIXED_SUPPLY_OFFPEAK, "tariffs", "number", None, "€/kWh", 0, 2, "any", optional=True, show_if=_FIXED),
+    Field(CONF_TARIFF_OFFPEAK_FROM, "tariffs", "select", "23", options=OFFPEAK_FROM, show_if=_FIXED),
+    Field(CONF_TARIFF_FIXED_FEED_IN, "tariffs", "number", None, "€/kWh", -1, 2, "any", optional=True, show_if=_FIXED),
+    Field(CONF_TARIFF_FIXED_FEED_IN_COST, "tariffs", "number", None, "€/kWh", 0, 1, "any", optional=True, show_if=_FIXED),
     Field(CONF_TARIFF_FIXED_MONTH, "tariffs", "number", None, "€", -200, 500, 0.01, optional=True),
     Field(CONF_TARIFF_ADVANCE_MONTH, "tariffs", "number", None, "€", 0, 2000, 0.01, optional=True),
     Field(CONF_PLAN_WEAR_COST, "planner", "number", DEFAULT_PLAN_WEAR_COST, "€/kWh", 0, 0.5, 0.001, section="plan"),

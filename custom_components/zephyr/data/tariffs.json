@@ -1,6 +1,7 @@
 {
   "format": 2,
-  "updated": "2026-11-30",
+  "updated": "2026-12-01",
+  "min_core": "0.8.0",
   "countries": {
     "NL": {
       "vat": [
@@ -288,6 +289,423 @@
               "from": "2026-11-30",
               "markup_import": { "value": 0.015, "unit": "EUR/kWh", "source": "https://www.frankenergie.nl/nl", "checked": "2026-11-30", "verified": false, "source_incl_vat": false, "note": "Afgeleid uit de prijswidget (markt, markt plus, all-in) op 29-11 t/m 1-12-2026: markt plus = (markt + 0,015) x 1,21 voor elk uur, = 0,01815 incl. btw" },
               "markup_export": { "value": null, "unit": "EUR/kWh", "source": "", "checked": "2026-11-30", "verified": false, "source_incl_vat": true, "note": "Hangt af van Slim Terugleveren: gebruiker vult zelf in" }
+            }
+          ]
+        }
+      }
+    },
+    "vattenfall": {
+      "name": "Vattenfall",
+      "country": "NL",
+      "parent": null,
+      "resolution_minutes": 60,
+      "contracts": {
+        "dynamic": {
+          "periods": [
+            {
+              "from": "2026-12-01",
+              "markup_import": { "value": 0.015, "unit": "EUR/kWh", "source": "https://www.vattenfall.nl/energie/dynamische-energieprijzen/", "checked": "2026-12-01", "verified": false, "source_incl_vat": true, "note": "Tariefopbouw FlexPrijsStroom: inkoopvergoeding € 0,015 per kWh incl. btw (getoond met 3 decimalen)" },
+              "markup_export": { "value": 0.0, "unit": "EUR/kWh", "source": "https://www.vattenfall.nl/energie/dynamisch-energiecontract/", "checked": "2026-12-01", "verified": false, "source_incl_vat": false, "note": "Verkoopvergoeding 'op dit moment € 0 per kWh'; kan wijzigen" }
+            }
+          ]
+        }
+      }
+    },
+    "powerpeers": {
+      "name": "Powerpeers",
+      "country": "NL",
+      "parent": "vattenfall",
+      "resolution_minutes": 15,
+      "contracts": {
+        "dynamic": {
+          "periods": [
+            {
+              "from": "2026-12-01",
+              "markup_import": { "value": 0.01, "unit": "EUR/kWh", "source": "https://powerpeers.nl/dynamische-energie/energieprijzen-dynamisch-energiecontract/", "checked": "2026-12-01", "verified": false, "source_incl_vat": true, "note": "Pagina noemt inkoopvergoeding €0,01; prijswidget (incl. btw): all-in min marktprijs = 0,12085 = energiebelasting 0,11085 + 0,01" },
+              "markup_export": { "value": null, "unit": "EUR/kWh", "source": "https://powerpeers.nl/dynamische-energie/terugleverkosten-en-dynamische-energie/", "checked": "2026-12-01", "verified": false, "source_incl_vat": true, "note": "Marktprijs min 'een kleine verkoopvergoeding'; bedrag niet gepubliceerd" }
+            }
+          ]
+        }
+      }
+    },
+    "eneco": {
+      "name": "Eneco",
+      "country": "NL",
+      "parent": null,
+      "resolution_minutes": 60,
+      "contracts": {
+        "dynamic": {
+          "periods": [
+            {
+              "from": "2026-12-01",
+              "markup_import": { "value": 0.01898, "unit": "EUR/kWh", "source": "https://www.eneco.nl/duurzame-energie/dynamisch-energiecontract/", "checked": "2026-12-01", "verified": false, "source_incl_vat": false, "note": "Afgeleid uit de getoonde all-in uurprijzen (0,44415 en 0,41504 op 1-12-2026) en de marktprijs van die uren; ca. 0,0230 incl. btw" },
+              "markup_export": { "value": null, "unit": "EUR/kWh", "source": "https://www.eneco.nl/klantenservice/dynamisch-energiecontract/dynamisch-en-terugleveren/", "checked": "2026-12-01", "verified": false, "source_incl_vat": true, "note": "Marktprijs min verkoopvergoeding (incl. btw), bedrag niet gepubliceerd. Eneco zet een negatief maandgemiddelde op 0; dat zit niet in de kern" }
+            }
+          ]
+        }
+      }
+    },
+    "essent": {
+      "name": "Essent",
+      "country": "NL",
+      "parent": null,
+      "resolution_minutes": 60,
+      "contracts": {
+        "dynamic": {
+          "periods": [
+            {
+              "from": "2026-12-01",
+              "markup_import": { "value": 0.02528, "unit": "EUR/kWh", "source": "https://www.essent.nl/energie/energiecontract/dynamisch", "checked": "2026-12-01", "verified": false, "source_incl_vat": true, "note": "Tariefopbouw: inkoopvergoeding € 0,02528, tarieven incl. 21% btw" },
+              "markup_export": { "value": -0.02089, "unit": "EUR/kWh", "source": "https://www.essent.nl/energie/energiecontract/dynamisch", "checked": "2026-12-01", "verified": false, "source_incl_vat": false, "note": "Tariefopbouw teruglevering: verkoopvergoeding € 0,02089, zonder btw" }
+            }
+          ]
+        }
+      }
+    },
+    "greenchoice": {
+      "name": "Greenchoice Dynamisch (powered by EnergyZero)",
+      "country": "NL",
+      "parent": "energyzero",
+      "resolution_minutes": 15,
+      "contracts": {
+        "dynamic": {
+          "periods": [
+            {
+              "from": "2026-12-01",
+              "markup_import": { "value": null, "unit": "EUR/kWh", "source": "https://www.greenchoice.nl/stroom-en-gas/dynamisch-energiecontract/", "checked": "2026-12-01", "verified": false, "source_incl_vat": true, "note": "Geleverd door EnergyZero; bedrag niet op de eigen pagina" },
+              "markup_export": { "value": null, "unit": "EUR/kWh", "source": "https://www.greenchoice.nl/stroom-en-gas/dynamisch-energiecontract/", "checked": "2026-12-01", "verified": false, "source_incl_vat": true, "note": "Vast bedrag per teruggeleverde kWh (verkoopvergoeding); bedrag niet gepubliceerd" }
+            }
+          ]
+        }
+      }
+    },
+    "qurrent": {
+      "name": "Qurrent",
+      "country": "NL",
+      "parent": "greenchoice",
+      "resolution_minutes": 15,
+      "contracts": {
+        "dynamic": {
+          "periods": [
+            {
+              "from": "2026-12-01",
+              "markup_import": { "value": null, "unit": "EUR/kWh", "source": "https://qurrent.nl/", "checked": "2026-12-01", "verified": false, "source_incl_vat": true, "note": "Merk van Greenchoice sinds nov 2026; bedrag niet gepubliceerd" },
+              "markup_export": { "value": null, "unit": "EUR/kWh", "source": "https://qurrent.nl/zonnepanelen/", "checked": "2026-12-01", "verified": false, "source_incl_vat": true, "note": "Teruglevering volgt de stroomprijs; bedrag niet gepubliceerd" }
+            }
+          ]
+        }
+      }
+    },
+    "vandebron": {
+      "name": "Vandebron",
+      "country": "NL",
+      "parent": null,
+      "resolution_minutes": 60,
+      "contracts": {
+        "dynamic": {
+          "periods": [
+            {
+              "from": "2026-12-01",
+              "markup_import": { "value": null, "unit": "EUR/kWh", "source": "https://vandebron.nl/energie/energiecontract/dynamisch", "checked": "2026-12-01", "verified": false, "source_incl_vat": true, "note": "'Een kleine inkoopvergoeding'; bedrag niet gepubliceerd" },
+              "markup_export": { "value": null, "unit": "EUR/kWh", "source": "https://vandebron.nl/energie/energiecontract/dynamisch/zonnepanelen", "checked": "2026-12-01", "verified": false, "source_incl_vat": true, "note": "Binnen saldeerplafond marktprijs incl. inkoopvergoeding; daarbuiten niet gepubliceerd" }
+            }
+          ]
+        }
+      }
+    },
+    "budget_thuis": {
+      "name": "Budget Thuis (Budget Energie)",
+      "country": "NL",
+      "parent": null,
+      "resolution_minutes": 60,
+      "contracts": {
+        "dynamic": {
+          "periods": [
+            {
+              "from": "2026-12-01",
+              "markup_import": { "value": null, "unit": "EUR/kWh", "source": "https://www.budgetthuis.nl/energie/klantenservice/dynamische-tarieven", "checked": "2026-12-01", "verified": false, "source_incl_vat": true, "note": "Bedrag niet gepubliceerd" },
+              "markup_export": { "value": 0.0, "unit": "EUR/kWh", "source": "https://www.budgetthuis.nl/energie/dynamisch-energiecontract", "checked": "2026-12-01", "verified": false, "source_incl_vat": false, "note": "Geen terugleverkosten; beursprijs voor teruglevering" }
+            },
+            {
+              "from": "2027-01-01",
+              "markup_import": { "value": null, "unit": "EUR/kWh", "source": "https://www.budgetthuis.nl/energie/klantenservice/dynamische-tarieven", "checked": "2026-12-01", "verified": false, "source_incl_vat": true, "note": "Bedrag niet gepubliceerd" },
+              "markup_export": { "value": 0.0, "unit": "EUR/kWh", "source": "https://www.budgetthuis.nl/energie/dynamisch-energiecontract", "checked": "2026-12-01", "verified": false, "source_incl_vat": false, "note": "Geen terugleverkosten; beursprijs voor teruglevering" },
+              "solar_bonus": { "value": 0.3, "unit": "ratio", "source": "https://www.budgetthuis.nl/energie/ZonneBonus", "checked": "2026-12-01", "verified": false, "source_incl_vat": false, "note": "ZonneBonus vanaf 1-1-2027: 30% bovenop de beursprijs, zonsopkomst tot zonsondergang, niet bij prijs <= 0, eerste 5.000 kWh per leveringsjaar (jaargrens niet in de kern)" },
+              "solar_bonus_base": "market",
+              "solar_bonus_window": "daylight",
+              "solar_bonus_max": { "value": 0.06, "unit": "EUR/kWh", "source": "https://www.budgetthuis.nl/energie/ZonneBonus", "checked": "2026-12-01", "verified": false, "source_incl_vat": false, "note": "Berekend over de beursprijs tot € 0,20 per kWh (max. € 0,06 bonus)" }
+            }
+          ]
+        }
+      }
+    },
+    "pure_energie": {
+      "name": "Pure Energie",
+      "country": "NL",
+      "parent": null,
+      "resolution_minutes": 60,
+      "contracts": {
+        "dynamic": {
+          "periods": [
+            {
+              "from": "2026-12-01",
+              "markup_import": { "value": null, "unit": "EUR/kWh", "source": "https://pure-energie.nl/kennisbank/inkoop-en-verkoopvergoeding-dynamisch-contract/", "checked": "2026-12-01", "verified": false, "source_incl_vat": true, "note": "Bedrag alleen in app of Mijn Pure Energie" },
+              "markup_export": { "value": null, "unit": "EUR/kWh", "source": "https://pure-energie.nl/kennisbank/inkoop-en-verkoopvergoeding-dynamisch-contract/", "checked": "2026-12-01", "verified": false, "source_incl_vat": true, "note": "Verkoopvergoeding per kWh die per uur netto wordt teruggeleverd; bedrag niet gepubliceerd" }
+            }
+          ]
+        }
+      }
+    },
+    "coolblue_energie": {
+      "name": "Coolblue Energie",
+      "country": "NL",
+      "parent": null,
+      "resolution_minutes": 15,
+      "contracts": {
+        "dynamic": {
+          "periods": [
+            {
+              "from": "2026-12-01",
+              "markup_import": { "value": null, "unit": "EUR/kWh", "source": "https://www.coolblue.nl/energiecontracten/dynamische-energie", "checked": "2026-12-01", "verified": false, "source_incl_vat": true, "note": "Bedrag alleen in een persoonlijk aanbod" },
+              "markup_export": { "value": null, "unit": "EUR/kWh", "source": "https://www.coolblue.nl/energiecontracten/dynamische-energie", "checked": "2026-12-01", "verified": false, "source_incl_vat": false, "note": "Teruglevering = kwartiertarief min de inkoopvergoeding (vul hier min de inkoopvergoeding excl. btw in)" }
+            }
+          ]
+        }
+      }
+    },
+    "oxxio": {
+      "name": "Oxxio",
+      "country": "NL",
+      "parent": "eneco",
+      "resolution_minutes": 60,
+      "contracts": {
+        "dynamic": {
+          "periods": [
+            {
+              "from": "2026-12-01",
+              "markup_import": { "value": 0.01898, "unit": "EUR/kWh", "source": "https://www.oxxio.nl/energiecontract-afsluiten/dynamisch-energiecontract/", "checked": "2026-12-01", "verified": false, "source_incl_vat": false, "note": "Afgeleid uit de getoonde all-in uurprijzen op 1-12-2026 (gelijk aan Eneco: 0,44415 en 0,41504); ca. 0,0230 incl. btw" },
+              "markup_export": { "value": null, "unit": "EUR/kWh", "source": "https://www.oxxio.nl/energiecontract-afsluiten/dynamisch-energiecontract/", "checked": "2026-12-01", "verified": false, "source_incl_vat": true, "note": "Inkoop- of verkoopvergoeding afhankelijk van de situatie; bedrag niet gepubliceerd" }
+            }
+          ]
+        }
+      }
+    },
+    "engie": {
+      "name": "ENGIE",
+      "country": "NL",
+      "parent": null,
+      "resolution_minutes": 60,
+      "contracts": {
+        "dynamic": {
+          "periods": [
+            {
+              "from": "2026-12-01",
+              "markup_import": { "value": null, "unit": "EUR/kWh", "source": "https://www.engie.nl/energie/dynamische-stroom-gas", "checked": "2026-12-01", "verified": false, "source_incl_vat": true, "note": "Bedrag niet gepubliceerd" },
+              "markup_export": { "value": null, "unit": "EUR/kWh", "source": "https://www.engie.nl/energie/dynamische-stroom-gas", "checked": "2026-12-01", "verified": false, "source_incl_vat": true, "note": "Marktprijs; over het jaarlijkse overschot 'een klein bedrag voor de verwerking', bedrag niet gepubliceerd" }
+            }
+          ]
+        }
+      }
+    },
+    "samsam": {
+      "name": "SamSam",
+      "country": "NL",
+      "parent": "energyzero",
+      "resolution_minutes": 60,
+      "contracts": {
+        "dynamic": {
+          "periods": [
+            {
+              "from": "2026-12-01",
+              "markup_import": { "value": 0.021118, "unit": "EUR/kWh", "source": "https://samsam.nu/groene-energie", "checked": "2026-12-01", "verified": false, "source_incl_vat": true, "note": "Inkoopvergoeding 0,021118 per kWh stroom (incl. btw); levering via EnergyZero en Kikker Energie" },
+              "markup_export": { "value": null, "unit": "EUR/kWh", "source": "https://samsam.nu/groene-energie", "checked": "2026-12-01", "verified": false, "source_incl_vat": true, "note": "Niet gepubliceerd" }
+            }
+          ]
+        }
+      }
+    },
+    "hegg_energy": {
+      "name": "Hegg Energy",
+      "country": "NL",
+      "parent": "energyzero",
+      "resolution_minutes": 15,
+      "contracts": {
+        "dynamic": {
+          "periods": [
+            {
+              "from": "2026-12-01",
+              "markup_import": { "value": 0.022, "unit": "EUR/kWh", "source": "https://hegg.energy/dynamisch-energiecontract", "checked": "2026-12-01", "verified": false, "source_incl_vat": false, "note": "Inkoopvergoeding €0,022/kWh; staat naast energiebelasting €0,092 (= excl. btw). Met Hegg Intelligence-sturing €0,017 (optie, zie V16)" },
+              "markup_export": { "value": null, "unit": "EUR/kWh", "source": "https://hegg.energy/dynamisch-energiecontract", "checked": "2026-12-01", "verified": false, "source_incl_vat": true, "note": "'Geen terugleverkosten'; verkoopvergoeding niet gepubliceerd (wederverkoper van EnergyZero)" }
+            }
+          ]
+        }
+      }
+    },
+    "sunergy": {
+      "name": "Sunergy",
+      "country": "NL",
+      "parent": "energyzero",
+      "resolution_minutes": 15,
+      "contracts": {
+        "dynamic": {
+          "periods": [
+            {
+              "from": "2026-12-01",
+              "markup_import": { "value": null, "unit": "EUR/kWh", "source": "https://sunergy.nl/actuele-tarieven", "checked": "2026-12-01", "verified": false, "source_incl_vat": true, "note": "Wederverkoper van EnergyZero en OpenSource Energie; bedrag niet eenduidig gepubliceerd" },
+              "markup_export": { "value": null, "unit": "EUR/kWh", "source": "https://sunergy.nl/", "checked": "2026-12-01", "verified": false, "source_incl_vat": true, "note": "Niet gepubliceerd" }
+            }
+          ]
+        }
+      }
+    },
+    "solaredge_energie": {
+      "name": "SolarEdge Energie (powered by EnergyZero)",
+      "country": "NL",
+      "parent": "energyzero",
+      "resolution_minutes": 15,
+      "contracts": {
+        "dynamic": {
+          "periods": [
+            {
+              "from": "2026-12-01",
+              "markup_import": { "value": null, "unit": "EUR/kWh", "source": "", "checked": "2026-12-01", "verified": false, "source_incl_vat": true, "note": "Contract met EnergyZero; geen eigen tarievenpagina gevonden" },
+              "markup_export": { "value": null, "unit": "EUR/kWh", "source": "", "checked": "2026-12-01", "verified": false, "source_incl_vat": true, "note": "Niet gepubliceerd" }
+            }
+          ]
+        }
+      }
+    },
+    "groenestroomlokaal": {
+      "name": "GroeneStroomLokaal",
+      "country": "NL",
+      "parent": "energyzero",
+      "resolution_minutes": 15,
+      "contracts": {
+        "dynamic": {
+          "periods": [
+            {
+              "from": "2026-12-01",
+              "markup_import": { "value": null, "unit": "EUR/kWh", "source": "", "checked": "2026-12-01", "verified": false, "source_incl_vat": true, "note": "Handelsnaam van EnergyZero; eigen site niet bereikbaar (certificaat verlopen op 1-12-2026)" },
+              "markup_export": { "value": null, "unit": "EUR/kWh", "source": "", "checked": "2026-12-01", "verified": false, "source_incl_vat": true, "note": "Niet gepubliceerd" }
+            }
+          ]
+        }
+      }
+    },
+    "energiek": {
+      "name": "Energiek",
+      "country": "NL",
+      "parent": null,
+      "resolution_minutes": 15,
+      "contracts": {
+        "dynamic": {
+          "periods": [
+            {
+              "from": "2026-12-01",
+              "markup_import": { "value": 0.0149, "unit": "EUR/kWh", "source": "https://www.energiek.nl/energie/dynamisch", "checked": "2026-12-01", "verified": false, "source_incl_vat": false, "note": "Inkoopvergoeding excl. btw en energiebelasting" },
+              "markup_export": { "value": -0.0149, "unit": "EUR/kWh", "source": "https://www.energiek.nl/energie/dynamisch", "checked": "2026-12-01", "verified": false, "source_incl_vat": false, "note": "Beursprijs-afslag bij teruglevering" }
+            }
+          ]
+        }
+      }
+    },
+    "innova_energie": {
+      "name": "Innova Energie",
+      "country": "NL",
+      "parent": null,
+      "resolution_minutes": 60,
+      "contracts": {
+        "dynamic": {
+          "periods": [
+            {
+              "from": "2026-12-01",
+              "markup_import": { "value": null, "unit": "EUR/kWh", "source": "https://www.innovaenergie.nl/dynamisch-energiecontract/", "checked": "2026-12-01", "verified": false, "source_incl_vat": false, "note": "Geen bedrag gepubliceerd; uurprijzen" },
+              "markup_export": { "value": null, "unit": "EUR/kWh", "source": "https://www.innovaenergie.nl/dynamisch-energiecontract/", "checked": "2026-12-01", "verified": false, "source_incl_vat": false, "note": "Terugleverbonus genoemd zonder bedrag" }
+            }
+          ]
+        }
+      }
+    },
+    "noord_energie": {
+      "name": "Noord Energie",
+      "country": "NL",
+      "parent": null,
+      "resolution_minutes": 15,
+      "contracts": {
+        "dynamic": {
+          "periods": [
+            {
+              "from": "2026-12-01",
+              "markup_import": { "value": 0.016, "unit": "EUR/kWh", "source": "https://noordenergie.nl/energiezaken/tarieven", "checked": "2026-12-01", "verified": false, "source_incl_vat": false, "note": "Tarievenblad product Dynamisch 12/2026: 0,01600 excl. (0,01936 incl.)" },
+              "markup_export": { "value": null, "unit": "EUR/kWh", "source": "https://noordenergie.nl/energiezaken/tarieven", "checked": "2026-12-01", "verified": false, "source_incl_vat": false, "note": "Geen terugleverbedrag gevonden" }
+            }
+          ]
+        }
+      }
+    },
+    "energie_vanons": {
+      "name": "Energie VanOns",
+      "country": "NL",
+      "parent": "energyzero",
+      "resolution_minutes": 60,
+      "contracts": {
+        "dynamic": {
+          "periods": [
+            {
+              "from": "2026-12-01",
+              "markup_import": { "value": null, "unit": "EUR/kWh", "source": "https://energie.vanons.org/dynamisch-contract/", "checked": "2026-12-01", "verified": false, "source_incl_vat": false, "note": "Geen bedrag gepubliceerd; uurprijs = gemiddelde van vier kwartieren" },
+              "markup_export": { "value": null, "unit": "EUR/kWh", "source": "https://energie.vanons.org/dynamisch-contract/", "checked": "2026-12-01", "verified": false, "source_incl_vat": false, "note": "Geen bedrag gepubliceerd" }
+            }
+          ]
+        }
+      }
+    },
+    "mega": {
+      "name": "Mega",
+      "country": "NL",
+      "parent": null,
+      "resolution_minutes": 15,
+      "contracts": {
+        "dynamic": {
+          "periods": [
+            {
+              "from": "2026-12-01",
+              "markup_import": { "value": null, "unit": "EUR/kWh", "source": "https://www.mega.nl/dynamisch-energiecontract/", "checked": "2026-12-01", "verified": false, "source_incl_vat": false, "note": "Geen bedrag gepubliceerd; kwartierprijzen" },
+              "markup_export": { "value": null, "unit": "EUR/kWh", "source": "https://www.mega.nl/dynamisch-energiecontract/", "checked": "2026-12-01", "verified": false, "source_incl_vat": false, "note": "Geen bedrag gepubliceerd" }
+            }
+          ]
+        }
+      }
+    },
+    "groenpand": {
+      "name": "GroenPand",
+      "country": "NL",
+      "parent": null,
+      "resolution_minutes": 15,
+      "contracts": {
+        "dynamic": {
+          "periods": [
+            {
+              "from": "2026-12-01",
+              "markup_import": { "value": null, "unit": "EUR/kWh", "source": "https://www.groenpand.nl/groene-stroom-en-gas/dynamisch-contract", "checked": "2026-12-01", "verified": false, "source_incl_vat": false, "note": "Tarieven alleen in klantenportaal; resolutie niet vermeld, 15 aangenomen" },
+              "markup_export": { "value": null, "unit": "EUR/kWh", "source": "https://www.groenpand.nl/groene-stroom-en-gas/dynamisch-contract", "checked": "2026-12-01", "verified": false, "source_incl_vat": false, "note": "Tarieven alleen in klantenportaal" }
+            }
+          ]
+        }
+      }
+    },
+    "samenom": {
+      "name": "SamenOm",
+      "country": "NL",
+      "parent": null,
+      "resolution_minutes": 15,
+      "contracts": {
+        "dynamic": {
+          "periods": [
+            {
+              "from": "2026-12-01",
+              "markup_import": { "value": 0.025, "unit": "EUR/kWh", "source": "https://www.samenom.nl/tarieven/", "checked": "2026-12-01", "verified": false, "source_incl_vat": true, "note": "Consument Dynamisch: levering 0,13585 incl. btw en EB = 0,11085 EB + 0,025" },
+              "markup_export": { "value": -0.025, "unit": "EUR/kWh", "source": "https://www.samenom.nl/tarieven/", "checked": "2026-12-01", "verified": false, "source_incl_vat": true, "note": "Inkoopvergoeding teruglevering 0,02500 incl. btw; zonder export_vat ongewijzigd" }
             }
           ]
         }

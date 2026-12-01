@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### 0.8.179 — Tariff core 0.10.0 and a fixed or variable contract
+VERZOEK-zephyr-kern-0.10-vast-contract (prices chat).
+- **Core 0.10.0** of energieprijzen-nl-be vendored (was 0.7.0), with the current table (33 NL suppliers) and the published test vectors, including the fixed-contract vectors. New in the core: a cap on the solar bonus (`solar_bonus_max`, e.g. Budget Thuis from 2027), the fixed contract and `min_core`.
+- **A table that needs a newer core** is no longer used silently: a repair says so ("calculation core x.y.z"), ZEPHYR keeps the last good table, the repair goes once a table fits again.
+- **Supplier without a published import margin** (14 in the table): a repair asks for the import margin, as for a missing export margin.
+- **Fixed or variable contract** next to the suppliers: supply rate, off-peak rate (optional), feed-in compensation and export costs per kWh, entered as on the tariff sheet (incl. VAT; the feed-in as received). Energy tax, VAT and net metering come from the table, so the end of net metering and the tax of 2027 apply by themselves. Off-peak: weekdays 23:00–07:00 (or 21:00–07:00) and the whole weekend. The planner plans on the all-in prices; there is no solar bonus.
+- The supplier list keeps coming from the table.
+
 ### 0.8.178 — Main fuse by the connection; circuit of the sets only with several sets
 - *Main fuse* empty = by the connection: 35 A on one phase, 25 A on three (the usual 1 × 35 A and 3 × 25 A in the Netherlands; was a fixed 25 A). Filled in wins. `zephyr/settings/get` gives the automatic value as `auto_value`.
 - *Circuit of the sets* only shows with more than one set (or once it is filled in).

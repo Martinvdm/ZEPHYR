@@ -338,7 +338,9 @@
       "low": "Low (careful)",
       "mid": "Middle",
       "1": "1 phase",
-      "3": "3 phases"
+      "3": "3 phases",
+      "23": "23:00–07:00 (most used)",
+      "21": "21:00–07:00"
     },
     "fields": {
       "min_soc": {
@@ -660,6 +662,31 @@
         "label": "Voltage phase L3",
         "help": "Optional: the voltage (V) on phase L3.",
         "more": "See Voltage phase L1."
+      },
+      "tariff_fixed_supply": {
+        "label": "Supply rate (incl. VAT)",
+        "help": "Per kWh, as on your tariff sheet (normal or single rate), without energy tax.",
+        "more": "Fill in the amounts per kWh from your contract or tariff sheet. The supply rate is without energy tax; ZEPHYR adds it itself (from the tariff table, including the change of 2027). ZEPHYR takes the VAT out with the rate of that day."
+      },
+      "tariff_fixed_supply_offpeak": {
+        "label": "Off-peak rate (incl. VAT)",
+        "help": "Optional: per kWh in off-peak hours. Empty = single rate.",
+        "more": "Off-peak hours: see the field Off-peak hours."
+      },
+      "tariff_offpeak_from": {
+        "label": "Off-peak hours",
+        "help": "When the off-peak rate applies on weekdays; the weekend is always off-peak.",
+        "more": "Most grid operators: 23:00–07:00. Some suppliers use 21:00–07:00. Public holidays do not count as off-peak."
+      },
+      "tariff_fixed_feed_in": {
+        "label": "Feed-in compensation",
+        "help": "What you receive per exported kWh (outside net metering). Empty = not known yet.",
+        "more": "Without it ZEPHYR counts export outside net metering at € 0 and asks for it. No VAT is added."
+      },
+      "tariff_fixed_feed_in_cost": {
+        "label": "Export costs (incl. VAT)",
+        "help": "Optional: costs per exported kWh. Empty = 0.",
+        "more": "If your supplier charges export costs as a fixed amount per month or per bracket, leave this field empty."
       }
     },
     "restarting": "ZEPHYR is restarting with the new settings…",

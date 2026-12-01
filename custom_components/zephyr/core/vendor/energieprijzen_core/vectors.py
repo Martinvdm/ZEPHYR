@@ -12,6 +12,7 @@ from zoneinfo import ZoneInfo
 
 from . import __version__
 from .contract import MarketPrice, quarters_in_day
+from .fixed import FixedContract, fixed_price_points, fixed_rates, fixed_sell_in_saldo, nl_offpeak
 from .pricing import price_points, resolve_rates, sell_in_saldo
 from .tariff_table import ValueMissing
 
@@ -32,6 +33,9 @@ DAYLIGHT_LOCAL_HOURS = (8, 17)
 
 # Extra vector: a custom supplier with a different markup within netting.
 SALDO_CASE = {"markup_import": 0.02, "markup_export": -0.0218, "markup_export_in_saldo": -0.018}
+
+# Fixed or variable contract (V18): the user's own amounts, excl. VAT.
+FIXED_CASE = {"supply": 0.10, "supply_offpeak": 0.08, "feed_in": 0.05, "feed_in_cost": 0.02}
 
 
 def vector_daylight(start: datetime) -> bool:
@@ -76,6 +80,26 @@ def _compute(table, supplier, day, user, market):
     ]
 
 
+def _compute_fixed(
+    table: dict[str, Any], day: date, values: dict[str, float], grid: list[MarketPrice]
+) -> list[dict[str, Any]]:
+    rates = fixed_rates(table, day, FixedContract.from_dict(values))
+    return [
+        {
+            "start": p.start.isoformat(),
+            "offpeak": nl_offpeak(p.start),
+            "buy": _r(p.buy),
+            "sell": _r(p.sell),
+            "sell_in_saldo": _r(fixed_sell_in_saldo(p, rates)),
+        }
+        for p in fixed_price_points(grid, rates, nl_offpeak)
+    ]
+
+
+def _grid(market: list[MarketPrice]) -> list[dict[str, str]]:
+    return [{"start": m.start.isoformat(), "end": m.end.isoformat()} for m in market]
+
+
 def build_vectors(table: dict[str, Any]) -> dict[str, Any]:
     """Vectors for every NL supplier in the table and a 'custom' supplier."""
     vectors = []
@@ -103,6 +127,15 @@ def build_vectors(table: dict[str, Any]) -> dict[str, Any]:
                     "expected": expected,
                 }
             )
+    fixed_vectors = [
+        {
+            "date": day.isoformat(),
+            "contract": dict(FIXED_CASE),
+            "grid": _grid(market_day(day)),
+            "expected": _compute_fixed(table, day, FIXED_CASE, market_day(day)),
+        }
+        for day in VECTOR_DAYS
+    ]
     return {
         "format": 1,
         "core_version": __version__,
@@ -112,8 +145,13 @@ def build_vectors(table: dict[str, Any]) -> dict[str, Any]:
             "timezone": "Europe/Amsterdam",
             "local_hours": list(DAYLIGHT_LOCAL_HOURS),
         },
+        "offpeak": {
+            "rule": "Mon-Fri 23:00-07:00 and Sat-Sun all day, local time (nl_offpeak)",
+            "timezone": "Europe/Amsterdam",
+        },
         "units": "EUR/kWh",
         "vectors": vectors,
+        "fixed_vectors": fixed_vectors,
     }
 
 
@@ -129,6 +167,21 @@ def check_vectors(document: dict[str, Any], table: dict[str, Any]) -> list[str]:
         day = date.fromisoformat(v["date"])
         got = _compute(table, v["supplier"], day, v["user_values"], market)
         label = f"{v['supplier']} {v['date']}"
+        if len(got) != len(v["expected"]):
+            errors.append(f"{label}: {len(got)} quarters, expected {len(v['expected'])}")
+            continue
+        for g, e in zip(got, v["expected"]):
+            for key in ("buy", "sell", "sell_in_saldo"):
+                a, b = g[key], e[key]
+                if (a is None) != (b is None) or (a is not None and abs(a - b) > tol):
+                    errors.append(f"{label} {e['start']} {key}: {a} != {b}")
+    for v in document.get("fixed_vectors", []):
+        grid = [
+            MarketPrice(datetime.fromisoformat(g["start"]), datetime.fromisoformat(g["end"]), 0.0)
+            for g in v["grid"]
+        ]
+        got = _compute_fixed(table, date.fromisoformat(v["date"]), v["contract"], grid)
+        label = f"fixed {v['date']}"
         if len(got) != len(v["expected"]):
             errors.append(f"{label}: {len(got)} quarters, expected {len(v['expected'])}")
             continue

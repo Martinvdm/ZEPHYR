@@ -24,6 +24,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, date, datetime
 from typing import Any, Final
+from zoneinfo import ZoneInfo
 
 from . import plan_check
 
@@ -37,6 +38,23 @@ MAX_SAMPLE_GAP: Final = 10.0
 # --- tariffs -------------------------------------------------------------------
 
 _ANY_QUARTER: Final = datetime(2000, 1, 1, tzinfo=UTC)
+
+
+_NL = ZoneInfo("Europe/Amsterdam")
+
+
+@dataclass(frozen=True, slots=True)
+class FixedAmounts:
+    """The user's own amounts of a fixed or variable contract (V18), €/kWh excl. VAT."""
+
+    supply: float
+    """Supply rate (normal or single), excl. energy tax."""
+    supply_offpeak: float | None = None
+    """Off-peak rate; None = a single rate."""
+    feed_in: float | None = None
+    """Export compensation as received (no VAT added); None = unknown (a repair asks for it)."""
+    feed_in_cost: float = 0.0
+    """Export costs per exported kWh, excl. VAT."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -61,6 +79,8 @@ class Tariffs:
     """Within net metering, excl. VAT; None = the import margin (the supplier gives it back)."""
     solar_bonus: float = 0.0
     """% extra on export when the market price is positive (Zonneplan: 10 %), by daylight if ``bonus_window``."""
+    solar_bonus_max: float | None = None
+    """€/kWh cap on the bonus (core 0.8.0, e.g. Budget Thuis from 2027); None = no cap."""
     bonus_base: str = "market"
     bonus_window: str | None = "daylight"
     export_vat: bool = False
@@ -74,6 +94,10 @@ class Tariffs:
     source: str = "own"
     missing: tuple[str, ...] = ()
     """Fields without a value (``markup_export``): a repair asks for it."""
+    fixed: FixedAmounts | None = None
+    """A fixed or variable contract (V18): the user's own amounts instead of the market; None = dynamic."""
+    offpeak_from: int = 23
+    """Off-peak on weekdays from this hour until 07:00 (and the whole weekend), local time."""
 
     @property
     def vat_factor(self) -> float:
@@ -89,6 +113,7 @@ class Tariffs:
             markup_export=self.markup_export,
             markup_export_in_saldo=self.markup_import if self.markup_export_in_saldo is None else self.markup_export_in_saldo,
             solar_bonus=self.solar_bonus / 100,
+            solar_bonus_max=self.solar_bonus_max,
             bonus_base=self.bonus_base,
             bonus_window=self.bonus_window,
             export_vat=self.export_vat,
@@ -107,23 +132,57 @@ class Tariffs:
         point = price_points([MarketPrice(begin, begin + QUARTER, market)], rates, lambda _t: daylight)[0]
         return point, rates
 
-    def buy(self, market: float) -> float:
-        """All-in import price."""
+    def _fixed_point(self, start: datetime | None, saldering: bool) -> tuple[Any, Any]:
+        """A fixed or variable contract (V18): the core's rules, with the market at 0."""
+        from .vendor.energieprijzen_core.contract import QUARTER, MarketPrice
+        from .vendor.energieprijzen_core.fixed import FixedContract, FixedRates, fixed_price_points
+
+        assert self.fixed is not None
+        f = self.fixed
+        contract = FixedContract(f.supply, f.supply_offpeak, f.feed_in, f.feed_in_cost)
+        missing = ("feed_in",) if f.feed_in is None else ()
+        rates = FixedRates(self.vat / 100, self.energy_tax, saldering, contract, (), missing)
+        begin = start or _ANY_QUARTER
+        point = fixed_price_points([MarketPrice(begin, begin + QUARTER, 0.0)], rates, self.offpeak)[0]
+        return point, rates
+
+    def offpeak(self, start: datetime) -> bool:
+        """Off-peak rate (dal): weekdays ``offpeak_from``–07:00 and the whole weekend, local time."""
+        local = start.astimezone(_NL)
+        return local.weekday() >= 5 or local.hour >= self.offpeak_from or local.hour < 7
+
+    def buy(self, market: float, start: datetime | None = None) -> float:
+        """All-in import price; ``start`` decides the off-peak rate of a fixed contract."""
+        if self.fixed is not None:
+            point, _ = self._fixed_point(start, False)
+            return float(point.buy)
         point, _ = self._point(market, False, False)
         return float(point.buy)
 
     def bonus(self, market: float, daylight: bool) -> float:
-        """Solar bonus per exported kWh (€)."""
+        """Solar bonus per exported kWh (€); a fixed contract has none."""
+        if self.fixed is not None:
+            return 0.0
         point, _ = self._point(market, daylight, False)
         return 0.0 if point.sell_parts is None else float(point.sell_parts.bonus)
 
     def sell(self, market: float, start: datetime, daylight: bool = False) -> tuple[float, float]:
         """Export price and the part of it that exists only through net metering.
 
-        Without a known export margin outside net metering: the market price (plus bonus when known)."""
+        Without a known export margin outside net metering: the market price (plus bonus when known).
+        A fixed contract without a known feed-in: 0 outside net metering."""
         from .vendor.energieprijzen_core.pricing import sell_in_saldo
 
         saldering = start.date() < self.saldering_until
+        if self.fixed is not None:
+            from .vendor.energieprijzen_core.fixed import fixed_sell_in_saldo
+
+            fpoint, frates = self._fixed_point(start, saldering)
+            outside_fixed = 0.0 if fpoint.sell is None else float(fpoint.sell)
+            within_fixed = fixed_sell_in_saldo(fpoint, frates) if saldering else None
+            if within_fixed is None:
+                return outside_fixed, 0.0
+            return float(within_fixed), float(within_fixed) - outside_fixed
         point, rates = self._point(market, daylight, saldering)
         outside = market if point.sell is None else float(point.sell)
         if not saldering:
@@ -135,6 +194,7 @@ class Tariffs:
 
     def as_dict(self) -> dict[str, Any]:
         data = asdict(self)
+        data["fixed"] = None if self.fixed is None else asdict(self.fixed)
         data["saldering_until"] = self.saldering_until.isoformat()
         data["missing"] = list(self.missing)
         return data
@@ -385,7 +445,7 @@ def evaluate(q: QuarterInput, tariffs: Tariffs, pools: Pools, days_in_month: int
     buy = sell = sal_part = None
     billed = q.market if q.billed_market is None else q.billed_market
     if billed is not None:
-        buy = tariffs.buy(billed)
+        buy = tariffs.buy(billed, q.start)
         sell, sal_part = tariffs.sell(billed, q.start, q.daylight)
 
     # Pools: charged from solar = what would otherwise have been exported.

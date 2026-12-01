@@ -341,6 +341,9 @@ def test_show_if_points_at_real_fields_and_choices() -> None:
         other = BY_KEY[key]
         assert other.show_if is None, field.key  # no chains
         for value in values:
+            if key == "tariff_supplier":
+                assert value in ("own", "fixed"), field.key  # the suppliers come from the table; these two are ZEPHYR's own
+                continue
             assert value in other.options if value != "*" else other.kind in ("entity", "entities"), field.key
         assert field.as_dict()["show_if"] == {"key": key, "values": list(values)}
 
