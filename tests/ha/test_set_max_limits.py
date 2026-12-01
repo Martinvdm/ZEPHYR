@@ -42,6 +42,7 @@ async def test_a_changed_maximum_is_an_event_and_asks_a_new_plan(hass: HomeAssis
     await _read(hass, fake_sets, entry, chargeMaxLimit=800)
     assert _max_events(coordinator) == [{"charge": [2400, 800]}]
     assert coordinator.limit_changed_at is not None
+    assert coordinator.limit_previous == {"charge": 2400}
     planner.async_request.assert_called()
     lines = [line for line in entry.runtime_data.control.log if line.get("event") == "max_limit"]
     assert lines and lines[-1]["charge"] == [2400, 800] and lines[-1]["set"] == coordinator.number

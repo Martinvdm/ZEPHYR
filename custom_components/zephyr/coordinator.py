@@ -107,6 +107,8 @@ class SetCoordinator(DataUpdateCoordinator[SetData]):
         someone else's (OPDRACHT-setgrenzen-melding §1). Kept in the shadow store over a restart."""
         self.limit_changed_at: str | None = None
         """UTC ISO time of the last change of those limits, or None."""
+        self.limit_previous: dict[str, int | None] = {}
+        """The values before the last change, per changed limit (``charge``/``deliver``): "was 1000 W"."""
         self._max_zero_shown: bool | None = None
         super().__init__(
             hass,
@@ -170,11 +172,14 @@ class SetCoordinator(DataUpdateCoordinator[SetData]):
             return
         self._max_limit_changed(now, old, new)
 
-    def restore_max_limits(self, saved: list[int | None] | None, changed_at: str | None) -> None:
+    def restore_max_limits(
+        self, saved: list[int | None] | None, changed_at: str | None, previous: dict[str, int | None] | None = None
+    ) -> None:
         """The limits from before a restart: a change during the restart is seen too."""
         if not saved or len(saved) != 2:
             return
         self.limit_changed_at = self.limit_changed_at or changed_at
+        self.limit_previous = self.limit_previous or dict(previous or {})
         old = (saved[0], saved[1])
         if self.max_limits is None:
             self.max_limits = old
@@ -188,6 +193,7 @@ class SetCoordinator(DataUpdateCoordinator[SetData]):
         if old[1] != new[1]:
             details["deliver"] = [old[1], new[1]]
         self.events.append([now, "max_limit", details])
+        self.limit_previous = {kind: values[0] for kind, values in details.items()}
         self.limit_changed_at = dt_util.utcnow().isoformat(timespec="seconds")
         LOGGER.info("Set %s: maximum changed by another system: %s", self.number, details)
         runtime = getattr(self.config_entry, "runtime_data", None) if self.config_entry is not None else None

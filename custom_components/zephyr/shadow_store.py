@@ -67,6 +67,7 @@ class ShadowStore:
                 "episodes": [[_to_wall(s, now_mono, now_wall), _to_wall(e, now_mono, now_wall)] for s, e in c.health.episodes],
                 "max_limits": None if c.max_limits is None else list(c.max_limits),
                 "limit_changed_at": c.limit_changed_at,
+                "limit_previous": c.limit_previous,
             }
         data: dict[str, Any] = {"saved_at": now_wall, "sets": sets}
         control = self.runtime.control
@@ -133,7 +134,7 @@ class ShadowStore:
             ]
             if episodes:
                 c.health.episodes[:0] = episodes
-            c.restore_max_limits(saved.get("max_limits"), saved.get("limit_changed_at"))
+            c.restore_max_limits(saved.get("max_limits"), saved.get("limit_changed_at"), saved.get("limit_previous"))
         control = self.runtime.control
         if control is None:
             return

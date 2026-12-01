@@ -6,7 +6,7 @@
 OPDRACHT-setgrenzen-melding. The three SolarFlow 800 Plus of a tester report 800 W maximum charging (the model can do 1000 W): something else set it lower. ZEPHYR uses the reported maximum as its limit, so a change by another system changed ZEPHYR's behaviour unnoticed.
 - `chargeMaxLimit` is now on the never-write list too (`inverseMaxPower` already was): a change always comes from someone else.
 - A change of `chargeMaxLimit` or `inverseMaxPower` gives an event `max_limit` per set (`{"charge": [old, new]}` and/or `deliver`), a log line `max_limit` and a new plan. The first read after the start is no change; the last value is kept over a restart, so a change during the restart is seen.
-- Per set in `zephyr/sets` and the diagnostics: `power_limits` (reported next to the model's maximum) and `limit_changed_at`. A lower maximum is information only.
+- Per set in `zephyr/sets` and the diagnostics: `power_limits` (reported next to the model's maximum), `limit_changed_at` and `limit_previous` (the value before the last change). A lower maximum is information only.
 - A set that reports a maximum charging power of 0 W gets a repair (it cannot charge); it disappears once the value is back above 0.
 
 ### 0.8.164 — Shadow data also saved when Home Assistant restarts

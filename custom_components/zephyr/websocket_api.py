@@ -463,6 +463,7 @@ def sets_view(hass: HomeAssistant, entry: ZephyrConfigEntry) -> dict[str, Any]:
                 # OPDRACHT-setgrenzen-melding §2-3: maximum power as reported next to the model's.
                 "power_limits": coordinator.power_limits(),
                 "limit_changed_at": coordinator.limit_changed_at,
+                "limit_previous": coordinator.limit_previous,
                 "last_full": None if report is None else history.sets_full.get(report.serial),
                 "relays_24h": relays,
                 "packs": packs,
