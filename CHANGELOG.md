@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### 0.8.151 — M7b: distributor over several sets, in shadow mode
+OPDRACHT-M7b-verdeler-schaduw, for the tester with 3 × SolarFlow 800 Plus. With more than one set, ZEPHYR now shares the setpoint over the sets **in shadow mode**: each twin follows its own setpoint, so the comparison works per set. Live control with more than one set is unchanged (the first set gets everything) until M7c.
+- New `core/distributor.py` (SPEC-meerdere-sets §4.2–4.11, §4.13): ranking by SOC (own solar first when delivering), add above 85 % for 15 s or above 100 % for 3 s, remove at 60 % for 120 s, minimum on 5 min / off 60 s, start-up counted at half the setpoint with the running sets covering meanwhile, failed start after 15 s (blocked 5 min, next set), shares by capacity pulled to the average SOC (k = 2), own solar passes through first, at least 100 W per set, swap at 5 SOC points (first on, then off), planner grid charging without waiting, fast modes 3 s apart. The invariants are checked every step.
+- The controller works with the summed limits of the sets in shadow mode (e.g. 3 × 800 W instead of 800 W).
+- Diagnostics: `control.distributor` (active sets, adds/removes/swaps, failed starts, measured start times, grid energy during start-ups, violations; sets by number) and per set the column `zephyr_w` in `sets[].history` (ZEPHYR's setpoint next to the real power).
+- Simulator: a set with a smaller maximum reports it (chargeMaxLimit/inverseMaxPower).
+- Tests: `tests/core/test_distributor.py` (T2, T5, T6, T7, T9 incl. a cold set that does not start, T12, T13, T19, the tester's 300 → 2400 → 300 W, 6 sets, planned and fast), and a shadow scenario with 3 × 800 W.
 ### 0.8.150 — Tariffs: the table's amounts in the fields (panel)
 OPDRACHT-ui-tarieven-tabel, on 0.8.146; Bjorn 1-12: fill the values in.
 - **An empty tariff field shows the amount ZEPHYR uses** (from the supplier's table, excl. VAT) as its value; typing an amount overrides it, *Standaard terugzetten* goes back to the table. Since 0.8.146 the fields looked empty.

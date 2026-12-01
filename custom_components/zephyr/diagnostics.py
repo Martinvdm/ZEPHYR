@@ -138,6 +138,7 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ZephyrC
                 "days": control.peak_days,
             },
             "twin": control.engine.twin_summary(),
+            "distributor": _distributor(control),
             "self_use": control.self_use_view(),
             "leftover_stopped": control.leftover_stopped,
             "excluded_load": None
@@ -194,6 +195,17 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ZephyrC
         "appliances": runtime.appliances.diagnostics() if runtime.appliances is not None else None,
         "planner": planner,
     }
+
+
+def _distributor(control: Any) -> dict[str, Any] | None:
+    """M7b in shadow mode: which sets work, adds/removes, start times; sets by number."""
+    view: dict[str, Any] | None = control.engine.distributor_view(time.monotonic())
+    if view is None:
+        return None
+    number = {key: str(c.number) for key, c in control.runtime.coordinators.items()}
+    view["active"] = [number.get(k, "?") for k in view["active"]]
+    view["sets"] = {number.get(k, "?"): v for k, v in view["sets"].items()}
+    return view
 
 
 def _set_config(data: Mapping[str, Any]) -> dict[str, Any]:

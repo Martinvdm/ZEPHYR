@@ -5,9 +5,10 @@ go out. The Home Assistant layer decides whether the commands are sent
 (shadow mode: never).
 
 Modes Standby, Zero meter, Fast charge, Fast discharge and Dynamic Forecasting
-(the planner's action per quarter, SPEC-planner §7). With
-more than one set, the whole setpoint goes to the first available set; the
-distributor of SPEC-meerdere-sets follows in M7.
+(the planner's action per quarter, SPEC-planner §7). With more than one set the
+distributor (``core/distributor.py``, M7b) shares the setpoint, in shadow mode only:
+each twin follows its own setpoint. Live with more than one set, the whole setpoint still
+goes to the first available set until M7c.
 """
 
 from __future__ import annotations
@@ -21,6 +22,7 @@ from typing import Any
 from .controller import ControllerInput, ZeroMeterController
 from .counters import SetCounters
 from .device_table import charging_allowed_by_temperature, delivering_allowed_by_temperature
+from .distributor import FAST, NORMAL, PLANNED, Distributor, DistSet
 from .excluded_load import exclusion_for_controller
 from .grid_filter import GridFilter
 from .models import AcMode, GridReverse, SetReport
@@ -258,6 +260,9 @@ class ZephyrEngine:
         self._p1_sample_at: float | None = None
         self._p1_measured: float | None = None
         self._twins: dict[str, TwinSet] | None = None
+        self.distributor = Distributor()
+        self._group: list[SetView] | None = None
+        """Shadow mode with more than one usable set: the sets the distributor shares over (M7b)."""
         self._real_battery: float | None = None
         self._battery_history: deque[tuple[float, float]] = deque()
         """(time, real battery power of the sets), the last BATTERY_HISTORY_FOR s (shadow mode)."""
@@ -475,6 +480,7 @@ class ZephyrEngine:
                 state.counters.observe_pack_state(None if pack_state is None else int(pack_state), now, day)
         usable = [v for v in sorted(sets, key=lambda v: v.number) if self._usable(v)]
         primary = usable[0] if usable else None
+        self._group = usable if self._twins is not None and len(usable) > 1 else None
 
         blocked = self._blocked(now, discharge_blocked or self._price_block is not None)
         if self._started is None:
@@ -539,11 +545,17 @@ class ZephyrEngine:
             self._exporting = False
 
         targets = {v.key: 0 for v in sets}
-        if primary is not None and total:
-            targets[primary.key] = total
+        group = self._group
+        if group is not None and not all_standby and not waiting_for_p1:
+            targets.update(self._distribute(now, total, group, reason, blocked))
+        else:
+            self.distributor.reset()
+            if primary is not None and total:
+                targets[primary.key] = total
         if self.controller.followed_battery and primary is not None:
             # Shadow mode: the set already runs at this power, so nothing would be written.
-            self._sets.setdefault(primary.key, _SetState()).last_power = targets[primary.key]
+            for view in group or [primary]:
+                self._sets.setdefault(view.key, _SetState()).last_power = targets[view.key]
             self.controller.followed_battery = False
         # While waiting for the first P1 report, leave the sets as they are.
         commands = [] if waiting_for_p1 else self._commands(now, sets, targets, all_standby)
@@ -760,18 +772,34 @@ class ZephyrEngine:
             deliver = 0.0
         return charge, deliver, why
 
+    def _group_limits(self, primary: SetView, blocked: bool) -> tuple[float, float, Reason | None]:
+        """The limits the controller works with: of the first set, or of all sets the distributor shares over."""
+        if self._group is None:
+            return self._limits(primary, blocked)
+        parts = [self._limits(v, blocked) for v in self._group]
+        charge = sum(p[0] for p in parts)
+        deliver = sum(p[1] for p in parts)
+        why = next((p[2] for p in parts if p[2] is not None), None) if charge <= 0 or deliver <= 0 else None
+        return charge, deliver, why
+
+    def _all_full(self, primary: SetView) -> bool:
+        return all(self._sets[v.key].full for v in self._group or [primary])
+
+    def _all_empty(self, primary: SetView) -> bool:
+        return all(self._sets[v.key].empty for v in self._group or [primary])
+
     def _fast(self, view: SetView, blocked: bool) -> tuple[int, Reason, bool]:
         s = self.settings
         r = view.report
         assert r is not None
-        charge, deliver, why = self._limits(view, blocked)
+        charge, deliver, why = self._group_limits(view, blocked)
         if self.mode is Mode.FAST_CHARGE:
-            if self._sets[view.key].full:
+            if self._all_full(view):
                 return 0, Reason(ReasonCode.FULL, {"soc": round(r.soc)}), True
             if charge <= 0 and why is not None:
                 return 0, why, False
             return int(charge) // 10 * 10, Reason(ReasonCode.FAST_CHARGE, {"soc": round(s.max_soc)}), False
-        if self._sets[view.key].empty:
+        if self._all_empty(view):
             return 0, Reason(ReasonCode.EMPTY, {"soc": round(r.soc)}), True
         if deliver <= 0:
             return 0, why or Reason(ReasonCode.BLOCKED), False
@@ -799,10 +827,9 @@ class ZephyrEngine:
             plan = PlanAction.CHARGE
         else:
             self._stop_grid_charge(now)
-        state = self._sets[primary.key]
-        charge, deliver, _ = self._limits(primary, blocked)
+        charge, deliver, _ = self._group_limits(primary, blocked)
         if plan is PlanAction.CHARGE:
-            if state.full or charge <= 0:
+            if self._all_full(primary) or charge <= 0:
                 self._price_block = Reason(ReasonCode.PLAN_HOLD)  # full: as H
                 return self._zero_meter(now, primary, usable, True)
             if not self._grid_charging and now - self._grid_charge_stopped < PLAN_RESTART_PAUSE:
@@ -814,7 +841,7 @@ class ZephyrEngine:
             return power, Reason(ReasonCode.PLAN_CHARGE, {"power": power})
         if plan is PlanAction.EXPORT:
             ready = self._exporting or now - self._grid_charge_stopped >= PLAN_RESTART_PAUSE
-            if ready and deliver > 0 and not state.empty:
+            if ready and deliver > 0 and not self._all_empty(primary):
                 self._exporting = True
                 self.controller.reset(now)
                 power = int(deliver) // 10 * 10
@@ -827,7 +854,7 @@ class ZephyrEngine:
         s = self.settings
         r = primary.report
         assert r is not None and self._p1_value is not None
-        charge, deliver, why = self._limits(primary, blocked)
+        charge, deliver, why = self._group_limits(primary, blocked)
 
         # Below the minimum (self-consumption in standby): recharge gently, up to the minimum.
         if r.soc < s.min_soc and charge > 0:
@@ -870,11 +897,11 @@ class ZephyrEngine:
         if out.demand < 0 and deliver <= 0:
             if blocked:
                 return 0, self._price_block or Reason(ReasonCode.BLOCKED)
-            if self._sets[primary.key].empty:
+            if self._all_empty(primary):
                 return 0, Reason(ReasonCode.EMPTY, {"soc": round(r.soc)})
             return 0, why or Reason(ReasonCode.BLOCKED)
         if out.demand > 0 and charge <= 0:
-            if self._sets[primary.key].full:
+            if self._all_full(primary):
                 return 0, Reason(ReasonCode.FULL, {"soc": round(r.soc)})
             if why is not None:
                 return 0, why
@@ -884,6 +911,39 @@ class ZephyrEngine:
             # plan_hold and idle_small right after a charge block (29-11 07:00).
             return 0, self._price_block
         return 0, Reason(ReasonCode.IDLE_SMALL, {"power": round(abs(out.demand))})
+
+    def _distribute(self, now: float, total: int, group: Sequence[SetView], reason: Reason, blocked: bool) -> dict[str, int]:
+        """M7b: share ``total`` over the sets (shadow mode); the twins follow their own setpoint."""
+        views: list[DistSet] = []
+        for v in group:
+            r = v.report
+            assert r is not None
+            charge, deliver, _ = self._limits(v, blocked)
+            views.append(
+                DistSet(
+                    key=v.key,
+                    number=v.number,
+                    soc=r.soc,
+                    capacity_kwh=v.capacity_kwh,
+                    max_charge=charge,
+                    max_deliver=deliver,
+                    power=r.battery_power_ac,
+                    pv=r.solar_power,
+                )
+            )
+        if self.mode in (Mode.FAST_CHARGE, Mode.FAST_DISCHARGE):
+            how = FAST
+        elif reason.code in DELIBERATE_CHARGE or reason.code is ReasonCode.PLAN_EXPORT:
+            how = PLANNED
+        else:
+            how = NORMAL
+        return self.distributor.step(now, total, views, how).setpoints
+
+    def distributor_view(self, now: float) -> dict[str, Any] | None:
+        """Diagnostics of the distributor (shadow mode with more than one set)."""
+        if self._twins is None:
+            return None
+        return self.distributor.diagnostics(now)
 
     def _commands(self, now: float, sets: Sequence[SetView], targets: dict[str, int], all_standby: bool) -> list[Command]:
         s = self.settings

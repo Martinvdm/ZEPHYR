@@ -74,3 +74,29 @@ def test_twin_ignores_a_grid_charge_by_the_other_system() -> None:
     _, _, live_import, _ = _live()
     assert summary["import_wh_measured"] > 10 * max(live_import, 1)  # the real grid charge
     assert abs(summary["import_wh_zephyr"] - live_import) < 6
+
+
+def test_shadow_with_three_sets_shares_over_their_twins() -> None:
+    """M7b, the tester's setup: 3 × 800 W, no own solar, another controller drives the real sets.
+    In shadow ZEPHYR shares over the three twins: one set for a small demand, all three for 2400 W."""
+    from sim.device import SimSet
+
+    def load(t: float) -> float:
+        return 300.0 if t < 300 or t >= 1200 else 2400.0
+
+    observer = ZephyrEngine()
+    observer.enable_twin()
+    sets = [SimSet(serial=f"EEB4AEXAMPLE00{i}", capacity_kwh=3.84, soc=60.0 + i, max_power=800.0) for i in range(3)]
+    sim = Simulation(load=load, solar=lambda t: 0.0, sets=sets, observer=observer)
+    trace = sim.run(1800)
+    working = [sum(1 for v in r.targets.values() if v) for t, r in trace.shadow]
+    times = [t for t, _ in trace.shadow]
+    at = {round(t): n for t, n in zip(times, working, strict=True)}
+    assert at[290] == 1 and at[1150] == 3 and at[1790] == 1
+    view = observer.distributor_view(1800.0)
+    assert view is not None and view["counts"]["violations"] == 0
+    assert view["counts"]["added"] + view["counts"]["added_fast"] >= 2 and view["counts"]["removed"] >= 2
+    summary = observer.twin_summary()
+    assert summary is not None
+    # Grid import while the twins follow: only the start-ups (≈ 10 s per added set) and the minimum on-time.
+    assert summary["import_wh_zephyr"] < 40
