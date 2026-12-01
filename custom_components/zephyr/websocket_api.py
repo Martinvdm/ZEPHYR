@@ -626,6 +626,11 @@ def settings_view(hass: HomeAssistant, entry: ZephyrConfigEntry) -> dict[str, An
                 item["active"] = True
                 item["in_use"] = in_use.get(field.key.removeprefix("tariff_"))
                 item["table"] = table_values.get(field.key.removeprefix("tariff_"))
+            if field.key in ("max_charge_power", "max_deliver_power") and runtime.control is not None:
+                # OPDRACHT-ui-setgrenzen: the automatic total (sum of what the online sets report).
+                parts = runtime.control.auto_power_parts()["charge" if field.key == "max_charge_power" else "deliver"]
+                item["auto_value"] = sum(parts)
+                item["auto_parts"] = parts
             if field.group in ("sources", "corrections") and field.kind in ("entity", "entities"):
                 item["status"] = _source_status(hass, entry, field.key, value)
             fields.append(item)

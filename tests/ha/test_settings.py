@@ -412,3 +412,27 @@ async def test_grid_target_entities_write_the_options_without_a_reload(
     assert fields["target_grid_deliver"]["value"] == 25.0 and fields["target_grid_deliver"]["reload"] is False
     status = fields["p1_entity"]["status"]
     assert status["slow_after_s"] == 2.5 and "slow" in status
+
+
+async def test_max_power_total_auto_value_and_entity(hass: HomeAssistant, fake_sets: FakeSets, hass_ws_client: WebSocketGenerator) -> None:
+    """OPDRACHT-max-vermogen-en-netgrens A / ui-setgrenzen: the automatic total and its parts; the entity sets it live."""
+    entry = await _install_with_p1(hass, fake_sets)
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id({"type": "zephyr/settings/get"})
+    msg = await client.receive_json()
+    fields = {f["key"]: f for g in msg["result"]["groups"] for f in g["fields"]}
+    assert fields["max_charge_power"]["auto_parts"] == [2400] and fields["max_charge_power"]["auto_value"] == 2400
+    assert fields["max_charge_power"]["value"] is None
+    from homeassistant.helpers import entity_registry as er
+
+    entity_id = er.async_get(hass).async_get_entity_id("number", "zephyr", f"{entry.entry_id}_max_charge_power")
+    assert entity_id is not None, [s.entity_id for s in hass.states.async_all("number")]
+    await hass.services.async_call("number", "set_value", {"entity_id": entity_id, "value": 1500}, blocking=True)
+    await hass.async_block_till_done()
+    assert entry.options["max_charge_power"] == 1500
+    assert entry.runtime_data.control.engine.settings.max_charge_power == 1500
+    assert entry.runtime_data.control.power_limits_kw()[0] == 1.5
+    await hass.services.async_call("number", "set_value", {"entity_id": entity_id, "value": 0}, blocking=True)
+    await hass.async_block_till_done()
+    assert "max_charge_power" not in entry.options
+    assert entry.runtime_data.control.engine.settings.max_charge_power is None

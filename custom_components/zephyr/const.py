@@ -71,6 +71,9 @@ MANUFACTURER: Final = "Zendure"
 
 CONF_MIN_SOC = "min_soc"
 CONF_MAX_SOC = "max_soc"
+CONF_MAX_CHARGE_POWER: Final = "max_charge_power"
+"""W, total of all sets; empty = the sum of what the sets report (OPDRACHT-max-vermogen-en-netgrens A)."""
+CONF_MAX_DELIVER_POWER: Final = "max_deliver_power"
 
 # Tariffs (B38, P4): energy tax and VAT come from the central table; the margins are the
 # user's own values, €/kWh excl. VAT, empty = the table's value for the chosen supplier.

@@ -570,6 +570,16 @@
         "label": "Doel net bij laden",
         "help": "Waar de accu op mikt terwijl hij laadt uit zon. Negatief = een klein beetje teruglevering, zodat er geen netstroom de accu in gaat.",
         "more": "Standaard −30 W. Boven 0 laadt de accu voor dat aantal watt uit het net."
+      },
+      "max_charge_power": {
+        "label": "Max laadvermogen (totaal)",
+        "help": "Alle sets samen, in W. Leeg = automatisch: de som van wat de sets melden.",
+        "more": "Handig om onder de groep- of hoofdzekering te blijven. ZEPHYR verdeelt dit totaal over de sets; elke set houdt zijn eigen maximum. Ook als entiteit (0 = automatisch), zodat een automatisering het kan wisselen."
+      },
+      "max_deliver_power": {
+        "label": "Max leververmogen (totaal)",
+        "help": "Alle sets samen, in W. Leeg = automatisch: de som van wat de sets melden.",
+        "more": "ZEPHYR verdeelt dit totaal over de sets; elke set houdt zijn eigen maximum. Ook als entiteit (0 = automatisch)."
       }
     },
     "restarting": "ZEPHYR start opnieuw met de nieuwe instellingen…",

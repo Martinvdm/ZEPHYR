@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### 0.8.169 — Max charging and delivering power (total) adjustable
+OPDRACHT-max-vermogen-en-netgrens part A (question of a tester with 3 × SF 800 Plus on 1 × 35 A).
+- Two settings under Battery: *Max charging power (total)* and *Max delivering power (total)*, in W. Empty = automatic, the sum of what the sets report. Live, without a reload; also as number entities (0 = automatic), so an automation can change them.
+- One meaning: a **total**. The controller and the distributor work within it, the planner plans with it; each set keeps its own reported maximum. Before, the (never set) setting was a limit per set in the controller and a total in the planner.
+- A set that reports a maximum of 0 W now counts as 0 for the planner (was: 2400 W).
+- `zephyr/settings/get`: per field `auto_value` and `auto_parts` (e.g. `[800, 800, 800]`), for the panel (OPDRACHT-ui-setgrenzen).
+
 ### 0.8.168 — The planner charges at most the set's charge power, solar and grid together
 From the closed-loop backtest (BACKTEST-2, 24–30-11).
 - `planner.step`: the solar surplus going into the battery and the extra charging from the grid (L) together stay within the charge power. Before, in L with solar the model charged the surplus **plus** the full 2.4 kW from the grid, and a surplus above 2.4 kW went in completely; it overestimated the charging (up to 18 percentage points SOC in a day).

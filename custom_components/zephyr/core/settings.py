@@ -21,6 +21,8 @@ class Settings:
     max_soc: float = 100.0
     """%, 70–100."""
     max_charge_power: int | None = None
+    """W for all sets together (the controller, the distributor and the planner); None: the sum of
+    what the sets report. Each set keeps its own reported maximum (OPDRACHT-max-vermogen-en-netgrens A)."""
     """W; None = device limit."""
     max_deliver_power: int | None = None
     """W; None = device limit."""
