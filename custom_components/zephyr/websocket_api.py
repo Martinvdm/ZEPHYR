@@ -124,11 +124,14 @@ def _airco_quality(diag: dict[str, Any]) -> str:
 def _excluded(control: Any) -> dict[str, Any] | None:
     """The air conditioners that may not run on the battery (B41, SPEC-ui-airco §2.1,
     OPDRACHT-meerdere-aircos §5): the total, the fields of airco 1 as before, and ``items``."""
+    from .core.aircos import shared_with
+
     loads = control.excluded
     if loads is None:
         return None
     now = time.monotonic()
     items = []
+    shared = shared_with(control.aircos)
     for airco in control.aircos:
         load = loads.loads[airco.id]
         diag = load.diagnostics(now)
@@ -144,6 +147,8 @@ def _excluded(control: Any) -> dict[str, Any] | None:
                 "has_climate": diag["has_climate"],
                 "power_source": diag["power_source"],
                 "quality": _airco_quality(diag),
+                # Shared meter: power_w is that of the whole meter; do not add these up.
+                "shared_with": shared.get(airco.id, []),
             }
         )
     first = loads.first.diagnostics(now)
@@ -191,7 +196,7 @@ def _airco_suggestions(hass: HomeAssistant, entities: list[str]) -> dict[str, li
 def _aircos_view(hass: HomeAssistant, entry: ZephyrConfigEntry) -> list[dict[str, Any]]:
     """The list for Instellingen → Correcties (OPDRACHT-meerdere-aircos §5)."""
     from .const import CONF_EXCLUDED_AIRCOS, CONF_EXCLUDED_CLIMATE, CONF_EXCLUDED_ENERGY
-    from .core.aircos import aircos_from_options
+    from .core.aircos import aircos_from_options, meter_warnings, shared_with
 
     control = entry.runtime_data.control
     aircos = (
@@ -201,6 +206,8 @@ def _aircos_view(hass: HomeAssistant, entry: ZephyrConfigEntry) -> list[dict[str
             entry.options, energy_key=CONF_EXCLUDED_ENERGY, climate_key=CONF_EXCLUDED_CLIMATE, list_key=CONF_EXCLUDED_AIRCOS
         )
     )
+    shared = shared_with(aircos)
+    warnings = meter_warnings(aircos)
     kinds = control.airco_meter_kinds() if control is not None else {}
     house = entry.runtime_data.house
     now = time.monotonic()
@@ -215,6 +222,10 @@ def _aircos_view(hass: HomeAssistant, entry: ZephyrConfigEntry) -> list[dict[str
                 "meter_kind": kinds.get(airco.id),
                 "power_factor": diag.get("power_factor"),
                 "meter_measures_more": bool(diag.get("meter_measures_more")),
+                # OPDRACHT-airco-gedeelde-meter §3, §5: the others on the same counter, and a warning
+                # when shared meters do not add up (power_differs / power_shared).
+                "shared_with": shared.get(airco.id, []),
+                "meter_warning": warnings.get(airco.id),
                 "suggestions": _airco_suggestions(hass, [airco.energy_entity, airco.climate_entity or ""]),
             }
         )

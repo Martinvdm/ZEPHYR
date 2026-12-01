@@ -57,7 +57,7 @@ from .const import (
     SCAN_INTERVAL_ACTIVE,
     SCAN_INTERVAL_IDLE,
 )
-from .core.aircos import AircoConfig, aircos_from_options, meter_kind, meter_value
+from .core.aircos import AircoConfig, MeterGroup, aircos_from_options, meter_groups, meter_kind, meter_value
 from .core.engine import Mode, SetView, StepResult, ZephyrEngine
 from .core.excluded_load import ExcludedLoad, ExcludedLoads, exclusion_for_controller
 from .core.grid_history import GridHistory
@@ -179,10 +179,12 @@ class ZephyrControl:
             options, energy_key=CONF_EXCLUDED_ENERGY, climate_key=CONF_EXCLUDED_CLIMATE, list_key=CONF_EXCLUDED_AIRCOS
         )
         modes = options.get(CONF_EXCLUDED_MODES, DEFAULT_EXCLUDED_MODES)
+        # OPDRACHT-airco-gedeelde-meter: air conditioners with the same counter (a multi-split) share
+        # one load; the meter, the stored factor and the sums count it once.
+        self.airco_groups: list[MeterGroup] = meter_groups(self.aircos)
+        group_loads = {g.key: ExcludedLoad(modes, has_climate=g.all_have_climate) for g in self.airco_groups}
         self.excluded: ExcludedLoads | None = (
-            ExcludedLoads((a.id, ExcludedLoad(modes, has_climate=a.climate_entity is not None)) for a in self.aircos)
-            if self.aircos
-            else None
+            ExcludedLoads((a.id, group_loads[g.key]) for g in self.airco_groups for a in g.members) if self.aircos else None
         )
         self.excluded_energy: str | None = self.aircos[0].energy_entity if self.aircos else None
         self.excluded_climate: str | None = self.aircos[0].climate_entity if self.aircos else None
@@ -421,17 +423,18 @@ class ZephyrControl:
         return None, False
 
     def _airco_entities(self) -> dict[str, list[tuple[str, str]]]:
-        """Entity → (air conditioner, role) for every entity of every air conditioner."""
+        """Entity → (meter group, role) for every entity of every meter group. The climate of each
+        member is its own role ``climate:<id>``; counter and meters belong to the group once."""
         out: dict[str, list[tuple[str, str]]] = {}
-        for airco in self.aircos:
+        for group in self.airco_groups:
             for role, entity in (
-                ("energy", airco.energy_entity),
-                ("climate", airco.climate_entity),
-                ("meter", airco.power_entity),
-                ("voltage", airco.voltage_entity),
+                ("energy", group.energy_entity),
+                ("meter", group.power_entity),
+                ("voltage", group.voltage_entity),
+                *((f"climate:{airco_id}", climate) for airco_id, climate in group.climates),
             ):
                 if entity:
-                    out.setdefault(entity, []).append((airco.id, role))
+                    out.setdefault(entity, []).append((group.key, role))
         return out
 
     @callback
@@ -440,6 +443,9 @@ class ZephyrControl:
             self._airco_state(airco_id, role, event.data["new_state"])
 
     def _airco_state(self, airco_id: str, role: str, state: State | None) -> None:
+        source = ""
+        if role.startswith("climate:"):
+            role, source = "climate", role.removeprefix("climate:")
         if self.excluded is None or airco_id not in self.excluded.loads:
             return
         load = self.excluded.loads[airco_id]
@@ -458,11 +464,11 @@ class ZephyrControl:
             load.observe_counter(kwh, now)
         elif role == "climate":
             if away:
-                load.observe_climate(None, None, now)
+                load.observe_climate(None, None, now, source)
                 return
             assert state is not None
             action = state.attributes.get("hvac_action")
-            load.observe_climate(state.state, None if action is None else str(action), now)
+            load.observe_climate(state.state, None if action is None else str(action), now, source)
         elif role == "meter":
             if away:
                 load.observe_meter(None, now)
@@ -484,15 +490,19 @@ class ZephyrControl:
         data = await self._airco_store.async_load() or {}
         if self.excluded is None:
             return
+        keys = {g.key for g in self.airco_groups}
         for airco_id, value in (data.get("power_factor") or {}).items():
-            load = self.excluded.loads.get(airco_id)
+            # Per meter group: the stored value of its first air conditioner.
+            load = self.excluded.loads.get(airco_id) if airco_id in keys else None
             if load is not None and isinstance(value, int | float):
                 load.power_factor = min(max(float(value), 0.6), 1.0)
 
     async def _save_aircos(self, _now: datetime | None = None) -> None:
         if self.excluded is None:
             return
-        factors = {a.id: self.excluded.loads[a.id].power_factor for a in self.aircos if a.power_entity and a.id in self.excluded.loads}
+        factors = {
+            g.key: self.excluded.loads[g.key].power_factor for g in self.airco_groups if g.power_entity and g.key in self.excluded.loads
+        }
         if factors:
             await self._airco_store.async_save({"power_factor": factors})
 

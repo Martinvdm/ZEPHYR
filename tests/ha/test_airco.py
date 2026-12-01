@@ -228,3 +228,56 @@ async def test_more_air_conditioners_from_the_panel(
     listed = diag["control"]["excluded_load"]["aircos"]
     assert [a["id"] for a in listed] == ["airco", "airco_2"] and listed[1]["power_source"] == "current"
     assert "sensor.slaap_a" not in str(diag["control"]["excluded_load"])  # B18: no entity ids
+
+
+async def test_air_conditioners_on_one_meter_count_once(
+    hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory, hass_ws_client: WebSocketGenerator
+) -> None:
+    """OPDRACHT-airco-gedeelde-meter: two indoor units on one counter and power meter (multi-split)."""
+    from custom_components.zephyr.websocket_api import now_snapshot, stroom_view
+
+    _energy(hass, 115.0)
+    _climate(hass, "heat", "heating")
+    hass.states.async_set("climate.slaap", "off", {"hvac_action": "off"})
+    hass.states.async_set("sensor.split_w", "1000", {"device_class": "power", "unit_of_measurement": "W"})
+    entry = await _install_with_p1(hass, fake_sets)
+    client = await hass_ws_client(hass)
+    first = {"name": "Woonkamer", "energy_entity": ENERGY, "climate_entity": CLIMATE, "power_entity": "sensor.split_w"}
+    second = {"name": "Slaapkamer", "energy_entity": ENERGY, "climate_entity": "climate.slaap", "power_entity": "sensor.split_w"}
+    await client.send_json_auto_id({"type": "zephyr/aircos/update", "aircos": [first, second]})
+    assert (await client.receive_json())["result"]["ok"]
+    await hass.async_block_till_done()
+
+    control = entry.runtime_data.control
+    assert control.excluded.loads["airco"] is control.excluded.loads["airco_2"]
+    now = time.monotonic()
+    assert control.excluded.power(now) == pytest.approx(1000.0)  # once, not twice
+    # The living room stops, the bedroom heats: the meter stays excluded.
+    hass.states.async_set("climate.slaap", "heat", {"hvac_action": "heating"})
+    _climate(hass, "off", "off")
+    await hass.async_block_till_done()
+    assert control.excluded.active() and control.excluded.power(time.monotonic()) == pytest.approx(1000.0)
+
+    planner = entry.runtime_data.planner
+    assert planner is None or planner.excluded_entity == ENERGY  # each counter once
+    items = {i["id"]: i for i in now_snapshot(hass, entry)["excluded"]["items"]}
+    assert items["airco"]["shared_with"] == ["airco_2"] and items["airco_2"]["shared_with"] == ["airco"]
+    shared = {d["id"]: d["shared_with"] for d in stroom_view(entry)["devices"] if d["kind"] == "airco"}
+    assert shared == {"airco": ["airco_2"], "airco_2": ["airco"]}
+    await client.send_json_auto_id({"type": "zephyr/settings/get"})
+    listed = (await client.receive_json())["result"]["aircos"]
+    assert [a["shared_with"] for a in listed] == [["airco_2"], ["airco"]] and [a["meter_warning"] for a in listed] == [None, None]
+
+    # Cost log: the counter once in the total.
+    costs = entry.runtime_data.costs
+    boundary = dt_util.now().replace(second=0, microsecond=0)
+    await costs.async_close(boundary)
+    freezer.tick(timedelta(seconds=500))
+    _energy(hass, 115.3)
+    await hass.async_block_till_done()
+    record = await costs.async_close(boundary + timedelta(minutes=15))
+    assert record["excluded_kwh"] == pytest.approx(0.3)
+
+    diag = await async_get_config_entry_diagnostics(hass, entry)
+    listed = diag["control"]["excluded_load"]["aircos"]
+    assert listed[0]["shares_meter_with"] == ["2"] and listed[1]["shares_meter_with"] == ["1"]

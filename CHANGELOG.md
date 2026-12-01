@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### 0.8.160 — Air conditioners that share a meter count once (multi-split)
+OPDRACHT-airco-gedeelde-meter (Bjorn 1-12; seen at a tester with 4 air conditioners on 2 Shelly's).
+- Air conditioners with the **same counter** form one meter group: one load with the power and voltage meter (of the first air conditioner) and one stored power factor. Before, each air conditioner got its own load, so a shared meter counted twice: the battery delivered too little, and the cost log, the savings and the planner's air-conditioner profile counted the use twice.
+- The group runs excluded while **at least one** of its indoor units runs in a blocked mode (default `heat`); heat on one and cool on the other counts as blocked. Start = the first that runs blocked, stop = the last.
+- Planner: each counter once in `excluded_entity` (order kept). With a doubled counter the stored profiles are filled again once (they were doubled).
+- Panel data: `shared_with` per air conditioner (Nu → excluded items, Stroom, Instellingen → Correcties) and `meter_warning` (`power_differs`: same counter, another power meter, the first is used; `power_shared`: same power meter, another counter, it counts twice). Per air conditioner the power and kWh of a shared meter are those of the whole meter: do not add them up. The texts follow from the UI chat.
+- Diagnostics: `shares_meter_with` (numbers) and `meter_warning` per air conditioner.
+- One air conditioner with its own meter works exactly as before.
+
 ### 0.8.158 — Grid target in Bronnen → Meter (panel)
 OPDRACHT-ui-doel-net; Bjorn 1-12: under the P1 meter, and only for meters below DSMR 5.0. Mock approved.
 - **New box *Doel op het net*** in Bronnen → Meter with *Doel net bij leveren* and *Doel net bij laden* (W). Next to each number the direction as on the Now card (*5 W afname*, *30 W teruglevering*, *0 W*); one explanation behind the box's i; *Standaard terugzetten* as usual. Saved at once, no restart.

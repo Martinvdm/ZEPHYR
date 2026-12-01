@@ -55,7 +55,7 @@ from .const import (
     DOMAIN,
     LOGGER,
 )
-from .core.aircos import aircos_from_options
+from .core.aircos import aircos_from_options, meter_groups
 from .core.calibration import DEFAULT_INTERVAL_DAYS, Calibration
 from .core.engine import Mode
 from .core.forecast_plan import (
@@ -166,7 +166,9 @@ class PlanRunner:
             options, energy_key=CONF_EXCLUDED_ENERGY, climate_key=CONF_EXCLUDED_CLIMATE, list_key=CONF_EXCLUDED_AIRCOS
         )
         """B41: the air conditioners the battery may not feed (OPDRACHT-meerdere-aircos)."""
-        self.excluded_entity: str | None = ",".join(a.energy_entity for a in self.aircos) or None
+        # Each counter once (a multi-split shares one, OPDRACHT-airco-gedeelde-meter §4). Order kept,
+        # so only a list with a doubled counter changes (and the doubled profile is filled again).
+        self.excluded_entity: str | None = ",".join(dict.fromkeys(a.energy_entity for a in self.aircos)) or None
         """Their energy counters (one: the counter itself, as before); a change fills the profile again."""
         self.excluded_climate: str | None = self.aircos[0].climate_entity if self.aircos else None
         self.excluded_modes: list[str] = list(options.get(CONF_EXCLUDED_MODES, DEFAULT_EXCLUDED_MODES))
@@ -802,7 +804,7 @@ class PlanRunner:
             *costs.export_counters,
             battery,
             *([solar] if solar else []),
-            *[a.energy_entity for a in self.aircos],
+            *dict.fromkeys(a.energy_entity for a in self.aircos),
         ]
         end = dt_util.now().replace(minute=0, second=0, microsecond=0)
         start = end - timedelta(days=LEARN_FROM_DAYS)
@@ -827,7 +829,8 @@ class PlanRunner:
         exports = [by_hour(e, "change") for e in costs.export_counters]
         solar_rows = by_hour(solar, "change") if solar else None
         battery_rows = by_hour(battery, "mean")
-        excluded_rows = {a.id: by_hour(a.energy_entity, "change") for a in self.aircos}
+        groups = meter_groups(self.aircos)
+        excluded_rows = {g.key: by_hour(g.energy_entity, "change") for g in groups}
         hours: list[HourEnergy] = []
         for key, mean_w in battery_rows.items():
             parts = [rows.get(key) for rows in imports + exports]
@@ -839,12 +842,17 @@ class PlanRunner:
             if vacation is not None and vacation.was(begin):
                 continue  # B42: not into the normal profile
             aside = 0.0
-            used_all = [(a.id, excluded_rows[a.id].get(key)) for a in self.aircos]
+            used_all = [(g, excluded_rows[g.key].get(key)) for g in groups]
             if any(used is None for _, used in used_all):
                 continue  # the house without the excluded loads is unknown for this hour
-            for airco_id, used in used_all:
-                history = modes.get(airco_id)
-                share = 1.0 if history is None else blocked_share(history, begin, begin + timedelta(hours=1), self.excluded_modes)
+            for group, used in used_all:
+                # A shared meter runs excluded while any of its climates does (at most the whole hour).
+                histories = [modes.get(a.id) for a in group.members]
+                if any(h is None for h in histories):
+                    share = 1.0
+                else:
+                    end_h = begin + timedelta(hours=1)
+                    share = min(1.0, sum(blocked_share(h, begin, end_h, self.excluded_modes) for h in histories if h is not None))
                 aside += max(used or 0.0, 0.0) * share
             n = len(imports)
             hours.append(

@@ -45,6 +45,7 @@ class ExcludedLoad:
 
     __slots__ = (
         "_action",
+        "_climates",
         "_energy_total",
         "_interval_sum",
         "_kwh",
@@ -72,6 +73,8 @@ class ExcludedLoad:
         self.has_climate = has_climate
         self._mode: str | None = None
         self._action: str | None = None
+        self._climates: dict[str, tuple[str | None, str | None]] = {}
+        """Per climate entity of the meter group: its mode and action (OPDRACHT-airco-gedeelde-meter §2)."""
         self._kwh: float | None = None
         self._step_at: float | None = None
         self._step_kwh = 0.0
@@ -116,11 +119,15 @@ class ExcludedLoad:
         self._steps += 1
         self._interval_sum += dt
 
-    def observe_climate(self, mode: str | None, action: str | None, now: float) -> None:
-        """The climate entity's ``hvac_mode`` (state) and ``hvac_action`` (attribute, may be None)."""
+    def observe_climate(self, mode: str | None, action: str | None, now: float, source: str = "") -> None:
+        """The climate entity's ``hvac_mode`` (state) and ``hvac_action`` (attribute, may be None).
+
+        ``source``: which climate of a shared meter (multi-split). The meter runs excluded while
+        at least one of them runs in a blocked mode; start = the first, stop = the last."""
         self._integrate(now)
         was = self._running_blocked()
         self._mode, self._action = mode, action
+        self._climates[source] = (mode, action)
         now_running = self._running_blocked()
         if now_running and not was:
             # Start: measure the next step from now (not from the idle time before), and begin
@@ -242,9 +249,9 @@ class ExcludedLoad:
         return self._meter_kind if self._meter_kind and self.measured_power(now) is not None else "counter"
 
     def _running_blocked(self) -> bool:
-        if self._mode is None or self._mode not in self.blocked_modes:
-            return False
-        return self._action not in IDLE_ACTIONS
+        return any(
+            mode is not None and mode in self.blocked_modes and action not in IDLE_ACTIONS for mode, action in self._climates.values()
+        )
 
 
 class ExcludedLoads:
@@ -257,18 +264,27 @@ class ExcludedLoads:
 
     def __init__(self, loads: Iterable[tuple[str, ExcludedLoad]]) -> None:
         self.loads: dict[str, ExcludedLoad] = dict(loads)
+        """By air conditioner id. Air conditioners that share a meter (multi-split) share one load:
+        the sums below count it once (OPDRACHT-airco-gedeelde-meter)."""
+
+    def unique(self) -> list[ExcludedLoad]:
+        seen: dict[int, ExcludedLoad] = {}
+        for load in self.loads.values():
+            seen.setdefault(id(load), load)
+        return list(seen.values())
 
     def power(self, now: float) -> float:
-        return sum(load.power(now) for load in self.loads.values())
+        return sum(load.power(now) for load in self.unique())
 
     def active(self) -> bool:
-        return any(load.active() for load in self.loads.values())
+        return any(load.active() for load in self.unique())
 
     @property
     def energy_total(self) -> float:
-        return sum(load.energy_total for load in self.loads.values())
+        return sum(load.energy_total for load in self.unique())
 
     def energy_by_id(self) -> dict[str, float]:
+        """Per air conditioner; those that share a meter get the same value (do not add them up)."""
         return {key: load.energy_total for key, load in self.loads.items()}
 
     @property

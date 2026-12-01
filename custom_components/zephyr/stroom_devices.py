@@ -20,6 +20,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
+from .core.aircos import shared_with
 from .core.devices import FLOORS, DayEnergy
 from .core.solar_now import watts
 
@@ -252,6 +253,7 @@ class StroomDevices:
         if control is not None and control.excluded is not None:
             now_m = time.monotonic()
             single = len(control.aircos) == 1
+            shared = shared_with(control.aircos)
             for airco in control.aircos:
                 today = airco_today_kwh if single else (aircos_today_kwh or {}).get(airco.id, 0.0 if airco_today_kwh is not None else None)
                 out.append(
@@ -263,6 +265,8 @@ class StroomDevices:
                         "shown": airco.id not in self.hidden,
                         "power_w": round(control.excluded.loads[airco.id].power(now_m)),
                         "today_kwh": None if today is None else round(today, 3),
+                        # A shared meter (multi-split): power and kWh are of the whole meter, once.
+                        "shared_with": shared.get(airco.id, []),
                     }
                 )
         return out
