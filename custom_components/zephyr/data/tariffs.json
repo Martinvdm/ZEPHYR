@@ -1,42 +1,297 @@
 {
-  "format": 1,
-  "updated": "2026-11-25",
+  "format": 2,
+  "updated": "2026-11-30",
   "countries": {
     "NL": {
       "vat": [
         {
-          "from": "2012-10-01",
-          "value": 21.0,
-          "source": "https://www.belastingdienst.nl"
+          "from": "2026-01-01",
+          "tariff": {
+            "value": 0.21,
+            "unit": "ratio",
+            "source": "https://www.rijksoverheid.nl/onderwerpen/energie-thuis/vraag-en-antwoord/opbouw-energierekening",
+            "checked": "2026-11-30",
+            "verified": false,
+            "source_incl_vat": false,
+            "note": "21% btw over de volledige energierekening"
+          }
         }
       ],
       "energy_tax": [
         {
           "from": "2026-01-01",
-          "value": 0.09161,
-          "source": "https://www.belastingdienst.nl (tarieven milieubelastingen 2026, schijf 1, excl. btw)"
+          "tariff": {
+            "value": 0.09161,
+            "unit": "EUR/kWh",
+            "source": "https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/zakelijk/overige_belastingen/belastingen_op_milieugrondslag/energiebelasting",
+            "checked": "2026-11-30",
+            "verified": false,
+            "source_incl_vat": false,
+            "note": "Schijf 0 t/m 10.000 kWh"
+          }
+        },
+        {
+          "from": "2027-01-01",
+          "tariff": {
+            "value": 0.088,
+            "unit": "EUR/kWh",
+            "source": "https://www.rijksfinancien.nl/sites/default/files/bestanden/belastingplan-2027/pakket-belastingplan-2027/Fiscale-sleuteltabel-2027-incl-correctie-tarieven-energiebelasting-zelfstandigenaftrek.pdf",
+            "checked": "2026-11-30",
+            "verified": false,
+            "source_incl_vat": false,
+            "note": "Belastingplan 2027, nog niet definitief; afgerond op 8,80 cent. Vervangen door het tarief van de Belastingdienst zodra dat er staat."
+          }
         }
       ],
       "saldering_until": "2027-01-01"
     }
   },
   "suppliers": {
+    "anwb_energie": {
+      "name": "ANWB Energie",
+      "country": "NL",
+      "parent": null,
+      "resolution_minutes": 60,
+      "contracts": {
+        "dynamic": {
+          "periods": [
+            {
+              "from": "2026-11-30",
+              "markup_import": {
+                "value": 0.018,
+                "unit": "EUR/kWh",
+                "source": "https://www.anwb.nl/energie/anwb-energie/voordelen",
+                "checked": "2026-11-30",
+                "verified": false,
+                "source_incl_vat": true,
+                "note": "Ingangsdatum onbekend; datum = controle"
+              },
+              "markup_export": {
+                "value": 0.0,
+                "unit": "EUR/kWh",
+                "source": "https://www.anwb.nl/energie/dynamische-energiecontracten-vergelijken",
+                "checked": "2026-11-30",
+                "verified": false,
+                "source_incl_vat": true,
+                "note": "Geen terugleverkosten: kale marktprijs buiten saldering"
+              },
+              "export_rule": "Binnen saldo zelfde tarief; daarbuiten kale marktprijs."
+            }
+          ]
+        }
+      }
+    },
     "zonneplan": {
       "name": "Zonneplan",
       "country": "NL",
-      "periods": [
-        {
-          "from": "2026-01-01",
-          "markup_import": 0.01653,
-          "markup_export": 0.01653,
-          "solar_bonus": 10.0,
-          "export_vat_after_saldering": true,
-          "source": "https://www.zonneplan.nl/energie/zonnebonus/",
-          "checked": "2026-11-25",
-          "verified": true,
-          "note": "Inkoopvergoeding EUR 0,02 incl. btw bij afname en bij teruglevering (netto verrekend op de factuur; bij teruglevering onderdeel van de Zonnebonus). 10 % Zonnebonus over (marktprijs + EUR 0,02), overdag, alleen als positief; max. 7 500 kWh per jaar (niet gemodelleerd). Gecontroleerd met een factuur door een gebruiker op 2026-11-25."
+      "parent": null,
+      "resolution_minutes": 15,
+      "contracts": {
+        "dynamic": {
+          "periods": [
+            {
+              "from": "2026-08-01",
+              "markup_import": {
+                "value": 0.02,
+                "unit": "EUR/kWh",
+                "source": "https://www.zonneplan.nl/energie/salderen",
+                "checked": "2026-11-30",
+                "verified": false,
+                "source_incl_vat": true
+              },
+              "markup_export": {
+                "value": 0.02,
+                "unit": "EUR/kWh",
+                "source": "https://www.zonneplan.nl/energie/salderen",
+                "checked": "2026-11-30",
+                "verified": false,
+                "source_incl_vat": true,
+                "note": "Inkoopvergoeding ook bij teruglevering, binnen en buiten saldo"
+              },
+              "solar_bonus": {
+                "value": 0.1,
+                "unit": "ratio",
+                "source": "https://www.zonneplan.nl/energie/zonnebonus/",
+                "checked": "2026-11-30",
+                "verified": false,
+                "source_incl_vat": true,
+                "note": "Overdag bij positieve prijs, tot 7.500 kWh/jaar; venster en jaargrens niet gemodelleerd"
+              },
+              "solar_bonus_base": "market_plus_markup",
+              "solar_bonus_window": "daylight",
+              "export_vat": false,
+              "export_rule": "Marktprijs + 0,02 + 10% bonus over (marktprijs + 0,02)."
+            },
+            {
+              "from": "2027-01-01",
+              "markup_import": {
+                "value": 0.02,
+                "unit": "EUR/kWh",
+                "source": "https://www.zonneplan.nl/energie/salderen",
+                "checked": "2026-11-30",
+                "verified": false,
+                "source_incl_vat": true
+              },
+              "markup_export": {
+                "value": 0.02,
+                "unit": "EUR/kWh",
+                "source": "https://www.zonneplan.nl/energie/energiecontract-met-zonnepanelen/",
+                "checked": "2026-11-30",
+                "verified": false,
+                "source_incl_vat": true
+              },
+              "solar_bonus": {
+                "value": 0.1,
+                "unit": "ratio",
+                "source": "https://www.zonneplan.nl/energie/salderen",
+                "checked": "2026-11-30",
+                "verified": false,
+                "source_incl_vat": true,
+                "note": "Overdag bij positieve prijs, tot 7.500 kWh/jaar; venster en jaargrens niet gemodelleerd"
+              },
+              "solar_bonus_base": "market_plus_markup",
+              "solar_bonus_window": "daylight",
+              "export_vat": true,
+              "export_rule": "Na 1-1-2027: marktprijs incl. btw + 0,02 + 10% bonus (eigen site)."
+            }
+          ]
         }
-      ]
+      }
+    },
+    "energyzero": {
+      "name": "EnergyZero",
+      "country": "NL",
+      "parent": null,
+      "contracts": {
+        "dynamic": {
+          "periods": [
+            {
+              "from": "2026-01-01",
+              "markup_import": {
+                "value": 0.028,
+                "unit": "EUR/kWh",
+                "source": "https://support.energyzero.nl/hc/nl/articles/7986421808285-Hoe-is-de-inkoopvergoeding-opgebouwd-voor-consumenten",
+                "checked": "2026-11-30",
+                "verified": false,
+                "source_incl_vat": false
+              },
+              "markup_export": {
+                "value": -0.02242,
+                "unit": "EUR/kWh",
+                "source": "https://support.energyzero.nl/hc/nl/articles/34692213542941-Wat-is-een-kWh-zonder-salderen-waard",
+                "checked": "2026-11-30",
+                "verified": false,
+                "source_incl_vat": false,
+                "note": "Buiten saldering: kale beursprijs minus verkoopvergoeding, zonder btw"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "nextenergy": {
+      "name": "NextEnergy",
+      "country": "NL",
+      "parent": null,
+      "resolution_minutes": 60,
+      "contracts": {
+        "dynamic": {
+          "periods": [
+            {
+              "from": "2026-11-30",
+              "markup_import": { "value": 0.021, "unit": "EUR/kWh", "source": "https://www.nextenergy.nl/dynamische-energie", "checked": "2026-11-30", "verified": false, "source_incl_vat": true, "note": "FAQ: 2,1 cent per kWh en 7,9 cent per m3 (incl. btw); afgerond, controle met factuur gewenst" },
+              "markup_export": { "value": null, "unit": "EUR/kWh", "source": "", "checked": "2026-11-30", "verified": false, "source_incl_vat": true, "note": "Bronnen spreken elkaar tegen: gebruiker vult zelf in" }
+            }
+          ]
+        }
+      }
+    },
+    "easyenergy": {
+      "name": "easyEnergy",
+      "country": "NL",
+      "parent": "nieuwestroom",
+      "resolution_minutes": 15,
+      "contracts": {
+        "dynamic": {
+          "periods": [
+            {
+              "from": "2026-11-30",
+              "markup_import": { "value": 0.02178, "unit": "EUR/kWh", "source": "https://www.easyenergy.com/klantenservice/onze-tarieven", "checked": "2026-11-30", "verified": false, "source_incl_vat": true, "note": "Opslag 2,178 ct/kWh incl. btw (stroom)" },
+              "markup_export": { "value": 0.0, "unit": "EUR/kWh", "source": "https://www.easyenergy.com/klantenservice/onze-tarieven", "checked": "2026-11-30", "verified": false, "source_incl_vat": false, "note": "Geen extra kosten voor teruglevering; volgens het tarievenblad wordt een overschot per kwartier tegen de beursprijs verrekend. Of de opslag binnen saldering terugkomt, zegt de eigen site niet" }
+            }
+          ]
+        }
+      }
+    },
+    "energiedirect": {
+      "name": "Energiedirect",
+      "country": "NL",
+      "parent": "essent",
+      "resolution_minutes": 60,
+      "contracts": {
+        "dynamic": {
+          "periods": [
+            {
+              "from": "2026-11-30",
+              "markup_import": { "value": 0.0205, "unit": "EUR/kWh", "source": "https://www.energiedirect.nl/energie/energiecontract/dynamisch", "checked": "2026-11-30", "verified": false, "source_incl_vat": true, "note": "Tariefopbouw op de pagina: inkoopvergoeding 0,02050 incl. btw (beursprijs 0,25938 + 0,02050 + energiebelasting 0,11085 = 0,39073)" },
+              "markup_export": { "value": null, "unit": "EUR/kWh", "source": "", "checked": "2026-11-30", "verified": false, "source_incl_vat": true, "note": "Nog niet op eigen site gecontroleerd: gebruiker vult zelf in" }
+            }
+          ]
+        }
+      }
+    },
+    "delta_energie": {
+      "name": "DELTA Energie",
+      "country": "NL",
+      "parent": "vattenfall",
+      "resolution_minutes": 60,
+      "contracts": {
+        "dynamic": {
+          "periods": [
+            {
+              "from": "2026-04-23",
+              "markup_import": { "value": 0.012548, "unit": "EUR/kWh", "source": "https://www.deltaenergie.nl/media/ohjb20ah/dynamisch-delta-groene-stroom-delta-gas-consumenten-23-april-2026.pdf", "checked": "2026-11-30", "verified": false, "source_incl_vat": true, "note": "Consumentenfolder 23-4-2026: inkoopvergoeding incl. 21% btw (= 0,01037 excl.)" },
+              "markup_export": { "value": 0.0, "unit": "EUR/kWh", "source": "https://www.deltaenergie.nl/media/ohjb20ah/dynamisch-delta-groene-stroom-delta-gas-consumenten-23-april-2026.pdf", "checked": "2026-11-30", "verified": false, "source_incl_vat": false, "note": "Terugleververgoeding = beursprijs op het moment van teruglevering; geen terugleverkosten genoemd" },
+              "export_vat": false
+            }
+          ]
+        }
+      }
+    },
+    "tibber": {
+      "name": "Tibber",
+      "country": "NL",
+      "parent": null,
+      "resolution_minutes": 15,
+      "contracts": {
+        "dynamic": {
+          "periods": [
+            {
+              "from": "2026-11-30",
+              "markup_import": { "value": 0.018, "unit": "EUR/kWh", "source": "https://tibber.com/nl/stroomprijs", "checked": "2026-11-30", "verified": false, "source_incl_vat": true, "note": "FAQ: verkoopvergoeding 0,0180 per kWh is even hoog als de inkoopvergoeding; klopt met de all-in kwartierprijzen van 29-11 t/m 1-12-2026 (0,0180 incl. btw)" },
+              "markup_export": { "value": -0.018, "unit": "EUR/kWh", "source": "https://tibber.com/nl/stroomprijs", "checked": "2026-11-30", "verified": false, "source_incl_vat": false, "note": "Verkoopvergoeding 0,0180 per kWh wordt op teruglevering ingehouden; buiten saldering dus beursprijs min 0,018 (afgeleid)" },
+              "markup_export_in_saldo": { "value": 0.0, "unit": "EUR/kWh", "source": "https://tibber.com/nl/stroomprijs", "checked": "2026-11-30", "verified": false, "source_incl_vat": true, "note": "FAQ: teruglevering = beursprijs + inkoopvergoeding + energiebelasting + btw min verkoopvergoeding 0,0180; die vallen tegen elkaar weg" }
+            }
+          ]
+        }
+      }
+    },
+    "frank_energie": {
+      "name": "Frank Energie",
+      "country": "NL",
+      "parent": null,
+      "resolution_minutes": 60,
+      "contracts": {
+        "dynamic": {
+          "periods": [
+            {
+              "from": "2026-11-30",
+              "markup_import": { "value": 0.015, "unit": "EUR/kWh", "source": "https://www.frankenergie.nl/nl", "checked": "2026-11-30", "verified": false, "source_incl_vat": false, "note": "Afgeleid uit de prijswidget (markt, markt plus, all-in) op 29-11 t/m 1-12-2026: markt plus = (markt + 0,015) x 1,21 voor elk uur, = 0,01815 incl. btw" },
+              "markup_export": { "value": null, "unit": "EUR/kWh", "source": "", "checked": "2026-11-30", "verified": false, "source_incl_vat": true, "note": "Hangt af van Slim Terugleveren: gebruiker vult zelf in" }
+            }
+          ]
+        }
+      }
     }
   }
 }

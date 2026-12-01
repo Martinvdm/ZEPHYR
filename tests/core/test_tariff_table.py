@@ -1,111 +1,79 @@
-"""Tariff table (B28): the shipped file is valid (format check in CI), lookups and validation."""
+"""The central tariff table as ZEPHYR uses it (P4): suppliers, own values, hour average."""
 
 from __future__ import annotations
 
 import copy
+import datetime as dt
 import json
-from datetime import date
+from pathlib import Path
 from typing import Any
 
 import pytest
 
-from conftest import ROOT
-from zephyr_core.tariff_table import TableError, newest, parse_table
+from zephyr_core.tariff_table import CUSTOM, TableError, billed_market, parse_table
 
-SHIPPED = ROOT / "custom_components" / "zephyr" / "data" / "tariffs.json"
-
-
-def _shipped() -> dict[str, Any]:
-    data: dict[str, Any] = json.loads(SHIPPED.read_text(encoding="utf-8"))
-    return data
+ROOT = Path(__file__).resolve().parents[2]
+SHIPPED: dict[str, Any] = json.loads((ROOT / "custom_components/zephyr/data/tariffs.json").read_text(encoding="utf-8"))
+DAY = dt.date(2026, 12, 1)
 
 
-def test_shipped_table_is_valid() -> None:
-    table = parse_table(_shipped())
-    assert "NL" in table.countries
-    assert table.suppliers
-    for supplier in table.suppliers.values():
-        assert supplier.periods[0].source.startswith("https://")
+def test_shipped_table_offers_all_nl_suppliers() -> None:
+    table = parse_table(SHIPPED)
+    ids = [key for key, _name in table.choices()]
+    assert {"tibber", "zonneplan", "frank_energie", "anwb_energie"} <= set(ids)
+    assert len(ids) == len(SHIPPED["suppliers"])
 
 
-def _period(start: str, verified: bool, **values: Any) -> dict[str, Any]:
-    return {"from": start, "source": "https://example.org", "checked": "2026-11-01", "verified": verified, **values}
+def test_own_values_win_and_are_excl_vat() -> None:
+    table = parse_table(SHIPPED)
+    tibber = table.tariffs("tibber", DAY)
+    assert tibber is not None and tibber.markup_import == pytest.approx(0.018 / 1.21)
+    own = table.tariffs("tibber", DAY, {"markup_import": 0.02})
+    assert own is not None and own.markup_import == 0.02
+    assert own.energy_tax == tibber.energy_tax and own.vat == pytest.approx(21.0)
 
 
-def _table(verified: bool = True) -> dict[str, Any]:
-    data = copy.deepcopy(_shipped())
-    data["suppliers"] = {
-        "test": {
-            "name": "Test Energie",
-            "country": "NL",
-            "periods": [
-                {
-                    "from": "2026-01-01",
-                    "markup_import": 0.02,
-                    "markup_export": -0.01,
-                    "source": "https://example.org",
-                    "checked": "2026-11-01",
-                    "verified": verified,
-                },
-                {
-                    "from": "2026-07-01",
-                    "markup_import": 0.03,
-                    "markup_export": 0.0,
-                    "solar_bonus": 5,
-                    "source": "https://example.org",
-                    "checked": "2026-11-01",
-                    "verified": verified,
-                },
-            ],
-        }
-    }
-    return data
+def test_custom_needs_the_import_margin() -> None:
+    table = parse_table(SHIPPED)
+    assert table.tariffs(CUSTOM, DAY) is None
+    custom = table.tariffs(CUSTOM, DAY, {"markup_import": 0.01, "markup_export": 0.0})
+    assert custom is not None and custom.resolution_minutes == 15 and custom.missing == ()
 
 
-def test_lookup_by_date() -> None:
-    table = parse_table(_table())
-    spring = table.tariffs("test", date(2026, 3, 1), fixed_month=12.0)
-    summer = table.tariffs("test", date(2026, 8, 1))
-    assert spring is not None and summer is not None
-    assert (spring.markup_import, spring.markup_export, spring.fixed_month) == (0.02, -0.01, 12.0)
-    assert (summer.markup_import, summer.solar_bonus) == (0.03, 5.0)
-    assert spring.energy_tax == 0.09161 and spring.vat == 21.0
-    assert "Test Energie" in spring.source
-    assert table.tariffs("test", date(2025, 12, 31)) is None
-    assert table.tariffs("unknown", date(2026, 3, 1)) is None
+def test_unpublished_export_margin_is_missing_not_blocking() -> None:
+    table = parse_table(SHIPPED)
+    frank = table.tariffs("frank_energie", DAY)
+    assert frank is not None and frank.markup_export is None and "markup_export" in frank.missing
+    assert frank.resolution_minutes == 60
+    start = dt.datetime(2027, 1, 5, 12, tzinfo=dt.UTC)
+    assert frank.sell(0.10, start)[0] == pytest.approx(0.10)  # outside net metering: the market price
+    assert table.tariffs("frank_energie", DAY, {"markup_export": -0.02}).missing == ()  # type: ignore[union-attr]
 
 
-def test_unverified_suppliers_are_not_offered() -> None:
-    table = parse_table(_table(verified=False))
-    assert table.choices() == []
-    assert table.tariffs("test", date(2026, 3, 1)) is None
-    assert table.choices(include_unverified=True) == [("test", "Test Energie")]
-    assert table.tariffs("test", date(2026, 3, 1), include_unverified=True) is not None
+def test_field_info_shows_source_and_date() -> None:
+    info = parse_table(SHIPPED).field_info("tibber", DAY)
+    assert info["markup_import"]["value"] == 0.018 and info["markup_import"]["incl_vat"] is True
+    assert info["markup_import"]["source"].startswith("https://") and info["markup_import"]["checked"]
 
 
-@pytest.mark.parametrize(
-    ("change", "message"),
-    [
-        (lambda d: d.update(format=2), "format"),
-        (lambda d: d["countries"]["NL"]["vat"][0].update(value=121), "outside"),
-        (lambda d: d["suppliers"]["test"]["periods"][1].update({"from": "2025-01-01"}), "ascending"),
-        (lambda d: d["suppliers"]["test"]["periods"][0].update(source="zonneplan.nl"), "link"),
-        (lambda d: d["suppliers"]["test"].update(country="BE"), "country"),
-        (lambda d: d["suppliers"]["test"]["periods"][0].update(markup_import="0,02"), "number"),
-        (lambda d: d["suppliers"]["test"]["periods"][0].update(verified="yes"), "true or false"),
-    ],
-)
-def test_invalid_tables_are_rejected(change: Any, message: str) -> None:
-    data = _table()
-    change(data)
-    with pytest.raises(TableError, match=message):
+def test_wrong_format_is_refused() -> None:
+    data = copy.deepcopy(SHIPPED)
+    data["format"] = 1
+    with pytest.raises(TableError):
         parse_table(data)
 
 
-def test_newest_wins() -> None:
-    old = parse_table(_table())
-    data = _table()
-    data["updated"] = "2027-01-15"
-    new = parse_table(data)
-    assert newest(old, new, None) is new
-    assert newest(None) is None
+def test_hourly_supplier_bills_the_hour_average() -> None:
+    hour = dt.datetime(2026, 12, 1, 10, tzinfo=dt.UTC)
+    prices = {hour + dt.timedelta(minutes=15 * i): p for i, p in enumerate((0.10, 0.20, 0.30, 0.40))}
+    q2 = hour + dt.timedelta(minutes=15)
+    assert billed_market(q2, 0.20, 15, prices.get) == 0.20
+    assert billed_market(q2, 0.20, 60, prices.get) == pytest.approx(0.25)
+    # Only the known quarters count.
+    assert billed_market(q2, 0.20, 60, lambda t: None) == 0.20
+
+
+def test_days_before_the_first_period_use_the_earliest_values() -> None:
+    table = parse_table(SHIPPED)
+    early = table.tariffs("tibber", dt.date(2026, 6, 1))
+    assert early is not None and early.markup_import == pytest.approx(0.018 / 1.21)

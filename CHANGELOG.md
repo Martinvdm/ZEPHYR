@@ -5,6 +5,15 @@
 ### 0.8.147 — Max SOC 100 % by default
 Bjorn 1-12. The default upper limit goes from 95 % to 100 %: the whole battery is usable, and the set reaches 100 % regularly by itself (SOC reset, cell balancing). Whoever set a value of their own keeps it. Help text updated. The scenario tests keep 95 %, as they were written.
 
+### 0.8.146 — Tariffs from the central table energieprijzen-nl-be (P4)
+The tariff table and the all-in rules now come from `cardinal808/energieprijzen-nl-be`. Its core **0.7.0** is copied into `core/vendor/energieprijzen_core` (MIT, without `entsoe.py`, not edited here); ZEPHYR has no all-in rules of its own any more.
+- **Fetching:** once a day `meta.json`; only when its sha256 changed `tariffs.json`, checked against that sha256 and on structure (`format` 2, NL, periods per supplier; the full JSON Schema runs in the CI of energieprijzen-nl-be, ZEPHYR needs no `jsonschema`). Order: fetched → last good (kept over restarts) → the copy shipped with this version.
+- **Suppliers:** all nine NL suppliers of the table plus *Eigen tarieven*; no block on unverified values any more.
+- **Rules from the core:** energy tax and VAT from the table; within net metering the supplier gives the import margin back (`markup_export_in_saldo`), after 1-1-2027 the export price outside net metering; Zonneplan's bonus only by daylight (`sun.sun`). Hourly suppliers (ANWB, NextEnergy, DELTA, Frank, Energiedirect) bill the hour's average market price: cost log, planner and curtailing use it (`billed_market` in the quarter when it differs).
+- **Own values (all excl. VAT):** *Inkoopvergoeding*, *Opslag teruglevering* and the new *Opslag teruglevering binnen saldering*; empty = the table's value, which the panel gets with source and check date (`table` per field in `zephyr/settings/get`). The fields *Energiebelasting*, *Btw* and *Zonnebonus* are gone. Migration 1.3: with a supplier the stored margins (often 0) are removed so the table applies; own tariffs keep theirs.
+- **Repair** *Tarief ontbreekt* when the supplier does not publish the export margin (now NextEnergy, Frank, Energiedirect) and it is not filled in; until then export outside net metering counts at the market price. The import price is never blocked.
+- **Test vectors** of the publication (1-12-2026 and 5-1-2027) in the CI, for the core and for ZEPHYR's own path.
+- Quarters already in the cost log keep their prices; only new quarters (and corrections) use the new rules.
 ### 0.8.145 — Instellingen: block *Sets* in Accu en grenzen (panel)
 OPDRACHT-ui-sets-naam-fase §2 (rest); mock 1-12. (0.8.144 is left for the builder chat.)
 - **Block *Sets*** (one set: *Set*) at the top of Accu en grenzen: per set the name, model · …1234 (with one set also batteries and kWh), the phase badge and a pencil (admin); offline sets dimmed; with more sets a line when a phase is unknown. Menu line *sets, min, max, kalibratie*.

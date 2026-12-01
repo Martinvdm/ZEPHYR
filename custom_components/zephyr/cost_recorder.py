@@ -68,6 +68,7 @@ from .core.quarter_fill import (
     scale_to,
 )
 from .core.solar_history import energy_kwh
+from .core.tariff_table import billed_market
 from .prices import price_state
 
 if TYPE_CHECKING:
@@ -460,6 +461,7 @@ class CostRecorder:
                 coverage=coverage,
                 stored_kwh=totals.energy_kwh,
                 daylight=daylight,
+                billed_market=self._billed(start, market, local_start.date()),
             ),
             self.tariffs.tariffs_for(local_start.date()),
             self.pools,
@@ -1149,6 +1151,7 @@ class CostRecorder:
                     coverage=0.0 if fill.status == "missing" else 1.0,
                     stored_kwh=None,
                     daylight=day,
+                    billed_market=self._billed(quarter, market, local.date()),
                 ),
                 self.tariffs.tariffs_for(local.date()),
                 self.pools,
@@ -1179,6 +1182,24 @@ class CostRecorder:
         self._gap_log = self._gap_log[-20:]
         LOGGER.info("Cost log: %d quarters missed while Home Assistant was off, filled", count)
         return here
+
+    def _billed(self, start: datetime, market: float | None, day: date) -> float | None:
+        """For an hourly supplier: the hour's average market price (P4); otherwise None."""
+        if market is None or self.tariffs is None:
+            return None
+        rates = self.tariffs.tariffs_for(day)
+        if rates.resolution_minutes != 60:
+            return None
+        state = price_state(self.hass, self.price_entity) if self.price_entity else None
+
+        def lookup(t: datetime) -> float | None:
+            price = market_price(state, t) if state is not None else None
+            if price is None:
+                record = self._record_at(t)
+                price = None if record is None else record.get("market")
+            return price
+
+        return billed_market(start, market, 60, lookup)
 
     def _record_at(self, start: datetime) -> dict[str, Any] | None:
         """The stored quarter that starts at ``start`` (current month, searched from the end)."""

@@ -585,10 +585,12 @@ def settings_view(hass: HomeAssistant, entry: ZephyrConfigEntry) -> dict[str, An
     supplier = options.get(CONF_TARIFF_SUPPLIER, TARIFF_OWN)
     suppliers = [{"value": TARIFF_OWN, "label": None}]
     in_use: dict[str, Any] = {}
+    table_values: dict[str, Any] = {}
     if provider is not None:
         if provider.table is not None:
             suppliers += [{"value": key, "label": name} for key, name in provider.table.choices()]
         in_use = provider.tariffs_for(dt_util.now().date()).as_dict()
+        table_values = provider.field_info(dt_util.now().date())
     groups: list[dict[str, Any]] = []
     for group in GROUPS:
         fields = []
@@ -598,8 +600,10 @@ def settings_view(hass: HomeAssistant, entry: ZephyrConfigEntry) -> dict[str, An
             if field.key == CONF_TARIFF_SUPPLIER:
                 item["choices"] = suppliers
             if field.tariff:
-                item["active"] = supplier == TARIFF_OWN
+                # P4 §6: every margin can be set; empty = the table's value (shown with source and date).
+                item["active"] = True
                 item["in_use"] = in_use.get(field.key.removeprefix("tariff_"))
+                item["table"] = table_values.get(field.key.removeprefix("tariff_"))
             if field.group in ("sources", "corrections") and field.kind in ("entity", "entities"):
                 item["status"] = _source_status(hass, entry, field.key, value)
             fields.append(item)

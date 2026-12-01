@@ -96,8 +96,12 @@ class CurtailManager:
         market = market_price(price_state(self.hass, self.price_entity), start)
         if market is None:
             return None
+        from .core.tariff_table import billed_market
+
         tariffs = self.runtime.tariffs.tariffs_for(dt_util.as_local(start).date())
-        sell, _ = tariffs.sell(market, start, is_up(self.hass, start + timedelta(minutes=7, seconds=30)))
+        state = price_state(self.hass, self.price_entity)
+        billed = billed_market(start, market, tariffs.resolution_minutes, lambda t: market_price(state, t))
+        sell, _ = tariffs.sell(billed, start, is_up(self.hass, start + timedelta(minutes=7, seconds=30)))
         return sell
 
     async def async_check(self) -> None:

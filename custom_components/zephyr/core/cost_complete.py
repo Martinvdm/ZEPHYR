@@ -321,6 +321,7 @@ def complete_series(
                 coverage=float(record["coverage"]),
                 stored_kwh=record.get("stored_kwh"),
                 daylight=bool(record["daylight"]),
+                billed_market=record.get("billed_market"),
             ),
             tariffs_for(local),
             pools,

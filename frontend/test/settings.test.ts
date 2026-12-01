@@ -40,9 +40,9 @@ describe("tariff fields from the table", () => {
     expect(controlValue(field({ tariff: false }), 5)).toBe(5);
   });
 
-  it("puts the energy tax in use into the info text", () => {
-    expect(t("nl", "settings.fields.tariff_energy_tax.more", { in_use: "0,09161 €/kWh" })).toContain("nu 0,09161 €/kWh");
-    expect(t("en", "settings.fields.tariff_vat.more")).toContain("21 %");
+  it("explains that an empty margin takes the table's value (P4)", () => {
+    expect(t("nl", "settings.fields.tariff_markup_import.help")).toContain("Leeg = de tabel");
+    expect(t("en", "settings.fields.tariff_markup_export_in_saldo.label")).toContain("net metering");
   });
 });
 

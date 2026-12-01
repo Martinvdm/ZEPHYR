@@ -55,13 +55,11 @@ from .const import (
     CONF_SOLAR_FORECAST,
     CONF_SOLAR_POWER,
     CONF_TARIFF_ADVANCE_MONTH,
-    CONF_TARIFF_ENERGY_TAX,
     CONF_TARIFF_FIXED_MONTH,
     CONF_TARIFF_MARKUP_EXPORT,
+    CONF_TARIFF_MARKUP_EXPORT_IN_SALDO,
     CONF_TARIFF_MARKUP_IMPORT,
-    CONF_TARIFF_SOLAR_BONUS,
     CONF_TARIFF_SUPPLIER,
-    CONF_TARIFF_VAT,
     CONF_VACATION_AWAY,
     CONF_WORKDAY_ENTITY,
     CURTAIL_MODES,
@@ -78,7 +76,6 @@ from .const import (
     P1_SOURCE_SINGLE,
     TARIFF_OWN,
 )
-from .core.costs import Tariffs
 from .core.settings import Settings
 
 GROUPS: Final = ("battery", "sources", "tariffs", "planner", "corrections", "vacation", "house", "zero_meter", "testing")
@@ -141,7 +138,6 @@ _HAS_COUNTER: Final = (CONF_EXCLUDED_ENERGY, ("*",))
 _HAS_FORECAST: Final = (CONF_PRICE_FORECAST_ENTITY, ("*",))
 
 _S = Settings()
-_T = Tariffs()
 
 FIELDS: Final[tuple[Field, ...]] = (
     Field(CONF_MIN_SOC, "battery", "number", _S.min_soc, "%", 5, 50, 1),
@@ -186,11 +182,10 @@ FIELDS: Final[tuple[Field, ...]] = (
     Field(CONF_COST_IMPORT_COUNTERS, "sources", "entities", device_class="energy", optional=True, reload=True, section="counters"),
     Field(CONF_COST_EXPORT_COUNTERS, "sources", "entities", device_class="energy", optional=True, reload=True, section="counters"),
     Field(CONF_TARIFF_SUPPLIER, "tariffs", "select", TARIFF_OWN),
-    Field(CONF_TARIFF_ENERGY_TAX, "tariffs", "number", _T.energy_tax, "€/kWh", 0, 1, "any", tariff=True),
-    Field(CONF_TARIFF_MARKUP_IMPORT, "tariffs", "number", _T.markup_import, "€/kWh", -1, 1, "any", tariff=True),
-    Field(CONF_TARIFF_MARKUP_EXPORT, "tariffs", "number", _T.markup_export, "€/kWh", -1, 1, "any", tariff=True),
-    Field(CONF_TARIFF_VAT, "tariffs", "number", _T.vat, "%", 0, 30, 0.1, tariff=True),
-    Field(CONF_TARIFF_SOLAR_BONUS, "tariffs", "number", _T.solar_bonus, "%", 0, 50, 0.1, tariff=True),
+    # P4: own margins, € excl. VAT; empty = the value in the central table for the chosen supplier.
+    Field(CONF_TARIFF_MARKUP_IMPORT, "tariffs", "number", None, "€/kWh", -1, 1, "any", optional=True, tariff=True),
+    Field(CONF_TARIFF_MARKUP_EXPORT, "tariffs", "number", None, "€/kWh", -1, 1, "any", optional=True, tariff=True),
+    Field(CONF_TARIFF_MARKUP_EXPORT_IN_SALDO, "tariffs", "number", None, "€/kWh", -1, 1, "any", optional=True, tariff=True),
     Field(CONF_TARIFF_FIXED_MONTH, "tariffs", "number", None, "€", -200, 500, 0.01, optional=True),
     Field(CONF_TARIFF_ADVANCE_MONTH, "tariffs", "number", None, "€", 0, 2000, 0.01, optional=True),
     Field(CONF_PLAN_WEAR_COST, "planner", "number", DEFAULT_PLAN_WEAR_COST, "€/kWh", 0, 0.5, 0.001, section="plan"),

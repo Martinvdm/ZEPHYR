@@ -13,6 +13,7 @@ asyncio_mode = "auto"
 
 [tool.ruff]
 line-length = 140
+extend-exclude = ["custom_components/zephyr/core/vendor/energieprijzen_core"]
 target-version = "py313"
 
 [tool.ruff.lint]
@@ -26,3 +27,8 @@ known-first-party = ["zephyr_core", "conftest"]
 python_version = "3.13"
 strict = true
 warn_unreachable = true
+
+[[tool.mypy.overrides]]
+# Copied as is from energieprijzen-nl-be (never edited here).
+module = ["custom_components.zephyr.core.vendor.*", "zephyr.core.vendor.*", "core.vendor.*", "zephyr_core.vendor.*"]
+ignore_errors = true

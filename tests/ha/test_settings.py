@@ -8,6 +8,7 @@ import pytest
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import selector
+from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.typing import WebSocketGenerator
 
 from custom_components.zephyr.settings_schema import BY_KEY, FIELDS, GROUPS, apply_changes, is_modified
@@ -82,8 +83,10 @@ async def test_settings_get(hass: HomeAssistant, fake_sets: FakeSets, hass_ws_cl
     assert fields["p1_entity"]["status"]["state"] == "ok"
     assert fields["price_entity"]["status"] == {"state": "unset"}
     assert fields["tariff_supplier"]["choices"][0]["value"] == "own"
-    assert fields["tariff_energy_tax"]["active"] is True
-    assert fields["tariff_energy_tax"]["in_use"] == fields["tariff_energy_tax"]["value"]
+    # P4: every margin is editable; empty = the table's value (own tariffs: 0).
+    assert fields["tariff_markup_import"]["active"] is True and fields["tariff_markup_import"]["value"] is None
+    assert fields["tariff_markup_import"]["in_use"] == 0.0
+    assert "tariff_energy_tax" not in fields and "tariff_vat" not in fields
     assert fields["p1_entity"]["reload"] is True and fields["min_soc"]["reload"] is False
     vacation = view["vacation"]
     assert vacation["active"] is False and vacation["until"] is None
@@ -236,14 +239,21 @@ async def test_live_settings_reach_engine_planner_and_tariffs(
     await client.send_json_auto_id(
         {
             "type": "zephyr/settings/set",
-            "changes": {"min_soc": 20, "max_soc": 90, "reserve_soc": 40, "expensive_hours": 3, "min_price": 0.25, "tariff_vat": 9},
+            "changes": {
+                "min_soc": 20,
+                "max_soc": 90,
+                "reserve_soc": 40,
+                "expensive_hours": 3,
+                "min_price": 0.25,
+                "tariff_markup_import": 0.02,
+            },
         }
     )
     assert (await client.receive_json())["result"]["ok"] is True
     await hass.async_block_till_done()
     assert (control.engine.settings.min_soc, control.engine.settings.max_soc) == (20, 90)
     assert (control.reserve_soc, control.expensive_hours, control.min_price) == (40, 3, 0.25)
-    assert tariffs.own.vat == 9
+    assert tariffs.tariffs_for(dt_util.now().date()).markup_import == 0.02
     await client.send_json_auto_id({"type": "zephyr/settings/set", "reset": ["min_soc", "min_price"]})
     assert (await client.receive_json())["result"]["changed"] == ["min_soc", "min_price"]
     await hass.async_block_till_done()

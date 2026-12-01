@@ -1,119 +1,139 @@
-"""Which tariffs the cost log (and later the planner) uses (B28).
+"""Which tariffs the cost log, the planner and curtailing use (B28, P4).
 
-* Own tariffs from the options, or a supplier from the tariff table.
-* The table ships with ZEPHYR (``data/tariffs.json``). ZEPHYR fetches the newest
-  version from GitHub once a month, at startup when that is due, and when the
-  chosen supplier changes. It keeps the last fetched table in its own storage.
-  Without a connection it uses the newest of the stored and the shipped table.
-* No scraping of supplier websites (P2): the table is maintained with pull requests.
+* The central tariff table of ``energieprijzen-nl-be`` (format 2) with its vendored core
+  (``core/vendor/energieprijzen_core``) for the all-in rules.
+* Once a day ZEPHYR reads ``meta.json``. Only when its sha256 differs from the last good table
+  does it fetch ``tariffs.json``, checks the sha256 and the structure, and keeps it as the last
+  good table. Order: fetched → last good → the copy shipped with this version (``data/tariffs.json``).
+* Supplier ``own``: only the user's margins (the core's ``custom``), tax and VAT from the table.
+  With a supplier every margin field the user fills in wins over the table (P4 §6), excl. VAT.
+* A margin the supplier does not publish (``markup_export``) raises a repair (P4 §7).
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 from collections.abc import Callable, Mapping
 from datetime import date, datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, Final
 
 import aiohttp
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.event import async_call_later, async_track_time_interval
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .const import (
-    CONF_TARIFF_ENERGY_TAX,
     CONF_TARIFF_FIXED_MONTH,
     CONF_TARIFF_MARKUP_EXPORT,
+    CONF_TARIFF_MARKUP_EXPORT_IN_SALDO,
     CONF_TARIFF_MARKUP_IMPORT,
-    CONF_TARIFF_SOLAR_BONUS,
     CONF_TARIFF_SUPPLIER,
-    CONF_TARIFF_VAT,
     DOMAIN,
     LOGGER,
     TARIFF_OWN,
 )
 from .core.costs import Tariffs
-from .core.tariff_table import TableError, TariffTable, newest, parse_table
+from .core.tariff_table import CUSTOM, TariffTable, parse_table
+from .core.vendor.energieprijzen_core import __version__ as CORE_VERSION
+from .core.vendor.energieprijzen_core.tariff_table import choose_table
 
-TABLE_URL = "https://raw.githubusercontent.com/cardinal808/ZEPHYR/main/custom_components/zephyr/data/tariffs.json"
+BASE_URL: Final = "https://cardinal808.github.io/energieprijzen-nl-be/v2/"
+META_URL: Final = BASE_URL + "meta.json"
+TABLE_URL: Final = BASE_URL + "tariffs.json"
+FORMAT: Final = 2
 SHIPPED = Path(__file__).parent / "data" / "tariffs.json"
-REFRESH_AFTER = timedelta(days=30)
+CHECK_EVERY = timedelta(days=1)
 FIRST_FETCH_DELAY = 60.0
-"""s after startup before a due fetch (startup stays fast)."""
-STORAGE_VERSION = 1
+"""s after startup before the first check (startup stays fast)."""
+STORAGE_VERSION = 2
+ISSUE_MISSING: Final = "tariff_value_missing"
+USER_KEYS: Final = {
+    "markup_import": CONF_TARIFF_MARKUP_IMPORT,
+    "markup_export": CONF_TARIFF_MARKUP_EXPORT,
+    "markup_export_in_saldo": CONF_TARIFF_MARKUP_EXPORT_IN_SALDO,
+}
 
 
-def tariffs_from_options(options: Mapping[str, Any]) -> Tariffs:
-    defaults = Tariffs()
-    return Tariffs(
-        energy_tax=float(options.get(CONF_TARIFF_ENERGY_TAX, defaults.energy_tax)),
-        vat=float(options.get(CONF_TARIFF_VAT, defaults.vat)),
-        markup_import=float(options.get(CONF_TARIFF_MARKUP_IMPORT, defaults.markup_import)),
-        markup_export=float(options.get(CONF_TARIFF_MARKUP_EXPORT, defaults.markup_export)),
-        solar_bonus=float(options.get(CONF_TARIFF_SOLAR_BONUS) or 0.0),
-        fixed_month=float(options.get(CONF_TARIFF_FIXED_MONTH) or 0.0),
-        source="own",
-    )
+def user_values(options: Mapping[str, Any]) -> dict[str, float]:
+    """The margins the user filled in (€/kWh excl. VAT); absent = the table's value."""
+    out: dict[str, float] = {}
+    for name, key in USER_KEYS.items():
+        value = options.get(key)
+        if value is not None and value != "":
+            out[name] = float(value)
+    return out
 
 
-def load_shipped() -> TariffTable | None:
+def load_shipped() -> dict[str, Any] | None:
     """The table shipped with this version (blocking: call in the executor)."""
     try:
-        return parse_table(json.loads(SHIPPED.read_text(encoding="utf-8")))
+        data: dict[str, Any] = json.loads(SHIPPED.read_text(encoding="utf-8"))
     except (OSError, ValueError) as err:
         LOGGER.error("Shipped tariff table cannot be read: %s", err)
         return None
+    return data
 
 
 class TariffProvider:
     def __init__(self, hass: HomeAssistant, entry_id: str, options: Mapping[str, Any]) -> None:
         self.hass = hass
+        self.entry_id = entry_id
         self.supplier: str = options.get(CONF_TARIFF_SUPPLIER) or TARIFF_OWN
-        self.own = tariffs_from_options(options)
-        self.shipped: TariffTable | None = None
-        self.fetched: TariffTable | None = None
-        self.fetched_at: datetime | None = None
-        self.fetched_for: str | None = None
-        self.attempted_at: datetime | None = None
+        self.user = user_values(options)
+        self.fixed_month = float(options.get(CONF_TARIFF_FIXED_MONTH) or 0.0)
+        self.table: TariffTable | None = None
+        self.origin: str | None = None
+        """"downloaded", "last_good" or "bundled"."""
+        self.rejected: tuple[str, ...] = ()
+        self.last_good: dict[str, Any] | None = None
+        self.last_good_sha: str | None = None
+        self.meta: dict[str, Any] | None = None
+        self.checked_at: datetime | None = None
         self.last_error: str | None = None
+        self._shipped: dict[str, Any] | None = None
+        self._cache: dict[date, Tariffs] = {}
         self._store: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry_id}.tariff_table")
 
     @property
-    def table(self) -> TariffTable | None:
-        return newest(self.fetched, self.shipped)
-
-    @property
-    def origin(self) -> str | None:
-        table = self.table
-        if table is None:
-            return None
-        return "github" if table is self.fetched else "shipped"
+    def core_supplier(self) -> str:
+        return CUSTOM if self.supplier == TARIFF_OWN else self.supplier
 
     def apply_options(self, options: Mapping[str, Any]) -> None:
-        """Supplier or own tariffs changed without a reload (UI-7); a new supplier fetches the table when due."""
-        supplier = options.get(CONF_TARIFF_SUPPLIER) or TARIFF_OWN
-        self.own = tariffs_from_options(options)
-        if supplier != self.supplier:
-            self.supplier = supplier
-            self.attempted_at = None
-            self._on_day(dt_util.utcnow())
+        """Supplier or margins changed without a reload (UI-7)."""
+        self.supplier = options.get(CONF_TARIFF_SUPPLIER) or TARIFF_OWN
+        self.user = user_values(options)
+        self.fixed_month = float(options.get(CONF_TARIFF_FIXED_MONTH) or 0.0)
+        self._cache.clear()
+        self._update_issue()
+
+    def _choose(self, downloaded: dict[str, Any] | None) -> str:
+        if self._shipped is None:
+            raise RuntimeError("no shipped tariff table")
+        choice = choose_table(downloaded, self.last_good, self._shipped, schema=False)
+        self.table, self.origin, self.rejected = parse_table(choice.table), choice.origin, choice.rejected
+        for reason in choice.rejected:
+            LOGGER.info("Tariff table not used: %s", reason)
+        self._cache.clear()
+        return choice.origin
 
     async def async_start(self) -> Callable[[], None]:
-        self.shipped = await self.hass.async_add_executor_job(load_shipped)
+        self._shipped = await self.hass.async_add_executor_job(load_shipped)
         stored = await self._store.async_load() or {}
-        if stored.get("data"):
-            try:
-                self.fetched = parse_table(stored["data"])
-                self.fetched_at = dt_util.parse_datetime(str(stored.get("fetched_at") or ""))
-                self.fetched_for = stored.get("supplier")
-            except TableError as err:
-                self.last_error = f"stored table: {err}"
-        unsubs: list[Callable[[], None]] = [async_track_time_interval(self.hass, self._on_day, timedelta(days=1))]
-        if self._fetch_due():
-            unsubs.append(async_call_later(self.hass, FIRST_FETCH_DELAY, self._on_day))
+        self.last_good = stored.get("table")
+        self.last_good_sha = stored.get("sha256")
+        self.meta = stored.get("meta")
+        if self._shipped is not None:
+            self._choose(None)
+        self._update_issue()
+        unsubs: list[Callable[[], None]] = [
+            async_track_time_interval(self.hass, self._on_day, CHECK_EVERY),
+            async_call_later(self.hass, FIRST_FETCH_DELAY, self._on_day),
+        ]
 
         def stop() -> None:
             for unsub in unsubs:
@@ -121,55 +141,100 @@ class TariffProvider:
 
         return stop
 
-    def _fetch_due(self) -> bool:
-        now = dt_util.utcnow()
-        if self.attempted_at is not None and now - self.attempted_at < timedelta(hours=23):
-            return False  # at most one attempt a day
-        if self.fetched_at is None:
-            return True
-        if self.supplier != TARIFF_OWN and self.supplier != self.fetched_for:
-            return True  # the choice changed (B28)
-        return now - self.fetched_at >= REFRESH_AFTER
-
     @callback
     def _on_day(self, _now: datetime) -> None:
-        if self._fetch_due():
-            self.hass.async_create_background_task(self.async_fetch(), "zephyr: fetch tariff table")
+        self._update_issue()
+        self.hass.async_create_background_task(self.async_fetch(), "zephyr: check tariff table")
 
     async def async_fetch(self) -> bool:
-        """Fetch the table from GitHub. False (and the reason in the diagnostics) when it fails."""
+        """Read meta.json; fetch the table only when it changed. False when that fails (reason in the diagnostics)."""
         session = async_get_clientsession(self.hass)
-        self.attempted_at = dt_util.utcnow()
+        self.checked_at = dt_util.utcnow()
         try:
+            async with session.get(META_URL, timeout=aiohttp.ClientTimeout(total=20)) as response:
+                response.raise_for_status()
+                meta = json.loads(await response.text())
+            if meta.get("format") != FORMAT:
+                raise ValueError(f"format {meta.get('format')!r}, expected {FORMAT}")
+            sha = str(meta.get("sha256") or "")
+            if sha and sha == self.last_good_sha:
+                self.meta, self.last_error = meta, None
+                if self.origin != "last_good" and self.last_good is not None:
+                    self._choose(None)
+                return True
             async with session.get(TABLE_URL, timeout=aiohttp.ClientTimeout(total=20)) as response:
                 response.raise_for_status()
-                data = json.loads(await response.text())
-            table = parse_table(data)
+                body = await response.read()
+            if hashlib.sha256(body).hexdigest() != sha:
+                raise ValueError("sha256 of tariffs.json differs from meta.json")
+            data = json.loads(body)
         except (aiohttp.ClientError, TimeoutError, ValueError) as err:
             self.last_error = f"{type(err).__name__}: {err}"
             LOGGER.info("Tariff table not fetched: %s", self.last_error)
             return False
-        self.fetched, self.fetched_at, self.fetched_for, self.last_error = table, dt_util.utcnow(), self.supplier, None
-        await self._store.async_save({"fetched_at": self.fetched_at.isoformat(), "supplier": self.supplier, "data": data})
+        if self._choose(data) != "downloaded":
+            self.last_error = self.rejected[0] if self.rejected else "not used"
+            return False
+        self.last_good, self.last_good_sha, self.meta, self.last_error = data, sha, meta, None
+        await self._store.async_save({"table": data, "sha256": sha, "meta": meta, "fetched_at": dt_util.utcnow().isoformat()})
+        self._update_issue()
         return True
 
     def tariffs_for(self, day: date) -> Tariffs:
-        """The tariffs that apply on ``day``: the chosen supplier, or own tariffs."""
-        if self.supplier != TARIFF_OWN and self.table is not None:
-            tariffs = self.table.tariffs(self.supplier, day, fixed_month=self.own.fixed_month)
-            if tariffs is not None:
-                return tariffs
-        return self.own
+        """The tariffs that apply on ``day``: the chosen supplier (or own margins) with the user's values."""
+        cached = self._cache.get(day)
+        if cached is not None:
+            return cached
+        tariffs: Tariffs | None = None
+        if self.table is not None:
+            user = dict(self.user)
+            if self.supplier == TARIFF_OWN:
+                user.setdefault("markup_import", 0.0)
+                user.setdefault("markup_export", 0.0)
+            tariffs = self.table.tariffs(self.core_supplier, day, user, self.fixed_month)
+        if tariffs is None:
+            tariffs = Tariffs(fixed_month=self.fixed_month, source="fallback")
+        if len(self._cache) > 40:
+            self._cache.clear()
+        self._cache[day] = tariffs
+        return tariffs
+
+    def field_info(self, day: date) -> dict[str, Any]:
+        """Per margin: the table's value with source and check date (panel, P4 §6)."""
+        if self.table is None or self.supplier == TARIFF_OWN:
+            return {}
+        return self.table.field_info(self.supplier, day)
+
+    @callback
+    def _update_issue(self) -> None:
+        """P4 §7: a repair while the supplier does not publish a margin and the user has not filled it in."""
+        missing = self.tariffs_for(dt_util.now().date()).missing if self.table is not None else ()
+        if missing and self.supplier != TARIFF_OWN:
+            name = dict(self.table.choices()).get(self.supplier, self.supplier) if self.table else self.supplier
+            ir.async_create_issue(
+                self.hass,
+                DOMAIN,
+                ISSUE_MISSING,
+                is_fixable=False,
+                severity=ir.IssueSeverity.WARNING,
+                translation_key=ISSUE_MISSING,
+                translation_placeholders={"supplier": name, "fields": ", ".join(missing)},
+            )
+        else:
+            ir.async_delete_issue(self.hass, DOMAIN, ISSUE_MISSING)
 
     def diagnostics(self) -> dict[str, Any]:
         table = self.table
         today = dt_util.now().date()
+        in_use = self.tariffs_for(today)
         return {
             "supplier": self.supplier,
-            "in_use": self.tariffs_for(today).as_dict(),
-            "supplier_missing": self.supplier != TARIFF_OWN and self.tariffs_for(today) is self.own,
+            "user_values": sorted(self.user),
+            "in_use": in_use.as_dict(),
             "table": None if table is None else {"updated": table.updated.isoformat(), "origin": self.origin},
-            "shipped_updated": None if self.shipped is None else self.shipped.updated.isoformat(),
-            "fetched_at": None if self.fetched_at is None else self.fetched_at.isoformat(),
+            "core_version": CORE_VERSION,
+            "meta": self.meta,
+            "rejected": list(self.rejected),
+            "checked_at": None if self.checked_at is None else self.checked_at.isoformat(),
             "last_error": self.last_error,
         }

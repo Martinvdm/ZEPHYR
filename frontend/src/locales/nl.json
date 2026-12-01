@@ -402,33 +402,23 @@
       },
       "tariff_supplier": {
         "label": "Energieleverancier",
-        "help": "Bedragen uit de tarieventabel van ZEPHYR, of eigen tarieven.",
-        "more": "Staat je leverancier in de lijst, kies die: belasting, opslagen en zonnebonus komen dan uit de tabel en lopen mee met nieuwe tarieven. Staat hij er niet in, kies Eigen tarieven en vul de bedragen van je contract in."
-      },
-      "tariff_energy_tax": {
-        "label": "Energiebelasting",
-        "help": "Per kWh, zonder btw.",
-        "more": "Wettelijk bedrag per kWh, zonder btw; nu {in_use}. Verandert elk jaar op 1 januari; met een leverancier uit de tabel gaat dat vanzelf."
+        "help": "Je leverancier uit de centrale tarieventabel, of eigen tarieven.",
+        "more": "Staat je leverancier in de lijst, kies die: energiebelasting, btw, opslagen en zonnebonus komen dan uit de tabel en lopen mee met nieuwe tarieven. Elke opslag hieronder kun je overschrijven. Staat hij er niet in, kies Eigen tarieven en vul je opslagen in."
       },
       "tariff_markup_import": {
-        "label": "Opslag inkoop",
-        "help": "Wat de leverancier bovenop de marktprijs rekent, zonder btw.",
-        "more": "Wat de leverancier per kWh bovenop de marktprijs rekent, zonder btw. Gangbaar € 0,01–0,03; Zonneplan € 0,01653. Staat op je contract of in de tariefkaart, soms als inkoopvergoeding."
+        "label": "Inkoopvergoeding",
+        "help": "Bovenop de marktprijs, zonder btw. Leeg = de tabel.",
+        "more": "Wat de leverancier per kWh bovenop de marktprijs rekent, zonder btw. Leeg: de waarde van je leverancier uit de tabel (die staat erbij, met bron en datum). Bij Eigen tarieven: leeg = 0."
       },
       "tariff_markup_export": {
         "label": "Opslag teruglevering",
-        "help": "Bij de marktprijs opgeteld (negatief = kosten), zonder btw.",
-        "more": "Wat je per teruggeleverde kWh bovenop de marktprijs krijgt, zonder btw. Trekt je leverancier er iets af (terugleverkosten), vul het negatief in, bijv. −0,02. Bij Zonneplan + € 0,01653."
+        "help": "Bij de marktprijs opgeteld (negatief = kosten), zonder btw. Leeg = de tabel.",
+        "more": "Wat je per teruggeleverde kWh buiten de saldering bovenop de marktprijs krijgt, zonder btw. Houdt je leverancier iets in (verkoopvergoeding), vul het negatief in, bijv. −0,02. Leeg: de waarde uit de tabel."
       },
-      "tariff_vat": {
-        "label": "Btw",
-        "help": "Over marktprijs, opslag en energiebelasting.",
-        "more": "Wettelijk tarief, 21 % in Nederland. Telt over marktprijs, opslag en energiebelasting."
-      },
-      "tariff_solar_bonus": {
-        "label": "Zonnebonus",
-        "help": "Extra op de terugleverprijs overdag.",
-        "more": "Extra percentage op de terugleverprijs zolang de zon op is, bijv. 10 % bij Zonneplan. Geen zonnebonus: 0."
+      "tariff_markup_export_in_saldo": {
+        "label": "Opslag teruglevering binnen saldering",
+        "help": "Tot 2027, zonder btw. Leeg = de tabel.",
+        "more": "Wat je per teruggeleverde kWh binnen de saldering bovenop de marktprijs krijgt, zonder btw. Meestal gelijk aan de inkoopvergoeding (de leverancier geeft die terug). Leeg: de waarde uit de tabel, anders de inkoopvergoeding."
       },
       "tariff_fixed_month": {
         "label": "Vaste kosten per maand",
