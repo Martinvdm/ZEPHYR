@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### 0.8.150 — Tariffs: the table's amounts in the fields (panel)
+OPDRACHT-ui-tarieven-tabel, on 0.8.146; Bjorn 1-12: fill the values in.
+- **An empty tariff field shows the amount ZEPHYR uses** (from the supplier's table, excl. VAT) as its value; typing an amount overrides it, *Standaard terugzetten* goes back to the table. Since 0.8.146 the fields looked empty.
+- **Under each tariff field** where it comes from: *uit de tabel · bron: … · gecontroleerd …* (with *gepubliceerd … incl. btw* when the supplier publishes incl. VAT), or *eigen bedrag · tabel: …*.
+- **Not published** (e.g. the export margin at some suppliers): *Niet gepubliceerd door …* and an orange line to fill in the sell fee.
+- The note above the group and the menu line follow the new tariffs. `fromTable` with tests.
+
 ### 0.8.149 — Grid connection: phase sensors only with three phases
 Bjorn 1-12; mock approved.
 - **New option *Aansluiting*** (`grid_phases`: 1 or 3 phases, Bronnen → Meter; also in HA's options flow). With one phase the per-phase sensors are hidden and not used (kept in the options); with three phases they appear.

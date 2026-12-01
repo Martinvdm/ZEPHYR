@@ -298,7 +298,7 @@
     "more": "Meer uitleg over {label}",
     "readonly": "Alleen een beheerder kan instellingen wijzigen.",
     "reload_note": "Wijzigingen in deze groep bewaar je samen; ZEPHYR start daarna kort opnieuw.",
-    "supplier_note": "Met een leverancier gelden de bedragen uit de tarieventabel ({source}). De grijze vakken tonen die bedragen; alleen bij eigen tarieven zijn ze aan te passen.",
+    "supplier_note": "Met een leverancier gelden de bedragen uit de tarieventabel ({source}). Een leeg veld volgt de tabel; vul een eigen bedrag in om het te overschrijven.",
     "status": {
       "unset": "niet ingesteld",
       "missing": "niet gevonden: {entities}",
@@ -673,7 +673,7 @@
     },
     "group_sub": {
       "battery": "sets, min, max, kalibratie",
-      "tariffs": "leverancier, belasting, btw",
+      "tariffs": "leverancier, opslagen, vaste kosten",
       "corrections": "warmtepomp, airco's, boiler",
       "vacation": "niemand thuis",
       "house": "plaatje, verdiepingen, apparaten",
@@ -700,7 +700,15 @@
     "phase_box_sub": "optioneel · voor de diagnose en het herkennen van de fase per set",
     "phase_import": "Afname",
     "phase_export": "Teruglevering",
-    "phase_power": "Vermogen"
+    "phase_power": "Vermogen",
+    "table_from": "uit de tabel",
+    "table_own": "eigen bedrag",
+    "table_source": "bron: {source}",
+    "table_checked": "gecontroleerd {date}",
+    "table_published": "gepubliceerd {value} incl. btw",
+    "table_value": "tabel: {value}",
+    "table_unpublished": "Niet gepubliceerd door {supplier}",
+    "table_missing_export": "Vul je verkoopvergoeding in (contractbevestiging of jaarafrekening). Tot dan rekent ZEPHYR teruglevering met de kale marktprijs."
   },
   "airco": {
     "blocked": "Airco {kw} · niet uit de accu",
