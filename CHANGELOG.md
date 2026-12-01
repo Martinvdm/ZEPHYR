@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### 0.8.143 — Sets: own name, phase and recognising a set (panel)
+OPDRACHT-ui-sets-naam-fase, on the backend of 0.8.142; mock 1-12.
+- **Set card:** the own name (else *Set n*) with a pencil (admin), below it model · last 4 of the serial (*…1234*) · phase badge (L1/L2/L3 or grey *fase ?*). The full serial and the IP only in the edit dialog, never on a card (screenshots).
+- **Edit dialog:** name (max. 30), phase *L1 · L2 · L3 · Weet ik niet*, and to recognise the set: model, full serial with *kopieer*, IP, the power now (refreshes every 3 s while open). Saved with `zephyr/sets/update`, no restart.
+- **2 or more sets:** a line *Fasen* with the sets per phase (and *Fase onbekend: ZEPHYR rekent dan met het slechtste geval* when one has none), compact cards in columns; a tap shows that set with its batteries below.
+- **Own name everywhere** instead of *Set n*: blockers on Plan, events, energy counters and gaps, write counters and the own-use measurement on Diagnose. With more sets the panel loads the names once at start.
+- Helpers `setLabel`, `setNames`, `shortSerial`, `byPhase`, `setText` with tests; NL/EN; panel rebuilt.
+
 ### 0.8.142 — Sets: own name, phase, serial and IP; grid power and events in the diagnostics
 OPDRACHT-sets-naam-fase (Bjorn 1-12), for the tester with 6 sets. Backend only; the panel follows from the UI chat (OPDRACHT-ui-sets-naam-fase).
 - Per set an own name (max. 30 characters) and phase (L1/L2/L3/unknown), via the new websocket `zephyr/sets/update`. Only shown: no reload, HA device names and entity ids stay the same; the subentry title becomes *name · model*.

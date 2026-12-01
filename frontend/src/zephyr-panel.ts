@@ -42,6 +42,7 @@ import "./settings";
 import type { SettingsView } from "./settings";
 import type { SetResult } from "./settings-edit";
 import { blockerText, type EventsView } from "./diag";
+import { setNames } from "./sets";
 import "./diagnostics";
 import "./savings";
 import "./appliances";
@@ -365,6 +366,28 @@ export class ZephyrPanel extends LitElement {
           ]
         : [];
     });
+  }
+
+  /** Own name and phase per set (OPDRACHT-ui-sets-naam-fase); shown only, no restart. */
+  private saveSets = async (
+    sets: { id: string; name: string | null; phase: string | null }[],
+  ): Promise<void> => {
+    if (!this.hass) return;
+    await this.hass.callWS({ type: "zephyr/sets/update", sets });
+  };
+
+  /** With more sets, their own names are needed outside Accu too (Plan, Diagnose): load them once. */
+  private namesLoading = false;
+  private async loadSetNames(): Promise<void> {
+    if (!this.hass || this.setsView || this.namesLoading) return;
+    this.namesLoading = true;
+    try {
+      this.setsView = await this.hass.callWS<SetsView>({ type: "zephyr/sets" });
+    } catch {
+      // Without names "Set n" stays.
+    } finally {
+      this.namesLoading = false;
+    }
   }
 
   private async loadSets(): Promise<void> {
@@ -704,6 +727,7 @@ export class ZephyrPanel extends LitElement {
       void this.loadPlan();
       void this.loadAppliances();
       void this.loadBatteryDays();
+      if (event.data.sets_total > 1) void this.loadSetNames();
     } else if (event.type === "unloaded") {
       // The installation reloads; the server already closed this subscription.
       this.unsubscribe = undefined;
@@ -926,7 +950,7 @@ export class ZephyrPanel extends LitElement {
       ${
         blocked
           ? html`<ul>
-              ${now.blockers.map((b) => html`<li>${blockerText(b, this.uiLang)}</li>`)}
+              ${now.blockers.map((b) => html`<li>${blockerText(b, this.uiLang, setNames(this.setsView))}</li>`)}
             </ul>`
           : nothing
       }
@@ -990,6 +1014,9 @@ export class ZephyrPanel extends LitElement {
         .uiLang=${this.uiLang}
         .locale=${this.locale}
         .timeZone=${this.timeZone}
+        ?admin=${this.admin}
+        .save=${this.saveSets}
+        .reload=${() => this.loadSets()}
       ></zephyr-sets>`;
     }
     if (this.view === "settings") {
@@ -1055,6 +1082,7 @@ export class ZephyrPanel extends LitElement {
         .appliances=${this.appliancesView}
         .selfUse=${selfUseShown(this.selfUse, this.now?.live) ? this.selfUse : undefined}
         .setNumbers=${Object.fromEntries((this.setsView?.sets ?? []).map((s) => [s.id, s.number]))}
+        .setNames=${setNames(this.setsView)}
         .selfUseAct=${this.selfUseAct}
       ></zephyr-diagnostics>`;
     }

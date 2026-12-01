@@ -93,13 +93,18 @@ export function stopKey(reason: string | null): string {
   return `selfuse.stop.${reason && known.includes(reason) ? reason : "other"}`;
 }
 
-/** Name per set key: "Set <n>" from the sets view, else by position. */
+/** Name per set key: the own name, else "Set <n>" from the sets view, else by position. */
 export function setLabels(
   keys: string[],
   numbers: Record<string, number>,
+  names: Record<number, string> = {},
+  base = "Set",
 ): Record<string, string> {
   const out: Record<string, string> = {};
-  keys.forEach((k, i) => (out[k] = String(numbers[k] ?? i + 1)));
+  keys.forEach((k, i) => {
+    const n = numbers[k] ?? i + 1;
+    out[k] = names[n] ?? `${base} ${n}`;
+  });
   return out;
 }
 

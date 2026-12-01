@@ -138,7 +138,23 @@ export interface EventsView {
 }
 
 /** One sentence per event, in the panel's language. */
-export function eventText(e: DiagEvent, lang: Lang, locale: string): string {
+/** "Set n", or the set's own name when there is one (OPDRACHT-ui-sets-naam-fase §4). */
+export function setText(
+  n: number | string | null | undefined,
+  lang: Lang,
+  names: Record<number, string> = {},
+): string {
+  if (n === null || n === undefined || n === "")
+    return t(lang, "sets.set", { n: "?" });
+  return names[Number(n)] ?? t(lang, "sets.set", { n });
+}
+
+export function eventText(
+  e: DiagEvent,
+  lang: Lang,
+  locale: string,
+  names: Record<number, string> = {},
+): string {
   const kw = (w: number) => watts(w, locale);
   switch (e.kind) {
     case "reason":
@@ -158,7 +174,7 @@ export function eventText(e: DiagEvent, lang: Lang, locale: string): string {
       return t(lang, "diag.event.excluded_on", { kw: kw(e.power ?? 0) });
     case "flash":
       return t(lang, "diag.event.flash", {
-        set: e.set ?? "?",
+        set: setText(e.set, lang, names),
         cause: t(lang, `diag.cause.${e.cause ?? ""}`),
       });
     default:
@@ -195,10 +211,17 @@ const BLOCKERS: [RegExp, string][] = [
 ];
 
 /** Why live control cannot start, in the panel's language (the backend gives English sentences). */
-export function blockerText(blocker: string, lang: Lang): string {
+export function blockerText(
+  blocker: string,
+  lang: Lang,
+  names: Record<number, string> = {},
+): string {
   for (const [re, key] of BLOCKERS) {
     const m = re.exec(blocker);
-    if (m) return t(lang, `control.blocker.${key}`, { set: m[1] ?? "" });
+    if (m)
+      return t(lang, `control.blocker.${key}`, {
+        set: m[1] ? setText(m[1], lang, names) : "",
+      });
   }
   return blocker;
 }
