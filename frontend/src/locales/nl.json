@@ -327,7 +327,9 @@
       "indicative": "Indicatief (alleen tonen)",
       "use": "Meerekenen",
       "low": "Laag (voorzichtig)",
-      "mid": "Midden"
+      "mid": "Midden",
+      "1": "1 fase",
+      "3": "3 fasen"
     },
     "fields": {
       "min_soc": {
@@ -569,6 +571,11 @@
         "label": "Teruglevering fase L3",
         "help": "Optioneel: vermogen naar het net op fase L3.",
         "more": "Hoort bij de afname-sensor van dezelfde fase, bijvoorbeeld Power production phase L1 van de DSMR-integratie."
+      },
+      "grid_phases": {
+        "label": "Aansluiting",
+        "help": "Hoeveel fasen je netaansluiting heeft.",
+        "more": "Staat op de meter of in de meterkast: 1×35 A is 1 fase, 3×25 A is 3 fasen. Bij 3 fasen kun je per fase een sensor kiezen; die gebruikt ZEPHYR voor de diagnose en later om de fase van elke set te herkennen."
       }
     },
     "restarting": "ZEPHYR start opnieuw met de nieuwe instellingen…",
@@ -688,7 +695,12 @@
     "sets_one": "Set",
     "sets_many": "Sets",
     "sets_sub": "naam en fase",
-    "sets_unknown": "Fase onbekend bij {sets}: ZEPHYR rekent dan met het slechtste geval."
+    "sets_unknown": "Fase onbekend bij {sets}: ZEPHYR rekent dan met het slechtste geval.",
+    "phase_box": "Vermogen per fase",
+    "phase_box_sub": "optioneel · voor de diagnose en het herkennen van de fase per set",
+    "phase_import": "Afname",
+    "phase_export": "Teruglevering",
+    "phase_power": "Vermogen"
   },
   "airco": {
     "blocked": "Airco {kw} · niet uit de accu",

@@ -29,6 +29,7 @@ from .const import (
     CONF_EXCLUDED_ENERGY,
     CONF_EXCLUDED_MODES,
     CONF_EXPENSIVE_HOURS,
+    CONF_GRID_PHASES,
     CONF_LIVE_OFF_AFTER_RESTART,
     CONF_MAX_SOC,
     CONF_MIN_PRICE,
@@ -71,6 +72,8 @@ from .const import (
     DEFAULT_PLAN_GRID_CHARGE_COST,
     DEFAULT_PLAN_WEAR_COST,
     DEFAULT_RESERVE_SOC,
+    GRID_PHASES_ONE,
+    GRID_PHASES_THREE,
     HVAC_MODE_CHOICES,
     P1_SOURCE_PAIR,
     P1_SOURCE_SINGLE,
@@ -133,6 +136,7 @@ class Field:
 # Fields that only apply with a certain choice (OPDRACHT-ui-velden-voorwaarde).
 _P1_SINGLE: Final = (CONF_P1_SOURCE, (P1_SOURCE_SINGLE,))
 _P1_PAIR: Final = (CONF_P1_SOURCE, (P1_SOURCE_PAIR,))
+_THREE_PHASES: Final = (CONF_GRID_PHASES, (GRID_PHASES_THREE,))
 _ZEPHYR_CURTAILS: Final = (CONF_CURTAIL_MODE, (CURTAIL_ZEPHYR,))
 _HAS_COUNTER: Final = (CONF_EXCLUDED_ENERGY, ("*",))
 _HAS_FORECAST: Final = (CONF_PRICE_FORECAST_ENTITY, ("*",))
@@ -146,7 +150,13 @@ FIELDS: Final[tuple[Field, ...]] = (
     Field(CONF_P1_ENTITY, "sources", "entity", device_class="power", optional=True, reload=True, show_if=_P1_SINGLE, section="meter"),
     Field(CONF_P1_IMPORT, "sources", "entity", device_class="power", optional=True, reload=True, show_if=_P1_PAIR, section="meter"),
     Field(CONF_P1_EXPORT, "sources", "entity", device_class="power", optional=True, reload=True, show_if=_P1_PAIR, section="meter"),
-    *(Field(key, "sources", "entity", device_class="power", optional=True, reload=True, section="meter") for key in CONF_P1_PHASE),
+    Field(
+        CONF_GRID_PHASES, "sources", "select", GRID_PHASES_ONE, options=(GRID_PHASES_ONE, GRID_PHASES_THREE), reload=True, section="meter"
+    ),
+    *(
+        Field(key, "sources", "entity", device_class="power", optional=True, reload=True, show_if=_THREE_PHASES, section="meter")
+        for key in CONF_P1_PHASE
+    ),
     *(
         Field(key, "sources", "entity", device_class="power", optional=True, reload=True, show_if=_P1_PAIR, section="meter")
         for key in CONF_P1_PHASE_EXPORT

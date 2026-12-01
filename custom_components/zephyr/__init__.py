@@ -23,12 +23,17 @@ from homeassistant.helpers import translation
 from homeassistant.helpers.typing import ConfigType
 
 from .const import (
+    CONF_GRID_PHASES,
     CONF_LIVE_OFF_AFTER_RESTART,
+    CONF_P1_PHASE,
+    CONF_P1_PHASE_EXPORT,
     CONF_PRICE_ENTITY,
     CONF_TARIFF_MARKUP_EXPORT,
     CONF_TARIFF_MARKUP_IMPORT,
     CONF_TARIFF_SUPPLIER,
     DOMAIN,
+    GRID_PHASES_ONE,
+    GRID_PHASES_THREE,
     SUBENTRY_SET,
     TARIFF_OWN,
     installation_model,
@@ -228,6 +233,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry[Any]) -> bool:
     """1.2: live control stays on after a restart by default (the test-phase setting is turned off once).
 
+    1.4: grid connection (one or three phases), from the per-phase sensors already filled in.
+
     1.3 (P4): energy tax and VAT come from the central table, the solar bonus from the supplier;
     the margins are overrides (empty = the table's value). With a supplier the old margin fields
     (always stored, often 0) are dropped, so the table applies; own tariffs keep theirs."""
@@ -244,6 +251,13 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry[Any]) -> b
             options.pop(CONF_TARIFF_MARKUP_IMPORT, None)
             options.pop(CONF_TARIFF_MARKUP_EXPORT, None)
         hass.config_entries.async_update_entry(entry, options=options, minor_version=3)
+    if entry.minor_version < 4:
+        # 1.4: grid connection; who already filled in per-phase sensors has three phases.
+        options = dict(entry.options)
+        if CONF_GRID_PHASES not in options:
+            filled = any(options.get(k) for k in (*CONF_P1_PHASE, *CONF_P1_PHASE_EXPORT))
+            options[CONF_GRID_PHASES] = GRID_PHASES_THREE if filled else GRID_PHASES_ONE
+        hass.config_entries.async_update_entry(entry, options=options, minor_version=4)
     return True
 
 

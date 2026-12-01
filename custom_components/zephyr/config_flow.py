@@ -44,6 +44,7 @@ from .const import (
     CONF_EXCLUDED_ENERGY,
     CONF_EXCLUDED_MODES,
     CONF_EXPENSIVE_HOURS,
+    CONF_GRID_PHASES,
     CONF_HOST,
     CONF_LIVE_OFF_AFTER_RESTART,
     CONF_MAX_SOC,
@@ -90,6 +91,8 @@ from .const import (
     DEFAULT_PLAN_WEAR_COST,
     DEFAULT_RESERVE_SOC,
     DOMAIN,
+    GRID_PHASES_ONE,
+    GRID_PHASES_THREE,
     HVAC_MODE_CHOICES,
     MAX_SETS,
     P1_SOURCE_PAIR,
@@ -160,7 +163,7 @@ class ZephyrConfigFlow(ConfigFlow, domain=DOMAIN):
     """Install ZEPHYR by adding the first set (by hand or via discovery)."""
 
     VERSION = 1
-    MINOR_VERSION = 3
+    MINOR_VERSION = 4
 
     def __init__(self) -> None:
         self._host: str | None = None
@@ -638,10 +641,16 @@ class ZephyrOptionsFlow(OptionsFlow):
             vol.Optional(key, description={"suggested_value": options.get(key)}): _power_sensor()
             for key in (*CONF_P1_PHASE, *CONF_P1_PHASE_EXPORT)
         }
+        phases = options.get(CONF_GRID_PHASES) or (
+            GRID_PHASES_THREE if any(options.get(k) for k in (*CONF_P1_PHASE, *CONF_P1_PHASE_EXPORT)) else GRID_PHASES_ONE
+        )
         schema = vol.Schema(
             {
                 vol.Required(CONF_P1_SOURCE, default=source): selector.SelectSelector(
                     selector.SelectSelectorConfig(options=[P1_SOURCE_SINGLE, P1_SOURCE_PAIR], translation_key="p1_source")
+                ),
+                vol.Required(CONF_GRID_PHASES, default=phases): selector.SelectSelector(
+                    selector.SelectSelectorConfig(options=[GRID_PHASES_ONE, GRID_PHASES_THREE], translation_key="grid_phases")
                 ),
                 vol.Optional(CONF_P1_ENTITY, description={"suggested_value": single}): _power_sensor(),
                 vol.Optional(CONF_P1_IMPORT, description={"suggested_value": options.get(CONF_P1_IMPORT) or pair_import}): _power_sensor(),

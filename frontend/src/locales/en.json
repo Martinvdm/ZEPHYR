@@ -327,7 +327,9 @@
       "indicative": "Indicative (show only)",
       "use": "Take into account",
       "low": "Low (careful)",
-      "mid": "Middle"
+      "mid": "Middle",
+      "1": "1 phase",
+      "3": "3 phases"
     },
     "fields": {
       "min_soc": {
@@ -569,6 +571,11 @@
         "label": "Export phase L3",
         "help": "Optional: power to the grid on phase L3.",
         "more": "Belongs with the import sensor of the same phase, for example Power production phase L1 of the DSMR integration."
+      },
+      "grid_phases": {
+        "label": "Grid connection",
+        "help": "How many phases your grid connection has.",
+        "more": "On the meter or in the meter cupboard: 1×35 A is 1 phase, 3×25 A is 3 phases. With 3 phases you can choose a sensor per phase; ZEPHYR uses them for the diagnostics and later to recognise the phase of each set."
       }
     },
     "restarting": "ZEPHYR is restarting with the new settings…",
@@ -688,7 +695,12 @@
     "sets_one": "Set",
     "sets_many": "Sets",
     "sets_sub": "name and phase",
-    "sets_unknown": "Phase unknown for {sets}: ZEPHYR then assumes the worst case."
+    "sets_unknown": "Phase unknown for {sets}: ZEPHYR then assumes the worst case.",
+    "phase_box": "Power per phase",
+    "phase_box_sub": "optional · for the diagnostics and recognising each set's phase",
+    "phase_import": "Import",
+    "phase_export": "Export",
+    "phase_power": "Power"
   },
   "airco": {
     "blocked": "Air conditioner {kw} · not from the battery",

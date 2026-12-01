@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### 0.8.149 — Grid connection: phase sensors only with three phases
+Bjorn 1-12; mock approved.
+- **New option *Aansluiting*** (`grid_phases`: 1 or 3 phases, Bronnen → Meter; also in HA's options flow). With one phase the per-phase sensors are hidden and not used (kept in the options); with three phases they appear.
+- **Panel:** the six per-phase fields in one box *Vermogen per fase*: L1–L3 in rows, import and export side by side (with one P1 sensor only *Vermogen*).
+- **Migration 1.4:** who already filled in a per-phase sensor gets three phases, the rest one, so nothing disappears.
+- Tests: migration, schema (`show_if` on `grid_phases`), options flow; NL/EN; panel rebuilt.
+
 ### 0.8.148 — Fix: ZEPHYR did not load after 0.8.146
 After the update to 0.8.146/0.8.147 ZEPHYR did not start for anyone who had the old tariff table stored (it disappeared from the sidebar). The new table used the same storage key with a higher version, and HA cannot migrate that without code. Now the format-2 table has its own key, the old store is removed, and a broken store is ignored instead of blocking the start. Test with an old store added.
 
