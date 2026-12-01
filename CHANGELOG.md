@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### 0.8.155 — Panel: a reload no longer looks like "ZEPHYR is niet geladen"
+OPDRACHT-ui-herladen-niet-geladen (a tester with 3 sets added aircos; the panel briefly said ZEPHYR was not loaded while control carried on).
+- After a reload, or when the panel first connects, an answer *not loaded* counts as *reloading* for 60 s: the panel keeps showing *ZEPHYR wordt opnieuw geladen…* and retries every 2 s (was: *niet geladen* at once and a retry after 10 s). Only after 60 s the old message, with a retry every 10 s.
+- During a reload the last data stay visible, dimmed and not clickable. Skeleton cards only on a freshly opened panel, not with *niet geladen*.
+- `src/reload.ts` with tests.
 ### 0.8.154 — Grid targets adjustable (charging and delivering)
 OPDRACHT-doel-net-instelbaar, with §A of OPDRACHT-nul-op-de-meter-eenvoudig (the targets belong to the meter).
 - Two new settings under **Bronnen → Meter** and in *Configureren*: *Doel net bij leveren* (`target_grid_deliver`, default 5 W, −200…200) and *Doel net bij laden* (`target_grid_charge`, default −30 W, −500…100); + = import. Live, no restart. They apply in every mode in which the controller follows the P1, also with the planner. The defaults are unchanged: nothing changes for existing users.
