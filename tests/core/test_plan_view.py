@@ -207,7 +207,20 @@ def test_planner_step_reports_the_spilled_solar() -> None:
     assert full.spill == pytest.approx(0.9) and full.cost == pytest.approx(0.045)
     curtailed = step(slot, battery, 10.0, Action.HOLD, curtail=True)
     assert curtailed.spill == pytest.approx(0.9) and curtailed.cost == pytest.approx(0.0)
-    assert step(slot, battery, 5.0, Action.HOLD).spill == pytest.approx(0.0)
+    # 0.9 kWh surplus in a quarter is 3.6 kW: the set takes 2.4 kW (0.6 kWh), the rest spills.
+    assert step(slot, battery, 5.0, Action.HOLD).spill == pytest.approx(0.3)
+
+
+def test_charging_from_the_grid_and_solar_together_stays_within_the_charge_power() -> None:
+    """Closed-loop backtest 1-12: in L with solar the model charged the surplus plus the full 2.4 kW."""
+    from zephyr_core.planner import Action, Battery, Slot, step
+
+    battery = Battery(capacity_kwh=10.0, charge_kw=2.4, deliver_kw=2.4, eta_in=1.0, eta_out=1.0)
+    slot = Slot(hours=0.25, buy=0.1, sell=0.05, load_kwh=0.1, solar_kwh=0.35)  # 1 kW surplus
+    r = step(slot, battery, 2.0, Action.CHARGE)
+    assert r.charged == pytest.approx(0.6)  # 2.4 kW in total
+    assert r.grid_charged == pytest.approx(0.35)  # of which 1.4 kW from the grid
+    assert r.grid_import == pytest.approx(0.35)
 
 
 def test_deliver_without_energy_is_marked_empty() -> None:

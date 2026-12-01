@@ -113,7 +113,7 @@ def run_loop(
     settings: Settings,
     load_w: Profile | None = None,
     solar_w: Profile | None = None,
-    sim_eta: float = 0.92,
+    sim_eta: float = 0.93,
     efficiency_curve: Callable[[float], float] | None = None,
     dt: float = 1.0,
     start_soc: float | None = None,
@@ -338,7 +338,7 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--capacity", type=float, default=9.38, help="usable kWh between min and max SOC")
     ap.add_argument("--power", type=float, default=2.4, help="kW charge and deliver")
     ap.add_argument("--eta", type=float, default=0.93, help="planner efficiency per direction")
-    ap.add_argument("--sim-eta", type=float, default=0.92, help="simulated set efficiency per direction")
+    ap.add_argument("--sim-eta", type=float, default=0.93, help="simulated set efficiency per direction")
     ap.add_argument("--min-soc", type=float, default=10.0)
     ap.add_argument("--max-soc", type=float, default=100.0)
     ap.add_argument("--supplier", default="zonneplan")

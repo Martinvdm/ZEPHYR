@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### 0.8.168 — The planner charges at most the set's charge power, solar and grid together
+From the closed-loop backtest (BACKTEST-2, 24–30-11).
+- `planner.step`: the solar surplus going into the battery and the extra charging from the grid (L) together stay within the charge power. Before, in L with solar the model charged the surplus **plus** the full 2.4 kW from the grid, and a surplus above 2.4 kW went in completely; it overestimated the charging (up to 18 percentage points SOC in a day).
+- Simulator: the set's efficiency is 0.93 per direction (was 0.92), as measured on the 2400 AC (24–30-11 0.933; round trip since 8-10 ≈ 86 %). The planner's 0.93 was right.
+- Backtest 24–30-11 after this change: the loop costs +€0.06 (2026) and +€0.51 (2027) a week more than the model (was +€0.41 and +€0.80).
+
 ### 0.8.167 — Closed-loop backtest straight from a Home Assistant export (tools only)
 - `tools/backtest_loop.py` builds the quarters from the second data itself when the export has the solar power (`--history` with `--solar-entity`): no hourly files needed. House = P1 + solar − battery.
 - `--soc-entity`: model and loop start from the measured SOC. `--min-soc` / `--max-soc`.

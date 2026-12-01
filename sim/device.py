@@ -41,7 +41,9 @@ class SimSet:
     ramp_up: float = 330.0
     ramp_down: float = 2000.0
     report_lag: float = 1.0
-    efficiency: float = 0.92
+    efficiency: float = 0.93
+    """Per direction. Measured 24-30-11 on the 2400 AC (AC charged/delivered against SOC): 0.933;
+    over 8-10 to 25-11 the round trip was ≈ 86 % (0.93²)."""
     efficiency_curve: Callable[[float], float] | None = None
     """Efficiency per direction as a function of |AC power| in W (T4, rendement per vermogensband);
     None: ``efficiency`` at every power."""

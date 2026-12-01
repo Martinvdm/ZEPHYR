@@ -122,13 +122,15 @@ def step(slot: Slot, battery: Battery, energy: float, action: Action, load_margi
     surplus = slot.solar_kwh - direct
     # Solar surplus goes into the battery first; what does not fit is exported.
     room = battery.capacity_kwh - energy
-    into = min(surplus, room / battery.eta_in) if room > 0 else 0.0
+    # The set charges at most charge_kw in total, solar and grid together (closed-loop backtest 1-12).
+    max_in = battery.charge_kw * slot.hours
+    into = min(surplus, room / battery.eta_in, max_in) if room > 0 else 0.0
     s1 = energy + into * battery.eta_in
     spill = surplus - into
     charged, delivered, grid_charged = into, 0.0, 0.0
     imp, exp = need, spill
     if action is Action.CHARGE:
-        extra = min(battery.charge_kw * slot.hours, (battery.capacity_kwh - s1) / battery.eta_in)
+        extra = min(max_in - into, (battery.capacity_kwh - s1) / battery.eta_in)
         extra = max(extra, 0.0)
         s1 += extra * battery.eta_in
         imp += extra
