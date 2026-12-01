@@ -298,7 +298,7 @@
     "more": "More about {label}",
     "readonly": "Only an administrator can change settings.",
     "reload_note": "Changes in this group are saved together; ZEPHYR then restarts briefly.",
-    "supplier_note": "With a supplier the amounts from the tariff table apply ({source}). The greyed-out fields show those amounts; they can only be changed with own tariffs.",
+    "supplier_note": "With a supplier the amounts come from the tariff table ({source}). An empty field follows the table; fill in an amount of your own to override it.",
     "status": {
       "unset": "not set",
       "missing": "not found: {entities}",
@@ -673,7 +673,7 @@
     },
     "group_sub": {
       "battery": "sets, min, max, calibration",
-      "tariffs": "supplier, tax, VAT",
+      "tariffs": "supplier, margins, fixed costs",
       "corrections": "heat pump, air conditioners, boiler",
       "vacation": "nobody home",
       "house": "picture, floors, appliances",
@@ -700,7 +700,15 @@
     "phase_box_sub": "optional · for the diagnostics and recognising each set's phase",
     "phase_import": "Import",
     "phase_export": "Export",
-    "phase_power": "Power"
+    "phase_power": "Power",
+    "table_from": "from the table",
+    "table_own": "own amount",
+    "table_source": "source: {source}",
+    "table_checked": "checked {date}",
+    "table_published": "published {value} incl. VAT",
+    "table_value": "table: {value}",
+    "table_unpublished": "Not published by {supplier}",
+    "table_missing_export": "Fill in your sell fee (contract confirmation or annual statement). Until then ZEPHYR values export at the bare market price."
   },
   "airco": {
     "blocked": "Air conditioner {kw} · not from the battery",

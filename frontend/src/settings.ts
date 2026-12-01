@@ -93,6 +93,14 @@ export interface SettingField {
   choices?: { value: string; label: string | null }[];
   active?: boolean;
   in_use?: number | null;
+  /** The supplier's table for this tariff field (0.8.146); null with own tariffs. */
+  table?: {
+    value: number | null;
+    incl_vat?: boolean;
+    source?: string | null;
+    checked?: string | null;
+    verified?: boolean;
+  } | null;
   status?: SourceStatus | null;
   show_if?: { key: string; values: string[] } | null;
   /** Subtab within a long group (0.8.85). */
@@ -229,14 +237,25 @@ export function formatNumber(
  * (greyed out), not the own value behind it (0.8.74).
  */
 export function controlValue(f: SettingField, shown: unknown): unknown {
+  // An empty tariff field follows the table: show the amount ZEPHYR uses (Bjorn 1-12).
   if (
     f.tariff &&
-    f.active === false &&
+    (shown === null || shown === undefined || shown === "") &&
     f.in_use !== undefined &&
     f.in_use !== null
   )
     return f.in_use;
   return shown;
+}
+
+/** The tariff field shows the table's amount, not an own one. */
+export function fromTable(f: SettingField, shown: unknown): boolean {
+  return (
+    Boolean(f.tariff && f.table) &&
+    (shown === null || shown === undefined || shown === "") &&
+    f.in_use !== undefined &&
+    f.in_use !== null
+  );
 }
 
 @element("zephyr-settings")
@@ -1404,12 +1423,56 @@ export class ZephyrSettings extends LitElement {
               </div>`
             : nothing
         }
-        ${this.meta(f)}
+        ${this.meta(f)} ${this.tariffSource(f)}
         ${this.errors[f.key] ? html`<span class="error" role="alert">${this.errorText(f, this.errors[f.key])}</span>` : nothing}
         ${this.curtailWarning(f) ? html`<span class="warnline" role="note">${this.tr("settings.curtail_rated_missing")}</span>` : nothing}
       </div>
       <div class="control">${this.control(f, id)}</div>
     </li>`;
+  }
+
+  /** Under a tariff field: where the amount comes from (OPDRACHT-ui-tarieven-tabel). */
+  private tariffSource(f: SettingField): TemplateResult | typeof nothing {
+    if (!f.tariff || !f.table) return nothing;
+    const t = f.table;
+    const own = !fromTable(f, this.shown(f)) && f.in_use !== null;
+    const supplier =
+      this.fieldByKey("tariff_supplier")?.choices?.find(
+        (c) => c.value === this.view?.supplier,
+      )?.label ??
+      this.view?.supplier ??
+      "";
+    if (t.value === null && (f.in_use === null || f.in_use === undefined))
+      return html`<span class="src"
+          >${this.tr("settings.table_unpublished", { supplier })}</span
+        >
+        <span class="warnline" role="note"
+          >${this.tr("settings.table_missing_export")}</span
+        >`;
+    const parts: string[] = [];
+    parts.push(this.tr(own ? "settings.table_own" : "settings.table_from"));
+    if (t.source)
+      parts.push(this.tr("settings.table_source", { source: t.source }));
+    if (t.checked)
+      parts.push(
+        this.tr("settings.table_checked", {
+          date: new Intl.DateTimeFormat(this.locale, {
+            dateStyle: "short",
+          }).format(new Date(`${t.checked.slice(0, 10)}T12:00:00`)),
+        }),
+      );
+    if (t.value !== null && (own || t.incl_vat))
+      parts.push(
+        this.tr(
+          t.incl_vat ? "settings.table_published" : "settings.table_value",
+          {
+            value: this.display(f, t.value),
+          },
+        ),
+      );
+    return html`<span class=${own ? "src" : "src tab"}
+      >${parts.join(" · ")}</span
+    >`;
   }
 
   @state() private domainErrors: Record<string, string> = {};
@@ -2469,6 +2532,10 @@ export class ZephyrSettings extends LitElement {
       flex-direction: column;
       gap: 2px;
       padding: 14px 0 0;
+    }
+    .src {
+      color: var(--z-muted);
+      font-size: 11.5px;
     }
     .warnline {
       color: var(--z-warn-text, #7a4a06);
