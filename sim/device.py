@@ -123,6 +123,10 @@ class SimSet:
                 "is_error": 1 if self.fault else 0,
             }
         )
+        if self.max_power < 2400:
+            # A smaller model (e.g. SF 800): its limits as the set reports them.
+            props["chargeMaxLimit"] = round(self.max_power)
+            props["inverseMaxPower"] = round(self.max_power)
         for pack in data["packData"]:
             pack["state"] = props["packState"]
             pack["power"] = round(abs(lagged_power) / len(data["packData"]))

@@ -41,7 +41,8 @@ if TYPE_CHECKING:
 HISTORY_EVERY_S: Final = 30.0
 HISTORY_ROWS: Final = 2880
 """24 hours of rows every 30 s."""
-HISTORY_COLUMNS: Final = ("time", "soc", "battery_w", "solar_w", "ac_mode", "input_limit", "output_limit")
+HISTORY_COLUMNS: Final = ("time", "soc", "battery_w", "solar_w", "ac_mode", "input_limit", "output_limit", "zephyr_w")
+"""``zephyr_w``: the setpoint ZEPHYR gives this set (in shadow mode: what it would give, M7b)."""
 EVENTS_KEPT: Final = 100
 REACHED_SHARE: Final = 0.5
 """A new limit counts as reached when the set charges or delivers at least this share of it."""
@@ -98,6 +99,8 @@ class SetCoordinator(DataUpdateCoordinator[SetData]):
         with at least half the new limit, ``after_s`` = measured start time), ``not_reached``,
         ``standby`` and ``wake``. For tuning the distributor (OPDRACHT-sets-naam-fase §4)."""
         self._pending: dict[str, Any] | None = None
+        self.zephyr_w: int | None = None
+        """Last setpoint of ZEPHYR for this set (set by the control loop)."""
         self._last_status: SetStatus | None = None
         super().__init__(
             hass,
@@ -232,6 +235,7 @@ class SetCoordinator(DataUpdateCoordinator[SetData]):
                             None if report.ac_mode is None else int(report.ac_mode),
                             report.input_limit,
                             report.output_limit,
+                            self.zephyr_w,
                         ]
                     )
                 if not self.product:

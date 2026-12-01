@@ -1,0 +1,409 @@
+"""Distributor: the total AC setpoint over several sets (SPEC-meerdere-sets §4, M7b).
+
+Pure and deterministic. The controller (one, on the P1) asks a total AC power ``target``
+(+ charge, − deliver, E2); the distributor decides which sets work and how much each does.
+
+* Ranking (§4.3): charging lowest SOC first; delivering sets with own solar (> 50 W) first,
+  then highest SOC. Equal SOC (< 1 point): the larger set, then the lower number.
+* Adding and removing (§4.4): add the next set above 85 % of what the active sets can do
+  (15 s), at once above 100 % (3 s); remove the last one when the rest can do it at 60 %
+  (120 s). One change per step, never during a start-up.
+* Minimum on 5 min, off 60 s (§4.5); a set that becomes full, empty, offline or unavailable
+  leaves at once.
+* Start-up (§4.6): a new set counts as started at half of its setpoint; until then the started
+  sets cover for it (``transition``). Not started within 15 s: failed, blocked 5 min, next set.
+* Share (§4.7): by capacity, pulled towards the average SOC (k = 2); own solar passes through
+  first; capped at each set's maximum with the rest moved on; a share under 100 W goes to the
+  others; rounded to 10 W.
+* A swap (§4.3) when a waiting set is ≥ 5 points better: first on, then the old one off.
+* Invariants (§4.2) are checked every step and counted.
+
+M7b: used in shadow mode only (the twin of each set follows its own setpoint). Live control
+with more than one set follows in M7c.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
+from typing import Any, Final
+
+ADD_SHARE: Final = 0.85
+ADD_AFTER: Final = 15.0
+ADD_FAST_SHARE: Final = 1.0
+ADD_FAST_AFTER: Final = 3.0
+REMOVE_SHARE: Final = 0.60
+REMOVE_AFTER: Final = 120.0
+MIN_ON: Final = 300.0
+MIN_OFF: Final = 60.0
+START_TIMEOUT: Final = 15.0
+START_SHARE: Final = 0.5
+BLOCK_AFTER_FAIL: Final = 300.0
+SWAP_SOC: Final = 5.0
+EQUAL_SOC: Final = 1.0
+BALANCE_K: Final = 2.0
+MIN_SHARE_W: Final = 100
+PV_FIRST_W: Final = 50.0
+FAST_STAGGER: Final = 3.0
+ROUND_W: Final = 10
+
+NORMAL: Final = "normal"
+PLANNED: Final = "planned"
+"""Grid charging or export by the planner: a stable setpoint, add without waiting (§4.11)."""
+FAST: Final = "fast"
+"""Fast charge / discharge: every available set at its maximum, 3 s apart (§4.10)."""
+
+
+@dataclass(frozen=True, slots=True)
+class DistSet:
+    """What the distributor needs from one set (in shadow mode: from its twin)."""
+
+    key: str
+    number: int
+    soc: float
+    capacity_kwh: float
+    max_charge: float
+    """W now; 0 = cannot charge (full, too cold, offline, ...)."""
+    max_deliver: float
+    power: float
+    """AC power now, + charging (measured, or the twin's)."""
+    pv: float = 0.0
+    """Own solar on the DC input (W)."""
+
+    def limit(self, direction: int) -> float:
+        if direction > 0:
+            return max(0.0, self.max_charge - self.pv)
+        return max(0.0, self.max_deliver)
+
+
+@dataclass(slots=True)
+class _State:
+    on_since: float | None = None
+    off_since: float | None = None
+    start_at: float | None = None
+    """While starting: when the setpoint was first given."""
+    blocked_until: float = 0.0
+    starts: list[float] = field(default_factory=list)
+    """Start-ups in the last hour (for the diagnostics)."""
+    start_times: list[float] = field(default_factory=list)
+    """Measured start times, s (last 10)."""
+    failed: int = 0
+
+
+@dataclass(frozen=True, slots=True)
+class DistResult:
+    setpoints: dict[str, int]
+    transition: bool
+    active: tuple[str, ...]
+
+
+class Distributor:
+    def __init__(self) -> None:
+        self.active: list[str] = []
+        self.direction = 0
+        self._states: dict[str, _State] = {}
+        self._add_since: float | None = None
+        self._add_fast_since: float | None = None
+        self._remove_since: float | None = None
+        self._swap_out: str | None = None
+        self._last_add: float | None = None
+        self._at: float | None = None
+        self.counts: dict[str, int] = {"added": 0, "added_fast": 0, "removed": 0, "swaps": 0, "failed_starts": 0, "violations": 0}
+        self.transition_wh = 0.0
+        """Grid energy while a set was starting (the started sets could not cover it), Wh."""
+        self.last_violation: str | None = None
+        self._last_share: dict[str, int] = {}
+
+    def reset(self) -> None:
+        """Back to no active set (one set, standby, mode change)."""
+        self.active.clear()
+        self.direction = 0
+        self._add_since = self._add_fast_since = self._remove_since = None
+        self._swap_out = None
+        for state in self._states.values():
+            state.start_at = None
+
+    # --- helpers ---------------------------------------------------------------
+
+    def _state(self, key: str) -> _State:
+        return self._states.setdefault(key, _State())
+
+    def _rank(self, sets: Sequence[DistSet], direction: int) -> list[DistSet]:
+        def key(s: DistSet) -> tuple[float, float, float, int]:
+            pv_first = 0.0 if direction < 0 and s.pv > PV_FIRST_W else 1.0
+            soc = s.soc if direction > 0 else -s.soc
+            return (pv_first, round(soc / EQUAL_SOC), -s.limit(direction), s.number)
+
+        return sorted(sets, key=key)
+
+    def _available(self, s: DistSet, direction: int, now: float) -> bool:
+        return s.limit(direction) > 0 and self._state(s.key).blocked_until <= now
+
+    def _start(self, key: str, now: float) -> None:
+        state = self._state(key)
+        state.on_since = now
+        state.start_at = now
+        state.starts = [t for t in state.starts if now - t < 3600] + [now]
+        self.active.append(key)
+        self._last_add = now
+        self._add_since = self._add_fast_since = None
+
+    def _stop(self, key: str, now: float) -> None:
+        if key in self.active:
+            self.active.remove(key)
+        state = self._state(key)
+        state.off_since = now
+        state.on_since = None
+        state.start_at = None
+        if self._swap_out == key:
+            self._swap_out = None
+
+    # --- step -------------------------------------------------------------------
+
+    def step(self, now: float, target: int, sets: Sequence[DistSet], mode: str = NORMAL) -> DistResult:
+        dt = 0.0 if self._at is None else max(0.0, now - self._at)
+        self._at = now
+        by_key = {s.key: s for s in sets}
+        direction = (target > 0) - (target < 0)
+        demand = abs(target)
+
+        if direction == 0:
+            # Nothing asked: every set to 0 W. Who was active stays known for a quick return in
+            # the same direction (the minimum on-time keeps it), standby is the engine's job.
+            for key in list(self.active):
+                state = self._state(key)
+                if key not in by_key or state.on_since is None or now - state.on_since >= MIN_ON:
+                    self._stop(key, now)
+            return self._result({}, sets, False)
+
+        if direction != self.direction:
+            # §4.8: all to 0, then the first set of the new direction; no minimum on-time.
+            for key in list(self.active):
+                self._stop(key, now)
+            self.direction = direction
+            self._add_since = self._add_fast_since = self._remove_since = None
+
+        # §4.9: active sets that cannot work any more leave at once.
+        for key in list(self.active):
+            s = by_key.get(key)
+            if s is None or s.limit(direction) <= 0:
+                self._stop(key, now)
+
+        # §4.6: start-up done or failed.
+        for key in list(self.active):
+            state = self._state(key)
+            if state.start_at is None:
+                continue
+            s = by_key[key]
+            share = self._last_share.get(key, 0)
+            started = abs(share) > 0 and (s.power * direction) >= START_SHARE * abs(share)
+            if started:
+                state.start_times = ([*state.start_times, round(now - state.start_at, 1)])[-10:]
+                state.start_at = None
+                if self._swap_out is not None:
+                    self._stop(self._swap_out, now)
+                    self.counts["swaps"] += 1
+            elif now - state.start_at >= START_TIMEOUT:
+                state.failed += 1
+                self.counts["failed_starts"] += 1
+                state.blocked_until = now + BLOCK_AFTER_FAIL
+                self._stop(key, now)
+
+        ranked = [s for s in self._rank(sets, direction) if self._available(s, direction, now)]
+        waiting = [s for s in ranked if s.key not in self.active]
+        starting = any(self._state(k).start_at is not None for k in self.active)
+
+        if mode == FAST:
+            # §4.10: every available set, 3 s apart, in ranking order.
+            if waiting and (self._last_add is None or now - self._last_add >= FAST_STAGGER or not self.active):
+                self._start(waiting[0].key, now)
+                self.counts["added"] += 1
+        elif not self.active:
+            if waiting:
+                self._start(waiting[0].key, now)
+        elif not starting:
+            self._adjust(now, demand, by_key, waiting, direction, immediate=mode == PLANNED)
+
+        shares = self._share(demand, direction, [by_key[k] for k in self.active], now)
+        self._last_share = shares
+        transition = any(self._state(k).start_at is not None for k in self.active)
+        if transition:
+            self._cover(shares, direction, by_key)
+            delivered = sum(max(0.0, by_key[k].power * direction) for k in self.active if k in by_key)
+            self.transition_wh += max(0.0, demand - delivered) * dt / 3600
+        setpoints = {k: v * direction for k, v in shares.items()}
+        return self._result(setpoints, sets, transition, target)
+
+    def _rested(self, key: str, now: float) -> bool:
+        off = self._state(key).off_since
+        return off is None or now - off >= MIN_OFF
+
+    def _adjust(
+        self,
+        now: float,
+        demand: int,
+        by_key: Mapping[str, DistSet],
+        waiting: list[DistSet],
+        direction: int,
+        immediate: bool,
+    ) -> None:
+        """§4.4 add / remove and §4.3 swap; at most one change."""
+        capacity = sum(by_key[k].limit(direction) for k in self.active)
+        candidate = next((s for s in waiting if self._rested(s.key, now)), None)
+        # Add.
+        if candidate is not None and demand > ADD_FAST_SHARE * capacity:
+            self._add_fast_since = self._add_fast_since if self._add_fast_since is not None else now
+        else:
+            self._add_fast_since = None
+        if candidate is not None and demand > ADD_SHARE * capacity:
+            self._add_since = self._add_since if self._add_since is not None else now
+        else:
+            self._add_since = None
+        if candidate is not None:
+            fast = self._add_fast_since is not None and now - self._add_fast_since >= ADD_FAST_AFTER
+            slow = self._add_since is not None and now - self._add_since >= ADD_AFTER
+            if (immediate and demand > ADD_SHARE * capacity) or fast or slow:
+                self.counts["added_fast" if fast and not slow and not immediate else "added"] += 1
+                self._start(candidate.key, now)
+                self._remove_since = None
+                return
+        # Remove the last in the ranking when the others can do it at 60 %.
+        if len(self.active) > 1:
+            order = [k for k in self._rank_keys(by_key, direction) if k in self.active]
+            last = order[-1]
+            rest = capacity - by_key[last].limit(direction)
+            on = self._state(last).on_since
+            if demand <= REMOVE_SHARE * rest:
+                self._remove_since = self._remove_since if self._remove_since is not None else now
+                if now - self._remove_since >= REMOVE_AFTER and (on is None or now - on >= MIN_ON):
+                    self._stop(last, now)
+                    self.counts["removed"] += 1
+                    self._remove_since = None
+                    return
+            else:
+                self._remove_since = None
+        # Swap (§4.3): a waiting set ≥ 5 points better than the worst active one.
+        if candidate is not None and self._swap_out is None:
+            order = [k for k in self._rank_keys(by_key, direction) if k in self.active]
+            worst = by_key[order[-1]]
+            better = (candidate.soc - worst.soc) * (1 if direction < 0 else -1)
+            on = self._state(worst.key).on_since
+            if better >= SWAP_SOC and (on is None or now - on >= MIN_ON):
+                self._swap_out = worst.key
+                self._start(candidate.key, now)
+
+    def _rank_keys(self, by_key: Mapping[str, DistSet], direction: int) -> list[str]:
+        return [s.key for s in self._rank(list(by_key.values()), direction)]
+
+    def _share(self, demand: int, direction: int, active: Sequence[DistSet], now: float) -> dict[str, int]:
+        """§4.7: watts per active set (positive)."""
+        shares: dict[str, float] = {s.key: 0.0 for s in active}
+        if not active or demand <= 0:
+            return {k: 0 for k in shares}
+        rest = float(demand)
+        if direction < 0:
+            for s in active:
+                through = min(s.pv, s.limit(direction), rest)
+                if through > 0:
+                    shares[s.key] += through
+                    rest -= through
+        total_c = sum(s.capacity_kwh for s in active) or float(len(active))
+        avg = sum(s.soc * (s.capacity_kwh or 1.0) for s in active) / total_c
+        weights: dict[str, float] = {}
+        for s in active:
+            c = s.capacity_kwh or 1.0
+            pull = BALANCE_K * (s.soc - avg) / 100
+            w = c * max(0.0, 1 + pull if direction < 0 else 1 - pull)
+            weights[s.key] = w
+        free = {s.key: s for s in active}
+        while rest > 0.5 and free:
+            total_w = sum(weights[k] for k in free) or float(len(free))
+            capped: list[str] = []
+            handed = 0.0
+            for key, s in list(free.items()):
+                part = rest * (weights[key] / total_w if total_w else 1 / len(free))
+                room = s.limit(direction) - shares[key]
+                give = min(part, max(0.0, room))
+                shares[key] += give
+                handed += give
+                if room - give <= 0.5:
+                    capped.append(key)
+            rest -= handed
+            for key in capped:
+                free.pop(key, None)
+            if handed <= 0.5:
+                break
+        # Minimum share (§4.7): under 100 W, unless it is all there is or own solar passes through.
+        if len(active) > 1:
+            for s in sorted(active, key=lambda x: shares[x.key]):
+                if 0 < shares[s.key] < MIN_SHARE_W and not (direction < 0 and s.pv > 0):
+                    others = [o for o in active if o.key != s.key and shares[o.key] > 0]
+                    room = sum(o.limit(direction) - shares[o.key] for o in others)
+                    if others and room >= shares[s.key]:
+                        moved = shares[s.key]
+                        shares[s.key] = 0.0
+                        for o in others:
+                            take = min(moved, o.limit(direction) - shares[o.key])
+                            shares[o.key] += take
+                            moved -= take
+                            if moved <= 0:
+                                break
+        # Up to half a watt short of the grid step (the share loop stops there) still rounds to it.
+        out = {k: int((v + 0.5) // ROUND_W * ROUND_W) for k, v in shares.items()}
+        diff = int((min(demand, sum(shares.values())) + 0.5) // ROUND_W * ROUND_W) - sum(out.values())
+        if diff > 0 and active:
+            first = next((s for s in active if out[s.key] + diff <= s.limit(direction)), None)
+            if first is not None:
+                out[first.key] += diff
+        return out
+
+    def _cover(self, shares: dict[str, int], direction: int, by_key: Mapping[str, DistSet]) -> None:
+        """§4.6: while a set starts, the started sets go up to their maximum to cover its share."""
+        missing = sum(shares[k] for k in shares if self._state(k).start_at is not None)
+        for key in shares:
+            if self._state(key).start_at is not None or missing <= 0:
+                continue
+            room = int(by_key[key].limit(direction) // ROUND_W * ROUND_W) - shares[key]
+            take = min(room, missing)
+            if take > 0:
+                shares[key] += take
+                missing -= take
+
+    def _result(self, setpoints: dict[str, int], sets: Sequence[DistSet], transition: bool, target: int = 0) -> DistResult:
+        out = {s.key: setpoints.get(s.key, 0) for s in sets}
+        problem = self._check(out, sets, target, transition)
+        if problem is not None:
+            self.counts["violations"] += 1
+            self.last_violation = problem
+        return DistResult(out, transition, tuple(self.active))
+
+    def _check(self, out: Mapping[str, int], sets: Sequence[DistSet], target: int, transition: bool) -> str | None:
+        """§4.2 invariants. Rule 2 has room for the cover during a start-up (§4.6)."""
+        direction = (target > 0) - (target < 0)
+        by_key = {s.key: s for s in sets}
+        for key, sp in out.items():
+            if sp and direction and (sp > 0) != (direction > 0):
+                return "against"
+            if sp and abs(sp) > by_key[key].limit(1 if sp > 0 else -1) + ROUND_W:
+                return "over_max"
+        if not transition and sum(abs(v) for v in out.values()) > abs(target) + ROUND_W:
+            return "over_target"
+        return None
+
+    def diagnostics(self, now: float) -> dict[str, Any]:
+        return {
+            "active": list(self.active),
+            "direction": self.direction,
+            "counts": dict(self.counts),
+            "transition_wh": round(self.transition_wh, 1),
+            "last_violation": self.last_violation,
+            "sets": {
+                key: {
+                    "starts_1h": len([t for t in s.starts if now - t < 3600]),
+                    "start_times_s": list(s.start_times),
+                    "failed_starts": s.failed,
+                    "blocked_s": max(0, round(s.blocked_until - now)),
+                }
+                for key, s in self._states.items()
+            },
+        }

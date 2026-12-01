@@ -1080,6 +1080,10 @@ class ZephyrControl:
             self.engine.set_mode(self._previous_mode, now)
         previous = self.result
         self.result = result
+        for key, target in result.targets.items():
+            coordinator = self.runtime.coordinators.get(key)
+            if coordinator is not None:
+                coordinator.zephyr_w = target
         self._zero_step(now, result, excluded)
         report = self._report_info(now)
         if result.commands:

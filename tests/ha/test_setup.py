@@ -116,6 +116,10 @@ async def test_subentry_flow_and_limit(hass: HomeAssistant, fake_sets: FakeSets)
     first = diag["sets"][0]
     assert first["history"]["columns"][:3] == ["time", "soc", "battery_w"] and first["history"]["rows"]
     assert first["health"]["episodes"] == []
+    # M7b: ZEPHYR's setpoint per set next to the real power; the distributor (shadow mode).
+    assert first["history"]["columns"][-1] == "zephyr_w"
+    distributor = diag["control"]["distributor"]
+    assert distributor is None or distributor["counts"]["violations"] == 0
 
 
 async def test_subentry_flow_rejects_known_set(hass: HomeAssistant, fake_sets: FakeSets) -> None:
