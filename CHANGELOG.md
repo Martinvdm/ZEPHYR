@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### 0.8.172 — Panel: Laden uit zon in Bronnen → Zon
+OPDRACHT-zonneladen-instelbaar §2 (mock approved; Bjorn 1-12: in Bronnen → Zon). Uses the fields of 0.8.170.
+- The four thresholds (Startdrempel W, Startvenster s, Stopvertraging s, Minimale aan-tijd min) together in a box *Laden uit zon* under the solar fields, with the explanation from the opdracht; per field a short help and behind the i the default and what 0 does. Saved at once, no restart.
+- Orange hint when the start threshold is between 0 and the minimum power (`min_power` from `settings/get`, 100 W if absent).
+- Shorter field labels inside the box (NL/EN).
+- Tests: the hint, the box keys, the texts.
+
 ### 0.8.171 — Appliance profiles from real runs
 OPDRACHT-zonneladen-airco-relais-apparaten §4. Learned profiles were far too low: a dishwasher 0.06 kWh per run, a washing machine 0.078 kWh.
 - **Run detection per plug:** a run is above the plug's base + 5 W (base = 10th percentile over the last day, with at least 6 h of history, at most 50 W). A boiling-water tap on the same plug that keeps its water hot no longer stretches a run endlessly; its 1-minute pulses stay out (shorter than 10 min).

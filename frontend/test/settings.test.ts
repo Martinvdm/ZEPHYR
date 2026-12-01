@@ -6,6 +6,8 @@ import {
   formatNumber,
   groupSections,
   gridDirection,
+  SOLAR_CHARGE_KEYS,
+  solarStartBelowMin,
   SLOW_P1_S,
   targetsCrossed,
   targetsShown,
@@ -157,6 +159,29 @@ describe("grid targets (OPDRACHT-ui-doel-net)", () => {
       for (const f of ["target_grid_deliver", "target_grid_charge"])
         for (const k of ["label", "help", "more"])
           expect(s.fields[f][k]).toBeTruthy();
+    }
+  });
+});
+
+describe("charging from solar (OPDRACHT-zonneladen-instelbaar)", () => {
+  it("hints only for a threshold between 0 and the minimum power", () => {
+    expect(solarStartBelowMin(60)).toBe(true);
+    expect(solarStartBelowMin(0)).toBe(false);
+    expect(solarStartBelowMin(250)).toBe(false);
+    expect(solarStartBelowMin(120, 150)).toBe(true);
+    expect(solarStartBelowMin(NaN)).toBe(false);
+  });
+  it("puts the four thresholds together in a box, with texts in both languages", () => {
+    expect([...SOLAR_CHARGE_KEYS]).toEqual([
+      "solar_start_power",
+      "solar_start_window",
+      "solar_stop_delay",
+      "solar_min_on",
+    ]);
+    for (const loc of [nl, en] as Record<string, any>[]) {
+      expect(loc.settings.sections.solar_charge).toBeTruthy();
+      expect(loc.settings.section_sub.solar_charge).toBeTruthy();
+      expect(loc.settings.solar_below_min).toContain("{w}");
     }
   });
 });
