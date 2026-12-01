@@ -8,6 +8,7 @@ import {
   gridDirection,
   SOLAR_CHARGE_KEYS,
   solarStartBelowMin,
+  MAX_POWER_KEYS,
   SLOW_P1_S,
   targetsCrossed,
   targetsShown,
@@ -183,5 +184,23 @@ describe("charging from solar (OPDRACHT-zonneladen-instelbaar)", () => {
       expect(loc.settings.section_sub.solar_charge).toBeTruthy();
       expect(loc.settings.solar_below_min).toContain("{w}");
     }
+  });
+});
+
+describe("max power (total)", () => {
+  it("are the two total fields", () => {
+    expect([...MAX_POWER_KEYS]).toEqual([
+      "max_charge_power",
+      "max_deliver_power",
+    ]);
+    for (const loc of [nl, en] as Record<string, any>[])
+      for (const k of [
+        "auto",
+        "auto_sets",
+        "auto_set",
+        "auto_own",
+        "auto_above",
+      ])
+        expect(loc.settings[k]).toBeTruthy();
   });
 });

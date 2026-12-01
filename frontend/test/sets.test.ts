@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import {
   builtInName,
   dayBars,
+  limitRecent,
+  limitTotal,
   packName,
   summarize,
   type BatteryDay,
@@ -189,5 +191,31 @@ describe("battery per day", () => {
     const bars = dayBars([d(0, 0, 0.1, 0), d(0, 0, 0, 0)], 80);
     expect(bars[0].house).toBe(16);
     expect(bars[1]).toEqual({ solar: 0, grid: 0, house: 0, export: 0 });
+  });
+});
+
+describe("set power limits (OPDRACHT-ui-setgrenzen)", () => {
+  const lim = (c: number | null, d: number | null, online = true): SetInfo =>
+    ({
+      ...set([], online),
+      power_limits: {
+        charge: { reported: c, model: 1000 },
+        deliver: { reported: d, model: 800 },
+      },
+    }) as SetInfo;
+  it("adds up what the online sets report", () => {
+    const sets = [lim(800, 800), lim(800, 800), lim(0, 800)];
+    expect(limitTotal(sets, "charge")).toBe(1600);
+    expect(limitTotal(sets, "deliver")).toBe(2400);
+    expect(limitTotal([lim(800, 800), lim(800, 800, false)], "charge")).toBe(
+      800,
+    );
+    expect(limitTotal([set([])], "charge")).toBeNull();
+  });
+  it("shows a change for 24 hours", () => {
+    const now = Date.parse("2026-12-01T16:00:00Z");
+    expect(limitRecent("2026-12-01T14:32:00Z", now)).toBe(true);
+    expect(limitRecent("2026-11-30T15:00:00Z", now)).toBe(false);
+    expect(limitRecent(null, now)).toBe(false);
   });
 });

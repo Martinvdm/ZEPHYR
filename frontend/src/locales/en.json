@@ -276,7 +276,17 @@
     "recognise_help": "The serial number is on the inverter's rating plate and in the Zendure app. To recognise a set: switch something on and see which set's power changes. The phase is needed to protect the main fuse when charging from the grid.",
     "cancel": "Cancel",
     "save": "Save",
-    "packs_1": "1 battery"
+    "packs_1": "1 battery",
+    "max_charge": "Charge max {w}",
+    "max_deliver": "Deliver max {w}",
+    "model_max": "(model: {w})",
+    "limits_more": "More about the maximum power",
+    "limits_lower": "The set itself reports {w}. That was probably set in the Zendure app or by another system. ZEPHYR keeps to what the set reports.",
+    "blocked_charge": "Charging blocked (0 W): the set reports max charge 0 W.",
+    "blocked_deliver": "Delivering blocked (0 W): the set reports max deliver 0 W.",
+    "limit_changed_charge": "charge changed at {time} (was {w})",
+    "limit_changed_deliver": "deliver changed at {time} (was {w})",
+    "together": "Together"
   },
   "settings": {
     "title": "Settings",
@@ -753,7 +763,12 @@
     "section_sub": {
       "solar_charge": "ZEPHYR only charges from solar once the surplus has been large enough for a while, and only stops once you have been importing for a while. So the battery switches on and off less often: that spares the relay, and a small surplus earns little anyway."
     },
-    "solar_below_min": "Below the minimum power ({w} W) the battery still starts only at the minimum."
+    "solar_below_min": "Below the minimum power ({w} W) the battery still starts only at the minimum.",
+    "auto": "automatic",
+    "auto_sets": "Automatic: {w} ({build}, as the sets report).",
+    "auto_set": "Automatic: {w}, as the set reports.",
+    "auto_own": "Own maximum; automatic would be {w}.",
+    "auto_above": "Higher than the sets allow; ZEPHYR uses {w}."
   },
   "airco": {
     "blocked": "Air conditioner {kw} · not from the battery",
