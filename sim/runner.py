@@ -7,6 +7,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from zephyr_core.engine import Mode, SetView, StepResult, ZephyrEngine
+from zephyr_core.planner import Action as PlanAction
 from zephyr_core.settings import Settings
 
 from .device import SimSet
@@ -69,6 +70,14 @@ class Simulation:
     discharge_blocked: Callable[[float], bool] = field(default_factory=lambda: lambda t: False)
     excluded_load: Callable[[float], float] = field(default_factory=lambda: lambda t: 0.0)
     """W of a load the battery may not feed (B41), as ZEPHYR estimates it."""
+    plan_action: Callable[[float], PlanAction | None] | None = None
+    """The planner's action at time t (mode Dynamic Forecasting; OPDRACHT-backtest-gesloten-lus)."""
+    solar_value: Callable[[float], tuple[float, float | None, float] | None] | None = None
+    """(export price now, price of the next delivering quarter, η_in × η_out) for the value check under H."""
+    record: bool = True
+    """False: no trace per step (a day per second would be ~170 000 rows); use ``tally``."""
+    tally: Callable[[float, float, float, StepResult | None], None] | None = None
+    """Called every ``dt`` with (time, grid W, battery W, the engine's result when it stepped now)."""
     observer: ZephyrEngine | None = None
     """A second engine in shadow mode: sees the same P1 and reports, its commands go nowhere."""
     engine: ZephyrEngine = field(init=False)
@@ -118,20 +127,33 @@ class Simulation:
             if due_step:
                 views = [SetView(str(i), i + 1, reports[i], self.sets[i].online) for i in range(len(self.sets))]
                 result = self.engine.step(
-                    self.now, views, discharge_blocked=self.discharge_blocked(self.now), excluded_load=self.excluded_load(self.now)
+                    self.now,
+                    views,
+                    discharge_blocked=self.discharge_blocked(self.now),
+                    excluded_load=self.excluded_load(self.now),
+                    plan_action=self.plan_action(self.now) if self.plan_action is not None else None,
+                    solar_value=self.solar_value(self.now) if self.solar_value is not None else None,
                 )
+                stepped = result
                 for cmd in result.commands:
                     pending.append((self.now + self.write_delay, int(cmd.key), cmd.props))
-                trace.results.append((self.now, result))
+                if self.record:
+                    trace.results.append((self.now, result))
                 if self.observer is not None:
                     trace.shadow.append((self.now, self.observer.step(self.now, views)))
-                trace.setpoint.append(result.setpoint)
+                if self.record:
+                    trace.setpoint.append(result.setpoint)
                 if result.mode_finished:
                     self.engine.set_mode(Mode.ZERO_METER, self.now)
-            trace.t.append(self.now)
-            trace.grid.append(self.grid())
-            trace.battery.append(sum(s.power for s in self.sets))
-            trace.soc.append(self.sets[0].soc)
+            else:
+                stepped = None
+            if self.record:
+                trace.t.append(self.now)
+                trace.grid.append(self.grid())
+                trace.battery.append(sum(s.power for s in self.sets))
+                trace.soc.append(self.sets[0].soc)
+            if self.tally is not None:
+                self.tally(self.now, self.grid(), sum(s.power for s in self.sets), stepped)
             self.now = round(self.now + self.dt, 6)
         return trace
 

@@ -48,3 +48,24 @@ def test_backtest_runs(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> No
     quarters = backtest.build_quarters(prices, p1, solar, None)
     assert len(quarters) == 71 * 4
     assert sum(q.solar for q in quarters) == pytest.approx(2.0 * 8 * 3 - 2.0, abs=2.1)
+
+
+def test_backtest_loop_runs_on_the_files(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """The closed loop (OPDRACHT-backtest-gesloten-lus) on the same files, with second data from a history CSV."""
+    import backtest_loop
+
+    prices, p1, solar = _files(tmp_path)
+    history = tmp_path / "history.csv"
+    start = datetime(2026, 6, 1, tzinfo=UTC)
+    with history.open("w") as fh:
+        fh.write("entity_id,state,last_changed\n")
+        for m in range(0, 26 * 60, 5):
+            t = start + timedelta(minutes=m)
+            sun = 2000.0 if 8 <= t.hour <= 15 else 0.0
+            fh.write(f"sensor.p1,{500.0 - sun:.1f},{t:%Y-%m-%dT%H:%M:%S.000Z}\n")
+    files = ["--prices", str(prices), "--p1", str(p1), "--solar", str(solar), "--capacity", "5", "--rules", "2027"]
+    loop = ["--days", "1", "--history", str(history), "--p1-entity", "sensor.p1", "--csv", str(tmp_path / "q.csv")]
+    backtest_loop.main([*files, *loop])
+    out = capsys.readouterr().out
+    assert "kosten lus" in out and "kwartierwaarden" not in out
+    assert (tmp_path / "q-2027.csv").exists()
