@@ -2,11 +2,17 @@
 
 ## Unreleased
 
-### 0.8.172 — Appliance runs and relay switches per cause for the panel
+### 0.8.173 — Appliance runs and relay switches per cause for the panel
 OPDRACHT-apparaten-relais-naar-paneel.
 - `zephyr/appliances`: per appliance the last 20 runs (`start`, `minutes`, `kwh`, `peak_w`, `counted`, `reason`; no profile) and `base_w`, as in the diagnostics.
 - `zephyr/events`: per set `days`, the counters' day totals of the last 7 days (oldest first) with `relay`, `relay_commanded`, `relay_by_cause` and `relay_mismatch`.
 - Reason `charging_solar_skipped` under H with the value check: the text now names the prices ("exporting pays € 0.45 now, stored it is worth € 0.45 later"). Without a later delivering block the text stays as it was.
+### 0.8.172 — Panel: Laden uit zon in Bronnen → Zon
+OPDRACHT-zonneladen-instelbaar §2 (mock approved; Bjorn 1-12: in Bronnen → Zon). Uses the fields of 0.8.170.
+- The four thresholds (Startdrempel W, Startvenster s, Stopvertraging s, Minimale aan-tijd min) together in a box *Laden uit zon* under the solar fields, with the explanation from the opdracht; per field a short help and behind the i the default and what 0 does. Saved at once, no restart.
+- Orange hint when the start threshold is between 0 and the minimum power (`min_power` from `settings/get`, 100 W if absent).
+- Shorter field labels inside the box (NL/EN).
+- Tests: the hint, the box keys, the texts.
 
 ### 0.8.171 — Appliance profiles from real runs
 OPDRACHT-zonneladen-airco-relais-apparaten §4. Learned profiles were far too low: a dishwasher 0.06 kWh per run, a washing machine 0.078 kWh.

@@ -582,24 +582,24 @@
         "more": "ZEPHYR shares this total over the sets; each set keeps its own maximum. Also an entity (0 = automatic)."
       },
       "solar_start_power": {
-        "label": "Charging from solar: start threshold",
-        "help": "Mean surplus over the start window before charging starts. 0 = start once the surplus is above the minimum power.",
-        "more": "ZEPHYR only charges from solar once the surplus has been large enough for a while, and only stops once you have taken power from the grid for a while. The battery switches on and off less often: that spares the relay, and a small surplus yields little. Default 250 W. Below the minimum power (100 W) the battery still starts at the minimum."
+        "label": "Start threshold",
+        "help": "Average surplus before charging begins.",
+        "more": "Average surplus over the start window before charging begins. Default 250 W. 0 = start as soon as the surplus is above the minimum power."
       },
       "solar_start_window": {
-        "label": "Charging from solar: start window",
+        "label": "Start window",
         "help": "Over how many seconds the surplus is averaged.",
-        "more": "Default 30 s."
+        "more": "Over how many seconds the surplus is averaged. Default 30 s. Longer = calmer, but a later start in a short sunny spell."
       },
       "solar_stop_delay": {
-        "label": "Charging from solar: stop delay",
-        "help": "How long you take more than 50 W from the grid before charging stops. A short dip lowers charging to the minimum instead of stopping it. 0 = stop at once.",
-        "more": "Default 30 s."
+        "label": "Stop delay",
+        "help": "How long you import more than 50 W before charging stops.",
+        "more": "How long you import more than 50 W before charging stops. A short dip puts charging at the minimum instead of off. Default 30 s. 0 = stop at once."
       },
       "solar_min_on": {
-        "label": "Charging from solar: minimum on-time",
-        "help": "After a start the battery keeps charging at least this long (at the minimum). Full or a change of plan still stops it. 0 = off.",
-        "more": "Default 5 minutes."
+        "label": "Minimum on-time",
+        "help": "After a start the battery keeps charging at least this long.",
+        "more": "After a start the battery keeps charging at least this long (at the minimum). Full or a change in the plan does stop it. Default 5 min. 0 = off."
       }
     },
     "restarting": "ZEPHYR is restarting with the new settings…",
@@ -693,7 +693,8 @@
       "solar": "Solar",
       "counters": "Counters",
       "plan": "Plan",
-      "curtail": "Curtail"
+      "curtail": "Curtail",
+      "solar_charge": "Charging from solar"
     },
     "group_sub": {
       "battery": "sets, min, max, calibration",
@@ -748,7 +749,11 @@
       "t5": "With a negative feed-in price ZEPHYR never exports, not even when the deliver target is negative."
     },
     "target_slow": "Your meter reports every {s} s (DSMR 4 or older): some of those meters handle switching between import and export badly.",
-    "target_fast": "Your meter is fast enough; you can set this back to the default."
+    "target_fast": "Your meter is fast enough; you can set this back to the default.",
+    "section_sub": {
+      "solar_charge": "ZEPHYR only charges from solar once the surplus has been large enough for a while, and only stops once you have been importing for a while. So the battery switches on and off less often: that spares the relay, and a small surplus earns little anyway."
+    },
+    "solar_below_min": "Below the minimum power ({w} W) the battery still starts only at the minimum."
   },
   "airco": {
     "blocked": "Air conditioner {kw} · not from the battery",
