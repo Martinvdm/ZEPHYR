@@ -17,7 +17,8 @@ Choices (documented for review):
   the market price, or market + the export markup as received (incl. VAT
   when ``export_vat``). With ``solar_bonus_window``
   "daylight" the bonus only counts in quarters the consumer marks as
-  daylight (the consumer decides, e.g. sun up). Yearly caps are not
+  daylight (the consumer decides, e.g. sun up). ``solar_bonus_max`` caps
+  the bonus per kWh (EUR, no VAT). Yearly caps (kWh per year) are not
   modelled. There is no bonus on import.
 - Within netting (NL until ``saldering_until``):
   sell_in_saldo = (market + markup_export_in_saldo + energy_tax) x (1 + vat)
@@ -65,6 +66,7 @@ class SupplierRates:
     markup_export: float | None  # as received; None = unknown
     markup_export_in_saldo: float  # excl. VAT, within netting
     solar_bonus: float  # ratio, 0 = none
+    solar_bonus_max: float | None  # EUR/kWh cap on the bonus, None = no cap
     bonus_base: str  # "market" | "market_plus_markup"
     bonus_window: str | None  # None = always, "daylight"
     export_vat: bool
@@ -85,6 +87,22 @@ def _dated(entries: list[dict[str, Any]] | None, on: date, what: str) -> dict[st
     return entry["tariff"]
 
 
+def country_rates(
+    table: dict[str, Any], on: date, country: str = "NL"
+) -> tuple[float, float, bool, tuple[TariffValueMeta, ...]]:
+    """VAT rate, energy tax (excl. VAT), netting yes/no and their meta for a day."""
+    c = table["countries"].get(country)
+    if c is None:
+        raise ValueMissing(f"{country}.vat")
+    vat_tv = _dated(c.get("vat"), on, "vat")
+    vat = float(vat_tv["value"])
+    eb_tv = _dated(c.get("energy_tax"), on, "energy_tax")
+    energy_tax = to_excl_vat(float(eb_tv["value"]), source_incl_vat=eb_tv["source_incl_vat"], vat_rate=vat)
+    saldering_until = c.get("saldering_until")
+    saldering = saldering_until is not None and on < date.fromisoformat(saldering_until)
+    return vat, energy_tax, saldering, (_meta(vat_tv), _meta(eb_tv))
+
+
 def resolve_rates(
     table: dict[str, Any],
     supplier: str,
@@ -95,21 +113,8 @@ def resolve_rates(
 ) -> SupplierRates:
     """Rates for ``supplier`` on ``on``; raises ValueMissing if unknown."""
     user = user or {}
-    meta: list[TariffValueMeta] = []
-    c = table["countries"].get(country)
-    if c is None:
-        raise ValueMissing(f"{country}.vat")
-
-    vat_tv = _dated(c.get("vat"), on, "vat")
-    vat = float(vat_tv["value"])
-    meta.append(_meta(vat_tv))
-
-    eb_tv = _dated(c.get("energy_tax"), on, "energy_tax")
-    energy_tax = to_excl_vat(float(eb_tv["value"]), source_incl_vat=eb_tv["source_incl_vat"], vat_rate=vat)
-    meta.append(_meta(eb_tv))
-
-    saldering_until = c.get("saldering_until")
-    saldering = saldering_until is not None and on < date.fromisoformat(saldering_until)
+    vat, energy_tax, saldering, country_meta = country_rates(table, on, country)
+    meta: list[TariffValueMeta] = list(country_meta)
 
     s = table["suppliers"].get(supplier, {})
     period: dict[str, Any] = {}
@@ -157,6 +162,11 @@ def resolve_rates(
     if bonus_tv is not None and bonus_tv.get("value") is not None:
         solar_bonus = float(bonus_tv["value"])
         meta.append(_meta(bonus_tv))
+    max_tv = period.get("solar_bonus_max")
+    solar_bonus_max: float | None = None
+    if solar_bonus and max_tv is not None and max_tv.get("value") is not None:
+        solar_bonus_max = float(max_tv["value"])
+        meta.append(_meta(max_tv))
 
     return SupplierRates(
         vat_rate=vat,
@@ -165,6 +175,7 @@ def resolve_rates(
         markup_export=me,
         markup_export_in_saldo=markup_export_in_saldo,
         solar_bonus=solar_bonus,
+        solar_bonus_max=solar_bonus_max,
         bonus_base=period.get("solar_bonus_base", "market"),
         bonus_window=period.get("solar_bonus_window"),
         export_vat=export_vat,
@@ -226,6 +237,8 @@ def price_points(
             else:
                 base = market
             bonus = None if base is None else max(base, 0.0) * rates.solar_bonus
+            if bonus is not None and rates.solar_bonus_max is not None:
+                bonus = min(bonus, rates.solar_bonus_max)
 
         cursor = mp.start
         while cursor < mp.end:

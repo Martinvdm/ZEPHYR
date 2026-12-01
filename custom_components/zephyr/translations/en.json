@@ -414,6 +414,10 @@
     "set_max_charge_zero": {
       "title": "Set {number} cannot charge",
       "description": "Set {number} reports a maximum charging power of 0 W, so it cannot charge. ZEPHYR never changes this value: another system (Gielz, a proxy or the Zendure app) set it. The planner would plan charging that does not happen. Set the maximum charging power of the set back in that system or in the Zendure app."
+    },
+    "tariff_table_needs_core": {
+      "title": "The tariff table needs a newer ZEPHYR",
+      "description": "The tariff table needs a newer version of ZEPHYR (calculation core {needs_core}). Until the update ZEPHYR calculates with the last good table. Update ZEPHYR via HACS."
     }
   },
   "options": {
@@ -485,7 +489,12 @@
           "p1_l3_current_entity": "Current phase L3",
           "p1_l1_voltage_entity": "Voltage phase L1",
           "p1_l2_voltage_entity": "Voltage phase L2",
-          "p1_l3_voltage_entity": "Voltage phase L3"
+          "p1_l3_voltage_entity": "Voltage phase L3",
+          "tariff_fixed_supply": "Supply rate (incl. VAT)",
+          "tariff_fixed_supply_offpeak": "Off-peak rate (incl. VAT)",
+          "tariff_offpeak_from": "Off-peak hours",
+          "tariff_fixed_feed_in": "Feed-in compensation",
+          "tariff_fixed_feed_in_cost": "Export costs (incl. VAT)"
         },
         "data_description": {
           "p1_entity": "A meter that reports every second controls best. With corrections (EV, air conditioning) you can choose the corrected sensor of your current setup.",
@@ -551,7 +560,12 @@
           "p1_l3_current_entity": "Optional: the current (A) on phase L3.",
           "p1_l1_voltage_entity": "Optional: the voltage (V) on phase L1.",
           "p1_l2_voltage_entity": "Optional: the voltage (V) on phase L2.",
-          "p1_l3_voltage_entity": "Optional: the voltage (V) on phase L3."
+          "p1_l3_voltage_entity": "Optional: the voltage (V) on phase L3.",
+          "tariff_fixed_supply": "Per kWh, as on your tariff sheet (normal or single rate), without energy tax.",
+          "tariff_fixed_supply_offpeak": "Optional: per kWh in off-peak hours. Empty = single rate.",
+          "tariff_offpeak_from": "When the off-peak rate applies on weekdays; the weekend is always off-peak.",
+          "tariff_fixed_feed_in": "What you receive per exported kWh (outside net metering). Empty = not known yet.",
+          "tariff_fixed_feed_in_cost": "Optional: costs per exported kWh. Empty = 0."
         }
       }
     },
@@ -620,6 +634,12 @@
       "options": {
         "1": "1 phase",
         "3": "3 phases"
+      }
+    },
+    "offpeak_from": {
+      "options": {
+        "23": "23:00–07:00 (most used)",
+        "21": "21:00–07:00"
       }
     }
   },

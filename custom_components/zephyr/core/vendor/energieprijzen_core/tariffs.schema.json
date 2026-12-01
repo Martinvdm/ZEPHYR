@@ -8,6 +8,12 @@
   "properties": {
     "format": { "const": 2 },
     "updated": { "type": "string", "format": "date" },
+    "min_core": {
+      "description": "Lowest core version that computes this table correctly: the highest x-since of the fields it uses. An older core rejects the table with a clear message.",
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$",
+      "x-since": "0.10.0"
+    },
     "countries": {
       "type": "object",
       "propertyNames": { "enum": ["NL", "BE"] },
@@ -130,12 +136,13 @@
         "from": { "$ref": "#/$defs/date" },
         "markup_import": { "$ref": "#/$defs/tariffValue" },
         "markup_export": { "$ref": "#/$defs/tariffValue" },
-        "markup_export_in_saldo": { "$ref": "#/$defs/tariffValue" },
+        "markup_export_in_saldo": { "$ref": "#/$defs/tariffValue", "x-since": "0.5.0" },
         "factor": { "$ref": "#/$defs/tariffValue" },
         "fixed_per_day": { "$ref": "#/$defs/tariffValue" },
         "solar_bonus": { "$ref": "#/$defs/tariffValue" },
         "solar_bonus_base": { "enum": ["market", "market_plus_markup"] },
-        "solar_bonus_window": { "enum": ["daylight", null] },
+        "solar_bonus_max": { "$ref": "#/$defs/tariffValue", "x-since": "0.8.0" },
+        "solar_bonus_window": { "enum": ["daylight", null], "x-since": "0.5.0" },
         "export_vat": { "type": "boolean" },
         "export_rule": { "type": "string" },
         "rounding": {

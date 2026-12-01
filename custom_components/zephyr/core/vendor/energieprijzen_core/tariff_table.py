@@ -21,11 +21,39 @@ from datetime import date
 from pathlib import Path
 from typing import Any, Iterable
 
+from . import __version__
+
 SCHEMA_PATH = Path(__file__).resolve().parent / "tariffs.schema.json"
 
 
 class TableInvalid(ValueError):
     """The table does not pass the schema."""
+
+
+class TableTooNew(TableInvalid):
+    """The table needs a newer core (``min_core``) than this copy."""
+
+
+def _version(v: str) -> tuple[int, ...]:
+    return tuple(int(x) for x in v.split("."))
+
+
+def required_core(table: Any) -> str | None:
+    """The ``min_core`` of a table, or None if it states none."""
+    if isinstance(table, dict) and isinstance(table.get("min_core"), str):
+        return table["min_core"]
+    return None
+
+
+def core_supports(table: Any, version: str = __version__) -> bool:
+    """True if this core (``version``) is new enough for the table."""
+    need = required_core(table)
+    if need is None:
+        return True
+    try:
+        return _version(need) <= _version(version)
+    except ValueError:
+        return False
 
 
 class ValueMissing(LookupError):
@@ -57,6 +85,10 @@ def basic_errors(table: Any) -> list[str]:
     if not isinstance(table, dict):
         return ["<root>: not an object"]
     errors: list[str] = []
+    if not core_supports(table):
+        # Checked first: a newer table may hold fields this core's schema
+        # does not know yet. Update the core instead of using the table.
+        return [f"min_core: table needs core {required_core(table)}, this is {__version__}; update the core"]
     if table.get("format") != 2:
         errors.append(f"format: expected 2, got {table.get('format')!r}")
     countries = table.get("countries")
@@ -103,7 +135,8 @@ def validate(table: Any, *, schema: bool | None = None) -> dict[str, Any]:
     """Return the table if valid, else raise TableInvalid."""
     errors = validation_errors(table, schema=schema)
     if errors:
-        raise TableInvalid("; ".join(errors[:5]))
+        cls = TableInvalid if core_supports(table) else TableTooNew
+        raise cls("; ".join(errors[:5]))
     return table
 
 
@@ -117,6 +150,9 @@ class TableChoice:
     table: dict[str, Any]
     origin: str  # "downloaded" | "last_good" | "bundled"
     rejected: tuple[str, ...] = ()
+    # Set when a rejected table needs a newer core: the consumer can tell
+    # the user to update (the chosen table is still valid, just older).
+    needs_core: str | None = None
 
 
 def choose_table(
@@ -128,14 +164,17 @@ def choose_table(
 ) -> TableChoice:
     """Pick the first valid table: downloaded, last good, bundled."""
     rejected: list[str] = []
+    needs: str | None = None
     for origin, candidate in (("downloaded", downloaded), ("last_good", last_good)):
         if candidate is None:
             continue
         errors = validation_errors(candidate, schema=schema)
         if not errors:
-            return TableChoice(candidate, origin, tuple(rejected))
+            return TableChoice(candidate, origin, tuple(rejected), needs)
         rejected.append(f"{origin}: {errors[0]}")
-    return TableChoice(validate(bundled, schema=schema), "bundled", tuple(rejected))
+        if needs is None and not core_supports(candidate):
+            needs = required_core(candidate)
+    return TableChoice(validate(bundled, schema=schema), "bundled", tuple(rejected), needs)
 
 
 # --- Value lookup ----------------------------------------------------------

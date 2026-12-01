@@ -338,7 +338,9 @@
       "low": "Laag (voorzichtig)",
       "mid": "Midden",
       "1": "1 fase",
-      "3": "3 fasen"
+      "3": "3 fasen",
+      "23": "23:00–07:00 (meest gebruikt)",
+      "21": "21:00–07:00"
     },
     "fields": {
       "min_soc": {
@@ -660,6 +662,31 @@
         "label": "Spanning fase L3",
         "help": "Optioneel: de spanning (V) op fase L3.",
         "more": "Zie Spanning fase L1."
+      },
+      "tariff_fixed_supply": {
+        "label": "Leveringstarief (incl. btw)",
+        "help": "Per kWh, zoals op je tarievenblad (normaal of enkeltarief), zonder energiebelasting.",
+        "more": "Vul de bedragen per kWh uit je contract of tarievenblad in. Het leveringstarief is zonder energiebelasting; die rekent ZEPHYR zelf mee (uit de tarieventabel, ook de wijziging van 2027). ZEPHYR rekent de btw eruit met het tarief van die dag."
+      },
+      "tariff_fixed_supply_offpeak": {
+        "label": "Daltarief (incl. btw)",
+        "help": "Optioneel: per kWh in de daluren. Leeg = enkeltarief.",
+        "more": "Daluren: zie het veld Daluren."
+      },
+      "tariff_offpeak_from": {
+        "label": "Daluren",
+        "help": "Wanneer het daltarief geldt op werkdagen; het weekend is altijd dal.",
+        "more": "De meeste netbeheerders: 23:00–07:00. Sommige leveranciers rekenen 21:00–07:00. Feestdagen tellen niet als dal."
+      },
+      "tariff_fixed_feed_in": {
+        "label": "Terugleververgoeding",
+        "help": "Wat je per teruggeleverde kWh ontvangt (buiten de saldering). Leeg = nog onbekend.",
+        "more": "Zonder vergoeding rekent ZEPHYR teruglevering buiten de saldering op € 0 en vraagt hij erom. Er komt geen btw bij."
+      },
+      "tariff_fixed_feed_in_cost": {
+        "label": "Terugleverkosten (incl. btw)",
+        "help": "Optioneel: kosten per teruggeleverde kWh. Leeg = 0.",
+        "more": "Rekent je leverancier terugleverkosten als vast bedrag per maand of per staffel, laat dit veld dan leeg."
       }
     },
     "restarting": "ZEPHYR start opnieuw met de nieuwe instellingen…",

@@ -598,14 +598,19 @@ def _source_status(hass: HomeAssistant, entry: ZephyrConfigEntry, key: str, valu
 
 def settings_view(hass: HomeAssistant, entry: ZephyrConfigEntry) -> dict[str, Any]:
     """Groups, fields, values and source status for the screen Instellingen (SPEC-ui §3.4)."""
-    from .const import CONF_TARIFF_SUPPLIER, TARIFF_OWN
+    from .const import CONF_TARIFF_SUPPLIER, TARIFF_FIXED, TARIFF_OWN
     from .settings_schema import FIELDS, GROUPS, is_modified
 
     options = dict(entry.options)
     runtime = entry.runtime_data
     provider = runtime.tariffs
     supplier = options.get(CONF_TARIFF_SUPPLIER, TARIFF_OWN)
-    suppliers = [{"value": TARIFF_OWN, "label": None}]
+    fixed_label = (
+        "Vast of variabel contract (eigen bedragen)"
+        if hass.config.language.startswith("nl")
+        else "Fixed or variable contract (own amounts)"
+    )
+    suppliers = [{"value": TARIFF_OWN, "label": None}, {"value": TARIFF_FIXED, "label": fixed_label}]
     in_use: dict[str, Any] = {}
     table_values: dict[str, Any] = {}
     if provider is not None:
@@ -714,7 +719,7 @@ def ws_settings_get(hass: HomeAssistant, connection: ActiveConnection, msg: dict
 @async_response
 async def ws_settings_set(hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]) -> None:
     """Change settings (UI-7). Sources reload ZEPHYR; the rest goes live without a reload."""
-    from .const import TARIFF_OWN
+    from .const import TARIFF_FIXED, TARIFF_OWN
     from .settings_schema import apply_changes
 
     entry = _entry(hass)
@@ -722,7 +727,7 @@ async def ws_settings_set(hass: HomeAssistant, connection: ActiveConnection, msg
         connection.send_error(msg["id"], "not_loaded", "ZEPHYR is not loaded")
         return
     provider = entry.runtime_data.tariffs
-    suppliers = [TARIFF_OWN]
+    suppliers = [TARIFF_OWN, TARIFF_FIXED]
     if provider is not None and provider.table is not None:
         suppliers += [key for key, _name in provider.table.choices()]
     result = apply_changes(

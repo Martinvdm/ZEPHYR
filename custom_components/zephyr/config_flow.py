@@ -86,10 +86,15 @@ from .const import (
     CONF_TARGET_GRID_CHARGE,
     CONF_TARGET_GRID_DELIVER,
     CONF_TARIFF_ADVANCE_MONTH,
+    CONF_TARIFF_FIXED_FEED_IN,
+    CONF_TARIFF_FIXED_FEED_IN_COST,
     CONF_TARIFF_FIXED_MONTH,
+    CONF_TARIFF_FIXED_SUPPLY,
+    CONF_TARIFF_FIXED_SUPPLY_OFFPEAK,
     CONF_TARIFF_MARKUP_EXPORT,
     CONF_TARIFF_MARKUP_EXPORT_IN_SALDO,
     CONF_TARIFF_MARKUP_IMPORT,
+    CONF_TARIFF_OFFPEAK_FROM,
     CONF_TARIFF_SUPPLIER,
     CONF_VACATION_AWAY,
     CONF_WORKDAY_ENTITY,
@@ -104,10 +109,12 @@ from .const import (
     GRID_PHASES_THREE,
     HVAC_MODE_CHOICES,
     MAX_SETS,
+    OFFPEAK_FROM,
     P1_SOURCE_PAIR,
     P1_SOURCE_SINGLE,
     SUBENTRY_APPLIANCE,
     SUBENTRY_SET,
+    TARIFF_FIXED,
     TARIFF_OWN,
 )
 from .core.appliances import DISHWASHER, WASHER
@@ -571,7 +578,12 @@ async def supplier_choices(hass: HomeAssistant, entry: ConfigEntry[Any]) -> list
         shipped = await hass.async_add_executor_job(load_shipped)
         table = parse_table(shipped) if shipped is not None else None
     own = "Eigen tarieven (hieronder)" if hass.config.language.startswith("nl") else "Own tariffs (below)"
-    choices = [selector.SelectOptionDict(value=TARIFF_OWN, label=own)]
+    fixed = (
+        "Vast of variabel contract (eigen bedragen)"
+        if hass.config.language.startswith("nl")
+        else "Fixed or variable contract (own amounts)"
+    )
+    choices = [selector.SelectOptionDict(value=TARIFF_OWN, label=own), selector.SelectOptionDict(value=TARIFF_FIXED, label=fixed)]
     if table is not None:
         choices += [selector.SelectOptionDict(value=key, label=name) for key, name in table.choices()]
     return choices
@@ -628,6 +640,10 @@ class ZephyrOptionsFlow(OptionsFlow):
                     CONF_GROUP_FUSE,
                     CONF_TARIFF_FIXED_MONTH,
                     CONF_TARIFF_ADVANCE_MONTH,
+                    CONF_TARIFF_FIXED_SUPPLY,
+                    CONF_TARIFF_FIXED_SUPPLY_OFFPEAK,
+                    CONF_TARIFF_FIXED_FEED_IN,
+                    CONF_TARIFF_FIXED_FEED_IN_COST,
                     CONF_TARIFF_MARKUP_IMPORT,
                     CONF_TARIFF_MARKUP_EXPORT,
                     CONF_TARIFF_MARKUP_EXPORT_IN_SALDO,
@@ -742,6 +758,21 @@ class ZephyrOptionsFlow(OptionsFlow):
                     vol.Optional(key, description={"suggested_value": options.get(key)}): _box(-1, 1, "any", "€/kWh")
                     for key in (CONF_TARIFF_MARKUP_IMPORT, CONF_TARIFF_MARKUP_EXPORT, CONF_TARIFF_MARKUP_EXPORT_IN_SALDO)
                 },
+                vol.Optional(CONF_TARIFF_FIXED_SUPPLY, description={"suggested_value": options.get(CONF_TARIFF_FIXED_SUPPLY)}): _box(
+                    0, 2, "any", "€/kWh"
+                ),
+                vol.Optional(
+                    CONF_TARIFF_FIXED_SUPPLY_OFFPEAK, description={"suggested_value": options.get(CONF_TARIFF_FIXED_SUPPLY_OFFPEAK)}
+                ): _box(0, 2, "any", "€/kWh"),
+                vol.Required(CONF_TARIFF_OFFPEAK_FROM, default=options.get(CONF_TARIFF_OFFPEAK_FROM, "23")): selector.SelectSelector(
+                    selector.SelectSelectorConfig(options=list(OFFPEAK_FROM), translation_key="offpeak_from")
+                ),
+                vol.Optional(CONF_TARIFF_FIXED_FEED_IN, description={"suggested_value": options.get(CONF_TARIFF_FIXED_FEED_IN)}): _box(
+                    -1, 2, "any", "€/kWh"
+                ),
+                vol.Optional(
+                    CONF_TARIFF_FIXED_FEED_IN_COST, description={"suggested_value": options.get(CONF_TARIFF_FIXED_FEED_IN_COST)}
+                ): _box(0, 1, "any", "€/kWh"),
                 vol.Optional(CONF_TARIFF_FIXED_MONTH, description={"suggested_value": options.get(CONF_TARIFF_FIXED_MONTH)}): _box(
                     -200, 500, 0.01, "€"
                 ),

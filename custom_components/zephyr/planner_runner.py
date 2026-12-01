@@ -450,7 +450,7 @@ class PlanRunner:
         tariffs = self.runtime.tariffs
         assert tariffs is not None
         rates = tariffs.tariffs_for(dt_util.as_local(start).date())
-        return rates.buy(billed_market(start, market, rates.resolution_minutes, self._markets_by_start.get))
+        return rates.buy(billed_market(start, market, rates.resolution_minutes, self._markets_by_start.get), start)
 
     def _sell(self, start: datetime, market: float, daylight: bool) -> float:
         tariffs = self.runtime.tariffs

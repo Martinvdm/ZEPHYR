@@ -7,7 +7,10 @@
   good table. Order: fetched → last good → the copy shipped with this version (``data/tariffs.json``).
 * Supplier ``own``: only the user's margins (the core's ``custom``), tax and VAT from the table.
   With a supplier every margin field the user fills in wins over the table (P4 §6), excl. VAT.
-* A margin the supplier does not publish (``markup_export``) raises a repair (P4 §7).
+* A margin the supplier does not publish (``markup_export``) raises a repair (P4 §7); so does a
+  supplier without a published import margin (``markup_import``) until the user fills it in.
+* Supplier ``fixed``: a fixed or variable contract (V18) with the user's amounts per kWh.
+* A table that needs a newer core (``min_core``) raises a repair; ZEPHYR keeps the last good table.
 """
 
 from __future__ import annotations
@@ -28,13 +31,19 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .const import (
+    CONF_TARIFF_FIXED_FEED_IN,
+    CONF_TARIFF_FIXED_FEED_IN_COST,
     CONF_TARIFF_FIXED_MONTH,
+    CONF_TARIFF_FIXED_SUPPLY,
+    CONF_TARIFF_FIXED_SUPPLY_OFFPEAK,
     CONF_TARIFF_MARKUP_EXPORT,
     CONF_TARIFF_MARKUP_EXPORT_IN_SALDO,
     CONF_TARIFF_MARKUP_IMPORT,
+    CONF_TARIFF_OFFPEAK_FROM,
     CONF_TARIFF_SUPPLIER,
     DOMAIN,
     LOGGER,
+    TARIFF_FIXED,
     TARIFF_OWN,
 )
 from .core.costs import Tariffs
@@ -52,6 +61,24 @@ FIRST_FETCH_DELAY = 60.0
 """s after startup before the first check (startup stays fast)."""
 STORAGE_VERSION = 1
 ISSUE_MISSING: Final = "tariff_value_missing"
+ISSUE_CORE: Final = "tariff_table_needs_core"
+FIXED_KEYS: Final = {
+    "supply": CONF_TARIFF_FIXED_SUPPLY,
+    "supply_offpeak": CONF_TARIFF_FIXED_SUPPLY_OFFPEAK,
+    "feed_in": CONF_TARIFF_FIXED_FEED_IN,
+    "feed_in_cost": CONF_TARIFF_FIXED_FEED_IN_COST,
+}
+
+
+def fixed_values(options: Mapping[str, Any]) -> dict[str, float | None]:
+    """The amounts of a fixed contract as entered (incl. VAT, the feed-in as received); absent = None."""
+    out: dict[str, float | None] = {}
+    for name, key in FIXED_KEYS.items():
+        value = options.get(key)
+        out[name] = None if value is None or value == "" else float(value)
+    return out
+
+
 USER_KEYS: Final = {
     "markup_import": CONF_TARIFF_MARKUP_IMPORT,
     "markup_export": CONF_TARIFF_MARKUP_EXPORT,
@@ -85,7 +112,11 @@ class TariffProvider:
         self.entry_id = entry_id
         self.supplier: str = options.get(CONF_TARIFF_SUPPLIER) or TARIFF_OWN
         self.user = user_values(options)
+        self.fixed = fixed_values(options)
+        self.offpeak_from = int(options.get(CONF_TARIFF_OFFPEAK_FROM) or 23)
         self.fixed_month = float(options.get(CONF_TARIFF_FIXED_MONTH) or 0.0)
+        self.needs_core: str | None = None
+        """Set when the downloaded table needs a newer core (``min_core``): a repair asks to update."""
         self.table: TariffTable | None = None
         self.origin: str | None = None
         """"downloaded", "last_good" or "bundled"."""
@@ -110,6 +141,8 @@ class TariffProvider:
         """Supplier or margins changed without a reload (UI-7)."""
         self.supplier = options.get(CONF_TARIFF_SUPPLIER) or TARIFF_OWN
         self.user = user_values(options)
+        self.fixed = fixed_values(options)
+        self.offpeak_from = int(options.get(CONF_TARIFF_OFFPEAK_FROM) or 23)
         self.fixed_month = float(options.get(CONF_TARIFF_FIXED_MONTH) or 0.0)
         self._cache.clear()
         self._update_issue()
@@ -119,6 +152,9 @@ class TariffProvider:
             raise RuntimeError("no shipped tariff table")
         choice = choose_table(downloaded, self.last_good, self._shipped, schema=False)
         self.table, self.origin, self.rejected = parse_table(choice.table), choice.origin, choice.rejected
+        if downloaded is not None:
+            self.needs_core = choice.needs_core
+            self._update_core_issue()
         for reason in choice.rejected:
             LOGGER.info("Tariff table not used: %s", reason)
         self._cache.clear()
@@ -194,12 +230,19 @@ class TariffProvider:
         if cached is not None:
             return cached
         tariffs: Tariffs | None = None
-        if self.table is not None:
+        if self.table is not None and self.supplier == TARIFF_FIXED:
+            tariffs = self.table.fixed_tariffs(day, self.fixed, self.offpeak_from, self.fixed_month)
+            if tariffs is None:
+                tariffs = Tariffs(fixed_month=self.fixed_month, source="fallback", missing=("supply",))
+        elif self.table is not None:
             user = dict(self.user)
             if self.supplier == TARIFF_OWN:
                 user.setdefault("markup_import", 0.0)
                 user.setdefault("markup_export", 0.0)
             tariffs = self.table.tariffs(self.core_supplier, day, user, self.fixed_month)
+            if tariffs is None:
+                # The supplier publishes no import margin and the user has not filled it in (core 0.10: 14 suppliers).
+                tariffs = Tariffs(fixed_month=self.fixed_month, source="fallback", missing=("markup_import",))
         if tariffs is None:
             tariffs = Tariffs(fixed_month=self.fixed_month, source="fallback")
         if len(self._cache) > 40:
@@ -209,7 +252,7 @@ class TariffProvider:
 
     def field_info(self, day: date) -> dict[str, Any]:
         """Per margin: the table's value with source and check date (panel, P4 §6)."""
-        if self.table is None or self.supplier == TARIFF_OWN:
+        if self.table is None or self.supplier in (TARIFF_OWN, TARIFF_FIXED):
             return {}
         return self.table.field_info(self.supplier, day)
 
@@ -218,7 +261,10 @@ class TariffProvider:
         """P4 §7: a repair while the supplier does not publish a margin and the user has not filled it in."""
         missing = self.tariffs_for(dt_util.now().date()).missing if self.table is not None else ()
         if missing and self.supplier != TARIFF_OWN:
-            name = dict(self.table.choices()).get(self.supplier, self.supplier) if self.table else self.supplier
+            if self.supplier == TARIFF_FIXED:
+                name = "Vast of variabel contract"
+            else:
+                name = dict(self.table.choices()).get(self.supplier, self.supplier) if self.table else self.supplier
             ir.async_create_issue(
                 self.hass,
                 DOMAIN,
@@ -231,6 +277,22 @@ class TariffProvider:
         else:
             ir.async_delete_issue(self.hass, DOMAIN, ISSUE_MISSING)
 
+    @callback
+    def _update_core_issue(self) -> None:
+        """A table that needs a newer core: ZEPHYR keeps calculating with the last good table."""
+        if self.needs_core:
+            ir.async_create_issue(
+                self.hass,
+                DOMAIN,
+                ISSUE_CORE,
+                is_fixable=False,
+                severity=ir.IssueSeverity.WARNING,
+                translation_key=ISSUE_CORE,
+                translation_placeholders={"needs_core": self.needs_core},
+            )
+        else:
+            ir.async_delete_issue(self.hass, DOMAIN, ISSUE_CORE)
+
     def diagnostics(self) -> dict[str, Any]:
         table = self.table
         today = dt_util.now().date()
@@ -241,6 +303,8 @@ class TariffProvider:
             "in_use": in_use.as_dict(),
             "table": None if table is None else {"updated": table.updated.isoformat(), "origin": self.origin},
             "core_version": CORE_VERSION,
+            "needs_core": self.needs_core,
+            "fixed": None if self.supplier != TARIFF_FIXED else {k: v is not None for k, v in self.fixed.items()},
             "meta": self.meta,
             "rejected": list(self.rejected),
             "checked_at": None if self.checked_at is None else self.checked_at.isoformat(),

@@ -49,3 +49,31 @@ def test_zephyr_tariffs_match_the_vectors(vector: dict) -> None:
             # No export margin known: ZEPHYR counts the market price (P4 §7) and asks for the value.
             assert sell == pytest.approx(billed, abs=tol)
             assert "markup_export" in tariffs.missing
+
+
+@pytest.mark.parametrize("vector", VECTORS["fixed_vectors"], ids=lambda v: f"fixed-{v['date']}")
+def test_zephyr_fixed_contract_matches_the_vectors(vector: dict) -> None:
+    """V18 through ZEPHYR's path: amounts entered incl. VAT (as on a tariff sheet), the core's results."""
+    table = parse_table(TABLE)
+    day = dt.date.fromisoformat(vector["date"])
+    c = vector["contract"]
+    vat = 1.21
+    entered = {
+        "supply": c["supply"] * vat,
+        "supply_offpeak": None if c.get("supply_offpeak") is None else c["supply_offpeak"] * vat,
+        "feed_in": c.get("feed_in"),
+        "feed_in_cost": (c.get("feed_in_cost") or 0.0) * vat,
+    }
+    tariffs = table.fixed_tariffs(day, entered)
+    assert tariffs is not None
+    tol = VECTORS["tolerance"] * 10
+    for expected in vector["expected"]:
+        start = dt.datetime.fromisoformat(expected["start"])
+        assert tariffs.offpeak(start) == expected["offpeak"]
+        assert tariffs.buy(0.123, start) == pytest.approx(expected["buy"], abs=tol), start
+        sell, part = tariffs.sell(0.123, start)
+        if expected["sell_in_saldo"] is not None:
+            assert sell == pytest.approx(expected["sell_in_saldo"], abs=tol)
+            assert sell - part == pytest.approx(expected["sell"], abs=tol)
+        else:
+            assert sell == pytest.approx(expected["sell"], abs=tol) and part == 0.0

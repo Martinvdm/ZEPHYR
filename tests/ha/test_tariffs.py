@@ -122,3 +122,70 @@ async def test_old_stored_table_does_not_block_the_start(hass: HomeAssistant, ha
     assert provider.origin == "bundled" and provider.table is not None
     await hass.async_block_till_done()
     assert "zephyr.test.tariff_table" not in hass_storage
+
+
+async def test_a_table_that_needs_a_newer_core_raises_a_repair(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
+    """Core 0.10: a table with a higher ``min_core`` is not used; a repair asks to update until a table fits again."""
+    from custom_components.zephyr.tariff_provider import ISSUE_CORE
+
+    provider = TariffProvider(hass, "test", {"tariff_supplier": "tibber"})
+    await provider.async_start()
+    newer = _shipped()
+    newer["min_core"] = "99.0.0"
+    _publish(aioclient_mock, newer)
+    assert not await REAL_FETCH(provider)
+    assert provider.origin == "bundled" and provider.needs_core == "99.0.0"
+    issue = ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_CORE)
+    assert issue is not None and issue.translation_placeholders == {"needs_core": "99.0.0"}
+    aioclient_mock.clear_requests()
+    fits = _shipped()
+    fits["updated"] = "2099-01-01"
+    _publish(aioclient_mock, fits)
+    assert await REAL_FETCH(provider)
+    assert provider.needs_core is None and ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_CORE) is None
+
+
+async def test_supplier_without_import_margin_asks_for_it(hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory) -> None:
+    entry = await _setup(hass, fake_sets, freezer)
+    provider = entry.runtime_data.tariffs
+    provider.apply_options({"tariff_supplier": "greenchoice"})
+    issue = ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_MISSING)
+    assert issue is not None and "markup_import" in issue.translation_placeholders["fields"]
+    provider.apply_options({"tariff_supplier": "greenchoice", "tariff_markup_import": 0.02, "tariff_markup_export": 0.0})
+    assert ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_MISSING) is None
+
+
+async def test_fixed_contract(hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory) -> None:
+    """V18: own amounts as on the tariff sheet (incl. VAT); energy tax, VAT and net metering from the table."""
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    entry = await _setup(hass, fake_sets, freezer)
+    assert "fixed" in await _supplier_options(hass, entry)
+    provider = entry.runtime_data.tariffs
+    options = {
+        "tariff_supplier": "fixed",
+        "tariff_fixed_supply": 0.121,
+        "tariff_fixed_supply_offpeak": 0.0968,
+        "tariff_fixed_feed_in": 0.05,
+        "tariff_fixed_feed_in_cost": 0.0242,
+    }
+    provider.apply_options(options)
+    tz = ZoneInfo("Europe/Amsterdam")
+    noon = datetime(2026, 12, 1, 12, 0, tzinfo=tz)
+    rates = provider.tariffs_for(noon.date())
+    assert rates.buy(0.30, noon) == pytest.approx((0.10 + 0.09161) * 1.21)  # the market does not matter
+    assert rates.buy(0.30, datetime(2026, 12, 1, 23, 30, tzinfo=tz)) == pytest.approx((0.08 + 0.09161) * 1.21)
+    sell, part = rates.sell(0.30, noon)
+    assert sell == pytest.approx((0.10 + 0.09161) * 1.21 - 0.02 * 1.21)  # within net metering (2026)
+    assert sell - part == pytest.approx(0.05 - 0.02 * 1.21)
+    later = provider.tariffs_for(date(2027, 1, 5))
+    sell_2027, part_2027 = later.sell(0.30, datetime(2027, 1, 5, 12, 0, tzinfo=tz))
+    assert sell_2027 == pytest.approx(0.05 - 0.02 * 1.21) and part_2027 == 0.0
+    # Off-peak from 21:00
+    provider.apply_options({**options, "tariff_offpeak_from": "21"})
+    assert provider.tariffs_for(noon.date()).buy(0.0, datetime(2026, 12, 1, 21, 30, tzinfo=tz)) == pytest.approx((0.08 + 0.09161) * 1.21)
+    # Without a feed-in: a repair asks for it.
+    provider.apply_options({k: v for k, v in options.items() if k != "tariff_fixed_feed_in"})
+    issue = ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_MISSING)
+    assert issue is not None and issue.translation_placeholders["fields"] == "feed_in"

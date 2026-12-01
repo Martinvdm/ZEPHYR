@@ -14,8 +14,9 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from typing import Any, Final
 
-from .costs import Tariffs
-from .vendor.energieprijzen_core.pricing import resolve_rates
+from .costs import FixedAmounts, Tariffs
+from .vendor.energieprijzen_core.contract import to_excl_vat
+from .vendor.energieprijzen_core.pricing import country_rates, resolve_rates
 from .vendor.energieprijzen_core.tariff_table import TableInvalid, ValueMissing, active_period, validation_errors
 
 CUSTOM: Final = "custom"
@@ -78,6 +79,7 @@ class TariffTable:
             markup_export=rates.markup_export,
             markup_export_in_saldo=rates.markup_export_in_saldo,
             solar_bonus=round(rates.solar_bonus * 100, 6),
+            solar_bonus_max=rates.solar_bonus_max,
             bonus_base=rates.bonus_base,
             bonus_window=rates.bonus_window,
             export_vat=rates.export_vat,
@@ -86,6 +88,40 @@ class TariffTable:
             resolution_minutes=rates.resolution_minutes,
             source=f"{name} (table {self.updated.isoformat()})",
             missing=rates.missing,
+        )
+
+    def fixed_tariffs(
+        self, day: date, amounts_incl_vat: Mapping[str, float | None], offpeak_from: int = 23, fixed_month: float = 0.0
+    ) -> Tariffs | None:
+        """A fixed or variable contract (V18): the user's amounts per kWh as on the tariff sheet,
+        **incl. VAT** (supply, off-peak, export costs; converted with the day's VAT) and the feed-in as
+        received. Energy tax, VAT and net metering from the table. None without a supply rate."""
+        supply = amounts_incl_vat.get("supply")
+        if supply is None:
+            return None
+        vat, energy_tax, _saldering, _meta = country_rates(self.data, day)
+
+        def excl(value: float | None) -> float | None:
+            return None if value is None else to_excl_vat(float(value), source_incl_vat=True, vat_rate=vat)
+
+        feed_in = amounts_incl_vat.get("feed_in")
+        amounts = FixedAmounts(
+            supply=float(excl(supply) or 0.0),
+            supply_offpeak=excl(amounts_incl_vat.get("supply_offpeak")),
+            feed_in=None if feed_in is None else float(feed_in),
+            feed_in_cost=float(excl(amounts_incl_vat.get("feed_in_cost")) or 0.0),
+        )
+        return Tariffs(
+            energy_tax=energy_tax,
+            vat=round(vat * 100, 6),
+            markup_import=0.0,
+            markup_export=None,
+            fixed_month=fixed_month,
+            saldering_until=self.saldering_until(),
+            source=f"fixed contract (table {self.updated.isoformat()})",
+            missing=("feed_in",) if feed_in is None else (),
+            fixed=amounts,
+            offpeak_from=offpeak_from,
         )
 
     def field_info(self, supplier: str, day: date) -> dict[str, Any]:
