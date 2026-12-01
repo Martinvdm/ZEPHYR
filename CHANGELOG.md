@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### 0.8.145 — Instellingen: block *Sets* in Accu en grenzen (panel)
+OPDRACHT-ui-sets-naam-fase §2 (rest); mock 1-12. (0.8.144 is left for the builder chat.)
+- **Block *Sets*** (one set: *Set*) at the top of Accu en grenzen: per set the name, model · …1234 (with one set also batteries and kWh), the phase badge and a pencil (admin); offline sets dimmed; with more sets a line when a phase is unknown. Menu line *sets, min, max, kalibratie*.
+- **One edit dialog** for Accu and Instellingen: `zephyr-set-edit` (moved out of `sets.ts`), with the live power every 3 s while open and the name field focused.
+
 ### 0.8.143 — Sets: own name, phase and recognising a set (panel)
 OPDRACHT-ui-sets-naam-fase, on the backend of 0.8.142; mock 1-12.
 - **Set card:** the own name (else *Set n*) with a pencil (admin), below it model · last 4 of the serial (*…1234*) · phase badge (L1/L2/L3 or grey *fase ?*). The full serial and the IP only in the edit dialog, never on a card (screenshots).

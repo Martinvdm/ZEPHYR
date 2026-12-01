@@ -675,7 +675,7 @@
       "curtail": "Afknijpen"
     },
     "group_sub": {
-      "battery": "min, max, kalibratie",
+      "battery": "sets, min, max, kalibratie",
       "tariffs": "leverancier, belasting, btw",
       "corrections": "warmtepomp, airco's, boiler",
       "vacation": "niemand thuis",
@@ -694,7 +694,11 @@
     "curtail_other": {
       "switch": "Liever een vermogensbegrenzing? Wis de schakelaar (×), dan verschijnt de keuze weer.",
       "number": "Liever een schakelaar? Wis de begrenzing (×), dan verschijnt de keuze weer."
-    }
+    },
+    "sets_one": "Set",
+    "sets_many": "Sets",
+    "sets_sub": "naam en fase",
+    "sets_unknown": "Fase onbekend bij {sets}: ZEPHYR rekent dan met het slechtste geval."
   },
   "airco": {
     "blocked": "Airco {kw} · niet uit de accu",

@@ -390,6 +390,16 @@ export class ZephyrPanel extends LitElement {
     }
   }
 
+  /** The sets, whatever screen is open (Instellingen, the edit dialog). */
+  private async refreshSets(): Promise<void> {
+    if (!this.hass) return;
+    try {
+      this.setsView = await this.hass.callWS<SetsView>({ type: "zephyr/sets" });
+    } catch {
+      // Keep what there is.
+    }
+  }
+
   private async loadSets(): Promise<void> {
     if (!this.hass || this.view !== "sets") return;
     try {
@@ -702,6 +712,7 @@ export class ZephyrPanel extends LitElement {
       this.setsTimer = window.setInterval(() => void this.loadSets(), 10_000);
     } else if (view === "settings") {
       void this.loadSettings();
+      void this.refreshSets();
     } else if (view === "savings") {
       void this.loadSavings();
     } else if (view === "stroom") {
@@ -1016,13 +1027,16 @@ export class ZephyrPanel extends LitElement {
         .timeZone=${this.timeZone}
         ?admin=${this.admin}
         .save=${this.saveSets}
-        .reload=${() => this.loadSets()}
+        .reload=${() => this.refreshSets()}
       ></zephyr-sets>`;
     }
     if (this.view === "settings") {
       return html`<zephyr-settings
         class=${this.status === "ok" ? "" : "stale"}
         .view=${this.settingsView}
+        .sets=${this.setsView}
+        .saveSets=${this.saveSets}
+        .reloadSets=${() => this.refreshSets()}
         .uiLang=${this.uiLang}
         .locale=${this.locale}
         .friendlyName=${(id: string) => this.hass?.states?.[id]?.attributes?.friendly_name as string | undefined}
