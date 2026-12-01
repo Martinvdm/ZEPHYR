@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### 0.8.158 — Grid target in Bronnen → Meter (panel)
+OPDRACHT-ui-doel-net; Bjorn 1-12: under the P1 meter, and only for meters below DSMR 5.0. Mock approved.
+- **New box *Doel op het net*** in Bronnen → Meter with *Doel net bij leveren* and *Doel net bij laden* (W). Next to each number the direction as on the Now card (*5 W afname*, *30 W teruglevering*, *0 W*); one explanation behind the box's i; *Standaard terugzetten* as usual. Saved at once, no restart.
+- **Only for a slow meter:** the box shows when the P1 meter reports slower than every 2.5 s (DSMR 4 or older, as the controller's slow-meter threshold), or when a target was already changed (so it can be set back). With a fast meter or no measurement yet it is hidden; the `number` entities stay for everyone.
+- **Warning** (yellow, not blocking) when the charge target is above the deliver target, checked on the typed values.
+- Uses the fields of 0.8.154 (group `sources`, section `meter`); the panel's texts follow OPDRACHT-ui-doel-net.
+- Tests: direction label, crossed targets, when the box shows, texts NL/EN.
 ### 0.8.157 — Panel: settings refreshed after a reload
 OPDRACHT-ui-herladen-niet-geladen, complaint 2 (a tester: *Zonnepanelen-teller* seemed not to save; the restart took longer than the panel's fixed 3 s / 8 s, so the old value came back).
 - **Back from a reload = fetch again:** the first update after a reload loads the open screen again (settings, sets, savings, …). A setting with restart shows its new value once ZEPHYR is back, however long the restart takes; the 3 s / 8 s timers stay as an extra. The notes *ZEPHYR start opnieuw…* (also the aircos') go with the fresh view.

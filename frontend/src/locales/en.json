@@ -563,13 +563,13 @@
       },
       "target_grid_deliver": {
         "label": "Grid target while delivering",
-        "help": "W on the meter while the battery delivers (+ import).",
-        "more": "What the meter shows while the battery delivers, in W (+ import, − export). Default 5 W. Choose e.g. +25 W if your meter misbehaves when it keeps switching between import and export; it then stays on the import side. At a negative export price at least 0 W always applies."
+        "help": "What the battery aims for while it delivers. A small positive number keeps your meter on the import side.",
+        "more": "Default +5 W. See also the explanation under Grid target."
       },
       "target_grid_charge": {
         "label": "Grid target while charging",
-        "help": "W on the meter while the battery charges from solar.",
-        "more": "What the meter shows while the battery charges from solar surplus, in W. Default −30 W (a little export is left). A positive value means the battery deliberately takes a little from the grid while it charges from solar; without sun it does not start because of it."
+        "help": "What the battery aims for while it charges from solar. Negative = a little export, so no grid power goes into the battery.",
+        "more": "Default −30 W. Above 0 the battery charges that many watts from the grid."
       }
     },
     "restarting": "ZEPHYR is restarting with the new settings…",
@@ -701,7 +701,24 @@
     "table_published": "published {value} incl. VAT",
     "table_value": "table: {value}",
     "table_unpublished": "Not published by {supplier}",
-    "table_missing_export": "Fill in your sell fee (contract confirmation or annual statement). Until then ZEPHYR values export at the bare market price."
+    "table_missing_export": "Fill in your sell fee (contract confirmation or annual statement). Until then ZEPHYR values export at the bare market price.",
+    "target_box": "Grid target",
+    "target_box_sub": "What the battery aims for. + = import, − = export.",
+    "target_dir": {
+      "import": "{w} W import",
+      "export": "{w} W export",
+      "zero": "0 W"
+    },
+    "target_crossed": "The charge target is above the deliver target. That works, but the battery may switch between charging and delivering more often.",
+    "target_more": {
+      "t1": "Default: delivering +5 W, charging −30 W. That gives the least import and export.",
+      "t2": "Some meters misbehave when they often switch between import and export. Then pick a positive number for both (e.g. +25 W). The meter stays on the import side. That costs some extra import: at +25 W about 0.025 kWh per hour the battery delivers or charges.",
+      "t3": "Charge target above 0: the battery then charges that many watts from the grid.",
+      "t4": "Switching per season can be done with an HA automation on the entities Grid target while delivering and Grid target while charging.",
+      "t5": "With a negative feed-in price ZEPHYR never exports, not even when the deliver target is negative."
+    },
+    "target_slow": "Your meter reports every {s} s (DSMR 4 or older): some of those meters handle switching between import and export badly.",
+    "target_fast": "Your meter is fast enough; you can set this back to the default."
   },
   "airco": {
     "blocked": "Air conditioner {kw} · not from the battery",

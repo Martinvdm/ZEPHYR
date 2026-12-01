@@ -156,6 +156,52 @@ export const CURTAIL_KEYS = [
   "curtail_inverter_w",
 ] as const;
 
+/** Grid targets: one box in Nul op de meter (OPDRACHT-ui-doel-net). */
+export const TARGET_KEYS = [
+  "target_grid_deliver",
+  "target_grid_charge",
+] as const;
+
+/** The direction of a grid power, as on the Now card: + = import, − = export. */
+export function gridDirection(w: number): {
+  key: "import" | "export" | "zero";
+  w: number;
+} {
+  const r = Math.round(w);
+  return r > 0
+    ? { key: "import", w: r }
+    : r < 0
+      ? { key: "export", w: -r }
+      : { key: "zero", w: 0 };
+}
+
+/** A meter slower than this is DSMR 4 or older (core/settings.py slow_p1_interval). */
+export const SLOW_P1_S = 2.5;
+
+/**
+ * Grid targets only for a slow meter (Bjorn 1-12: DSMR below 5.0), or once one is changed so it can
+ * be set back. Unknown interval (ZEPHYR not running yet) → hidden.
+ */
+export function targetsShown(
+  intervalS: number | null | undefined,
+  modified: boolean,
+): boolean {
+  return modified || (intervalS != null && intervalS > SLOW_P1_S);
+}
+
+/** Charge target above the deliver target: works, but the battery may swap more often. */
+export function targetsCrossed(charge: unknown, deliver: unknown): boolean {
+  const c = Number(charge);
+  const d = Number(deliver);
+  return (
+    filled(charge) &&
+    filled(deliver) &&
+    Number.isFinite(c) &&
+    Number.isFinite(d) &&
+    c > d
+  );
+}
+
 const filled = (v: unknown) => v !== null && v !== undefined && v !== "";
 
 /**
@@ -1292,6 +1338,18 @@ export class ZephyrSettings extends LitElement {
       (CURTAIL_KEYS as readonly string[]).includes(f.key);
     const isPhase = (f: SettingField) =>
       (PHASE_KEYS as readonly string[]).includes(f.key);
+    const isTarget = (f: SettingField) =>
+      (TARGET_KEYS as readonly string[]).includes(f.key);
+    const targetsOn = targetsShown(
+      this.p1Interval(),
+      fields.some(
+        (f) => isTarget(f) && (this.isModified(f) || f.key in this.draft),
+      ),
+    );
+    const targets = targetsOn
+      ? fields.filter((f) => isTarget(f) && this.visible(f))
+      : [];
+    let targetBoxed = false;
     const curtail = fields.filter((f) => isCurtail(f) && this.visible(f));
     const grid = this.fieldByKey("grid_phases");
     const threePhases = grid ? this.shown(grid) === "3" : true;
@@ -1300,7 +1358,12 @@ export class ZephyrSettings extends LitElement {
     let boxed = false;
     let phaseBoxed = false;
     for (const f of fields) {
-      if (isPhase(f)) {
+      if (isTarget(f)) {
+        if (!targetBoxed && targets.length) {
+          targetBoxed = true;
+          out.push(this.renderTargetBox(targets));
+        }
+      } else if (isPhase(f)) {
         if (!phaseBoxed && threePhases && phases.length) {
           phaseBoxed = true;
           out.push(this.renderPhaseBox(phases));
@@ -1354,6 +1417,88 @@ export class ZephyrSettings extends LitElement {
         )}
       </div>
     </li>`;
+  }
+
+  /** Grid targets in one box, with the direction next to each number and a warning when crossed. */
+  private renderTargetBox(fields: SettingField[]): TemplateResult {
+    const value = (key: string) => {
+      const f = this.fieldByKey(key);
+      return f ? this.shown(f) : null;
+    };
+    const crossed = targetsCrossed(
+      value("target_grid_charge"),
+      value("target_grid_deliver"),
+    );
+    const open = this.tip === "target_grid";
+    return html`<li class="cbox tbox">
+      <div class="cbh">
+        <b>${this.tr("settings.target_box")}</b>
+        <button
+          type="button"
+          class=${open ? "info on" : "info"}
+          aria-expanded=${open ? "true" : "false"}
+          aria-label=${this.tr("settings.more", {
+            label: this.tr("settings.target_box"),
+          })}
+          @click=${() => (this.tip = open ? null : "target_grid")}
+        >
+          i
+        </button>
+      </div>
+      <p class="cbd">
+        ${this.tr("settings.target_box_sub")}
+        ${(() => {
+          const s = this.p1Interval();
+          return s != null && s > SLOW_P1_S
+            ? this.tr("settings.target_slow", {
+                s: formatNumber(s, 1, this.locale),
+              })
+            : this.tr("settings.target_fast");
+        })()}
+      </p>
+      ${
+        open
+          ? html`<div class="more" role="note">
+              <ul class="tmore">
+                ${(["t1", "t2", "t3", "t4", "t5"] as const).map(
+                  (k) => html`<li>${this.tr(`settings.target_more.${k}`)}</li>`,
+                )}
+              </ul>
+            </div>`
+          : nothing
+      }
+      <ul>
+        ${fields.map((f) => this.renderField(f))}
+      </ul>
+      ${
+        crossed
+          ? html`<p class="warnline" role="note">
+              ${this.tr("settings.target_crossed")}
+            </p>`
+          : nothing
+      }
+    </li>`;
+  }
+
+  /** How often the P1 meter reports, from the status of its sensor(s). */
+  private p1Interval(): number | null {
+    for (const key of ["p1_entity", "p1_import_entity", "p1_export_entity"]) {
+      const f = this.fieldByKey(key);
+      if (f && this.visible(f) && f.status?.interval_s != null)
+        return f.status.interval_s;
+    }
+    return null;
+  }
+
+  /** "5 W afname" next to a grid target. */
+  private targetDirection(f: SettingField): TemplateResult | typeof nothing {
+    if (!(TARGET_KEYS as readonly string[]).includes(f.key)) return nothing;
+    const v = Number(this.shown(f));
+    if (!Number.isFinite(v)) return nothing;
+    const d = gridDirection(v);
+    return html`<span class="dir ${d.key}"
+      >${this.tr(`settings.target_dir.${d.key}`, { w: d.w })}</span
+    >`;
   }
 
   private renderCurtailBox(fields: SettingField[]): TemplateResult {
@@ -1432,7 +1577,9 @@ export class ZephyrSettings extends LitElement {
         ${this.errors[f.key] ? html`<span class="error" role="alert">${this.errorText(f, this.errors[f.key])}</span>` : nothing}
         ${this.curtailWarning(f) ? html`<span class="warnline" role="note">${this.tr("settings.curtail_rated_missing")}</span>` : nothing}
       </div>
-      <div class="control">${this.control(f, id)}</div>
+      <div class="control">
+        ${this.control(f, id)}${this.targetDirection(f)}
+      </div>
     </li>`;
   }
 
@@ -2537,6 +2684,32 @@ export class ZephyrSettings extends LitElement {
       flex-direction: column;
       gap: 2px;
       padding: 14px 0 0;
+    }
+    li.tbox .cbh {
+      justify-content: flex-start;
+      align-items: center;
+    }
+    li.tbox > .warnline {
+      margin: 0 0 10px;
+    }
+    li.tbox .more {
+      white-space: normal;
+    }
+    ul.tmore {
+      margin: 0;
+      padding-left: 18px;
+    }
+    ul.tmore li {
+      display: list-item;
+      padding: 2px 0;
+      border: 0;
+    }
+    .dir {
+      margin-left: 10px;
+      min-width: 9.5em;
+      color: var(--z-muted);
+      font-size: 12.5px;
+      white-space: nowrap;
     }
     .src {
       color: var(--z-muted);
