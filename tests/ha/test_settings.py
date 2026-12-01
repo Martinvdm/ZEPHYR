@@ -486,3 +486,17 @@ async def test_grid_guard_settings_and_phase_readings(hass: HomeAssistant, fake_
     diag = await async_get_config_entry_diagnostics(hass, entry)
     guard = diag["control"]["grid_guard"]
     assert guard["limit_a"] == 31.5 and guard["current_sensors"] == 1 and guard["cap_w"] is None
+
+
+async def test_main_fuse_follows_the_connection(hass: HomeAssistant, fake_sets: FakeSets, hass_ws_client: WebSocketGenerator) -> None:
+    """Empty = 1 × 35 A on one phase, 3 × 25 A on three (Bjorn 1-12); filled in wins."""
+    from custom_components.zephyr.control import main_fuse
+
+    assert main_fuse({}) == 35 and main_fuse({"grid_phases": "3"}) == 25 and main_fuse({"grid_phases": "3", "main_fuse": 40}) == 40
+    entry = await _install_with_p1(hass, fake_sets)
+    assert entry.runtime_data.control.engine.settings.main_fuse == 35
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id({"type": "zephyr/settings/get"})
+    fields = {f["key"]: f for g in (await client.receive_json())["result"]["groups"] for f in g["fields"]}
+    assert fields["main_fuse"]["value"] is None and fields["main_fuse"]["auto_value"] == 35
+    assert "group_fuse" not in fields  # one set: no circuit of the sets

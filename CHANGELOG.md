@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### 0.8.178 — Main fuse by the connection; circuit of the sets only with several sets
+- *Main fuse* empty = by the connection: 35 A on one phase, 25 A on three (the usual 1 × 35 A and 3 × 25 A in the Netherlands; was a fixed 25 A). Filled in wins. `zephyr/settings/get` gives the automatic value as `auto_value`.
+- *Circuit of the sets* only shows with more than one set (or once it is filled in).
+
 ### 0.8.177 — Grid guard: stay below the main fuse while charging from the grid
 OPDRACHT-max-vermogen-en-netgrens part B (a tester on 1 × 35 A already peaks at 8.5–9 kW; 2.4 kW grid charging on top could overload the main fuse).
 - While charging from the grid (plan L, fast charging) ZEPHYR watches the current per phase. Above *main fuse × margin* (default 25 A × 90 %) for 5 s, charging goes down by the excess (× voltage) + 200 W; after 60 s below 85 % it goes back up by 200 W every 10 s. The reason keeps its code and gets `grid_limit` (A).

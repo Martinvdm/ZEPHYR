@@ -25,7 +25,7 @@ class Settings:
     what the sets report. Each set keeps its own reported maximum (OPDRACHT-max-vermogen-en-netgrens A)."""
     """W; None = device limit."""
     max_deliver_power: int | None = None
-    main_fuse: float = 25.0
+    main_fuse: float = 35.0
     """A per phase of the main fuse (OPDRACHT-max-vermogen-en-netgrens B): the grid guard keeps the
     current per phase below ``main_fuse × fuse_margin`` while charging from the grid."""
     fuse_margin: float = 90.0
