@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### 0.8.181 — Panel: tariffs with a fixed or variable contract
+On 0.8.179 (V18).
+- With *Vast of variabel contract* the margins on the market price (*Inkoopvergoeding*, *Opslag teruglevering*, *… binnen saldering*) are hidden: they do not apply. They follow the choice at once, before saving.
+- The note above Tarieven says what to fill in: the amounts per kWh from the tariff sheet incl. VAT; energy tax, VAT and net metering come from the tariff table, the market price does not count. (It said the supplier's table amounts apply.)
+
 ### 0.8.180 — Panel: grid guard only with more than one set; clearer texts
 Bjorn 1-12, on the grid guard of 0.8.177/0.8.178.
 - **One set:** *Hoofdzekering*, *Marge op de zekering* and *Stroom/Spanning per fase* hidden (unless something is filled in); the guard keeps working with the defaults (35 A or 25 A × 90 %). *Maximale netafname* stays for everyone.

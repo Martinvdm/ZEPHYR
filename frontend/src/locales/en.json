@@ -848,7 +848,8 @@
     "auto_above": "Higher than the sets allow; ZEPHYR uses {w}.",
     "auto_fuse_1": "Automatic: {a} A, the usual fuse with 1 phase.",
     "auto_fuse_3": "Automatic: {a} A per phase, the usual fuse with 3 phases.",
-    "grid_import_tip": "Recommended with a charge point or heat pump."
+    "grid_import_tip": "Recommended with a charge point or heat pump.",
+    "fixed_note": "Fixed or variable contract: fill in the amounts per kWh from your tariff sheet, incl. VAT. Energy tax, VAT and net metering come from the tariff table; the market price does not count."
   },
   "airco": {
     "blocked": "Air conditioner {kw} · not from the battery",

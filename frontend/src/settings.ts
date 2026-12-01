@@ -578,9 +578,15 @@ export class ZephyrSettings extends LitElement {
         ${this.restarting || this.reloading ? html`<p class="note" role="status">${this.tr("settings.restarting")}</p>` : nothing}
         ${current.fields.some((f) => f.reload) ? html`<p class="muted">${this.tr("settings.reload_note")}</p>` : nothing}
         ${
-          current.key === "tariffs" && view.supplier !== "own"
+          current.key === "tariffs" && this.supplier() !== "own"
             ? html`<p class="muted">
-                ${this.tr("settings.supplier_note", { source: view.tariffs_source ?? "–" })}
+                ${
+                  this.supplier() === "fixed"
+                    ? this.tr("settings.fixed_note")
+                    : this.tr("settings.supplier_note", {
+                        source: view.tariffs_source ?? "–",
+                      })
+                }
               </p>`
             : nothing
         }
@@ -1362,6 +1368,8 @@ export class ZephyrSettings extends LitElement {
         f.key === "excluded_climate_entity")
     )
       return false;
+    // A fixed or variable contract (0.8.179): no margins on the market price.
+    if (f.tariff && this.supplier() === "fixed") return false;
     // After saldering (1-1-2027) the markup within it no longer applies (OPDRACHT-ui-tarieven-tabel).
     if (f.key === "tariff_markup_export_in_saldo" && salderingEnded(this.view))
       return false;
@@ -1587,6 +1595,12 @@ export class ZephyrSettings extends LitElement {
         return f.status.interval_s;
     }
     return null;
+  }
+
+  /** The supplier as typed (so the tariff fields follow the choice before saving). */
+  private supplier(): string {
+    const f = this.fieldByKey("tariff_supplier");
+    return String((f ? this.shown(f) : null) ?? this.view?.supplier ?? "own");
   }
 
   /** "5 W afname" next to a grid target. */
