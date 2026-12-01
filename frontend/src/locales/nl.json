@@ -848,7 +848,8 @@
     "auto_above": "Hoger dan de sets toestaan; ZEPHYR gebruikt {w}.",
     "auto_fuse_1": "Automatisch: {a} A, de gangbare zekering bij 1 fase.",
     "auto_fuse_3": "Automatisch: {a} A per fase, de gangbare zekering bij 3 fasen.",
-    "grid_import_tip": "Aanbevolen met een laadpaal of warmtepomp."
+    "grid_import_tip": "Aanbevolen met een laadpaal of warmtepomp.",
+    "fixed_note": "Vast of variabel contract: vul de bedragen per kWh van je tarievenblad in, inclusief btw. Energiebelasting, btw en saldering komen uit de tarieventabel; de marktprijs telt niet mee."
   },
   "airco": {
     "blocked": "Airco {kw} · niet uit de accu",
