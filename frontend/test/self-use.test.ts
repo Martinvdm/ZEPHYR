@@ -135,8 +135,15 @@ describe("result", () => {
       expect(en.selfuse.stop[k]).toBeTruthy();
     }
   });
-  it("labels sets by their number, else by position", () => {
-    expect(setLabels(["a", "b"], { a: 2, b: 1 })).toEqual({ a: "2", b: "1" });
-    expect(setLabels(["a", "b"], {})).toEqual({ a: "1", b: "2" });
+  it("labels sets by their own name, their number, else by position", () => {
+    expect(setLabels(["a", "b"], { a: 2, b: 1 })).toEqual({
+      a: "Set 2",
+      b: "Set 1",
+    });
+    expect(setLabels(["a", "b"], {})).toEqual({ a: "Set 1", b: "Set 2" });
+    expect(setLabels(["a", "b"], { a: 2, b: 1 }, { 2: "Schuur" })).toEqual({
+      a: "Schuur",
+      b: "Set 1",
+    });
   });
 });

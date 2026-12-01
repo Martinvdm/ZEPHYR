@@ -255,7 +255,28 @@
     "days_week_efficiency": "efficiency {pct}",
     "days_week_price": "from grid avg. {price}/kWh",
     "days_explain": "Cycles = delivered ÷ usable capacity ({usable} kWh between the limits). Efficiency = delivered ÷ charged over the week, corrected for the change in SoC. From the cost log, per closed quarter.",
-    "days_n": "{n} days"
+    "days_n": "{n} days",
+    "edit_aria": "Edit {name}",
+    "phase_unknown": "phase ?",
+    "phases": "Phases",
+    "phase_unknown_note": "Phase unknown: ZEPHYR then assumes the worst case.",
+    "edit_title": "Edit {name}",
+    "close": "Close",
+    "name": "Name",
+    "phase": "Phase",
+    "phase_dont_know": "Don't know",
+    "recognise": "Recognise",
+    "model": "Model",
+    "serial": "Serial number",
+    "copy": "copy",
+    "copied": "copied",
+    "ip": "IP address",
+    "power_now": "Power now",
+    "live": "live",
+    "recognise_help": "The serial number is on the inverter's rating plate and in the Zendure app. To recognise a set: switch something on and see which set's power changes. The phase is needed to protect the main fuse when charging from the grid.",
+    "cancel": "Cancel",
+    "save": "Save",
+    "packs_1": "1 battery"
   },
   "settings": {
     "title": "Settings",
@@ -704,9 +725,9 @@
       "no_p1": "No P1 sensor chosen.",
       "p1_silent": "The P1 sensor is not reporting.",
       "no_sets": "No sets.",
-      "offline": "Set {set} is offline.",
-      "serial": "Set {set} reports a different serial number.",
-      "fault": "Set {set} reports an error.",
+      "offline": "{set} is offline.",
+      "serial": "{set} reports a different serial number.",
+      "fault": "{set} reports an error.",
       "test": "A write test is running."
     }
   },
@@ -748,7 +769,7 @@
       "second_controller": "Something else controls the set too (second controller)",
       "excluded_on": "Air conditioner outside the battery: {kw}",
       "excluded_off": "Air conditioner no longer outside the battery",
-      "flash": "Set {set}: {cause} written to flash"
+      "flash": "{set}: {cause} written to flash"
     },
     "cause": {
       "standby": "standby",
@@ -1132,7 +1153,7 @@
     },
     "left": "{phase} left in this phase · {total} left in total",
     "started": "Started at {time}. Refreshes every 15 s.",
-    "set": "Set {n} · {when}",
+    "set": "{n} · {when}",
     "standby": "Standby: {w}",
     "awake": "Awake at 0 W: {w}",
     "extra_pre": "Awake costs",

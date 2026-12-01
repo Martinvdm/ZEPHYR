@@ -9,6 +9,7 @@ import {
   estimatedShare,
   eventKind,
   eventText,
+  setText,
   profileStats,
   relDiff,
   type CheckMetric,
@@ -64,6 +65,8 @@ export class ZephyrDiagnostics extends LitElement {
   @property({ attribute: false }) selfUse?: SelfUseView;
   /** Set number per set id (from the sets view), for the result per set. */
   @property({ attribute: false }) setNumbers: Record<string, number> = {};
+  /** Own names by set number (0.8.142), for the tables, gaps, events and the measurement. */
+  @property({ attribute: false }) setNames: Record<number, string> = {};
   @property({ attribute: false }) selfUseAct?: (
     a: SelfUseAction,
   ) => Promise<void>;
@@ -334,7 +337,12 @@ export class ZephyrDiagnostics extends LitElement {
 
   private renderSelfUseResult(res: SelfUseResult): TemplateResult {
     const keys = Object.keys(res.sets);
-    const labels = setLabels(keys, this.setNumbers);
+    const labels = setLabels(
+      keys,
+      this.setNumbers,
+      this.setNames,
+      this.tr("sets.set", { n: "" }).trim(),
+    );
     const w = (v: number | null) =>
       v === null ? "–" : `${number(Math.round(v), this.locale, 0)} W`;
     const w1 = (v: number | null) =>
@@ -393,7 +401,7 @@ export class ZephyrDiagnostics extends LitElement {
           ${view.sets.map(
             (s) =>
               html`<tr>
-                  <th scope="row">${s.number}</th>
+                  <th scope="row">${this.setNames[s.number] ?? s.number}</th>
                   <td>${n(s.ram_24h)}</td>
                   <td>${n(s.flash_24h)}</td>
                   <td>${n(s.relay_24h)}</td>
@@ -581,7 +589,9 @@ export class ZephyrDiagnostics extends LitElement {
           ${e.sets.map((s, i) => {
             const est = estimatedShare(s);
             return html`<tr>
-                <th scope="row">${s.set ?? i + 1}</th>
+                <th scope="row">
+                  ${this.setNames[s.set ?? i + 1] ?? s.set ?? i + 1}
+                </th>
                 ${ENERGY_KEYS.map((key) => html`<td>${k(s.kwh[key])}</td>`)}
                 <td>
                   ${k(est.kwh)}${est.share !== null && est.kwh > 0 ? html` <span class="muted">(${percent(est.share * 100, this.locale)})</span>` : nothing}
@@ -619,7 +629,7 @@ export class ZephyrDiagnostics extends LitElement {
                     html`<li>
                       <span class="when"
                         >${time(g.start)} ·
-                        ${dur(g.seconds)}${multi ? html` · ${this.tr("diag.set")} ${g.set}` : nothing}</span
+                        ${dur(g.seconds)}${multi ? html` · ${setText(g.set, this.uiLang, this.setNames)}` : nothing}</span
                       >
                       <span
                         >${this.tr(`diag.energy_m_${["none", "interpolate", "soc"].includes(g.method) ? g.method : "none"}`)}${g.restart ? ` · ${this.tr("diag.energy_restart")}` : ""}</span
@@ -876,7 +886,9 @@ export class ZephyrDiagnostics extends LitElement {
         return html`<li>
           <time datetime=${e.time}>${when}</time>
           <span class="kind k-${kind}">${this.tr(`diag.kind.${kind}`)}</span>
-          <span class="text">${eventText(e, this.uiLang, this.locale)}</span>
+          <span class="text"
+            >${eventText(e, this.uiLang, this.locale, this.setNames)}</span
+          >
         </li>`;
       })}
     </ol>`;

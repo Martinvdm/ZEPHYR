@@ -1,7 +1,7 @@
 // Screen "Accu" (one set) / "Sets" (several): sets, batteries in the set, cell balance (SPEC-ui §4.3, UI-4).
 import { element } from "./define";
 import { LitElement, css, html, nothing, type TemplateResult } from "lit";
-import { property } from "lit/decorators.js";
+import { property, state } from "lit/decorators.js";
 
 import { clock, day, euro, kwh, percent, sameDay, signedWatts } from "./format";
 import { t, type Lang } from "./i18n";
@@ -34,9 +34,17 @@ export interface Pack {
   history: PackDay[];
 }
 
+export type Phase = "L1" | "L2" | "L3";
+
 export interface SetInfo {
   id: string;
   number: number;
+  /** Own name (0.8.142); null = "Set n". */
+  name?: string | null;
+  phase?: Phase | null;
+  /** IP address and full serial: only in the edit dialog, never on the card (screenshots). */
+  host?: string | null;
+  serial?: string | null;
   model: string;
   online: boolean;
   status: string | null;
@@ -62,6 +70,44 @@ export interface SetsView {
   now: string;
   sets: SetInfo[];
   activity_24h: Activity[];
+}
+
+/** The name of a set: its own name, else "Set n" (OPDRACHT-ui-sets-naam-fase §4). */
+export function setLabel(
+  s: { number: number; name?: string | null },
+  lang: Lang,
+): string {
+  const own = (s.name ?? "").trim();
+  return own || t(lang, "sets.set", { n: s.number });
+}
+
+/** Own names by set number, for texts that only know the number (events, blockers, diagnostics). */
+export function setNames(view: SetsView | undefined): Record<number, string> {
+  const out: Record<number, string> = {};
+  for (const s of view?.sets ?? []) {
+    const own = (s.name ?? "").trim();
+    if (own) out[s.number] = own;
+  }
+  return out;
+}
+
+/** Last 4 characters of the serial, for the card ("…1234"). */
+export function shortSerial(serial: string | null | undefined): string | null {
+  const v = (serial ?? "").trim();
+  return v.length >= 4 ? `…${v.slice(-4)}` : null;
+}
+
+/** Sets per phase for the overview line; "?" for the ones without a phase. */
+export function byPhase(
+  sets: SetInfo[],
+): { phase: Phase | "?"; sets: SetInfo[] }[] {
+  const order: (Phase | "?")[] = ["L1", "L2", "L3", "?"];
+  return order
+    .map((phase) => ({
+      phase,
+      sets: sets.filter((s) => (s.phase ?? "?") === phase),
+    }))
+    .filter((g) => g.sets.length);
 }
 
 /** Short name of a set's own model for its built-in battery: "SolarFlow 2400 Pro" → "2400 Pro". */
@@ -223,6 +269,64 @@ export class ZephyrSets extends LitElement {
   @property({ attribute: false }) uiLang: Lang = "en";
   @property() locale = "en";
   @property() timeZone = "UTC";
+  @property({ type: Boolean }) admin = false;
+  /** ``zephyr/sets/update`` (name and phase, no restart). */
+  @property({ attribute: false }) save?: (
+    sets: { id: string; name: string | null; phase: Phase | null }[],
+  ) => Promise<void>;
+  /** Reload the view (faster while the edit dialog is open, for the live power). */
+  @property({ attribute: false }) reload?: () => Promise<void>;
+  /** With 2 or more sets: the set whose batteries are shown under the cards. */
+  @state() private openSet: string | null = null;
+  @state() private editing: string | null = null;
+  @state() private draftName = "";
+  @state() private draftPhase: Phase | null = null;
+  @state() private busy = false;
+  @state() private editError: string | null = null;
+  @state() private copied = false;
+  private liveTimer: number | undefined;
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    window.clearInterval(this.liveTimer);
+  }
+
+  private openEdit(s: SetInfo): void {
+    this.editing = s.id;
+    this.draftName = s.name ?? "";
+    this.draftPhase = s.phase ?? null;
+    this.editError = null;
+    this.copied = false;
+    window.clearInterval(this.liveTimer);
+    this.liveTimer = window.setInterval(() => void this.reload?.(), 3000);
+  }
+
+  private closeEdit(): void {
+    this.editing = null;
+    window.clearInterval(this.liveTimer);
+    this.liveTimer = undefined;
+  }
+
+  private async saveEdit(): Promise<void> {
+    if (!this.editing || !this.save) return;
+    this.busy = true;
+    this.editError = null;
+    try {
+      await this.save([
+        {
+          id: this.editing,
+          name: this.draftName.trim() || null,
+          phase: this.draftPhase,
+        },
+      ]);
+      this.closeEdit();
+      await this.reload?.();
+    } catch (err) {
+      this.editError = (err as { message?: string })?.message ?? String(err);
+    } finally {
+      this.busy = false;
+    }
+  }
 
   private tr(
     key: string,
@@ -247,16 +351,37 @@ export class ZephyrSets extends LitElement {
         <p class="text">${this.tr("sets.none")}</p>
       </section>`;
     const sum = summarize(view.sets);
+    const many = view.sets.length > 1;
+    const open = many
+      ? view.sets.find((s) => s.id === this.openSet)
+      : undefined;
+    const editing = view.sets.find((s) => s.id === this.editing);
     return html`
       ${this.renderSummary(sum, view.sets)}
-      ${view.sets.map(
-        (s) =>
-          html`<div class="row">
-            ${this.renderSet(s, view.sets.length)} ${this.renderPacks(s)}
-          </div>`,
-      )}
+      ${
+        many
+          ? html`${this.renderPhases(view.sets)}
+              <div class="grid">
+                ${view.sets.map((s) => this.renderCompact(s))}
+              </div>
+              ${
+                open
+                  ? html`<div class="row">
+                      ${this.renderSet(open, view.sets.length)}
+                      ${this.renderPacks(open)}
+                    </div>`
+                  : nothing
+              }`
+          : view.sets.map(
+              (s) =>
+                html`<div class="row">
+                  ${this.renderSet(s, view.sets.length)} ${this.renderPacks(s)}
+                </div>`,
+            )
+      }
       ${this.days ? this.renderDays(this.days) : nothing}
       ${view.sets.length === 1 ? this.renderActivity(view) : nothing}
+      ${editing ? this.renderEdit(editing) : nothing}
     `;
   }
 
@@ -272,9 +397,7 @@ export class ZephyrSets extends LitElement {
     let line: string;
     if (sum.offline.length)
       line = this.tr("sets.offline_line", {
-        sets: sum.offline
-          .map((s) => this.tr("sets.set", { n: s.number }))
-          .join(", "),
+        sets: sum.offline.map((s) => setLabel(s, this.uiLang)).join(", "),
       });
     else if (sum.imbalance && sum.imbalance.days >= 3)
       line = this.tr("sets.line_persistent", {
@@ -332,6 +455,231 @@ export class ZephyrSets extends LitElement {
     </section>`;
   }
 
+  /** Name with the pencil (admin). */
+  private renderName(s: SetInfo, tag: "h2" | "h3"): TemplateResult {
+    const label = setLabel(s, this.uiLang);
+    const pen =
+      this.admin && this.save
+        ? html`<button
+            type="button"
+            class="pen"
+            aria-label=${this.tr("sets.edit_aria", { name: label })}
+            @click=${(e: Event) => {
+              e.stopPropagation();
+              this.openEdit(s);
+            }}
+          >
+            ✎
+          </button>`
+        : nothing;
+    return tag === "h2"
+      ? html`<h2 class="nm">${label} ${pen}</h2>`
+      : html`<h3 class="nm">${label} ${pen}</h3>`;
+  }
+
+  /** Model · …1234 · phase badge (never the full serial or the IP on a card). */
+  private renderId(s: SetInfo): TemplateResult {
+    const short = shortSerial(s.serial);
+    return html`${s.model}${short ? ` · ${short}` : ""} ·
+    ${this.badge(s.phase ?? null)}`;
+  }
+
+  private badge(phase: Phase | "?" | null): TemplateResult {
+    const p = phase ?? "?";
+    return html`<span class="ph ${p === "?" ? "unk" : p}"
+      >${p === "?" ? this.tr("sets.phase_unknown") : p}</span
+    >`;
+  }
+
+  /** With 2 or more sets: the sets per phase (OPDRACHT-ui-sets-naam-fase §5). */
+  private renderPhases(sets: SetInfo[]): TemplateResult {
+    const groups = byPhase(sets);
+    const unknown = groups.some((g) => g.phase === "?");
+    return html`<section
+      class="card phases"
+      aria-label=${this.tr("sets.phases")}
+    >
+      <b>${this.tr("sets.phases")}</b>
+      ${groups.map(
+        (g) =>
+          html`<span class="pg"
+            >${this.badge(g.phase === "?" ? "?" : g.phase)}
+            ${g.sets.map((s) => setLabel(s, this.uiLang)).join(", ")}</span
+          >`,
+      )}
+      ${unknown ? html`<span class="warn">${this.tr("sets.phase_unknown_note")}</span>` : nothing}
+    </section>`;
+  }
+
+  /** Compact card for 2 or more sets; a tap shows its batteries below the cards. */
+  private renderCompact(s: SetInfo): TemplateResult {
+    const status = s.online ? (s.status ?? "standby") : "offline";
+    const open = this.openSet === s.id;
+    const toggle = () => (this.openSet = open ? null : s.id);
+    return html`<article
+      class=${`card compact${open ? " open" : ""}${s.online ? "" : " off"}`}
+      role="button"
+      tabindex="0"
+      aria-expanded=${open ? "true" : "false"}
+      @click=${toggle}
+      @keydown=${(e: KeyboardEvent) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          toggle();
+        }
+      }}
+    >
+      <div class="head">
+        <div>
+          ${this.renderName(s, "h3")}
+          <span class="muted idl">${this.renderId(s)}</span>
+        </div>
+        <span class="chip ${status}">${this.tr(`sets.status.${status}`)}</span>
+      </div>
+      <div class="crow">
+        <span class="csoc"
+          >${s.soc === null ? "–" : percent(s.soc, this.locale)}</span
+        >
+        <span class="muted"
+          >${s.power_w === null ? "–" : signedWatts(s.power_w, this.locale)}</span
+        >
+        <span class="muted cmeta"
+          >${this.tr(s.packs.length === 1 ? "sets.packs_1" : "sets.packs_n", { n: s.packs.length })}${s.capacity_kwh ? ` · ${kwh(s.capacity_kwh, this.locale)}` : ""}${
+            s.enclosure_temp === null
+              ? ""
+              : ` · ${this.num(s.enclosure_temp)} °C`
+          }</span
+        >
+      </div>
+      <div class="bar thin" aria-hidden="true">
+        <div class="fill" style="width:${s.soc ?? 0}%"></div>
+      </div>
+    </article>`;
+  }
+
+  /** Edit dialog: name, phase and what helps to recognise the set (OPDRACHT-ui-sets-naam-fase §2). */
+  private renderEdit(s: SetInfo): TemplateResult {
+    const label = setLabel(s, this.uiLang);
+    return html`<div
+      class="overlay"
+      @click=${(e: Event) => {
+        if (e.target === e.currentTarget && !this.busy) this.closeEdit();
+      }}
+      @keydown=${(e: KeyboardEvent) => {
+        if (e.key === "Escape" && !this.busy) this.closeEdit();
+      }}
+    >
+      <div
+        class="dialog card"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="se-title"
+      >
+        <div class="head">
+          <h2 id="se-title">${this.tr("sets.edit_title", { name: label })}</h2>
+          <button
+            type="button"
+            class="x"
+            aria-label=${this.tr("sets.close")}
+            @click=${() => this.closeEdit()}
+          >
+            ×
+          </button>
+        </div>
+        <div class="form">
+          <label for="se-name">${this.tr("sets.name")}</label>
+          <div class="namebox">
+            <input
+              id="se-name"
+              type="text"
+              maxlength="30"
+              placeholder=${this.tr("sets.set", { n: s.number })}
+              .value=${this.draftName}
+              ?disabled=${this.busy}
+              @input=${(e: Event) => (this.draftName = (e.target as HTMLInputElement).value)}
+            />
+            <span class="count">${this.draftName.length}/30</span>
+          </div>
+          <span class="lab">${this.tr("sets.phase")}</span>
+          <div class="seg" role="group" aria-label=${this.tr("sets.phase")}>
+            ${(["L1", "L2", "L3", null] as (Phase | null)[]).map(
+              (p) =>
+                html`<button
+                  type="button"
+                  class=${this.draftPhase === p ? "on" : ""}
+                  aria-pressed=${this.draftPhase === p ? "true" : "false"}
+                  ?disabled=${this.busy}
+                  @click=${() => (this.draftPhase = p)}
+                >
+                  ${p ?? this.tr("sets.phase_dont_know")}
+                </button>`,
+            )}
+          </div>
+        </div>
+        <div class="ident">
+          <h3>${this.tr("sets.recognise")}</h3>
+          <dl>
+            <dt>${this.tr("sets.model")}</dt>
+            <dd>
+              ${s.model}${s.packs.length ? ` · ${this.tr(s.packs.length === 1 ? "sets.packs_1" : "sets.packs_n", { n: s.packs.length })}` : ""}
+            </dd>
+            <dt>${this.tr("sets.serial")}</dt>
+            <dd>
+              <span class="mono">${s.serial ?? "–"}</span>
+              ${
+                s.serial
+                  ? html`<button
+                      type="button"
+                      class="small ghost"
+                      @click=${async () => {
+                        try {
+                          await navigator.clipboard.writeText(s.serial ?? "");
+                          this.copied = true;
+                        } catch {
+                          this.copied = false;
+                        }
+                      }}
+                    >
+                      ${this.tr(this.copied ? "sets.copied" : "sets.copy")}
+                    </button>`
+                  : nothing
+              }
+            </dd>
+            <dt>${this.tr("sets.ip")}</dt>
+            <dd class="mono">${s.host ?? "–"}</dd>
+            <dt>${this.tr("sets.power_now")}</dt>
+            <dd>
+              <b
+                >${s.power_w === null ? "–" : signedWatts(s.power_w, this.locale)}</b
+              >
+              <span class="live"><i></i>${this.tr("sets.live")}</span>
+            </dd>
+          </dl>
+          <p class="muted small">${this.tr("sets.recognise_help")}</p>
+        </div>
+        ${this.editError ? html`<p class="err" role="alert">${this.editError}</p>` : nothing}
+        <div class="actions">
+          <button
+            type="button"
+            class="ghost"
+            ?disabled=${this.busy}
+            @click=${() => this.closeEdit()}
+          >
+            ${this.tr("sets.cancel")}
+          </button>
+          <button
+            type="button"
+            class="primary"
+            ?disabled=${this.busy}
+            @click=${() => void this.saveEdit()}
+          >
+            ${this.tr("sets.save")}
+          </button>
+        </div>
+      </div>
+    </div>`;
+  }
+
   private renderSet(s: SetInfo, count: number): TemplateResult {
     const soc = s.soc ?? 0;
     const status = s.online ? (s.status ?? "standby") : "offline";
@@ -348,9 +696,9 @@ export class ZephyrSets extends LitElement {
     return html`<article class="card set">
       <div class="head">
         <div>
-          <h2>${this.tr("sets.set", { n: s.number })}</h2>
-          <span class="muted"
-            >${s.model}${s.packs.length ? ` · ${this.tr("sets.packs_n", { n: s.packs.length })}` : ""}${
+          ${this.renderName(s, "h2")}
+          <span class="muted idl"
+            >${this.renderId(s)}${s.packs.length ? ` · ${this.tr(s.packs.length === 1 ? "sets.packs_1" : "sets.packs_n", { n: s.packs.length })}` : ""}${
               s.capacity_kwh ? ` · ${kwh(s.capacity_kwh, this.locale)}` : ""
             }</span
           >
@@ -726,6 +1074,274 @@ export class ZephyrSets extends LitElement {
     }
     .line strong {
       color: var(--z-text);
+    }
+    .nm {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .pen {
+      display: inline-grid;
+      place-items: center;
+      width: 28px;
+      height: 28px;
+      padding: 0;
+      border: 1px solid var(--z-border);
+      border-radius: 8px;
+      background: none;
+      color: var(--z-muted);
+      font: inherit;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    .idl {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px;
+    }
+    .ph {
+      display: inline-block;
+      padding: 1px 8px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 600;
+    }
+    .ph.L1 {
+      background: color-mix(in srgb, #f2a900 22%, transparent);
+      color: var(--z-text);
+    }
+    .ph.L2 {
+      background: color-mix(in srgb, #3d7be6 26%, transparent);
+      color: var(--z-text);
+    }
+    .ph.L3 {
+      background: color-mix(in srgb, #16917a 28%, transparent);
+      color: var(--z-text);
+    }
+    .ph.unk {
+      background: var(--z-track);
+      color: var(--z-muted);
+    }
+    .pg {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .card.phases {
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px 16px;
+      padding: 12px 16px;
+      font-size: 13px;
+    }
+    .phases .warn {
+      flex-basis: 100%;
+      color: var(--z-warn-text);
+      font-size: 12.5px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr));
+      gap: 12px;
+    }
+    .card.compact {
+      gap: 0;
+      padding: 12px 16px;
+      cursor: pointer;
+    }
+    .compact h3 {
+      margin: 0;
+      font-family: var(--z-font-head);
+      font-size: 17px;
+    }
+    .compact.open {
+      border-color: var(--z-charge);
+    }
+    .compact.off {
+      opacity: 0.55;
+    }
+    .crow {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 4px 14px;
+      margin-top: 8px;
+    }
+    .csoc {
+      font-family: var(--z-font-head);
+      font-size: 24px;
+      font-weight: 700;
+    }
+    .cmeta {
+      margin-left: auto;
+    }
+    .bar.thin {
+      height: 6px;
+      margin-top: 8px;
+    }
+    .overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      display: grid;
+      place-items: center;
+      padding: 16px;
+      background: rgb(0 0 0 / 55%);
+    }
+    .dialog {
+      width: min(560px, 100%);
+      max-height: calc(100vh - 32px);
+      overflow: auto;
+    }
+    .dialog h2 {
+      margin: 0;
+    }
+    .dialog .x {
+      border: 0;
+      background: none;
+      color: var(--z-muted);
+      font-size: 22px;
+      cursor: pointer;
+    }
+    .form,
+    .ident dl {
+      display: grid;
+      grid-template-columns: 140px 1fr;
+      gap: 12px 14px;
+      align-items: center;
+      margin: 16px 0 0;
+      font-size: 13px;
+    }
+    .form label,
+    .form .lab,
+    .ident dt {
+      color: var(--z-muted);
+    }
+    .ident dd {
+      margin: 0;
+    }
+    .namebox {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 10px;
+      border: 1px solid var(--z-border);
+      border-radius: 10px;
+      background: var(--z-card);
+    }
+    .namebox input {
+      flex: 1;
+      min-width: 0;
+      padding: 9px 0;
+      border: 0;
+      background: none;
+      color: var(--z-text);
+      font: inherit;
+      outline: none;
+    }
+    .namebox:focus-within {
+      border-color: var(--z-charge);
+    }
+    .count {
+      color: var(--z-muted);
+      font-size: 12px;
+    }
+    .seg {
+      display: inline-flex;
+      flex-wrap: wrap;
+      width: fit-content;
+      padding: 3px;
+      border-radius: 999px;
+      background: var(--z-track);
+    }
+    .seg button {
+      min-height: 30px;
+      padding: 0 14px;
+      border: 0;
+      border-radius: 999px;
+      background: none;
+      color: var(--z-text);
+      font: inherit;
+      cursor: pointer;
+    }
+    .seg button.on {
+      background: var(--z-text);
+      color: var(--z-on-text);
+      font-weight: 600;
+    }
+    .ident {
+      margin-top: 16px;
+      padding-top: 12px;
+      border-top: 1px solid var(--z-border);
+    }
+    .ident h3 {
+      margin: 0;
+      color: var(--z-muted);
+      font-size: 12px;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+    .ident dl {
+      gap: 8px 14px;
+      margin-top: 8px;
+    }
+    .mono {
+      font-family: ui-monospace, monospace;
+    }
+    .live {
+      margin-left: 8px;
+      color: var(--z-muted);
+      font-size: 12px;
+    }
+    .live i {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      margin-right: 5px;
+      border-radius: 50%;
+      background: var(--z-export);
+    }
+    .actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 16px;
+    }
+    .actions button,
+    .ident button {
+      min-height: 36px;
+      padding: 0 14px;
+      border: 1px solid var(--z-border);
+      border-radius: 10px;
+      background: none;
+      color: var(--z-text);
+      font: inherit;
+      cursor: pointer;
+    }
+    .ident button.small {
+      min-height: 26px;
+      margin-left: 6px;
+      padding: 0 8px;
+      font-size: 12px;
+    }
+    .actions button.primary {
+      border-color: var(--z-text);
+      background: var(--z-text);
+      color: var(--z-on-text);
+      font-weight: 600;
+    }
+    .err {
+      color: var(--z-warn-text);
+      font-size: 13px;
+    }
+    @media (max-width: 520px) {
+      .form,
+      .ident dl {
+        grid-template-columns: 1fr;
+        gap: 4px;
+      }
     }
     .row {
       display: flex;

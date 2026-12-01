@@ -255,7 +255,28 @@
     "days_week_efficiency": "rendement {pct}",
     "days_week_price": "uit net gem. {price}/kWh",
     "days_explain": "Cycli = geleverd ÷ bruikbare capaciteit ({usable} kWh tussen de grenzen). Rendement = geleverd ÷ geladen over de week, met de verandering in SoC verrekend. Uit het kostenlogboek, per afgesloten kwartier.",
-    "days_n": "{n} dagen"
+    "days_n": "{n} dagen",
+    "edit_aria": "{name} bewerken",
+    "phase_unknown": "fase ?",
+    "phases": "Fasen",
+    "phase_unknown_note": "Fase onbekend: ZEPHYR rekent dan met het slechtste geval.",
+    "edit_title": "{name} bewerken",
+    "close": "Sluiten",
+    "name": "Naam",
+    "phase": "Fase",
+    "phase_dont_know": "Weet ik niet",
+    "recognise": "Herkennen",
+    "model": "Model",
+    "serial": "Serienummer",
+    "copy": "kopieer",
+    "copied": "gekopieerd",
+    "ip": "IP-adres",
+    "power_now": "Vermogen nu",
+    "live": "live",
+    "recognise_help": "Het serienummer staat op het typeplaatje van de omvormer en in de Zendure-app. Herkennen: zet een apparaat aan en kijk welke set het vermogen ziet veranderen. De fase is nodig om bij netladen de hoofdzekering te bewaken.",
+    "cancel": "Annuleren",
+    "save": "Opslaan",
+    "packs_1": "1 accu"
   },
   "settings": {
     "title": "Instellingen",
@@ -704,9 +725,9 @@
       "no_p1": "Geen P1-sensor gekozen.",
       "p1_silent": "De P1-sensor meldt niets.",
       "no_sets": "Geen sets.",
-      "offline": "Set {set} is offline.",
-      "serial": "Set {set} meldt een ander serienummer.",
-      "fault": "Set {set} meldt een fout.",
+      "offline": "{set} is offline.",
+      "serial": "{set} meldt een ander serienummer.",
+      "fault": "{set} meldt een fout.",
       "test": "Er loopt een schrijftest."
     }
   },
@@ -748,7 +769,7 @@
       "second_controller": "Iets anders stuurt de set ook (tweede regelaar)",
       "excluded_on": "Airco buiten de accu: {kw}",
       "excluded_off": "Airco niet meer buiten de accu",
-      "flash": "Set {set}: {cause} in flash geschreven"
+      "flash": "{set}: {cause} in flash geschreven"
     },
     "cause": {
       "standby": "standby",
@@ -1132,7 +1153,7 @@
     },
     "left": "Nog {phase} in deze fase · totaal nog {total}",
     "started": "Gestart om {time}. Ververst elke 15 s.",
-    "set": "Set {n} · {when}",
+    "set": "{n} · {when}",
     "standby": "Standby: {w}",
     "awake": "Wakker op 0 W: {w}",
     "extra_pre": "Wakker kost",
