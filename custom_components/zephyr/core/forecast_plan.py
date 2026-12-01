@@ -136,6 +136,26 @@ class HorizonSlot:
         return Slot(QUARTER.total_seconds() / 3600, self.buy, self.sell, self.load_kwh, solar_for_planner(self))
 
 
+def excluded_import_kwh(slot: HorizonSlot) -> float:
+    """kWh of the excluded load (B41) that comes from the grid in ``slot``: what the solar left
+    over after the rest of the house does not cover. The battery never feeds it, so it is the
+    same for every action; the planner leaves it out of its choice, but the grid import and
+    the cost shown must include it (OPDRACHT-zonneladen-airco §2)."""
+    if slot.excluded_kwh <= 0:
+        return 0.0
+    return max(0.0, slot.excluded_kwh - max(0.0, slot.solar_kwh - slot.load_kwh))
+
+
+def slot_import_kwh(slot: HorizonSlot, st: Step) -> float:
+    """Grid import of the plan in ``slot``, with the excluded load."""
+    return st.grid_import + excluded_import_kwh(slot)
+
+
+def slot_cost(slot: HorizonSlot, st: Step) -> float:
+    """Grid cost of the plan in ``slot``, with the excluded load (no wear)."""
+    return st.cost + excluded_import_kwh(slot) * slot.buy
+
+
 def solar_for_planner(slot: HorizonSlot) -> float:
     """Solar as the planner may use it when an excluded load runs (B41, SPEC-airco §5).
 
@@ -359,7 +379,7 @@ class PlanOutcome:
 
     @property
     def expected_cost(self) -> float:
-        return sum(st.cost for st, s in zip(self.plan.steps, self.slots, strict=False) if not s.indicative)
+        return sum(slot_cost(s, st) for st, s in zip(self.plan.steps, self.slots, strict=False) if not s.indicative)
 
     @property
     def indicative_from(self) -> datetime | None:
@@ -429,7 +449,7 @@ class PlanOutcome:
                     "appliances": round(slot.appliance_kwh, 3),
                     "battery_kw": round((st.charged - st.delivered) / hours, 2),
                     "soc": soc,
-                    "grid_kw": round((st.grid_import - st.grid_export) / hours, 2),
+                    "grid_kw": round((slot_import_kwh(slot, st) - st.grid_export) / hours, 2),
                     "energy": round(energy, 3),
                     "indicative": slot.indicative,
                 }

@@ -14,7 +14,7 @@ from collections.abc import Mapping
 from datetime import UTC, date, tzinfo
 from typing import Any, Final
 
-from .forecast_plan import PlanOutcome
+from .forecast_plan import PlanOutcome, slot_cost, slot_import_kwh
 
 AHEAD_KEYS: Final = ("load", "excluded", "solar", "import", "export", "cost", "soc")
 """Expected values per quarter; ``soc`` in %, ``cost`` in € (grid only, no wear), the rest kWh."""
@@ -42,9 +42,9 @@ def expectations(outcome: PlanOutcome, day: date, tz: tzinfo) -> dict[str, dict[
             "load": round(slot.load_kwh, 3),
             "excluded": round(slot.excluded_kwh, 3),
             "solar": round(slot.solar_kwh, 3),
-            "import": round(step.grid_import, 3),
+            "import": round(slot_import_kwh(slot, step), 3),  # with the excluded load from the grid
             "export": round(step.grid_export, 3),
-            "cost": round(step.cost, 5),
+            "cost": round(slot_cost(slot, step), 5),
         }
         if bat is not None and bat.capacity_kwh > 0:
             item["soc"] = round(bat.floor + step.energy_after / bat.capacity_kwh * 100, 1)

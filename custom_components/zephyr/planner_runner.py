@@ -75,6 +75,7 @@ from .core.forecast_plan import (
     quarter_floor,
     reason,
     remember,
+    slot_cost,
     solar_per_quarter,
     with_appliances,
 )
@@ -694,7 +695,7 @@ class PlanRunner:
         if outcome.slots:
             first = outcome.slots[0].start.isoformat()
             if first not in self.by_quarter:
-                self.by_quarter[first] = (outcome.action.value, round(outcome.plan.steps[0].cost, 5))
+                self.by_quarter[first] = (outcome.action.value, round(slot_cost(outcome.slots[0], outcome.plan.steps[0]), 5))
                 for key in sorted(self.by_quarter)[:-8]:
                     del self.by_quarter[key]
         if self._last_snapshot is None or outcome.calculated_at - self._last_snapshot >= SNAPSHOT_EVERY:

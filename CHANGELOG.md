@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### 0.8.163 — The plan's grid import and cost include the air conditioner
+OPDRACHT-zonneladen-airco-relais-apparaten §2. The excluded load (B41, the air conditioner while heating) was left out of the plan's grid figures: `plan_check` import was 2–3 kWh a day too low.
+- `grid_kw` per quarter, `expected_cost`, `plan_cost` and the day-ahead expectations (`ahead_import_kwh`, `ahead_cost`) now include the part of the excluded load that comes from the grid (what the solar leaves after the rest of the house). In a delivering quarter the battery still covers only the rest of the house.
+- The plan's decisions do not change: that load costs the same with every action (test).
+
 ### 0.8.162 — Charging from solar starts and stops calmly; own starts count as relay switches
 OPDRACHT-zonneladen-airco-relais-apparaten §1 and §3, from the diagnostics of 1-12 (cloudy day, 100–200 W surplus: 14–15 charge starts a day, 41 relay switches, ~100 Wh stored).
 - **Start on a lasting surplus:** charging from solar starts only when the surplus averages ≥ 250 W over 30 s (`solar_start_power`, `solar_start_window`). Not for a set that already charges (another controller, shadow mode).
