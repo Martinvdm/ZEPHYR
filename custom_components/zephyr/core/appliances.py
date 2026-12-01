@@ -12,8 +12,9 @@ from __future__ import annotations
 
 import statistics
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
+from itertools import pairwise
 from typing import Any, Final
 
 QUARTER: Final = timedelta(minutes=15)
@@ -25,6 +26,20 @@ DRYER_CONDENSER: Final = "dryer_condenser"
 OTHER: Final = "other"
 KINDS: Final = (DISHWASHER, WASHER, DRYER_HEAT_PUMP, DRYER_CONDENSER, OTHER)
 DRYERS: Final = (DRYER_HEAT_PUMP, DRYER_CONDENSER)
+
+HEATING_W: Final = 1000.0
+"""A heating element: a run of a dishwasher, washing machine or condenser dryer has one (OPDRACHT-zonneladen-airco-relais-apparaten §4)."""
+HEATING_MINUTES: Final = 3
+MIN_KWH: Final = {DISHWASHER: 0.3, WASHER: 0.15, DRYER_CONDENSER: 0.8, DRYER_HEAT_PUMP: 0.3}
+"""Below this a run is not one of this kind (a tap keeping water hot, a short programme of nothing)."""
+NEEDS_HEATING: Final = (DISHWASHER, WASHER, DRYER_CONDENSER)
+"""A heat-pump dryer may stay below 1 000 W: for it only the minimum energy counts."""
+BASE_PERCENTILE: Final = 0.10
+BASE_MARGIN_W: Final = 5.0
+BASE_MIN_HOURS: Final = 6.0
+"""Below this much history the base is not known (a run alone would look like the base)."""
+BASE_MAX_W: Final = 50.0
+"""A standby above this is not a standby: the base stays 0 (the old threshold of 5 W)."""
 
 MIN_RUNS: Final = 3
 """Runs needed before the learned profile replaces the default one."""
@@ -67,6 +82,14 @@ class Run:
     kwh: float
     profile: tuple[float, ...]
     """Mean power per minute (W)."""
+    counted: bool = True
+    """False: seen on the plug, but not a run of this kind (``reason``); left out of the profile."""
+    reason: str | None = None
+    """Why not counted: ``too_small`` (energy below the kind's minimum) or ``no_heating``."""
+
+    @property
+    def peak_w(self) -> float:
+        return max(self.profile, default=0.0)
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -74,29 +97,92 @@ class Run:
             "minutes": self.minutes,
             "kwh": round(self.kwh, 3),
             "profile": [round(w) for w in self.profile],
+            "counted": self.counted,
+            "reason": self.reason,
+        }
+
+    def summary(self) -> dict[str, Any]:
+        """For the diagnostics (§4.2.1): without the profile."""
+        return {
+            "start": self.start.isoformat(),
+            "minutes": self.minutes,
+            "kwh": round(self.kwh, 3),
+            "peak_w": round(self.peak_w),
+            "counted": self.counted,
+            "reason": self.reason,
         }
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> Run:
         return cls(
-            datetime.fromisoformat(data["start"]), int(data["minutes"]), float(data["kwh"]), tuple(float(w) for w in data["profile"])
+            datetime.fromisoformat(data["start"]),
+            int(data["minutes"]),
+            float(data["kwh"]),
+            tuple(float(w) for w in data["profile"]),
+            bool(data.get("counted", True)),
+            data.get("reason"),
         )
+
+
+def judge_run(run: Run, kind: str) -> Run:
+    """Count a run only when it looks like one of this kind (§4.2.2): a heating element of at least
+    1 000 W for 3 minutes (not for a heat-pump dryer) and the kind's minimum energy. Kind *other*:
+    every run counts."""
+    minimum = MIN_KWH.get(kind)
+    if minimum is None:
+        return run
+    if run.kwh < minimum:
+        return replace(run, counted=False, reason="too_small")
+    if kind in NEEDS_HEATING and sum(1 for w in run.profile if w >= HEATING_W) < HEATING_MINUTES:
+        return replace(run, counted=False, reason="no_heating")
+    return replace(run, counted=True, reason=None)
+
+
+def base_power(samples: Sequence[tuple[datetime, float]], hours: float = 24.0) -> float:
+    """The plug's base (W): the 10th percentile over time of the last ``hours`` (a boiling-water tap
+    keeping its water hot, a TV on standby). Time-weighted: a state counts as long as it held."""
+    ordered = sorted(samples)
+    if len(ordered) < 2 or (ordered[-1][0] - ordered[0][0]).total_seconds() < BASE_MIN_HOURS * 3600:
+        return 0.0
+    cutoff = ordered[-1][0] - timedelta(hours=hours)
+    spans: list[tuple[float, float]] = []
+    for (t0, w), (t1, _) in pairwise(ordered):
+        start = max(t0, cutoff)
+        if t1 > start:
+            spans.append((w, (t1 - start).total_seconds()))
+    total = sum(d for _, d in spans)
+    if total <= 0:
+        return 0.0
+    spans.sort()
+    seen = 0.0
+    for watts, duration in spans:
+        seen += duration
+        if seen >= BASE_PERCENTILE * total:
+            return min(max(watts, 0.0), BASE_MAX_W) if watts <= BASE_MAX_W else 0.0
+    return 0.0
 
 
 def detect_runs(
     samples: Sequence[tuple[datetime, float]],
     *,
-    on_w: float = 5.0,
+    on_w: float | None = None,
     min_minutes: float = 10.0,
     off_minutes: float = 5.0,
+    kind: str | None = None,
 ) -> list[Run]:
     """Runs in a power series (W, held until the next state change): above ``on_w`` for at
     least ``min_minutes``; a run ends once it stays below for ``off_minutes``. Short pulses (a
-    boiling-water tap on the same plug) are left out by the minimum length."""
+    boiling-water tap on the same plug) are left out by the minimum length.
+
+    ``on_w`` None: the plug's base + 5 W, at least 5 W. A tap on the same plug that keeps its
+    water hot (8 W) kept the plug above 5 W, so a run never ended (§4.1: a "dishwasher run" of
+    94 min at 38 W). ``kind``: judge each run (``counted``, ``reason``)."""
     runs: list[Run] = []
     ordered = sorted(samples)
     if not ordered:
         return runs
+    if on_w is None:
+        on_w = max(BASE_MARGIN_W, base_power(ordered) + BASE_MARGIN_W)
     start: datetime | None = None
     off_since: datetime | None = None
     points: list[tuple[datetime, float]] = []
@@ -120,7 +206,7 @@ def detect_runs(
             points.append((when, watts))
     if start is not None and off_since is not None and (ordered[-1][0] - off_since).total_seconds() / 60 >= off_minutes:
         close(off_since)
-    return runs
+    return [judge_run(r, kind) for r in runs] if kind is not None else runs
 
 
 def hourly_energy(runs: Iterable[Run]) -> dict[datetime, float]:
@@ -193,11 +279,24 @@ def _run(points: Sequence[tuple[datetime, float]], start: datetime, end: datetim
 
 
 def learned_profile(runs: Sequence[Run]) -> list[float] | None:
-    """Median per minute of the last runs (aligned at their start, median length); None below MIN_RUNS."""
-    if len(runs) < MIN_RUNS:
+    """The profile of the counted runs (§4.2.3); None below MIN_RUNS.
+
+    Energy = the median of kWh per run, duration = the median duration. The shape comes from the
+    run closest to that median energy, stretched to the median duration and scaled to the median
+    energy. Not a median per minute: the heating peaks of a washing machine fall at a different
+    minute per programme, so per minute the low values won and the energy disappeared (0.078
+    kWh per run where a run used 0.5–1 kWh)."""
+    counted = [r for r in runs if r.counted and r.profile]
+    if len(counted) < MIN_RUNS:
         return None
-    length = int(statistics.median(r.minutes for r in runs))
-    return [statistics.median(r.profile[m] if m < len(r.profile) else 0.0 for r in runs) for m in range(length)]
+    energy = statistics.median(r.kwh for r in counted)
+    length = max(int(statistics.median(r.minutes for r in counted)), 1)
+    shape = min(counted, key=lambda r: abs(r.kwh - energy)).profile
+    stretched = [shape[min(int(m * len(shape) / length), len(shape) - 1)] for m in range(length)]
+    have = profile_kwh(stretched)
+    if have <= 0:
+        return None
+    return [w * energy / have for w in stretched]
 
 
 def quarter_energy(profile: Sequence[float], start: datetime) -> dict[datetime, float]:
