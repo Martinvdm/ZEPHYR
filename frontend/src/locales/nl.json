@@ -881,6 +881,7 @@
       "no_p1": "Geen P1-sensor gekozen.",
       "p1_silent": "De P1-sensor meldt niets.",
       "no_sets": "Geen sets.",
+      "multi_set": "Live met meer dan één set komt later (M7c). Schaduw werkt al met alle sets.",
       "offline": "{set} is offline.",
       "serial": "{set} meldt een ander serienummer.",
       "fault": "{set} meldt een fout.",
