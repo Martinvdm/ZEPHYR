@@ -49,6 +49,16 @@ describe("diagnose", () => {
       "Write test 300 W",
     );
     expect(eventKind({ time: at, kind: "second_controller" })).toBe("warning");
+    const fallback = {
+      time: at,
+      kind: "smartmode_reverted",
+      set: 2,
+      count: 4,
+    } as const;
+    expect(eventText(fallback, "nl", "nl")).toBe(
+      "Set 2: 4× in een uur teruggevallen op eigen sturing",
+    );
+    expect(eventKind(fallback)).toBe("warning");
     expect(eventKind({ time: at, kind: "excluded_on" })).toBe("airco");
   });
 
@@ -62,6 +72,7 @@ describe("diagnose", () => {
         "test",
         "test_end",
         "second_controller",
+        "smartmode_reverted",
         "excluded_on",
         "excluded_off",
         "flash",

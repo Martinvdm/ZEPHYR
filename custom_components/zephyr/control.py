@@ -91,7 +91,7 @@ from .core.stroom import ZERO_REASONS, RegulationLog, ZeroScore
 from .core.zensdk import power_command, standby_command
 from .handover import Handover, park, take
 from .log_file import FLUSH_EVERY, MAX_LINES, LogFile
-from .writer import SetWriter
+from .writer import HOUR, SetWriter
 
 if TYPE_CHECKING:
     from . import ZephyrConfigEntry, ZephyrRuntime
@@ -193,6 +193,9 @@ class ZephyrControl:
         self.price_entity: str | None = options.get(CONF_PRICE_ENTITY)
         self._foreign: deque[float] = deque(maxlen=20)
         self._checked_report: dict[str, int | None] = {}
+        self._reverted: dict[str, bool] = {}
+        self._smartmode_issues: dict[str, int] = {}
+        """Per set: does the last checked report show the fall-back to smartMode 0 (one count per fall-back)."""
         self.test: dict[str, Any] | None = None
         self.p1_watts: float | None = None
         """Last P1 value (W, + import) and when it came (monotonic); read by the cost log."""
@@ -1278,8 +1281,11 @@ class ZephyrControl:
                 # command, a set catching up, not a second controller: check the next report.
                 continue
             self._checked_report[key] = report.timestamp
-            if writer.last_props.get("smartMode") == 1 and report.smart_mode == 0:
+            reverted = writer.last_props.get("smartMode") == 1 and report.smart_mode == 0
+            if reverted and not self._reverted.get(key):
                 writer.stats.smartmode_reverted.append(now)
+            self._reverted[key] = reverted
+            self._smartmode_issue(key, now)
             if mismatch:
                 self._foreign.append(now)
                 self._foreign_seen.append(
@@ -1304,6 +1310,35 @@ class ZephyrControl:
         if len(recent) >= 2:
             self._foreign.clear()
             self.hass.async_create_task(self._stop_for_second_controller())
+
+    SMARTMODE_ISSUE_AT = 4
+    """Fall-backs to smartMode 0 within an hour from which the user gets a repair (scan #4)."""
+
+    def _smartmode_issue(self, key: str, now: float) -> None:
+        """Repair while a set falls back from ZEPHYR's RAM control more than 3 times an hour."""
+        stats = self.writers[key].stats
+        count = sum(1 for t in stats.smartmode_reverted if now - t <= HOUR)
+        issue_id = f"smartmode_reverted_{key}"
+        if count >= self.SMARTMODE_ISSUE_AT:
+            number = self.runtime.coordinators[key].number
+            if self._smartmode_issues.get(issue_id) == count:
+                return
+            if issue_id not in self._smartmode_issues:
+                LOGGER.warning("Set %s fell back to smartMode 0 %s times in the last hour", number, count)
+                self._log_event("smartmode_reverted", set=number, count=count)
+            self._smartmode_issues[issue_id] = count
+            ir.async_create_issue(
+                self.hass,
+                DOMAIN,
+                issue_id,
+                is_fixable=False,
+                severity=ir.IssueSeverity.WARNING,
+                translation_key="smartmode_reverted",
+                translation_placeholders={"number": str(number), "count": str(count)},
+            )
+        elif count == 0 and issue_id in self._smartmode_issues:
+            del self._smartmode_issues[issue_id]
+            ir.async_delete_issue(self.hass, DOMAIN, issue_id)
 
     def _foreign_context(self, key: str, report: Any, sent: Mapping[str, int], now: float) -> dict[str, Any]:
         """All a later look needs to tell a real second controller from a false alarm."""

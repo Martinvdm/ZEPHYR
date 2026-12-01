@@ -13,6 +13,7 @@ export interface DiagEvent {
     | "test"
     | "test_end"
     | "second_controller"
+    | "smartmode_reverted"
     | "excluded_on"
     | "excluded_off"
     | "flash"
@@ -24,6 +25,8 @@ export interface DiagEvent {
   power?: number;
   cause?: string;
   set?: number;
+  /** smartmode_reverted: fall-backs in the last hour (0.8.188). */
+  count?: number;
   /** max_limit: [old, new] W per direction, null when unchanged (0.8.175). */
   charge?: [number | null, number | null] | null;
   deliver?: [number | null, number | null] | null;
@@ -201,6 +204,11 @@ export function eventText(
       });
     case "max_limit":
       return maxLimitText(e, lang, locale, names);
+    case "smartmode_reverted":
+      return t(lang, "diag.event.smartmode_reverted", {
+        set: setText(e.set, lang, names),
+        count: String(e.count ?? 0),
+      });
     default:
       return t(lang, `diag.event.${e.kind}`);
   }
@@ -246,7 +254,11 @@ export function eventKind(
     return "live";
   if (e.kind === "excluded_on" || e.kind === "excluded_off") return "airco";
   if (e.kind === "flash") return "write";
-  if (e.kind === "second_controller" || e.kind === "max_limit")
+  if (
+    e.kind === "second_controller" ||
+    e.kind === "max_limit" ||
+    e.kind === "smartmode_reverted"
+  )
     return "warning";
   return "control";
 }

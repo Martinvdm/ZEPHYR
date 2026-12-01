@@ -930,6 +930,7 @@
       "test": "Schrijftest {power} W",
       "test_end": "Schrijftest klaar",
       "second_controller": "Iets anders stuurt de set ook (tweede regelaar)",
+      "smartmode_reverted": "{set}: {count}× in een uur teruggevallen op eigen sturing",
       "excluded_on": "Airco buiten de accu: {kw}",
       "excluded_off": "Airco niet meer buiten de accu",
       "flash": "{set}: {cause} in flash geschreven",

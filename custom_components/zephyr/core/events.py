@@ -16,7 +16,7 @@ from .engine import REASON_TEXT, Reason, ReasonCode
 
 MAX_EVENTS: Final = 100
 FLASH_KINDS: Final = ("standby", "soc_limits", "grid_reverse")
-MARKERS: Final = ("live", "shadow", "test", "test_end", "second_controller")
+MARKERS: Final = ("live", "shadow", "test", "test_end", "second_controller", "smartmode_reverted")
 
 
 def _reason_text(code: str, params: Mapping[str, Any] | None) -> dict[str, str] | None:
@@ -43,7 +43,7 @@ def events_from_log(log: Iterable[Mapping[str, Any]], limit: int = MAX_EVENTS) -
         time = line.get("time")
         if "event" in line:
             if line["event"] in MARKERS:
-                extra = {"power": line["power"]} if "power" in line else {}
+                extra = {k: line[k] for k in ("power", "set", "count") if k in line}
                 out.append({"time": time, "kind": line["event"], **extra})
             continue
         if line.get("mode") is not None and line["mode"] != mode:

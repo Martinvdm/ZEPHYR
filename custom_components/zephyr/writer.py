@@ -29,10 +29,11 @@ class WriteStats:
     last_error: str | None = None
     last_duration: float | None = None
     smartmode_reverted: deque[float] = field(default_factory=deque)
-    """Reports with ``smartMode`` 0 while ZEPHYR's last command was in RAM (PLAN-M4b §2.7)."""
+    """Times the set fell back to ``smartMode`` 0 while ZEPHYR's last command was in RAM
+    (PLAN-M4b §2.7): once per fall-back, not per report until ZEPHYR wrote again."""
 
     def snapshot(self, now: float) -> dict[str, object]:
-        for events in (self.ok, self.failed):
+        for events in (self.ok, self.failed, self.smartmode_reverted):
             while events and now - events[0] > 24 * HOUR:
                 events.popleft()
         return {
@@ -41,7 +42,8 @@ class WriteStats:
             "failed_1h": sum(1 for t in self.failed if now - t <= HOUR),
             "last_error": self.last_error,
             "last_duration_s": None if self.last_duration is None else round(self.last_duration, 2),
-            "smartmode_reverted_24h": sum(1 for t in self.smartmode_reverted if now - t <= 24 * HOUR),
+            "smartmode_reverted_24h": len(self.smartmode_reverted),
+            "smartmode_reverted_1h": sum(1 for t in self.smartmode_reverted if now - t <= HOUR),
         }
 
 

@@ -930,6 +930,7 @@
       "test": "Write test {power} W",
       "test_end": "Write test finished",
       "second_controller": "Something else controls the set too (second controller)",
+      "smartmode_reverted": "{set}: fell back to its own control {count}× in an hour",
       "excluded_on": "Air conditioner outside the battery: {kw}",
       "excluded_off": "Air conditioner no longer outside the battery",
       "flash": "{set}: {cause} written to flash",

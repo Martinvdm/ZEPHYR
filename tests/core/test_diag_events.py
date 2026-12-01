@@ -39,3 +39,8 @@ def test_older_lines_without_parameters_and_the_limit() -> None:
     log = [_d(f"10:{i:02d}", "delivering" if i % 2 else "idle_small") for i in range(60)] * 3
     assert len(events_from_log(log)) == 100
     assert events_from_log(log)[0]["time"] == "2026-11-26T10:59:00+00:00"
+
+
+def test_smartmode_fallback_is_an_event_with_set_and_count() -> None:
+    log = [{"time": "2026-11-26T10:00:00+00:00", "event": "smartmode_reverted", "set": 2, "count": 4}]
+    assert events_from_log(log) == [{"time": "2026-11-26T10:00:00+00:00", "kind": "smartmode_reverted", "set": 2, "count": 4}]

@@ -603,3 +603,44 @@ async def test_second_controller_seen_after_a_write_without_limits(
     assert hass.states.get("switch.zephyr_control").state == "off"
     foreign = [e for e in control.log if e.get("event") == "foreign_report"]
     assert foreign and foreign[-1]["last_write"] == ["gridReverse"]
+
+
+async def test_repeated_smartmode_fallback_gives_a_repair(hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory) -> None:
+    # Scan #4: a set that keeps falling back to smartMode 0 was only counted; now a repair at 4 per hour.
+    from homeassistant.helpers import issue_registry as ir
+
+    await _install_with_p1(hass, fake_sets)
+    await _p1(hass, freezer, 20)
+    await _switch(hass, True)
+    for _ in range(3):
+        await _p1(hass, freezer, 20)
+    control = hass.config_entries.async_entries(DOMAIN)[0].runtime_data.control
+    key, writer = next(iter(control.writers.items()))
+    props = fake_sets.answers["10.0.0.10"]["properties"]
+    stamp = 1795500000
+    for fallback in range(4):
+        # The set reports ZEPHYR's limits but smartMode 0, three reports in a row (one fall-back) ...
+        for _ in range(3):
+            sent = writer.last_limits
+            props.update({"inputLimit": sent["inputLimit"], "outputLimit": sent["outputLimit"], "smartMode": 0})
+            stamp += 1
+            fake_sets.answers["10.0.0.10"]["timestamp"] = stamp
+            await _p1(hass, freezer, 20, seconds=10)
+        assert len(writer.stats.smartmode_reverted) == fallback + 1
+        # ... then back in RAM.
+        props["smartMode"] = 1
+        stamp += 1
+        fake_sets.answers["10.0.0.10"]["timestamp"] = stamp
+        await _p1(hass, freezer, 20, seconds=10)
+    assert hass.states.get("switch.zephyr_control").state == "on"  # not a second controller
+    issue = ir.async_get(hass).async_get_issue(DOMAIN, f"smartmode_reverted_{key}")
+    assert issue is not None and issue.translation_placeholders == {"number": "1", "count": "4"}
+    assert [e for e in control.log if e.get("event") == "smartmode_reverted"]
+    # An hour without a fall-back: the repair goes away.
+    for _ in range(7):
+        stamp += 1
+        fake_sets.answers["10.0.0.10"]["timestamp"] = stamp
+        sent = writer.last_limits
+        props.update({"inputLimit": sent["inputLimit"], "outputLimit": sent["outputLimit"]})
+        await _p1(hass, freezer, 20, seconds=600)
+    assert ir.async_get(hass).async_get_issue(DOMAIN, f"smartmode_reverted_{key}") is None
