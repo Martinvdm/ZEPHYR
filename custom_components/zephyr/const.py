@@ -54,6 +54,9 @@ CONF_EXCLUDED_AIRCOS: Final = "excluded_aircos"
 """List of the air conditioners (OPDRACHT-meerdere-aircos); airco 1 also in the two options above."""
 DEFAULT_EXCLUDED_MODES: Final = ["heat"]
 HVAC_MODE_CHOICES: Final = ["heat", "cool", "dry", "fan_only", "heat_cool", "auto"]
+CONF_TARGET_GRID_DELIVER: Final = "target_grid_deliver"
+CONF_TARGET_GRID_CHARGE: Final = "target_grid_charge"
+"""Target on the grid while delivering / charging, W (+ import); OPDRACHT-doel-net-instelbaar."""
 REMOVED_PRICE_WINDOW_KEYS: Final = ("expensive_hours", "reserve_soc", "min_price")
 """Options of the price window of zero-meter control, removed in 0.8.152 (migration 1.5)."""
 CONF_LIVE_OFF_AFTER_RESTART: Final = "live_off_after_restart"

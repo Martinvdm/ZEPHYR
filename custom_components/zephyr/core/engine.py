@@ -875,6 +875,7 @@ class ZephyrEngine:
                 max_deliver=deliver,
                 p1_interval=self._p1_interval or 1.0,
                 sample=self._p1_seq,
+                no_export=bool(self._export_blocked),
             )
         )
         sp = out.setpoint

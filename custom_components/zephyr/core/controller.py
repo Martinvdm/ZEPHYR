@@ -39,6 +39,9 @@ class ControllerInput:
     """Mean interval of the P1 meter in s."""
     sample: int | None = None
     """Number of the P1 sample; the controller decides once per sample (None: every step)."""
+    no_export: bool = False
+    """The export price is negative: the delivering target stays ≥ 0 W (SPEC-basis §9), also when
+    the user chose a negative one (OPDRACHT-doel-net-instelbaar §3.5)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -204,7 +207,8 @@ class ZeroMeterController:
             battery = 0.0
 
         # Target on the grid depends on whether we would charge or deliver.
-        target = s.target_grid_deliver
+        deliver_target = max(0.0, s.target_grid_deliver) if inp.no_export else s.target_grid_deliver
+        target = deliver_target
         demand = battery - (inp.grid_power - target)
         if demand > 0:
             target = s.target_grid_charge
@@ -219,8 +223,11 @@ class ZeroMeterController:
             return self._unchanged(inp, regulated=False, demand=demand)
 
         low = -deadband
-        if slow and target == s.target_grid_deliver:
-            low = max(low, -s.slow_export_band - target)
+        if slow and target == deliver_target:
+            # A slow meter lets at most ``slow_export_band`` W go out while idle; with a delivering
+            # target of that size or more the meter is meant to stay on the import side: not below 0 W.
+            floor = -s.slow_export_band if target < s.slow_export_band else 0.0
+            low = max(low, floor - target)
         if low < error < deadband and self._pending is Direction.NONE:
             self._last_step = inp.now
             self._last_demand = demand

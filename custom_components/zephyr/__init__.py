@@ -49,6 +49,7 @@ PLATFORMS: list[Platform] = [
     Platform.SWITCH,
     Platform.DATETIME,
     Platform.BUTTON,
+    Platform.NUMBER,
 ]
 
 if TYPE_CHECKING:

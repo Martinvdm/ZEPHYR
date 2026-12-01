@@ -71,6 +71,8 @@ from .const import (
     CONF_SOLAR_ENERGY,
     CONF_SOLAR_FORECAST,
     CONF_SOLAR_POWER,
+    CONF_TARGET_GRID_CHARGE,
+    CONF_TARGET_GRID_DELIVER,
     CONF_TARIFF_ADVANCE_MONTH,
     CONF_TARIFF_FIXED_MONTH,
     CONF_TARIFF_MARKUP_EXPORT,
@@ -650,6 +652,12 @@ class ZephyrOptionsFlow(OptionsFlow):
                 vol.Optional(CONF_P1_IMPORT, description={"suggested_value": options.get(CONF_P1_IMPORT) or pair_import}): _power_sensor(),
                 vol.Optional(CONF_P1_EXPORT, description={"suggested_value": options.get(CONF_P1_EXPORT) or pair_export}): _power_sensor(),
                 **phase_fields,
+                vol.Required(CONF_TARGET_GRID_DELIVER, default=options.get(CONF_TARGET_GRID_DELIVER, defaults.target_grid_deliver)): _box(
+                    -200, 200, 1, "W"
+                ),
+                vol.Required(CONF_TARGET_GRID_CHARGE, default=options.get(CONF_TARGET_GRID_CHARGE, defaults.target_grid_charge)): _box(
+                    -500, 100, 1, "W"
+                ),
                 vol.Optional(
                     CONF_SOLAR_FORECAST, description={"suggested_value": options.get(CONF_SOLAR_FORECAST) or solar_forecast}
                 ): selector.EntitySelector(selector.EntitySelectorConfig(domain="sensor")),

@@ -383,3 +383,32 @@ def test_charge_start_cost_is_a_live_planner_setting() -> None:
     assert result.errors == {} and result.reload is False
     assert planner_settings(result.options).charge_start_cost == 0.05
     assert planner_settings(BASE).charge_start_cost == 0.02
+
+
+async def test_grid_target_entities_write_the_options_without_a_reload(
+    hass: HomeAssistant, fake_sets: FakeSets, hass_ws_client: WebSocketGenerator
+) -> None:
+    """OPDRACHT-doel-net-instelbaar §2: number entities, one value with panel and Configureren; live."""
+    from custom_components.zephyr.diagnostics import async_get_config_entry_diagnostics
+
+    entry = await _install_with_p1(hass, fake_sets)
+    runtime = entry.runtime_data
+    control = runtime.control
+    assert control is not None
+    state = hass.states.get("number.zephyr_target_grid_deliver")
+    assert state is not None and float(state.state) == 5.0
+    await hass.services.async_call("number", "set_value", {"entity_id": "number.zephyr_target_grid_deliver", "value": 25}, blocking=True)
+    await hass.services.async_call("number", "set_value", {"entity_id": "number.zephyr_target_grid_charge", "value": 25}, blocking=True)
+    await hass.async_block_till_done()
+    assert entry.runtime_data is runtime  # no reload
+    assert entry.options["target_grid_deliver"] == 25.0
+    assert (control.engine.settings.target_grid_deliver, control.engine.settings.target_grid_charge) == (25.0, 25.0)
+    diag = await async_get_config_entry_diagnostics(hass, entry)
+    assert diag["control"]["targets"] == {"deliver": 25.0, "charge": 25.0, "default": False, "crossed": False}
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id({"type": "zephyr/settings/get"})
+    view = (await client.receive_json())["result"]
+    fields = {f["key"]: f for g in view["groups"] for f in g["fields"]}
+    assert fields["target_grid_deliver"]["value"] == 25.0 and fields["target_grid_deliver"]["reload"] is False
+    status = fields["p1_entity"]["status"]
+    assert status["slow_after_s"] == 2.5 and "slow" in status

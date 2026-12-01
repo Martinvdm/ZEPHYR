@@ -14,6 +14,7 @@ from homeassistant.helpers import entity_registry as er
 from . import ZephyrConfigEntry
 from .const import CONF_COST_IMPORT_COUNTERS, CONF_HOST, CONF_SERIAL, CONF_SET_NAME
 from .coordinator import HISTORY_COLUMNS, unknown_pack_details
+from .core.settings import Settings
 
 TO_REDACT = {"sn", CONF_SERIAL, CONF_HOST, "serial"}
 
@@ -93,8 +94,18 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ZephyrC
     control_info: dict[str, Any] | None = None
     if control is not None:
         result = control.result
+        settings_now = control.engine.settings
+        defaults_now = Settings()
         control_info = {
             "shadow": control.shadow,
+            # OPDRACHT-doel-net-instelbaar §4: the grid targets in use; crossed = charging aims higher than delivering.
+            "targets": {
+                "deliver": settings_now.target_grid_deliver,
+                "charge": settings_now.target_grid_charge,
+                "default": (settings_now.target_grid_deliver, settings_now.target_grid_charge)
+                == (defaults_now.target_grid_deliver, defaults_now.target_grid_charge),
+                "crossed": settings_now.target_grid_charge > settings_now.target_grid_deliver,
+            },
             "live": {
                 "since_s": None if control.live_since is None else round(time.monotonic() - control.live_since),
                 "blockers": control.live_blockers() if control.shadow else [],

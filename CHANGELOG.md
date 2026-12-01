@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### 0.8.154 — Grid targets adjustable (charging and delivering)
+OPDRACHT-doel-net-instelbaar, with §A of OPDRACHT-nul-op-de-meter-eenvoudig (the targets belong to the meter).
+- Two new settings under **Bronnen → Meter** and in *Configureren*: *Doel net bij leveren* (`target_grid_deliver`, default 5 W, −200…200) and *Doel net bij laden* (`target_grid_charge`, default −30 W, −500…100); + = import. Live, no restart. They apply in every mode in which the controller follows the P1, also with the planner. The defaults are unchanged: nothing changes for existing users.
+- New entities `number.zephyr_target_grid_deliver` and `number.zephyr_target_grid_charge` (category config): a change is written to the options, so an automation can switch between summer and winter.
+- Controller: the dead zone lies around the target (+25 W → 0…+50 W). On a slow meter a delivering target of 20 W or more keeps the lower bound at 0 W (+25 W → 0…+75 W); the default target keeps letting up to 20 W go out. At a negative export price a negative delivering target becomes 0 W.
+- A charging target above 0 W takes a little from the grid while charging from solar; it does not start a charge without sun.
+- Diagnostics `control.targets` {deliver, charge, default, crossed}; `settings/get` gives the P1 status `slow` and `slow_after_s` (2.5 s), so the panel can show the block only for a slow meter.
+
 ### 0.8.152 — Zero on the meter without price settings (behaviour change)
 OPDRACHT-nul-op-de-meter-eenvoudig (Bjorn 1-12): *"Hij levert wat hij heeft, niet op basis van instellingen."*
 - **Behaviour change:** in the mode *Nul op de meter* the battery now delivers what the house needs whenever it has energy, and charges only from solar surplus, **whatever the prices**. Who used zero-meter control with a price sensor will now see the battery deliver in cheap hours too, and it no longer charges from the grid up to a reserve. Weighing prices is the planner's job (*Dynamische Forecasting*).

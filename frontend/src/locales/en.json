@@ -560,6 +560,16 @@
         "label": "Grid connection",
         "help": "How many phases your grid connection has.",
         "more": "On the meter or in the meter cupboard: 1×35 A is 1 phase, 3×25 A is 3 phases. With 3 phases you can choose a sensor per phase; ZEPHYR uses them for the diagnostics and later to recognise the phase of each set."
+      },
+      "target_grid_deliver": {
+        "label": "Grid target while delivering",
+        "help": "W on the meter while the battery delivers (+ import).",
+        "more": "What the meter shows while the battery delivers, in W (+ import, − export). Default 5 W. Choose e.g. +25 W if your meter misbehaves when it keeps switching between import and export; it then stays on the import side. At a negative export price at least 0 W always applies."
+      },
+      "target_grid_charge": {
+        "label": "Grid target while charging",
+        "help": "W on the meter while the battery charges from solar.",
+        "more": "What the meter shows while the battery charges from solar surplus, in W. Default −30 W (a little export is left). A positive value means the battery deliberately takes a little from the grid while it charges from solar; without sun it does not start because of it."
       }
     },
     "restarting": "ZEPHYR is restarting with the new settings…",
