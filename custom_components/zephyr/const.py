@@ -147,6 +147,8 @@ CONF_CURTAIL_SWITCH: Final = "curtail_switch"
 CONF_CURTAIL_NUMBER: Final = "curtail_number"
 """Number entity limiting the inverter's active power in % (e.g. SolarEdge Modbus), set by ZEPHYR."""
 CONF_CURTAIL_INVERTER_W: Final = "curtail_inverter_w"
+CONF_CURTAIL_IN_SHADOW: Final = "curtail_in_shadow"
+"""Curtail the inverter also while ZEPHYR is in shadow mode (default off: shadow writes nothing)."""
 """Rated AC power of that inverter (W), to turn the wanted production into a %."""
 
 # Planned appliances (B36, SPEC-geplande-verbruikers).
