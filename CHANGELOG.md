@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### 0.8.148 — Fix: ZEPHYR did not load after 0.8.146
+After the update to 0.8.146/0.8.147 ZEPHYR did not start for anyone who had the old tariff table stored (it disappeared from the sidebar). The new table used the same storage key with a higher version, and HA cannot migrate that without code. Now the format-2 table has its own key, the old store is removed, and a broken store is ignored instead of blocking the start. Test with an old store added.
+
 ### 0.8.147 — Max SOC 100 % by default
 Bjorn 1-12. The default upper limit goes from 95 % to 100 %: the whole battery is usable, and the set reaches 100 % regularly by itself (SOC reset, cell balancing). Whoever set a value of their own keeps it. Help text updated. The scenario tests keep 95 %, as they were written.
 

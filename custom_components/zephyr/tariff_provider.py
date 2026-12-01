@@ -50,7 +50,7 @@ SHIPPED = Path(__file__).parent / "data" / "tariffs.json"
 CHECK_EVERY = timedelta(days=1)
 FIRST_FETCH_DELAY = 60.0
 """s after startup before the first check (startup stays fast)."""
-STORAGE_VERSION = 2
+STORAGE_VERSION = 1
 ISSUE_MISSING: Final = "tariff_value_missing"
 USER_KEYS: Final = {
     "markup_import": CONF_TARIFF_MARKUP_IMPORT,
@@ -97,7 +97,10 @@ class TariffProvider:
         self.last_error: str | None = None
         self._shipped: dict[str, Any] | None = None
         self._cache: dict[date, Tariffs] = {}
-        self._store: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry_id}.tariff_table")
+        # Own key for the format-2 table: the old store (format 1) would need a migration that HA
+        # cannot do without code, and that stopped ZEPHYR from loading in 0.8.146 (0.8.148).
+        self._store: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry_id}.tariff_table_v2")
+        self._old_store: Store[dict[str, Any]] = Store(hass, 1, f"{DOMAIN}.{entry_id}.tariff_table")
 
     @property
     def core_supplier(self) -> str:
@@ -123,7 +126,12 @@ class TariffProvider:
 
     async def async_start(self) -> Callable[[], None]:
         self._shipped = await self.hass.async_add_executor_job(load_shipped)
-        stored = await self._store.async_load() or {}
+        await self._old_store.async_remove()  # the format-1 table of before P4
+        try:
+            stored = await self._store.async_load() or {}
+        except Exception as err:  # a broken store must never block the start
+            LOGGER.warning("Stored tariff table ignored: %s", err)
+            stored = {}
         self.last_good = stored.get("table")
         self.last_good_sha = stored.get("sha256")
         self.meta = stored.get("meta")
