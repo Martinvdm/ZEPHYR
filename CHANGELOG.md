@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### 0.8.157 — Panel: settings refreshed after a reload
+OPDRACHT-ui-herladen-niet-geladen, complaint 2 (a tester: *Zonnepanelen-teller* seemed not to save; the restart took longer than the panel's fixed 3 s / 8 s, so the old value came back).
+- **Back from a reload = fetch again:** the first update after a reload loads the open screen again (settings, sets, savings, …). A setting with restart shows its new value once ZEPHYR is back, however long the restart takes; the 3 s / 8 s timers stay as an extra. The notes *ZEPHYR start opnieuw…* (also the aircos') go with the fresh view.
+- **Settings not editable while reloading:** fields and *Bewaren* off, with the note, so nobody makes a draft on old values.
+- `linkStep` in `src/reload.ts` (one place for the connection state) with tests: a reload with two *not loaded* answers, a reload of 12 s, more than 60 s.
+
 ### 0.8.155 — Panel: a reload no longer looks like "ZEPHYR is niet geladen"
 OPDRACHT-ui-herladen-niet-geladen (a tester with 3 sets added aircos; the panel briefly said ZEPHYR was not loaded while control carried on).
 - After a reload, or when the panel first connects, an answer *not loaded* counts as *reloading* for 60 s: the panel keeps showing *ZEPHYR wordt opnieuw geladen…* and retries every 2 s (was: *niet geladen* at once and a retry after 10 s). Only after 60 s the old message, with a retry every 10 s.

@@ -311,13 +311,18 @@ export class ZephyrSettings extends LitElement {
 
   protected override willUpdate(changed: Map<string, unknown>): void {
     // A fresh view after a restart: the drafts are saved, the note can go.
-    if (changed.has("view") && changed.get("view") !== undefined)
+    if (changed.has("view") && changed.get("view") !== undefined) {
       this.restarting = false;
+      this.aircoNote = null;
+    }
     this.applyOpenGroup(changed);
   }
 
+  /** ZEPHYR restarts: nothing to edit until the fresh settings are there (no draft on old values). */
+  @property({ type: Boolean }) reloading = false;
+
   private get editable(): boolean {
-    return Boolean(this.view?.can_edit && this.save);
+    return Boolean(this.view?.can_edit && this.save && !this.reloading);
   }
 
   private shown(f: SettingField): unknown {
@@ -479,7 +484,7 @@ export class ZephyrSettings extends LitElement {
           <h2 id="group-title">${this.tr(`settings.groups.${current.key}`)}</h2>
         </div>
         ${view.can_edit ? nothing : html`<p class="note">${this.tr("settings.readonly")}</p>`}
-        ${this.restarting ? html`<p class="note" role="status">${this.tr("settings.restarting")}</p>` : nothing}
+        ${this.restarting || this.reloading ? html`<p class="note" role="status">${this.tr("settings.restarting")}</p>` : nothing}
         ${current.fields.some((f) => f.reload) ? html`<p class="muted">${this.tr("settings.reload_note")}</p>` : nothing}
         ${
           current.key === "tariffs" && view.supplier !== "own"
@@ -1041,7 +1046,7 @@ export class ZephyrSettings extends LitElement {
                   <button
                     type="button"
                     class="primary"
-                    ?disabled=${this.aircoBusy}
+                    ?disabled=${this.aircoBusy || this.reloading}
                     @click=${() => void save()}
                   >
                     ${this.tr(this.aircoBusy ? "settings.saving" : "settings.save_restart")}
@@ -1229,7 +1234,7 @@ export class ZephyrSettings extends LitElement {
                 <button
                   type="button"
                   class="primary"
-                  ?disabled=${this.busy}
+                  ?disabled=${this.busy || this.reloading}
                   @click=${() => void this.saveDraft()}
                 >
                   ${this.tr(this.busy ? "settings.saving" : "settings.save_restart")}

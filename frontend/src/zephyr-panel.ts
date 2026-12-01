@@ -1,5 +1,10 @@
 // ZEPHYR panel (M6, SPEC-ui). UI-1: header, menu and the three cards of *Now* on the Plan screen.
-import { NOT_LOADED_RETRY_MS, onNotLoaded } from "./reload";
+import {
+  type LinkEvent,
+  type LinkStatus,
+  linkStep,
+  NOT_LOADED_RETRY_MS,
+} from "./reload";
 import { element } from "./define";
 import {
   LitElement,
@@ -76,7 +81,7 @@ import type {
 } from "./types";
 
 type View = "plan" | "stroom" | "sets" | "savings" | "settings" | "diagnostics";
-type Status = "loading" | "ok" | "not_loaded" | "disconnected" | "reloading";
+type Status = LinkStatus;
 
 const DEFAULT_STATIC = "/zephyr_static";
 const FONTS: [string, number, string][] = [
@@ -246,10 +251,7 @@ export class ZephyrPanel extends LitElement {
         );
     } catch (err) {
       if ((err as { code?: string }).code === "not_loaded") {
-        const next = onNotLoaded(this.reloadSince, Date.now());
-        this.reloadSince = next.since;
-        this.status = next.status;
-        this.retry(next.retryMs);
+        this.link({ type: "not_loaded", at: Date.now() });
       } else this.retry(NOT_LOADED_RETRY_MS);
     } finally {
       this.subscribing = false;
@@ -702,13 +704,25 @@ export class ZephyrPanel extends LitElement {
     });
     if (result.ok) {
       if (result.reload) {
-        // ZEPHYR restarts: ask again once it is back.
+        // ZEPHYR restarts: the first "now" after the reload fetches the settings again
+        // (refreshView); these two only as an extra for a quick restart.
         window.setTimeout(() => void this.loadSettings(), 3000);
         window.setTimeout(() => void this.loadSettings(), 8000);
       } else void this.loadSettings();
     }
     return result;
   };
+
+  /** Load the open screen again, without touching its timers. */
+  private refreshView(): void {
+    if (this.view === "sets") void this.loadSets();
+    else if (this.view === "settings") {
+      void this.loadSettings();
+      void this.refreshSets();
+    } else if (this.view === "savings") void this.loadSavings();
+    else if (this.view === "stroom") void this.loadStroom();
+    else if (this.view === "diagnostics") void this.loadEvents();
+  }
 
   private show(view: View): void {
     this.view = view;
@@ -730,6 +744,15 @@ export class ZephyrPanel extends LitElement {
     }
   }
 
+  /** Apply a connection event (reload.ts); true when the open screen should be fetched again. */
+  private link(e: LinkEvent): boolean {
+    const r = linkStep({ status: this.status, since: this.reloadSince }, e);
+    this.status = r.state.status;
+    this.reloadSince = r.state.since;
+    if (r.retryMs !== undefined) this.retry(r.retryMs);
+    return Boolean(r.refresh);
+  }
+
   private retry(ms: number): void {
     window.clearTimeout(this.retryTimer);
     this.retryTimer = window.setTimeout(() => void this.subscribe(), ms);
@@ -737,21 +760,21 @@ export class ZephyrPanel extends LitElement {
 
   private onEvent(event: SubscribeEvent): void {
     if (event.type === "now") {
+      // Back after a reload: fetch the open screen again (settings, sets, …), so it shows what
+      // was saved rather than the values from before the restart.
       this.now = event.data;
       if (this.pendingMode === event.data.mode) this.pendingMode = null;
-      this.status = "ok";
-      this.reloadSince = null;
+      const back = this.link({ type: "now" });
       this.clockMs = Date.now();
       void this.loadPlan();
       void this.loadAppliances();
       void this.loadBatteryDays();
       if (event.data.sets_total > 1) void this.loadSetNames();
+      if (back) this.refreshView();
     } else if (event.type === "unloaded") {
       // The installation reloads; the server already closed this subscription.
       this.unsubscribe = undefined;
-      this.status = "reloading";
-      this.reloadSince = Date.now();
-      this.retry(3_000);
+      this.link({ type: "unloaded", at: Date.now() });
     }
   }
 
@@ -1041,6 +1064,7 @@ export class ZephyrPanel extends LitElement {
     if (this.view === "settings") {
       return html`<zephyr-settings
         class=${this.status === "ok" ? "" : "stale"}
+        ?reloading=${this.status === "reloading"}
         .view=${this.settingsView}
         .sets=${this.setsView}
         .saveSets=${this.saveSets}
