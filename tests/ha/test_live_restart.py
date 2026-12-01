@@ -135,7 +135,28 @@ async def test_migration_turns_the_test_phase_setting_off(hass: HomeAssistant) -
     entry = MockConfigEntry(domain=DOMAIN, version=1, minor_version=1, options={"live_off_after_restart": True, "p1_entity": P1})
     entry.add_to_hass(hass)
     assert await async_migrate_entry(hass, entry)
-    assert entry.minor_version == 2 and entry.options["live_off_after_restart"] is False and entry.options["p1_entity"] == P1
+    assert entry.minor_version == 3 and entry.options["live_off_after_restart"] is False and entry.options["p1_entity"] == P1
+
+
+async def test_migration_drops_table_fields(hass: HomeAssistant) -> None:
+    """1.3 (P4): tax, VAT and bonus come from the table; with a supplier the stored margins go."""
+    options = {
+        "tariff_supplier": "tibber",
+        "tariff_energy_tax": 0.1,
+        "tariff_vat": 21.0,
+        "tariff_solar_bonus": 0.0,
+        "tariff_markup_import": 0.0,
+        "tariff_markup_export": 0.0,
+        "tariff_fixed_month": 5.0,
+    }
+    entry = MockConfigEntry(domain=DOMAIN, version=1, minor_version=2, options=options)
+    entry.add_to_hass(hass)
+    assert await async_migrate_entry(hass, entry)
+    assert entry.minor_version == 3 and dict(entry.options) == {"tariff_supplier": "tibber", "tariff_fixed_month": 5.0}
+    own = MockConfigEntry(domain=DOMAIN, version=1, minor_version=2, options={"tariff_markup_import": 0.02, "tariff_vat": 21.0})
+    own.add_to_hass(hass)
+    assert await async_migrate_entry(hass, own)
+    assert dict(own.options) == {"tariff_markup_import": 0.02}
 
 
 async def test_command_left_running_in_shadow_mode_is_stopped(

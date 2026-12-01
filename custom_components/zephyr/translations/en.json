@@ -395,6 +395,10 @@
     "price_source_not_bare": {
       "title": "The price sensor is not the bare market price",
       "description": "The chosen price sensor {entity} does not seem to give the bare market price per kWh (reason: {reason}; vat = with VAT, markup = with a markup or energy tax, cents = in cents, different = differs from EnergyZero). ZEPHYR adds markup, energy tax and VAT itself, so they now count twice. In ZEPHYR → Settings → Sources, choose a sensor with the bare price, for Nord Pool (HACS) for example the variant ending in _3_10_0. Suggestion: {suggestion}."
+    },
+    "tariff_value_missing": {
+      "title": "Tariff missing for {supplier}",
+      "description": "{supplier} does not publish this: {fields}. ZEPHYR therefore values export outside net metering at the bare market price. Fill in the export margin under Settings → Tariffs (it is in your contract confirmation or annual bill). This notice goes away once the value is there."
     }
   },
   "options": {
@@ -420,15 +424,12 @@
           "expensive_hours": "Deliver in the most expensive hours",
           "reserve_soc": "Reserve",
           "min_price": "Minimum price to deliver",
-          "tariff_energy_tax": "Energy tax (excl. VAT)",
-          "tariff_markup_import": "Supplier margin on import (excl. VAT)",
-          "tariff_markup_export": "Supplier margin on export (excl. VAT)",
-          "tariff_vat": "VAT",
+          "tariff_markup_import": "Import margin (excl. VAT, empty = table)",
+          "tariff_markup_export": "Export margin (excl. VAT, empty = table)",
           "tariff_fixed_month": "Fixed costs per month (incl. VAT)",
           "tariff_advance_month": "Advance payment per month (incl. VAT)",
           "cost_import_counters": "Meter counters import",
           "cost_export_counters": "Meter counters export",
-          "tariff_solar_bonus": "Solar bonus on export",
           "tariff_supplier": "Energy supplier",
           "plan_wear_cost": "Planner: wear cost",
           "plan_grid_charge_cost": "Planner: grid-charge threshold",
@@ -452,7 +453,8 @@
           "p1_l2_entity": "Power phase L2 (optional)",
           "p1_l2_export_entity": "Export phase L2 (optional)",
           "p1_l3_entity": "Power phase L3 (optional)",
-          "p1_l3_export_entity": "Export phase L3 (optional)"
+          "p1_l3_export_entity": "Export phase L3 (optional)",
+          "tariff_markup_export_in_saldo": "Export margin within net metering (excl. VAT, empty = table)"
         },
         "data_description": {
           "p1_entity": "A meter that reports every second controls best. With corrections (EV, air conditioning) you can choose the corrected sensor of your current setup.",
@@ -472,15 +474,12 @@
           "expensive_hours": "Hours per day in which ZEPHYR may deliver: the most expensive according to Nord Pool.",
           "reserve_soc": "Extra charge that may be used freely: below it ZEPHYR charges in the cheapest hours before the next expensive block. In the expensive hours it delivers down to the minimum SOC. 0 = off.",
           "min_price": "Optional, bare Nord Pool price: never deliver below it, not even in the most expensive hours.",
-          "tariff_energy_tax": "Cost log: per kWh, Netherlands 2026 €0.09161. The all-in price is (market + margin + energy tax) × (1 + VAT).",
-          "tariff_markup_import": "Added to the Nord Pool price for every kWh you draw.",
-          "tariff_markup_export": "Added to the Nord Pool price for every kWh you return; negative for a fee. Until 2027 net metering also credits energy tax and VAT on export.",
-          "tariff_vat": "Usually 21 %.",
+          "tariff_markup_import": "Added to the market price for every kWh you draw. Empty: your supplier's value from the central tariff table. With own tariffs: empty = 0.",
+          "tariff_markup_export": "Added to the market price for every kWh you export outside net metering; negative = a fee. Empty: the table's value.",
           "tariff_fixed_month": "Optional: standing charges + grid operator − energy tax reduction. Only shown next to the totals, to compare with your annual bill.",
           "tariff_advance_month": "Optional: your monthly advance to the energy supplier. Savings compares the expected bill with it.",
           "cost_import_counters": "Optional: the meter's kWh counters for import (tariff 1 and 2, summed). Without them ZEPHYR integrates the P1 power.",
           "cost_export_counters": "Optional: the meter's kWh counters for export (tariff 1 and 2).",
-          "tariff_solar_bonus": "Optional: extra % on (market + export margin) for export between sunrise and sunset, only when that amount is positive. Zonneplan: 10 %.",
           "tariff_supplier": "Choose your supplier: ZEPHYR then takes the margins, solar bonus, energy tax and VAT from its tariff table (fetched from GitHub once a month). Only suppliers whose amounts a user has checked are listed. With \"Own tariffs\" the fields below apply; the fixed costs per month apply in both cases.",
           "plan_wear_cost": "Advanced. Cost per kWh delivered by the battery that the planner weighs in its choice (not in the costs), so it does not cycle the battery for a few cents. Default €0.01 (B39, backtest 29-11).",
           "plan_grid_charge_cost": "Advanced. Gain per kWh that charging from the grid must bring before the planner does it (only in its choice, not in the costs), so it does not buy at an expensive moment for a cent. Default €0.01.",
@@ -504,7 +503,8 @@
           "p1_l2_entity": "Diagnostics only. One P1 sensor: power on L2 (+ import, − export). Two P1 sensors: the import on L2.",
           "p1_l2_export_entity": "Only with two P1 sensors: export on L2.",
           "p1_l3_entity": "Diagnostics only. One P1 sensor: power on L3 (+ import, − export). Two P1 sensors: the import on L3.",
-          "p1_l3_export_entity": "Only with two P1 sensors: export on L3."
+          "p1_l3_export_entity": "Only with two P1 sensors: export on L3.",
+          "tariff_markup_export_in_saldo": "Within net metering (until 2027). Empty: the table's value, otherwise the import margin."
         }
       }
     },

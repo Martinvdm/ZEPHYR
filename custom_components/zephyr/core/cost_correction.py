@@ -58,6 +58,7 @@ def _input(record: Mapping[str, Any], extra: Mapping[str, float]) -> QuarterInpu
         coverage=float(record["coverage"]),
         stored_kwh=record.get("stored_kwh"),
         daylight=bool(record["daylight"]),
+        billed_market=None if "market" in extra else record.get("billed_market"),
     )
 
 

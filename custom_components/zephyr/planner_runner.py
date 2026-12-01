@@ -18,7 +18,7 @@ import asyncio
 import dataclasses
 import time
 from collections import deque
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime import date, datetime, timedelta
 from functools import partial
 from typing import TYPE_CHECKING, Any
@@ -84,6 +84,7 @@ from .core.plan_view import local_midnight, plan_view
 from .core.planner import Action, PlannerSettings
 from .core.price_forecast import MODE_USE
 from .core.price_window import PriceSlot
+from .core.tariff_table import billed_market
 from .core.vacation import base_load
 from .curtail import planner_curtails
 from .prices import price_state
@@ -142,6 +143,7 @@ def house_kwh(record: Mapping[str, Any], solar_known: bool) -> float | None:
 
 class PlanRunner:
     def __init__(self, hass: HomeAssistant, entry_id: str, options: Mapping[str, Any], runtime: ZephyrRuntime) -> None:
+        self._markets_by_start: dict[datetime, float] = {}
         self.hass = hass
         self.entry_id = entry_id
         self.runtime = runtime
@@ -425,12 +427,18 @@ class PlanRunner:
     def _buy(self, start: datetime, market: float) -> float:
         tariffs = self.runtime.tariffs
         assert tariffs is not None
-        return tariffs.tariffs_for(dt_util.as_local(start).date()).buy(market)
+        rates = tariffs.tariffs_for(dt_util.as_local(start).date())
+        return rates.buy(billed_market(start, market, rates.resolution_minutes, self._markets_by_start.get))
 
     def _sell(self, start: datetime, market: float, daylight: bool) -> float:
         tariffs = self.runtime.tariffs
         assert tariffs is not None
-        return tariffs.tariffs_for(dt_util.as_local(start).date()).sell(market, start, daylight)[0]
+        rates = tariffs.tariffs_for(dt_util.as_local(start).date())
+        return rates.sell(billed_market(start, market, rates.resolution_minutes, self._markets_by_start.get), start, daylight)[0]
+
+    def _remember_markets(self, pairs: Iterable[tuple[datetime, float]]) -> None:
+        """Quarter prices by start, so an hourly supplier's quarter gets the hour's average (P4)."""
+        self._markets_by_start = {start: price for start, price in pairs}
 
     def _daylight(self, moment: datetime) -> bool:
         return is_up(self.hass, moment)
@@ -449,6 +457,7 @@ class PlanRunner:
         state = price_state(self.hass, self.price_entity)
         source = market_slots(state.attributes) if state is not None else []
         prices = merge_reserve(source, self.reserve)
+        self._remember_markets((p.start, p.price) for p in prices)
         outcome = self.outcome
         tomorrow = dt_util.as_local(now).date() + timedelta(days=1)
         why = None
@@ -499,6 +508,7 @@ class PlanRunner:
         await self._check_days([dt_util.as_local(now).date() + timedelta(days=d) for d in range(3)])
         from_reserve = price_at(source, quarter_floor(now)) is None and price_at(prices, quarter_floor(now)) is not None
         markets = horizon_markets(prices, now, tz)
+        self._remember_markets((p.start, p.price) for p in prices)
         previous = self.outcome
         if not markets:
             since = previous.no_prices_since if previous is not None and previous.state == PlanState.NO_PRICES else None

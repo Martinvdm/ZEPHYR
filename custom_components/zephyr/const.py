@@ -68,18 +68,17 @@ MANUFACTURER: Final = "Zendure"
 CONF_MIN_SOC = "min_soc"
 CONF_MAX_SOC = "max_soc"
 
-# Cost log (B38): own tariffs, €/kWh excl. VAT. The tariff table (B28) follows.
-CONF_TARIFF_ENERGY_TAX: Final = "tariff_energy_tax"
-CONF_TARIFF_VAT: Final = "tariff_vat"
+# Tariffs (B38, P4): energy tax and VAT come from the central table; the margins are the
+# user's own values, €/kWh excl. VAT, empty = the table's value for the chosen supplier.
 CONF_TARIFF_MARKUP_IMPORT: Final = "tariff_markup_import"
 CONF_TARIFF_MARKUP_EXPORT: Final = "tariff_markup_export"
+CONF_TARIFF_MARKUP_EXPORT_IN_SALDO: Final = "tariff_markup_export_in_saldo"
 CONF_TARIFF_FIXED_MONTH: Final = "tariff_fixed_month"
 CONF_TARIFF_ADVANCE_MONTH: Final = "tariff_advance_month"
 """Termijnbedrag (advance payment) per month, € incl. VAT; only for the bill card (OPDRACHT-energierekening)."""
-CONF_TARIFF_SOLAR_BONUS: Final = "tariff_solar_bonus"
 CONF_TARIFF_SUPPLIER: Final = "tariff_supplier"
 TARIFF_OWN: Final = "own"
-"""Supplier choice: own tariffs from the options instead of the tariff table (B28)."""
+"""Supplier choice: only the user's own margins (the core's ``custom``), with the table's tax and VAT."""
 CONF_COST_IMPORT_COUNTERS: Final = "cost_import_counters"
 CONF_COST_EXPORT_COUNTERS: Final = "cost_export_counters"
 

@@ -22,7 +22,7 @@ import csv
 import io
 from collections.abc import Iterable, Mapping
 from dataclasses import asdict, dataclass, field, replace
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from typing import Any, Final
 
 from . import plan_check
@@ -36,55 +36,107 @@ MAX_SAMPLE_GAP: Final = 10.0
 
 # --- tariffs -------------------------------------------------------------------
 
+_ANY_QUARTER: Final = datetime(2000, 1, 1, tzinfo=UTC)
+
 
 @dataclass(frozen=True, slots=True)
 class Tariffs:
-    """Own tariffs (B38); the tariff table of B28 fills the same fields later. €/kWh excl. VAT."""
+    """The rates of one day: from the central tariff table or the user's own values (P4).
+
+    Holds the resolved values only; the all-in rules are those of the vendored
+    ``energieprijzen_core`` (``price_points``, ``sell_in_saldo``). €/kWh excl. VAT.
+    Hourly suppliers: the caller passes the hour's average market price (``billed_market``).
+    """
 
     energy_tax: float = 0.09161
-    """Energy tax (energiebelasting), Netherlands 2026, excl. VAT (€0.11085 incl.)."""
+    """Energy tax (energiebelasting), Netherlands 2026, excl. VAT."""
     vat: float = 21.0
     """%."""
     markup_import: float = 0.0
-    """Supplier margin on import (opslag inkoop), excl. VAT."""
-    markup_export: float = 0.0
-    """Added to the market price for export (negative = a fee), excl. VAT."""
+    """Supplier margin on import (inkoopvergoeding), excl. VAT."""
+    markup_export: float | None = 0.0
+    """Added to the market price for export outside net metering (negative = a fee), excl. VAT.
+    None: unknown (the supplier does not publish it, no own value): export counts at the market price."""
+    markup_export_in_saldo: float | None = None
+    """Within net metering, excl. VAT; None = the import margin (the supplier gives it back)."""
     solar_bonus: float = 0.0
-    """% extra on (market + export margin) for export between sunrise and sunset, only when that
-    amount is positive (Zonneplan's Zonnebonus: 10 %). Not part of net metering."""
-    export_vat_after_saldering: bool = False
-    """Without net metering: VAT on the export price too (some suppliers pay market incl. VAT)."""
+    """% extra on export when the market price is positive (Zonneplan: 10 %), by daylight if ``bonus_window``."""
+    bonus_base: str = "market"
+    bonus_window: str | None = "daylight"
+    export_vat: bool = False
+    """Outside net metering: VAT on the export price too."""
     fixed_month: float = 0.0
     """Fixed costs per month incl. VAT (net: standing charges + grid operator − energy tax reduction)."""
     saldering_until: date = date(2027, 1, 1)
     """Net metering applies to quarters starting before this date."""
+    resolution_minutes: int = 15
+    """60: the supplier bills the hour's average market price."""
     source: str = "own"
+    missing: tuple[str, ...] = ()
+    """Fields without a value (``markup_export``): a repair asks for it."""
 
     @property
     def vat_factor(self) -> float:
         return 1 + self.vat / 100
 
+    def _rates(self, saldering: bool) -> Any:
+        from .vendor.energieprijzen_core.pricing import SupplierRates
+
+        return SupplierRates(
+            vat_rate=self.vat / 100,
+            energy_tax=self.energy_tax,
+            markup_import=self.markup_import,
+            markup_export=self.markup_export,
+            markup_export_in_saldo=self.markup_import if self.markup_export_in_saldo is None else self.markup_export_in_saldo,
+            solar_bonus=self.solar_bonus / 100,
+            bonus_base=self.bonus_base,
+            bonus_window=self.bonus_window,
+            export_vat=self.export_vat,
+            saldering=saldering,
+            resolution_minutes=15,  # the caller already averaged the hour (billed_market)
+            meta=(),
+            missing=self.missing,
+        )
+
+    def _point(self, market: float, daylight: bool, saldering: bool) -> tuple[Any, Any]:
+        from .vendor.energieprijzen_core.contract import QUARTER, MarketPrice
+        from .vendor.energieprijzen_core.pricing import price_points
+
+        begin = _ANY_QUARTER  # the time only matters through ``daylight``, which is given
+        rates = self._rates(saldering)
+        point = price_points([MarketPrice(begin, begin + QUARTER, market)], rates, lambda _t: daylight)[0]
+        return point, rates
+
     def buy(self, market: float) -> float:
         """All-in import price."""
-        return (market + self.markup_import + self.energy_tax) * self.vat_factor
+        point, _ = self._point(market, False, False)
+        return float(point.buy)
 
     def bonus(self, market: float, daylight: bool) -> float:
-        """Solar bonus per exported kWh (€): a share of market + export margin, by day, when positive."""
-        base = market + self.markup_export
-        return self.solar_bonus / 100 * base if daylight and base > 0 else 0.0
+        """Solar bonus per exported kWh (€)."""
+        point, _ = self._point(market, daylight, False)
+        return 0.0 if point.sell_parts is None else float(point.sell_parts.bonus)
 
     def sell(self, market: float, start: datetime, daylight: bool = False) -> tuple[float, float]:
-        """Export price and the part of it that exists only through net metering."""
-        base = market + self.markup_export
-        bonus = self.bonus(market, daylight)
-        if start.date() < self.saldering_until:
-            price = base * self.vat_factor + self.energy_tax * self.vat_factor
-            return price + bonus, price - base
-        return (base * self.vat_factor if self.export_vat_after_saldering else base) + bonus, 0.0
+        """Export price and the part of it that exists only through net metering.
+
+        Without a known export margin outside net metering: the market price (plus bonus when known)."""
+        from .vendor.energieprijzen_core.pricing import sell_in_saldo
+
+        saldering = start.date() < self.saldering_until
+        point, rates = self._point(market, daylight, saldering)
+        outside = market if point.sell is None else float(point.sell)
+        if not saldering:
+            return outside, 0.0
+        within = sell_in_saldo(point, rates)
+        if within is None:
+            return outside, 0.0
+        return float(within), float(within) - outside
 
     def as_dict(self) -> dict[str, Any]:
         data = asdict(self)
         data["saldering_until"] = self.saldering_until.isoformat()
+        data["missing"] = list(self.missing)
         return data
 
 
@@ -222,6 +274,9 @@ class QuarterInput:
     """Energy in the battery at the end of the quarter (caps the pools)."""
     daylight: bool = False
     """Between sunrise and sunset (for the solar bonus)."""
+    billed_market: float | None = None
+    """The market price the supplier bills when it differs from ``market``: the hour's average
+    for an hourly supplier (P4). None = ``market``."""
 
 
 @dataclass(slots=True)
@@ -328,9 +383,10 @@ def evaluate(q: QuarterInput, tariffs: Tariffs, pools: Pools, days_in_month: int
     direct = None if q.solar_kwh is None else max(q.solar_kwh - exp_nb, 0.0)
 
     buy = sell = sal_part = None
-    if q.market is not None:
-        buy = tariffs.buy(q.market)
-        sell, sal_part = tariffs.sell(q.market, q.start, q.daylight)
+    billed = q.market if q.billed_market is None else q.billed_market
+    if billed is not None:
+        buy = tariffs.buy(billed)
+        sell, sal_part = tariffs.sell(billed, q.start, q.daylight)
 
     # Pools: charged from solar = what would otherwise have been exported.
     from_solar_charge = min(chg, exp_nb)
@@ -376,7 +432,7 @@ def evaluate(q: QuarterInput, tariffs: Tariffs, pools: Pools, days_in_month: int
             # OPDRACHT-besparing-zon: what the panels saved, split (Z0 − Z1 = direct + export).
             sun_direct = direct * buy
             sun_export = exp_nb * sell
-            sun_bonus = exp_nb * tariffs.bonus(q.market, q.daylight)
+            sun_bonus = exp_nb * tariffs.bonus(billed if billed is not None else q.market, q.daylight)
 
     return {
         "start": q.start.isoformat(),
@@ -388,6 +444,7 @@ def evaluate(q: QuarterInput, tariffs: Tariffs, pools: Pools, days_in_month: int
         "solar_kwh": _r(q.solar_kwh),
         "house_kwh": _r(house),
         "market": _r(q.market, 5),
+        **({"billed_market": _r(q.billed_market, 5)} if q.billed_market is not None and q.billed_market != q.market else {}),
         "buy": _r(buy, 5),
         "sell": _r(sell, 5),
         "complete": q.coverage >= COMPLETE_SHARE,

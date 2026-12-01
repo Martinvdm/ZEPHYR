@@ -360,7 +360,7 @@ def main(argv: list[str] | None = None) -> None:
     quarters = build_quarters(args.prices, args.p1, args.solar, args.battery)
     table = parse_table(json.loads((ROOT / "custom_components/zephyr/data/tariffs.json").read_text(encoding="utf-8")))
     day = quarters[0].start.date()
-    base = table.tariffs(args.supplier, max(day, date(2026, 1, 1)))
+    base = table.tariffs(args.supplier, max(day, table.updated))  # the table has no history before it
     assert base is not None, f"supplier {args.supplier} not in the table"
     battery = Battery(args.capacity, args.power, args.power, args.eta, args.eta)
     load = sum(q.load for q in quarters)

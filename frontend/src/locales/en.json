@@ -402,33 +402,23 @@
       },
       "tariff_supplier": {
         "label": "Energy supplier",
-        "help": "Amounts from ZEPHYR's tariff table, or own tariffs.",
-        "more": "If your supplier is in the list, choose it: tax, markups and solar bonus then come from the table and follow new tariffs. If not, choose Own tariffs and enter the amounts from your contract."
-      },
-      "tariff_energy_tax": {
-        "label": "Energy tax",
-        "help": "Per kWh, excluding VAT.",
-        "more": "Statutory amount per kWh, without VAT; now {in_use}. Changes every year on 1 January; with a supplier from the table that happens automatically."
+        "help": "Your supplier from the central tariff table, or own tariffs.",
+        "more": "If your supplier is in the list, pick it: energy tax, VAT, margins and solar bonus come from the table and follow new tariffs. Every margin below can be overridden. If it is not in the list, pick Own tariffs and fill in your margins."
       },
       "tariff_markup_import": {
         "label": "Import margin",
-        "help": "What the supplier adds to the market price, excluding VAT.",
-        "more": "What the supplier charges per kWh on top of the market price, without VAT. Common € 0.01–0.03; Zonneplan € 0.01653. On your contract or tariff sheet, sometimes as purchase fee."
+        "help": "On top of the market price, excl. VAT. Empty = the table.",
+        "more": "What the supplier charges per kWh on top of the market price, excl. VAT. Empty: your supplier's value from the table (shown with source and date). With own tariffs: empty = 0."
       },
       "tariff_markup_export": {
         "label": "Export margin",
-        "help": "Added to the market price (negative = a fee), excluding VAT.",
-        "more": "What you get per exported kWh on top of the market price, without VAT. If your supplier deducts something (export fee), enter it negative, e.g. −0.02. Zonneplan + € 0.01653."
+        "help": "Added to the market price (negative = a fee), excl. VAT. Empty = the table.",
+        "more": "What you get per exported kWh outside net metering on top of the market price, excl. VAT. If your supplier keeps a fee, enter it negative, e.g. −0.02. Empty: the table's value."
       },
-      "tariff_vat": {
-        "label": "VAT",
-        "help": "On market price, margin and energy tax.",
-        "more": "Statutory rate, 21 % in the Netherlands. Applies to market price, markup and energy tax."
-      },
-      "tariff_solar_bonus": {
-        "label": "Solar bonus",
-        "help": "Extra on the export price during the day.",
-        "more": "Extra percentage on the export price while the sun is up, e.g. 10 % at Zonneplan. No solar bonus: 0."
+      "tariff_markup_export_in_saldo": {
+        "label": "Export margin within net metering",
+        "help": "Until 2027, excl. VAT. Empty = the table.",
+        "more": "What you get per exported kWh within net metering on top of the market price, excl. VAT. Usually the import margin (the supplier gives it back). Empty: the table's value, otherwise the import margin."
       },
       "tariff_fixed_month": {
         "label": "Fixed costs per month",

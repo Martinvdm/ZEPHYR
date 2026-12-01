@@ -1,0 +1,51 @@
+"""P4 §8: the published test vectors of energieprijzen-nl-be, for the vendored core and for
+ZEPHYR's own path (table → Tariffs per day, hour average for hourly suppliers)."""
+
+from __future__ import annotations
+
+import datetime as dt
+import json
+from pathlib import Path
+
+import pytest
+
+from zephyr_core.tariff_table import billed_market, parse_table
+from zephyr_core.vendor.energieprijzen_core import __version__ as core_version
+from zephyr_core.vendor.energieprijzen_core.vectors import check_vectors
+
+ROOT = Path(__file__).resolve().parents[2]
+TABLE = json.loads((ROOT / "custom_components/zephyr/data/tariffs.json").read_text(encoding="utf-8"))
+VECTORS = json.loads((ROOT / "tests/fixtures/tariff_testvectors.json").read_text(encoding="utf-8"))
+
+
+def test_vendored_core_passes_the_vectors() -> None:
+    assert VECTORS["core_version"] == core_version
+    assert check_vectors(VECTORS, TABLE) == []
+
+
+@pytest.mark.parametrize("vector", VECTORS["vectors"], ids=lambda v: f"{v['supplier']}-{v['date']}-{len(v['user_values'])}")
+def test_zephyr_tariffs_match_the_vectors(vector: dict) -> None:
+    table = parse_table(TABLE)
+    day = dt.date.fromisoformat(vector["date"])
+    tariffs = table.tariffs(vector["supplier"], day, vector["user_values"])
+    assert tariffs is not None
+    market = {dt.datetime.fromisoformat(m["start"]): m["price"] for m in vector["market"]}
+    tol = VECTORS["tolerance"] * 10
+    for expected in vector["expected"]:
+        start = dt.datetime.fromisoformat(expected["start"])
+        billed = billed_market(start, market[start], tariffs.resolution_minutes, market.get)
+        assert billed == pytest.approx(expected["market"], abs=tol)
+        assert tariffs.buy(billed) == pytest.approx(expected["buy"], abs=tol), start
+        sell, part = tariffs.sell(billed, start, expected["daylight"])
+        within, outside = expected["sell_in_saldo"], expected["sell"]
+        if within is not None:
+            assert sell == pytest.approx(within, abs=tol), start
+            if outside is not None:
+                assert part == pytest.approx(within - outside, abs=tol)
+        elif outside is not None:
+            assert sell == pytest.approx(outside, abs=tol), start
+            assert part == 0.0
+        else:
+            # No export margin known: ZEPHYR counts the market price (P4 §7) and asks for the value.
+            assert sell == pytest.approx(billed, abs=tol)
+            assert "markup_export" in tariffs.missing
