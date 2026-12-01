@@ -41,9 +41,11 @@ from .core.appliances import (
     PlannedRun,
     Run,
     RunMeter,
+    base_power,
     default_profile,
     detect_runs,
     hourly_energy,
+    judge_run,
     learned_profile,
     parts_from_window,
     standard_window,
@@ -55,6 +57,8 @@ if TYPE_CHECKING:
 STORAGE_VERSION = 1
 HISTORY_DAYS = 10
 RUNNING_W = 5.0
+BASE_LOAD_AFTER = timedelta(days=7)
+"""An appliance of kind *other* without a run after this long is base load (§4.2.4)."""
 
 
 NO_PLUG_SHARE = 0.5
@@ -82,6 +86,10 @@ class Appliance:
         self.power_since: datetime | None = None
         self.meter = RunMeter()
         """Counts the plug's energy only in real runs (not the pulses of a tap on the same plug)."""
+        self.base_w = 0.0
+        """The plug's base (10th percentile over time); a run is above base + 5 W (§4.2.2)."""
+        self.since: datetime | None = None
+        """When ZEPHYR first saw this appliance (for *base load* after 7 days)."""
 
     def window(self, now: datetime) -> tuple[datetime, datetime]:
         """Where a run planned with the button may lie: the next 24 hours within the chosen
@@ -93,6 +101,25 @@ class Appliance:
     @property
     def running(self) -> bool | None:
         return None if self.power_entity is None or self.power_w is None else self.power_w > RUNNING_W
+
+    @property
+    def counted_runs(self) -> int:
+        return sum(1 for r in self.runs if r.counted)
+
+    def base_load(self, now: datetime) -> bool:
+        """Kind *other*, always on and no run in 7 days: it is part of the house's base use (§4.2.4)."""
+        return (
+            self.kind == OTHER
+            and self.power_entity is not None
+            and self.counted_runs == 0
+            and self.since is not None
+            and now - self.since >= BASE_LOAD_AFTER
+            and (self.power_w or 0.0) > RUNNING_W
+        )
+
+    def set_base(self, samples: list[tuple[datetime, float]]) -> None:
+        self.base_w = base_power(samples)
+        self.meter.on_w = max(RUNNING_W, self.base_w + RUNNING_W)
 
     def profile(self) -> list[float]:
         return learned_profile(self.runs[-RUNS_KEPT:]) or default_profile(self.kind)
@@ -129,7 +156,15 @@ class ApplianceManager:
         self.planned = [PlannedRun.from_dict(p) for p in stored.get("planned") or [] if p.get("appliance") in self.appliances]
         for appliance_id, runs in (stored.get("runs") or {}).items():
             if appliance_id in self.appliances:
-                self.appliances[appliance_id].runs = [Run.from_dict(r) for r in runs][-RUNS_KEPT:]
+                appliance = self.appliances[appliance_id]
+                # Judged again: runs stored before 0.8.171 were all counted (§4.2.2).
+                appliance.runs = [judge_run(Run.from_dict(r), appliance.kind) for r in runs][-RUNS_KEPT:]
+        now = dt_util.utcnow()
+        for appliance_id, since in (stored.get("since") or {}).items():
+            if appliance_id in self.appliances:
+                self.appliances[appliance_id].since = datetime.fromisoformat(since)
+        for appliance in self.appliances.values():
+            appliance.since = appliance.since or now
         unsubs: list[Callable[[], None]] = []
         plugs = [a.power_entity for a in self.appliances.values() if a.power_entity]
         for appliance in self.appliances.values():
@@ -154,6 +189,7 @@ class ApplianceManager:
         return {
             "planned": [p.as_dict() for p in self.planned],
             "runs": {a.id: [r.as_dict() for r in a.runs[-RUNS_KEPT:]] for a in self.appliances.values()},
+            "since": {a.id: a.since.isoformat() for a in self.appliances.values() if a.since is not None},
         }
 
     def _changed(self, replan: bool = True) -> None:
@@ -194,7 +230,9 @@ class ApplianceManager:
             if samples:
                 samples.append((dt_util.utcnow(), samples[-1][1]))  # the last state holds until now
             known = {r.start for r in appliance.runs}
-            new = [r for r in detect_runs(samples) if r.start not in known]
+            if samples:
+                appliance.set_base(samples)
+            new = [r for r in detect_runs(samples, kind=appliance.kind) if r.start not in known]
             if new:
                 appliance.runs = sorted(appliance.runs + new, key=lambda r: r.start)[-RUNS_KEPT:]
                 LOGGER.debug("Appliance %s: %d runs from the recorder", appliance.name, len(new))
@@ -267,11 +305,9 @@ class ApplianceManager:
         for appliance in self.appliances.values():
             if not appliance.samples:
                 continue
-            finished = [
-                r
-                for r in detect_runs([*appliance.samples, (now, appliance.power_w or 0.0)])
-                if r.start not in {x.start for x in appliance.runs}
-            ]
+            series = [*appliance.samples, (now, appliance.power_w or 0.0)]
+            appliance.set_base(series)
+            finished = [r for r in detect_runs(series, kind=appliance.kind) if r.start not in {x.start for x in appliance.runs}]
             # Only runs that ended (the series continues after them).
             for run in finished:
                 if run.start + timedelta(minutes=run.minutes) < now - timedelta(minutes=5):
@@ -405,7 +441,10 @@ class ApplianceManager:
                 "plug": a.power_entity is not None,
                 "running": a.running,
                 "profile": a.profile_source,
-                "runs_seen": len(a.runs),
+                "runs_seen": a.counted_runs,
+                "runs_ignored": len(a.runs) - a.counted_runs,
+                # §4.2.4: always on and no run in 7 days: part of the base use, not to plan.
+                "base_load": a.base_load(dt_util.utcnow()),
                 "kwh": round(sum(profile) / 60000, 3),
                 "minutes": len(profile),
                 "window": {"from": a.window_from or None, "until": a.window_until},
@@ -443,8 +482,12 @@ class ApplianceManager:
                     "profile": a.profile_source,
                     "kwh": round(sum(a.profile()) / 60000, 3),
                     "minutes": len(a.profile()),
-                    "runs_seen": len(a.runs),
+                    "runs_seen": a.counted_runs,
                     "running": a.running,
+                    "base_w": round(a.base_w, 1),
+                    "base_load": a.base_load(dt_util.utcnow()),
+                    # §4.2.1: the last runs, counted or not and why.
+                    "runs": [r.summary() for r in a.runs[-RUNS_KEPT:]],
                 }
                 for a in self.appliances.values()
             ],

@@ -215,3 +215,61 @@ def test_candidates_only_where_the_whole_run_fits_the_parts() -> None:
     assert max(starts) == now.replace(hour=4) + timedelta(days=1)  # done by 06:00 at the latest
     assert not any(6 <= s.hour < 18 for s in starts)
     assert PlannedRun.from_dict(run.as_dict()).parts == ("evening", "night")
+
+
+# --- OPDRACHT-zonneladen-airco-relais-apparaten §4: runs per kind, profile from kWh per run -------
+
+
+def _quooker(hours: int) -> list[tuple[int, float]]:
+    """Standby 8 W, every 20 minutes a 1-minute pulse of 2.2 kW."""
+    return [part for _ in range(hours * 3) for part in ((1, 2200.0), (19, 8.0))]
+
+
+def test_a_dishwasher_run_on_a_plug_shared_with_a_boiling_water_tap() -> None:
+    dishwasher = [(15, 2100.0), (60, 60.0), (20, 2000.0), (25, 15.0)]  # heating, washing, heating, drying
+    series = _series([*_quooker(8), *dishwasher, *_quooker(2)])
+    runs = detect_runs(series, kind=DISHWASHER)
+    counted = [r for r in runs if r.counted]
+    assert len(counted) == 1
+    assert counted[0].kwh == pytest.approx(1.25, abs=0.15)
+    assert counted[0].minutes <= 125  # ends with the programme, not with the tap's standby
+
+
+def test_a_tiny_run_is_not_counted() -> None:
+    runs = detect_runs(_series([(30, 100.0), (10, 0.0)]), kind=WASHER)  # 0.05 kWh
+    assert len(runs) == 1 and runs[0].counted is False and runs[0].reason == "too_small"
+    no_heat = detect_runs(_series([(60, 300.0), (10, 0.0)]), kind=WASHER)  # 0.3 kWh, no element
+    assert no_heat[0].reason == "no_heating"
+    heat_pump = detect_runs(_series([(120, 600.0), (10, 0.0)]), kind=DRYER_HEAT_PUMP)  # no element needed
+    assert heat_pump[0].counted is True
+
+
+def test_an_appliance_that_is_always_on_has_no_runs() -> None:
+    assert detect_runs(_series([(24 * 60, 30.0), (1, 31.0)])) == []
+
+
+def test_washer_profile_is_the_median_energy_per_run() -> None:
+    """The heating peak falls at a different minute per programme: the profile keeps the energy."""
+
+    def wash(offset: int, kwh_heat: float) -> Run:
+        minutes = 60
+        heat = round(kwh_heat * 60000 / 2000)
+        profile = [150.0] * minutes
+        for m in range(offset, offset + heat):
+            profile[m] = 2000.0
+        return Run(T0, minutes, profile_kwh(profile), tuple(profile))
+
+    runs = [wash(0, 0.5), wash(10, 0.6), wash(20, 0.7), wash(30, 0.4), wash(40, 0.5)]
+    profile = learned_profile(runs)
+    assert profile is not None and len(profile) == 60
+    median = sorted(r.kwh for r in runs)[2]
+    assert profile_kwh(profile) == pytest.approx(median, abs=0.01)
+    assert max(profile) >= 1900  # the shape of a real run, not a flat median
+
+
+def test_runs_not_counted_stay_out_of_the_profile() -> None:
+    good = Run(T0, 60, 0.8, tuple([800.0] * 60))
+    bad = Run(T0, 94, 0.06, tuple([38.0] * 94), counted=False, reason="too_small")
+    assert learned_profile([good, good, bad, bad]) is None  # two counted runs: not enough
+    profile = learned_profile([good, good, good, bad])
+    assert profile is not None and profile_kwh(profile) == pytest.approx(0.8, abs=0.01)

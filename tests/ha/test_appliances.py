@@ -83,6 +83,8 @@ async def test_a_run_on_the_plug_is_learned_and_fulfils_the_plan(
     manager = entry.runtime_data.appliances
     washer = next(iter(manager.appliances.values()))
     assert len(washer.runs) == 1 and washer.runs[0].minutes == 40
+    diag = manager.diagnostics()["appliances"][0]
+    assert diag["runs"][0]["counted"] is True and diag["runs"][0]["peak_w"] == 2000 and diag["base_load"] is False
     assert hass.states.get("sensor.zephyr_wasmachine_planned").state == "0"  # the planned run took place
     assert hass.states.get("binary_sensor.zephyr_wasmachine_running").state == "off"
 

@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### 0.8.171 — Appliance profiles from real runs
+OPDRACHT-zonneladen-airco-relais-apparaten §4. Learned profiles were far too low: a dishwasher 0.06 kWh per run, a washing machine 0.078 kWh.
+- **Run detection per plug:** a run is above the plug's base + 5 W (base = 10th percentile over the last day, with at least 6 h of history, at most 50 W). A boiling-water tap on the same plug that keeps its water hot no longer stretches a run endlessly; its 1-minute pulses stay out (shorter than 10 min).
+- **Per kind:** a run of a dishwasher, washing machine or condenser dryer counts only with a heating element (≥ 1 000 W for ≥ 3 min) and a minimum energy (dishwasher 0.3, washer 0.15, condenser dryer 0.8, heat-pump dryer 0.3 kWh; a heat-pump dryer needs no element). Other runs are kept with `counted: false` and a reason (`too_small`, `no_heating`). Runs stored earlier are judged again.
+- **Profile:** energy = the median kWh per run, duration = the median duration, shape from the run closest to that energy. Was the median per minute, which lost the heating peaks that fall at a different minute per programme.
+- **Base load:** an appliance of kind *other* that is always on and had no run in 7 days gets `base_load: true` (panel notice: it is part of the base use).
+- Diagnostics per appliance: the last 20 runs (`start`, `minutes`, `kwh`, `peak_w`, `counted`, `reason`), `base_w`, `base_load`. Panel data: `runs_seen` counts the counted runs, `runs_ignored` the others.
+
 ### 0.8.170 — Thresholds for charging from solar adjustable
 OPDRACHT-zonneladen-instelbaar (backend; the panel shows the fields from the schema).
 - Four settings under Sources → Solar (after the solar sources; Bjorn 1-12), live without a reload, also in the options screen: start threshold (W, default 250), start window (s, 30), stop delay (s, 30), minimum on-time (min, 5). 0 switches the threshold off.
