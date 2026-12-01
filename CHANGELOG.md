@@ -10,6 +10,8 @@ OPDRACHT-airco-gedeelde-meter (Bjorn 1-12; seen at a tester with 4 air condition
 - Panel data: `shared_with` per air conditioner (Nu → excluded items, Stroom, Instellingen → Correcties) and `meter_warning` (`power_differs`: same counter, another power meter, the first is used; `power_shared`: same power meter, another counter, it counts twice). Per air conditioner the power and kWh of a shared meter are those of the whole meter: do not add them up. The texts follow from the UI chat.
 - Diagnostics: `shares_meter_with` (numbers) and `meter_warning` per air conditioner.
 - One air conditioner with its own meter works exactly as before.
+### 0.8.159 — Panel: solar forecast text (today or tomorrow)
+Bjorn 1-12: *"Weet je zeker dat Solcast (morgen) nodig is?"* No: ZEPHYR reads the sibling day itself (`solar_entities`), so *Forecast today* works as well as *tomorrow*. The help said *Solcast (morgen)*; now *Voorspelling vandaag of morgen (ZEPHYR leest beide dagen)*, and the longer text warns against *Resterend vandaag* (no half-hour detail).
 
 ### 0.8.158 — Grid target in Bronnen → Meter (panel)
 OPDRACHT-ui-doel-net; Bjorn 1-12: under the P1 meter, and only for meters below DSMR 5.0. Mock approved.

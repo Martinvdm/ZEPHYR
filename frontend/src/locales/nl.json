@@ -368,8 +368,8 @@
       },
       "solar_forecast_entity": {
         "label": "Zonverwachting",
-        "help": "Solcast (morgen) met detail per half uur. Leeg: de zonverwachting uit het Energie-dashboard van HA.",
-        "more": "Aanrader: Solcast (gratis voor thuis), het meest precies per half uur. Leeg laten werkt met elke bron in het Energie-dashboard (Forecast.Solar, Open-Meteo …), per uur. Zonder verwachting neemt de planner de opbrengst van gisteren."
+        "help": "Solcast: Voorspelling vandaag of morgen (ZEPHYR leest beide dagen), met detail per half uur. Leeg: de zonverwachting uit het Energie-dashboard van HA.",
+        "more": "Aanrader: Solcast (gratis voor thuis), het meest precies per half uur. Kies Voorspelling vandaag of Voorspelling morgen; ZEPHYR leest de andere dag er zelf bij. Niet Resterend vandaag (dat heeft geen detail per half uur). Leeg laten werkt met elke bron in het Energie-dashboard (Forecast.Solar, Open-Meteo …), per uur. Zonder verwachting neemt de planner de opbrengst van gisteren."
       },
       "solar_energy_entity": {
         "label": "Zonnepanelen-teller",
