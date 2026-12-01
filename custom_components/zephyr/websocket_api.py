@@ -460,6 +460,9 @@ def sets_view(hass: HomeAssistant, entry: ZephyrConfigEntry) -> dict[str, Any]:
                 "solar_w": None if report is None else round(report.solar_power),
                 "enclosure_temp": None if report is None else report.enclosure_temperature,
                 "limits": None if report is None else {"min": report.min_soc, "max": report.max_soc},
+                # OPDRACHT-setgrenzen-melding §2-3: maximum power as reported next to the model's.
+                "power_limits": coordinator.power_limits(),
+                "limit_changed_at": coordinator.limit_changed_at,
                 "last_full": None if report is None else history.sets_full.get(report.serial),
                 "relays_24h": relays,
                 "packs": packs,

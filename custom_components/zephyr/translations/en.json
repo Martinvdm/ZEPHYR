@@ -404,6 +404,10 @@
     "tariff_value_missing": {
       "title": "Tariff missing for {supplier}",
       "description": "{supplier} does not publish this: {fields}. ZEPHYR therefore values export outside net metering at the bare market price. Fill in the export margin under Settings → Tariffs (it is in your contract confirmation or annual bill). This notice goes away once the value is there."
+    },
+    "set_max_charge_zero": {
+      "title": "Set {number} cannot charge",
+      "description": "Set {number} reports a maximum charging power of 0 W, so it cannot charge. ZEPHYR never changes this value: another system (Gielz, a proxy or the Zendure app) set it. The planner would plan charging that does not happen. Set the maximum charging power of the set back in that system or in the Zendure app."
     }
   },
   "options": {

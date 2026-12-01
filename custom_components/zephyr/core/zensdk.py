@@ -39,8 +39,11 @@ ACTIVE_POWER_THRESHOLD: Final = 20.0
 WRITABLE_PROPERTIES: Final = frozenset({"acMode", "inputLimit", "outputLimit", "smartMode", "socSet", "minSoc", "gridReverse"})
 """The only properties ZEPHYR ever writes (SPEC-basis §3.2)."""
 
-NEVER_WRITE: Final = frozenset({"gridStandard", "gridOffMode", "batCalTime", "inverseMaxPower", "Fanmode", "Fanspeed", "lampSwitch"})
-"""Installation or manufacturer settings; ZEPHYR must never write these."""
+NEVER_WRITE: Final = frozenset(
+    {"gridStandard", "gridOffMode", "batCalTime", "inverseMaxPower", "chargeMaxLimit", "Fanmode", "Fanspeed", "lampSwitch"}
+)
+"""Installation or manufacturer settings; ZEPHYR must never write these. So a change of
+``chargeMaxLimit`` or ``inverseMaxPower`` always comes from someone else (OPDRACHT-setgrenzen-melding)."""
 
 MIN_SOC_RANGE: Final = (5.0, 50.0)
 """Allowed minimum SOC in % (the app does not go below 5 %)."""
