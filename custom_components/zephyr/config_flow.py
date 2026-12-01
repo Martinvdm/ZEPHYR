@@ -46,6 +46,8 @@ from .const import (
     CONF_GRID_PHASES,
     CONF_HOST,
     CONF_LIVE_OFF_AFTER_RESTART,
+    CONF_MAX_CHARGE_POWER,
+    CONF_MAX_DELIVER_POWER,
     CONF_MAX_SOC,
     CONF_MIN_SOC,
     CONF_NUMBER,
@@ -608,6 +610,8 @@ class ZephyrOptionsFlow(OptionsFlow):
                     if not user_input.get(key):
                         data.pop(key, None)
                 for key in (
+                    CONF_MAX_CHARGE_POWER,
+                    CONF_MAX_DELIVER_POWER,
                     CONF_TARIFF_FIXED_MONTH,
                     CONF_TARIFF_ADVANCE_MONTH,
                     CONF_TARIFF_MARKUP_IMPORT,
@@ -682,6 +686,10 @@ class ZephyrOptionsFlow(OptionsFlow):
                 ),
                 vol.Required(CONF_MIN_SOC, default=options.get(CONF_MIN_SOC, defaults.min_soc)): _percent(5, 50),
                 vol.Required(CONF_MAX_SOC, default=options.get(CONF_MAX_SOC, defaults.max_soc)): _percent(70, 100),
+                **{
+                    vol.Optional(key, description={"suggested_value": options.get(key)}): _box(0, 10000, 10, "W")
+                    for key in (CONF_MAX_CHARGE_POWER, CONF_MAX_DELIVER_POWER)
+                },
                 vol.Optional(CONF_PRICE_ENTITY, description={"suggested_value": price}): selector.EntitySelector(
                     selector.EntitySelectorConfig(domain="sensor")
                 ),

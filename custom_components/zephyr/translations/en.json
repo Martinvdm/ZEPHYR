@@ -349,6 +349,12 @@
       },
       "target_grid_charge": {
         "name": "Grid target while charging"
+      },
+      "max_charge_power": {
+        "name": "Max charging power (total)"
+      },
+      "max_deliver_power": {
+        "name": "Max delivering power (total)"
       }
     }
   },
@@ -463,7 +469,9 @@
           "tariff_markup_export_in_saldo": "Export margin within net metering (excl. VAT, empty = table)",
           "grid_phases": "Grid connection",
           "target_grid_deliver": "Grid target while delivering",
-          "target_grid_charge": "Grid target while charging"
+          "target_grid_charge": "Grid target while charging",
+          "max_charge_power": "Max charging power (total)",
+          "max_deliver_power": "Max delivering power (total)"
         },
         "data_description": {
           "p1_entity": "A meter that reports every second controls best. With corrections (EV, air conditioning) you can choose the corrected sensor of your current setup.",
@@ -513,7 +521,9 @@
           "tariff_markup_export_in_saldo": "Within net metering (until 2027). Empty: the table's value, otherwise the import margin.",
           "grid_phases": "How many phases your connection has (on the meter: 1×35 A or 3×25 A). The per-phase sensors only count with 3 phases.",
           "target_grid_deliver": "What the meter shows while the battery delivers, in W (+ import, − export). Default 5 W. Choose e.g. +25 W if your meter misbehaves when it keeps switching between import and export; it then stays on the import side. At a negative export price at least 0 W always applies.",
-          "target_grid_charge": "What the meter shows while the battery charges from solar surplus, in W. Default −30 W (a little export is left). A positive value means the battery deliberately takes a little from the grid while it charges from solar; without sun it does not start because of it."
+          "target_grid_charge": "What the meter shows while the battery charges from solar surplus, in W. Default −30 W (a little export is left). A positive value means the battery deliberately takes a little from the grid while it charges from solar; without sun it does not start because of it.",
+          "max_charge_power": "All sets together (W). Empty = the sum of what the sets report.",
+          "max_deliver_power": "All sets together (W). Empty = the sum of what the sets report."
         }
       }
     },

@@ -510,3 +510,41 @@ def test_shadow_takeover_writes_nothing_to_the_sets_that_stand_still() -> None:
             assert not (c.key == "2" and c.kind == "standby"), c
     view = e.distributor_view(30.0)
     assert view is not None and view["takeover"]["sets"] == ["2"] and view["active"] == ["2"]
+
+
+# --- OPDRACHT-max-vermogen-en-netgrens A: one meaning, a total over the sets --------------------
+
+
+def _charging_set(key: str, max_charge: int | None) -> SetView:
+    data = load_fixture("charge_2400")
+    data["properties"]["electricLevel"] = 50
+    for pack in data["packData"]:
+        pack["socLevel"] = 50
+    if max_charge is not None:
+        data["properties"]["chargeMaxLimit"] = max_charge
+    return SetView(key, int(key), parse_report(data), True, capacity_kwh=2.4)
+
+
+def test_total_maximum_limits_fast_charging() -> None:
+    e = ZephyrEngine(Settings(max_charge_power=1500), Mode.FAST_CHARGE)
+    assert e.step(0, [_charging_set("1", None)]).setpoint == 1500
+    e = ZephyrEngine(Settings(), Mode.FAST_CHARGE)
+    assert e.step(0, [_charging_set("1", None)]).setpoint == 2400  # automatic: what the set reports
+
+
+def test_a_total_above_the_set_keeps_the_set_maximum() -> None:
+    e = ZephyrEngine(Settings(max_charge_power=5000), Mode.FAST_CHARGE)
+    assert e.step(0, [_charging_set("1", 800)]).setpoint == 800
+
+
+def test_total_maximum_is_shared_over_the_sets() -> None:
+    """Shadow mode with three 800 W sets and a total of 1 500 W: together 1 500 W, none above 800 W."""
+    e = ZephyrEngine(Settings(max_charge_power=1500), Mode.FAST_CHARGE)
+    e.enable_twin()
+    views = [_charging_set(k, 800) for k in ("1", "2", "3")]
+    result = None
+    for t in range(0, 40, 2):
+        result = e.step(float(t), views)
+    assert result is not None and result.setpoint == 1500
+    assert sum(result.targets.values()) == 1500
+    assert all(0 <= w <= 800 for w in result.targets.values())

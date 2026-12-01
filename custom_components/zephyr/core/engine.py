@@ -766,12 +766,12 @@ class ZephyrEngine:
 
     def _limits(self, view: SetView, blocked: bool) -> tuple[float, float, Reason | None]:
         """Max charge and deliver power for this set now, and why one is 0."""
-        s = self.settings
         r = view.report
         assert r is not None
         state = self._sets[view.key]
-        charge = float(min(x for x in (s.max_charge_power, r.charge_max_limit, 2400) if x is not None))
-        deliver = float(min(x for x in (s.max_deliver_power, r.inverse_max_power, 2400) if x is not None))
+        # Per set only the set's own maximum; the setting is a total (see _group_limits).
+        charge = float(min(x for x in (r.charge_max_limit, 2400) if x is not None))
+        deliver = float(min(x for x in (r.inverse_max_power, 2400) if x is not None))
         why: Reason | None = None
         temp = r.max_pack_temperature
         if not charging_allowed_by_temperature(r.product, temp):
@@ -789,13 +789,20 @@ class ZephyrEngine:
         return charge, deliver, why
 
     def _group_limits(self, primary: SetView, blocked: bool) -> tuple[float, float, Reason | None]:
-        """The limits the controller works with: of the first set, or of all sets the distributor shares over."""
+        """The limits the controller works with: of the first set, or of all sets the distributor
+        shares over; within the total of the settings (OPDRACHT-max-vermogen-en-netgrens A)."""
+        s = self.settings
         if self._group is None:
-            return self._limits(primary, blocked)
-        parts = [self._limits(v, blocked) for v in self._group]
-        charge = sum(p[0] for p in parts)
-        deliver = sum(p[1] for p in parts)
-        why = next((p[2] for p in parts if p[2] is not None), None) if charge <= 0 or deliver <= 0 else None
+            charge, deliver, why = self._limits(primary, blocked)
+        else:
+            parts = [self._limits(v, blocked) for v in self._group]
+            charge = sum(p[0] for p in parts)
+            deliver = sum(p[1] for p in parts)
+            why = next((p[2] for p in parts if p[2] is not None), None) if charge <= 0 or deliver <= 0 else None
+        if s.max_charge_power is not None:
+            charge = min(charge, float(s.max_charge_power))
+        if s.max_deliver_power is not None:
+            deliver = min(deliver, float(s.max_deliver_power))
         return charge, deliver, why
 
     def _all_full(self, primary: SetView) -> bool:

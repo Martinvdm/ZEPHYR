@@ -35,6 +35,8 @@ from .const import (
     CONF_EXCLUDED_ENERGY,
     CONF_EXCLUDED_MODES,
     CONF_GRID_PHASES,
+    CONF_MAX_CHARGE_POWER,
+    CONF_MAX_DELIVER_POWER,
     CONF_MAX_SOC,
     CONF_MIN_SOC,
     CONF_P1_ENTITY,
@@ -1152,8 +1154,25 @@ class ZephyrControl:
             "content_age_s": None if content_age is None else round(max(content_age, 0.0), 1),
         }
 
+    @staticmethod
+    def _reported(views: list[SetView], kind: str) -> list[int]:
+        """What each online set reports as its maximum (W); 2400 when it reports nothing. A set
+        that reports 0 counts as 0 (blocked by someone else), not as the default."""
+        out = []
+        for v in views:
+            if v.report is None or not v.online:
+                continue
+            value = v.report.charge_max_limit if kind == "charge" else v.report.inverse_max_power
+            out.append(2400 if value is None else int(value))
+        return out
+
+    def auto_power_parts(self) -> dict[str, list[int]]:
+        """The automatic total maximum per direction, as its parts (one per online set)."""
+        views = self._views()
+        return {"charge": self._reported(views, "charge"), "deliver": self._reported(views, "deliver")}
+
     def _charge_kw(self, views: list[SetView]) -> float:
-        limits = [v.report.charge_max_limit or 2400 for v in views if v.report is not None and v.online]
+        limits = self._reported(views, "charge")
         settings_max = self.engine.settings.max_charge_power
         total = float(sum(limits))
         if settings_max is not None:
@@ -1161,7 +1180,7 @@ class ZephyrControl:
         return total / 1000
 
     def _deliver_kw(self, views: list[SetView]) -> float:
-        limits = [v.report.inverse_max_power or 2400 for v in views if v.report is not None and v.online]
+        limits = self._reported(views, "deliver")
         settings_max = self.engine.settings.max_deliver_power
         total = float(sum(limits))
         if settings_max is not None:
@@ -1291,9 +1310,11 @@ def _matches_earlier(lim_in: int, lim_out: int, recent: Iterable[tuple[float, in
     return any(now - at <= within and abs(lim_in - a) <= 20 and abs(lim_out - b) <= 20 for at, a, b in recent)
 
 
-def _limits(options: Mapping[str, Any]) -> dict[str, float]:
+def _limits(options: Mapping[str, Any]) -> dict[str, Any]:
     defaults = Settings()
     return {
+        CONF_MAX_CHARGE_POWER: _total(options.get(CONF_MAX_CHARGE_POWER)),
+        CONF_MAX_DELIVER_POWER: _total(options.get(CONF_MAX_DELIVER_POWER)),
         CONF_MIN_SOC: float(options.get(CONF_MIN_SOC, defaults.min_soc)),
         CONF_MAX_SOC: float(options.get(CONF_MAX_SOC, defaults.max_soc)),
         CONF_TARGET_GRID_DELIVER: float(options.get(CONF_TARGET_GRID_DELIVER, defaults.target_grid_deliver)),
@@ -1301,10 +1322,21 @@ def _limits(options: Mapping[str, Any]) -> dict[str, float]:
     }
 
 
+def _total(value: Any) -> int | None:
+    """A total maximum from the options: None (empty) or 0 = automatic."""
+    try:
+        watts = int(float(value))
+    except (TypeError, ValueError):
+        return None
+    return watts if watts > 0 else None
+
+
 LIVE_SETTING_KEYS: Final = (CONF_MIN_SOC, CONF_MAX_SOC, CONF_TARGET_GRID_DELIVER, CONF_TARGET_GRID_CHARGE)
 
 
 def settings_from_options(options: Mapping[str, Any]) -> Settings:
     """Settings with the values the user chose in the options."""
-    changes = {key: float(options[key]) for key in LIVE_SETTING_KEYS if key in options}
-    return Settings().with_changes(**changes) if changes else Settings()
+    changes: dict[str, Any] = {key: float(options[key]) for key in LIVE_SETTING_KEYS if key in options}
+    for key in (CONF_MAX_CHARGE_POWER, CONF_MAX_DELIVER_POWER):
+        changes[key] = _total(options.get(key))
+    return Settings().with_changes(**changes)

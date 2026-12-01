@@ -30,6 +30,8 @@ from .const import (
     CONF_EXCLUDED_MODES,
     CONF_GRID_PHASES,
     CONF_LIVE_OFF_AFTER_RESTART,
+    CONF_MAX_CHARGE_POWER,
+    CONF_MAX_DELIVER_POWER,
     CONF_MAX_SOC,
     CONF_MIN_SOC,
     CONF_P1_ENTITY,
@@ -143,6 +145,9 @@ _S = Settings()
 FIELDS: Final[tuple[Field, ...]] = (
     Field(CONF_MIN_SOC, "battery", "number", _S.min_soc, "%", 5, 50, 1),
     Field(CONF_MAX_SOC, "battery", "number", _S.max_soc, "%", 70, 100, 1),
+    # OPDRACHT-max-vermogen-en-netgrens A: total of all sets, empty = what the sets report.
+    Field(CONF_MAX_CHARGE_POWER, "battery", "number", None, "W", 0, 10000, 10, optional=True),
+    Field(CONF_MAX_DELIVER_POWER, "battery", "number", None, "W", 0, 10000, 10, optional=True),
     Field(CONF_P1_SOURCE, "sources", "select", P1_SOURCE_SINGLE, options=(P1_SOURCE_SINGLE, P1_SOURCE_PAIR), reload=True, section="meter"),
     Field(CONF_P1_ENTITY, "sources", "entity", device_class="power", optional=True, reload=True, show_if=_P1_SINGLE, section="meter"),
     Field(CONF_P1_IMPORT, "sources", "entity", device_class="power", optional=True, reload=True, show_if=_P1_PAIR, section="meter"),

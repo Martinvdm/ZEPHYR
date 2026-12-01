@@ -1,4 +1,4 @@
-"""Grid targets as number entities, so an automation can change them per season.
+"""Grid targets and the total maximum power as number entities, so an automation can change them.
 
 OPDRACHT-doel-net-instelbaar §2. A change is written to the options: the panel, *Configureren*
 and the entity show one and the same value, and the controller takes it over at its next step
@@ -13,7 +13,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import ZephyrConfigEntry, ZephyrRuntime
-from .const import CONF_TARGET_GRID_CHARGE, CONF_TARGET_GRID_DELIVER
+from .const import CONF_MAX_CHARGE_POWER, CONF_MAX_DELIVER_POWER, CONF_TARGET_GRID_CHARGE, CONF_TARGET_GRID_DELIVER
 from .entity import ZephyrControlEntity
 
 TARGETS: dict[str, tuple[float, float]] = {
@@ -23,7 +23,9 @@ TARGETS: dict[str, tuple[float, float]] = {
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ZephyrConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback) -> None:
-    async_add_entities([ZephyrGridTarget(entry.runtime_data, entry, key) for key in TARGETS])
+    entities: list[NumberEntity] = [ZephyrGridTarget(entry.runtime_data, entry, key) for key in TARGETS]
+    entities += [ZephyrMaxPower(entry.runtime_data, entry, key) for key in (CONF_MAX_CHARGE_POWER, CONF_MAX_DELIVER_POWER)]
+    async_add_entities(entities)
 
 
 class ZephyrGridTarget(ZephyrControlEntity, NumberEntity):
@@ -45,4 +47,39 @@ class ZephyrGridTarget(ZephyrControlEntity, NumberEntity):
 
     async def async_set_native_value(self, value: float) -> None:
         options = {**self._entry.options, self._key: float(value)}
+        self.hass.config_entries.async_update_entry(self._entry, options=options)
+
+
+class ZephyrMaxPower(ZephyrControlEntity, NumberEntity):
+    """Max charge or deliver power of all sets together (OPDRACHT-max-vermogen-en-netgrens A).
+
+    0 = automatic: the sum of what the sets report. Written to the options like the panel does.
+    """
+
+    _attr_entity_category = EntityCategory.CONFIG
+    _attr_mode = NumberMode.BOX
+    _attr_native_step = 10.0
+    _attr_native_min_value = 0.0
+    _attr_native_max_value = 10000.0
+    _attr_native_unit_of_measurement = UnitOfPower.WATT
+    _attr_icon = "mdi:battery-arrow-up-outline"
+
+    def __init__(self, runtime: ZephyrRuntime, entry: ZephyrConfigEntry, key: str) -> None:
+        super().__init__(runtime, entry, key, "number")
+        self._entry = entry
+        self._key = key
+        if key == CONF_MAX_DELIVER_POWER:
+            self._attr_icon = "mdi:battery-arrow-down-outline"
+
+    @property
+    def native_value(self) -> float:
+        value = getattr(self._control.engine.settings, self._key)
+        return float(value) if value is not None else 0.0
+
+    async def async_set_native_value(self, value: float) -> None:
+        options = dict(self._entry.options)
+        if value > 0:
+            options[self._key] = int(value)
+        else:
+            options.pop(self._key, None)
         self.hass.config_entries.async_update_entry(self._entry, options=options)

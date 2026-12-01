@@ -570,6 +570,16 @@
         "label": "Grid target while charging",
         "help": "What the battery aims for while it charges from solar. Negative = a little export, so no grid power goes into the battery.",
         "more": "Default −30 W. Above 0 the battery charges that many watts from the grid."
+      },
+      "max_charge_power": {
+        "label": "Max charging power (total)",
+        "help": "All sets together, in W. Empty = automatic: the sum of what the sets report.",
+        "more": "Handy to stay below a group or main fuse. ZEPHYR shares this total over the sets; each set keeps its own maximum. Also an entity (0 = automatic), so an automation can change it."
+      },
+      "max_deliver_power": {
+        "label": "Max delivering power (total)",
+        "help": "All sets together, in W. Empty = automatic: the sum of what the sets report.",
+        "more": "ZEPHYR shares this total over the sets; each set keeps its own maximum. Also an entity (0 = automatic)."
       }
     },
     "restarting": "ZEPHYR is restarting with the new settings…",
