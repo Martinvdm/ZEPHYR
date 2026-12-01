@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### 0.8.152 — Zero on the meter without price settings (behaviour change)
+OPDRACHT-nul-op-de-meter-eenvoudig (Bjorn 1-12): *"Hij levert wat hij heeft, niet op basis van instellingen."*
+- **Behaviour change:** in the mode *Nul op de meter* the battery now delivers what the house needs whenever it has energy, and charges only from solar surplus, **whatever the prices**. Who used zero-meter control with a price sensor will now see the battery deliver in cheap hours too, and it no longer charges from the grid up to a reserve. Weighing prices is the planner's job (*Dynamische Forecasting*).
+- Removed options: *Leveren in de duurste uren* (`expensive_hours`), *Reserve* (`reserve_soc`) and *Minimumprijs om te leveren* (`min_price`); migration 1.5 takes them out of the options. The settings group *Nul op de meter* is gone from the panel.
+- **Removed entity:** `binary_sensor.zephyr_expensive_hour` (*Duur uur*), with its attributes; the old registry entry is cleaned up. Automations that use it need adjusting.
+- The reasons `not_expensive` and `reserve_charge` are no longer given (texts kept for old logs). `core/price_window.py` keeps only the Nord Pool price slots (planner, cost log).
+- The price sensor stays: it feeds the planner and the cost log.
+
 ### 0.8.151 — M7b: distributor over several sets, in shadow mode
 OPDRACHT-M7b-verdeler-schaduw, for the tester with 3 × SolarFlow 800 Plus. With more than one set, ZEPHYR now shares the setpoint over the sets **in shadow mode**: each twin follows its own setpoint, so the comparison works per set. Live control with more than one set is unchanged (the first set gets everything) until M7c.
 - New `core/distributor.py` (SPEC-meerdere-sets §4.2–4.11, §4.13): ranking by SOC (own solar first when delivering), add above 85 % for 15 s or above 100 % for 3 s, remove at 60 % for 120 s, minimum on 5 min / off 60 s, start-up counted at half the setpoint with the running sets covering meanwhile, failed start after 15 s (blocked 5 min, next set), shares by capacity pulled to the average SOC (k = 2), own solar passes through first, at least 100 W per set, swap at 5 SOC points (first on, then off), planner grid charging without waiting, fast modes 3 s apart. The invariants are checked every step.

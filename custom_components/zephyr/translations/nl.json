@@ -306,9 +306,6 @@
       "p1_ok": {
         "name": "P1-meter"
       },
-      "expensive_hour": {
-        "name": "Duur uur (leveren toegestaan)"
-      },
       "appliance_running": {
         "name": "Draait"
       }
@@ -421,9 +418,6 @@
           "max_soc": "Maximale laadtoestand",
           "live_off_after_restart": "Live sturen uit na een herstart (testfase)",
           "price_entity": "Prijssensor (Nord Pool)",
-          "expensive_hours": "Leveren in de duurste uren",
-          "reserve_soc": "Reserve",
-          "min_price": "Minimumprijs om te leveren",
           "tariff_markup_import": "Inkoopvergoeding (excl. btw, leeg = tabel)",
           "tariff_markup_export": "Opslag teruglevering (excl. btw, leeg = tabel)",
           "tariff_fixed_month": "Vaste kosten per maand (incl. btw)",
@@ -471,10 +465,7 @@
           "excluded_climate_entity": "Optioneel. De klimaat-entiteit van die airco: die zegt direct of hij draait en in welke stand. Zonder deze entiteit komt de verbruiker nooit uit de accu.",
           "excluded_hvac_modes": "Standen waarin de airco niet uit de accu mag. Standaard: verwarmen.",
           "live_off_after_restart": "Uit (standaard): na een herstart komt live sturen vanzelf terug zodra de P1 meldt en de sets online zijn (als het aan stond). Aan: het blijft uit en je zet het zelf weer aan.",
-          "price_entity": "Optioneel. Met een Nord Pool-sensor (de Nord Pool-integratie van HACS met de prijzen in de attributen, of de huidige prijs van de Nord Pool-integratie van HA zelf) levert Nul op de meter alleen in de duurste uren van de dag. Zonder sensor levert ZEPHYR zodra het huis vraagt.",
-          "expensive_hours": "Aantal uren per dag waarin ZEPHYR mag leveren: de duurste volgens Nord Pool.",
-          "reserve_soc": "Extra lading die vrij gebruikt mag worden: zit de accu eronder, dan laadt ZEPHYR bij in de goedkoopste uren vóór het volgende dure blok. In de dure uren levert hij door tot de minimale laadtoestand. 0 = uit.",
-          "min_price": "Optioneel, kale Nord Pool-prijs: daaronder nooit leveren, ook niet in de duurste uren.",
+          "price_entity": "Optioneel. Een Nord Pool-sensor (de Nord Pool-integratie van HACS met de prijzen in de attributen, of de huidige prijs van de Nord Pool-integratie van HA zelf) voor de planner (Dynamische Forecasting) en de kostenlog. Nul op de meter kijkt niet naar prijzen: die levert wat de accu heeft en laadt alleen uit zonne-overschot.",
           "tariff_markup_import": "Komt bij de marktprijs voor elke kWh die je afneemt. Leeg: de waarde van je leverancier uit de centrale tarieventabel. Bij Eigen tarieven: leeg = 0.",
           "tariff_markup_export": "Komt bij de marktprijs voor elke kWh die je teruglevert buiten de saldering; negatief = kosten. Leeg: de waarde uit de tabel.",
           "tariff_fixed_month": "Optioneel: vastrecht + netbeheer − vermindering energiebelasting. Alleen naast de totalen getoond, om met de jaarafrekening te vergelijken.",

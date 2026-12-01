@@ -215,27 +215,22 @@ async def _options(hass: HomeAssistant, entry, **extra: object) -> None:  # type
     await hass.async_block_till_done()
 
 
-async def test_delivers_only_in_expensive_hours(hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory) -> None:
-    # Mid-day: the test ticks forward a minute or two and must not cross midnight
-    # (it failed in CI when run at 23:59, because "today's" prices no longer covered now).
+async def test_zero_meter_delivers_also_in_a_cheap_hour(hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory) -> None:
+    """0.8.152 (Bjorn 1-12): zero-meter control delivers what the battery has, whatever the prices;
+    a price sensor no longer blocks delivering (before: not_expensive)."""
     from homeassistant.util import dt as dt_util
 
     freezer.move_to(dt_util.now().replace(hour=12, minute=10, second=0, microsecond=0))
     entry = await _install_with_p1(hass, fake_sets)
     await _set_prices(hass, expensive_now=False)
-    await _options(hass, entry, price_entity=PRICE, expensive_hours=1, reserve_soc=0)
+    await _options(hass, entry, price_entity=PRICE)
     for _ in range(15):
         await _p1(hass, freezer, 300)
-    assert hass.states.get("sensor.zephyr_setpoint").state == "0"
-    assert hass.states.get("sensor.zephyr_reason").attributes["code"] == "not_expensive"
-    diag = await async_get_config_entry_diagnostics(hass, hass.config_entries.async_entries(DOMAIN)[0])
-    assert diag["control"]["price"]["decision"]["expensive"] is False
-
-    await _set_prices(hass, expensive_now=True)
-    freezer.tick(timedelta(seconds=31))  # the price decision is refreshed every 30 s
-    for _ in range(4):
-        await _p1(hass, freezer, 300)
     assert float(hass.states.get("sensor.zephyr_setpoint").state) < 0
+    assert hass.states.get("sensor.zephyr_reason").attributes["code"] == "delivering"
+    assert hass.states.get("binary_sensor.zephyr_expensive_hour") is None
+    diag = await async_get_config_entry_diagnostics(hass, hass.config_entries.async_entries(DOMAIN)[0])
+    assert "decision" not in diag["control"]["price"]
 
 
 async def _slow_start(hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory, seconds: int) -> None:
