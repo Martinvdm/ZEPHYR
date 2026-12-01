@@ -8,7 +8,7 @@ import pytest
 
 from zephyr_core.costs import Pools, QuarterInput, Summary, Tariffs, add_to_day, evaluate
 
-TARIFFS = Tariffs(markup_import=0.0165, markup_export=0.0165, solar_bonus=10.0)
+TARIFFS = Tariffs(markup_import=0.0165, markup_export=0.0165, solar_bonus=10.0, bonus_base="market_plus_markup")
 
 
 def _q(daylight: bool, solar: float, imp: float, exp: float, start: datetime | None = None) -> dict:

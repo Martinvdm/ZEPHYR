@@ -480,7 +480,7 @@ async def test_solar_savings_split(hass: HomeAssistant, fake_sets: FakeSets, fre
     # with the solar bonus) and battery; direct + export = Z0 − Z1.
     solar = "sensor.solar_total"
     hass.states.async_set(solar, "50.0", ENERGY)
-    entry = await _setup(hass, fake_sets, freezer, solar_energy_entity=solar, tariff_solar_bonus=10.0)
+    entry = await _setup(hass, fake_sets, freezer, solar_energy_entity=solar, tariff_supplier="zonneplan")
     await _run(hass, freezer, 10)
     hass.states.async_set(solar, "50.3", ENERGY)  # 0.3 kWh solar in the quarter, house imports 400 W
     await _run(hass, freezer, 900, -200.0)

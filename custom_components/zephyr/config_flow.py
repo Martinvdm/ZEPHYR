@@ -74,13 +74,11 @@ from .const import (
     CONF_SOLAR_FORECAST,
     CONF_SOLAR_POWER,
     CONF_TARIFF_ADVANCE_MONTH,
-    CONF_TARIFF_ENERGY_TAX,
     CONF_TARIFF_FIXED_MONTH,
     CONF_TARIFF_MARKUP_EXPORT,
+    CONF_TARIFF_MARKUP_EXPORT_IN_SALDO,
     CONF_TARIFF_MARKUP_IMPORT,
-    CONF_TARIFF_SOLAR_BONUS,
     CONF_TARIFF_SUPPLIER,
-    CONF_TARIFF_VAT,
     CONF_VACATION_AWAY,
     CONF_WORKDAY_ENTITY,
     CURTAIL_MODES,
@@ -104,7 +102,6 @@ from .core.appliances import DISHWASHER, WASHER
 from .core.appliances import KINDS as APPLIANCE_KINDS
 from .core.appliances import OTHER as OTHER_APPLIANCE
 from .core.client import ZendureClient, ZendureError
-from .core.costs import Tariffs
 from .core.device_table import model_info, set_capacity
 from .core.models import SetReport
 from .core.settings import Settings
@@ -163,7 +160,7 @@ class ZephyrConfigFlow(ConfigFlow, domain=DOMAIN):
     """Install ZEPHYR by adding the first set (by hand or via discovery)."""
 
     VERSION = 1
-    MINOR_VERSION = 2
+    MINOR_VERSION = 3
 
     def __init__(self) -> None:
         self._host: str | None = None
@@ -551,12 +548,16 @@ def _power_sensor() -> selector.EntitySelector:
 
 
 async def supplier_choices(hass: HomeAssistant, entry: ConfigEntry[Any]) -> list[selector.SelectOptionDict]:
-    """Own tariffs plus the verified suppliers of the newest tariff table (B28)."""
+    """Own margins plus the suppliers of the central tariff table (B28, P4: no block on unverified values)."""
+    from .core.tariff_table import parse_table
     from .tariff_provider import load_shipped
 
     runtime = getattr(entry, "runtime_data", None)
     provider = getattr(runtime, "tariffs", None)
-    table = provider.table if provider is not None else await hass.async_add_executor_job(load_shipped)
+    table = provider.table if provider is not None else None
+    if table is None:
+        shipped = await hass.async_add_executor_job(load_shipped)
+        table = parse_table(shipped) if shipped is not None else None
     own = "Eigen tarieven (hieronder)" if hass.config.language.startswith("nl") else "Own tariffs (below)"
     choices = [selector.SelectOptionDict(value=TARIFF_OWN, label=own)]
     if table is not None:
@@ -606,7 +607,14 @@ class ZephyrOptionsFlow(OptionsFlow):
                 ):
                     if not user_input.get(key):
                         data.pop(key, None)
-                for key in (CONF_MIN_PRICE, CONF_TARIFF_FIXED_MONTH, CONF_TARIFF_ADVANCE_MONTH):
+                for key in (
+                    CONF_MIN_PRICE,
+                    CONF_TARIFF_FIXED_MONTH,
+                    CONF_TARIFF_ADVANCE_MONTH,
+                    CONF_TARIFF_MARKUP_IMPORT,
+                    CONF_TARIFF_MARKUP_EXPORT,
+                    CONF_TARIFF_MARKUP_EXPORT_IN_SALDO,
+                ):
                     if user_input.get(key) is None:
                         data.pop(key, None)
                 return self.async_create_entry(data=data)
@@ -621,7 +629,6 @@ class ZephyrOptionsFlow(OptionsFlow):
         default_source = P1_SOURCE_PAIR if pair_import and pair_export and not options.get(CONF_P1_ENTITY) else P1_SOURCE_SINGLE
         source = options.get(CONF_P1_SOURCE, default_source)
         defaults = Settings()
-        tariffs = Tariffs()
         counters_import, counters_export = suggest_meter_counters(self.hass)
         suppliers = await supplier_choices(self.hass, self.config_entry)
         supplier = options.get(CONF_TARIFF_SUPPLIER, TARIFF_OWN)
@@ -681,19 +688,10 @@ class ZephyrOptionsFlow(OptionsFlow):
                 vol.Required(CONF_TARIFF_SUPPLIER, default=supplier): selector.SelectSelector(
                     selector.SelectSelectorConfig(options=suppliers, mode=selector.SelectSelectorMode.DROPDOWN)
                 ),
-                vol.Required(CONF_TARIFF_ENERGY_TAX, default=options.get(CONF_TARIFF_ENERGY_TAX, tariffs.energy_tax)): _box(
-                    0, 1, "any", "€/kWh"
-                ),
-                vol.Required(CONF_TARIFF_MARKUP_IMPORT, default=options.get(CONF_TARIFF_MARKUP_IMPORT, tariffs.markup_import)): _box(
-                    -1, 1, "any", "€/kWh"
-                ),
-                vol.Required(CONF_TARIFF_MARKUP_EXPORT, default=options.get(CONF_TARIFF_MARKUP_EXPORT, tariffs.markup_export)): _box(
-                    -1, 1, "any", "€/kWh"
-                ),
-                vol.Required(CONF_TARIFF_VAT, default=options.get(CONF_TARIFF_VAT, tariffs.vat)): _box(0, 30, 0.1, "%"),
-                vol.Required(CONF_TARIFF_SOLAR_BONUS, default=options.get(CONF_TARIFF_SOLAR_BONUS, tariffs.solar_bonus)): _box(
-                    0, 50, 0.1, "%"
-                ),
+                **{
+                    vol.Optional(key, description={"suggested_value": options.get(key)}): _box(-1, 1, "any", "€/kWh")
+                    for key in (CONF_TARIFF_MARKUP_IMPORT, CONF_TARIFF_MARKUP_EXPORT, CONF_TARIFF_MARKUP_EXPORT_IN_SALDO)
+                },
                 vol.Optional(CONF_TARIFF_FIXED_MONTH, description={"suggested_value": options.get(CONF_TARIFF_FIXED_MONTH)}): _box(
                     -200, 500, 0.01, "€"
                 ),

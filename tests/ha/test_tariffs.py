@@ -1,21 +1,21 @@
-"""Tariff table in Home Assistant (B28): supplier choice, verified only, fetching from GitHub."""
+"""Central tariff table in Home Assistant (P4): supplier choice, own values, meta.json and sha256."""
 
 from __future__ import annotations
 
 import copy
+import hashlib
 import json
-from collections.abc import Generator
-from datetime import timedelta
+from datetime import date
 from typing import Any
-from unittest.mock import patch
 
 import pytest
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import issue_registry as ir
 from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
-from custom_components.zephyr.core.tariff_table import TariffTable, parse_table
-from custom_components.zephyr.tariff_provider import SHIPPED, TABLE_URL, TariffProvider
+from custom_components.zephyr.const import DOMAIN
+from custom_components.zephyr.tariff_provider import ISSUE_MISSING, META_URL, SHIPPED, TABLE_URL, TariffProvider
 
 from .conftest import FakeSets
 from .test_costs import _run, _setup
@@ -23,19 +23,16 @@ from .test_costs import _run, _setup
 REAL_FETCH = TariffProvider.async_fetch
 
 
-def _data(verified: bool) -> dict[str, Any]:
-    data = copy.deepcopy(json.loads(SHIPPED.read_text(encoding="utf-8")))
-    for supplier in data["suppliers"].values():
-        for period in supplier["periods"]:
-            period["verified"] = verified
-    return data
+def _shipped() -> dict[str, Any]:
+    return copy.deepcopy(json.loads(SHIPPED.read_text(encoding="utf-8")))
 
 
-@pytest.fixture
-def verified_table() -> Generator[TariffTable]:
-    table = parse_table(_data(True))
-    with patch("custom_components.zephyr.tariff_provider.load_shipped", return_value=table):
-        yield table
+def _publish(aioclient_mock: AiohttpClientMocker, data: dict[str, Any], sha: str | None = None) -> str:
+    body = json.dumps(data, separators=(",", ":")).encode()
+    digest = hashlib.sha256(body).hexdigest()
+    aioclient_mock.get(META_URL, text=json.dumps({"format": 2, "sha256": sha or digest, "core_version": "0.7.0"}))
+    aioclient_mock.get(TABLE_URL, content=body)
+    return digest
 
 
 async def _supplier_options(hass: HomeAssistant, entry: Any) -> list[str]:
@@ -46,54 +43,67 @@ async def _supplier_options(hass: HomeAssistant, entry: Any) -> list[str]:
     return values
 
 
-async def test_unverified_supplier_is_not_offered(hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory) -> None:
-    with patch("custom_components.zephyr.tariff_provider.load_shipped", return_value=parse_table(_data(False))):
-        entry = await _setup(hass, fake_sets, freezer)
-        assert await _supplier_options(hass, entry) == ["own"]
-
-
-async def test_shipped_zonneplan_is_offered(hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory) -> None:
+async def test_all_suppliers_are_offered(hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory) -> None:
     entry = await _setup(hass, fake_sets, freezer)
-    assert await _supplier_options(hass, entry) == ["own", "zonneplan"]
+    offered = await _supplier_options(hass, entry)
+    assert offered[0] == "own" and {"tibber", "zonneplan", "frank_energie"} <= set(offered)
 
 
-async def test_supplier_from_table_is_used(
-    hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory, verified_table: TariffTable
-) -> None:
-    entry = await _setup(hass, fake_sets, freezer, tariff_supplier="zonneplan", tariff_markup_import=0.5)
-    assert "zonneplan" in await _supplier_options(hass, entry)
+async def test_supplier_from_table_and_own_override(hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory) -> None:
+    # The setup fills in an own import margin (0.0165): it wins over Tibber's value in the table.
+    entry = await _setup(hass, fake_sets, freezer, tariff_supplier="tibber")
     await _run(hass, freezer, 10)
     await _run(hass, freezer, 900)
     record = entry.runtime_data.costs.current[-1]
-    period = verified_table.suppliers["zonneplan"].periods[-1]
-    # The table wins over the own margin in the options (0.5).
-    assert record["buy"] == pytest.approx((0.10 + period.markup_import + 0.09161) * 1.21, abs=1e-5)
-    assert "Zonneplan" in hass.states.get("sensor.zephyr_costs_today").attributes["tariffs"]
+    provider = entry.runtime_data.tariffs
+    assert provider is not None
+    own = provider.tariffs_for(freezer().date())
+    assert own.markup_import == 0.0165
+    assert record["buy"] == pytest.approx((0.10 + 0.0165 + own.energy_tax) * 1.21, abs=1e-5)
+    assert "Tibber" in hass.states.get("sensor.zephyr_costs_today").attributes["tariffs"]
+    # Emptied: the table's value (stated incl. VAT there).
+    provider.apply_options({"tariff_supplier": "tibber"})
+    day = date(2026, 12, 1)  # Tibber is in the table from 30-11-2026
+    assert provider.tariffs_for(day).markup_import == pytest.approx(0.018 / 1.21)
+    assert provider.field_info(day)["markup_import"]["value"] == 0.018
 
 
-async def test_fetch_from_github(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
-    provider = TariffProvider(hass, "test", {"tariff_supplier": "zonneplan"})
+async def test_missing_export_margin_raises_a_repair(hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory) -> None:
+    entry = await _setup(hass, fake_sets, freezer, tariff_supplier="frank_energie")
+    issue = ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_MISSING)
+    assert issue is not None and issue.translation_placeholders == {"supplier": "Frank Energie", "fields": "markup_export"}
+    entry.runtime_data.tariffs.apply_options({"tariff_supplier": "frank_energie", "tariff_markup_export": -0.02})  # type: ignore[union-attr]
+    assert ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_MISSING) is None
+
+
+async def test_fetch_only_when_meta_changed(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
+    provider = TariffProvider(hass, "test", {"tariff_supplier": "tibber"})
     await provider.async_start()
-    newer = _data(True)
+    assert provider.origin == "bundled"
+    newer = _shipped()
     newer["updated"] = "2099-01-01"
-    aioclient_mock.get(TABLE_URL, text=json.dumps(newer))
+    digest = _publish(aioclient_mock, newer)
     assert await REAL_FETCH(provider)
-    assert provider.origin == "github" and provider.table is not None
-    assert provider.tariffs_for(provider.table.updated).source.startswith("Zonneplan")
-    assert provider.diagnostics()["last_error"] is None
-    # Not again the next day: a month later, or when the supplier changes.
-    assert not provider._fetch_due()
-    assert provider.fetched_at is not None
-    provider.fetched_at -= timedelta(days=31)
-    provider.attempted_at = provider.fetched_at
-    assert provider._fetch_due()
+    assert provider.origin == "downloaded" and provider.table is not None and provider.table.updated.year == 2099
+    assert provider.last_good_sha == digest and provider.diagnostics()["last_error"] is None
+    calls = aioclient_mock.call_count
+    assert await REAL_FETCH(provider)  # same sha256: only meta.json
+    assert aioclient_mock.call_count == calls + 1
+    # A restart keeps the last good table.
+    again = TariffProvider(hass, "test", {"tariff_supplier": "tibber"})
+    await again.async_start()
+    assert again.origin == "last_good" and again.table is not None and again.table.updated.year == 2099
 
 
-async def test_fetch_failure_keeps_shipped_table(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
+async def test_bad_download_keeps_the_table(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
     provider = TariffProvider(hass, "test", {})
     await provider.async_start()
-    aioclient_mock.get(TABLE_URL, text='{"format": 99}')
+    _publish(aioclient_mock, _shipped(), sha="0" * 64)
     assert not await REAL_FETCH(provider)
-    assert provider.origin == "shipped"
-    assert "format" in str(provider.last_error)
-    assert not provider._fetch_due()  # at most one attempt a day
+    assert provider.origin == "bundled" and "sha256" in str(provider.last_error)
+    aioclient_mock.clear_requests()
+    broken = _shipped()
+    broken["format"] = 3
+    _publish(aioclient_mock, broken)
+    assert not await REAL_FETCH(provider)
+    assert provider.origin == "bundled" and provider.rejected

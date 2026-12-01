@@ -22,7 +22,17 @@ from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers import translation
 from homeassistant.helpers.typing import ConfigType
 
-from .const import CONF_LIVE_OFF_AFTER_RESTART, CONF_PRICE_ENTITY, DOMAIN, SUBENTRY_SET, installation_model
+from .const import (
+    CONF_LIVE_OFF_AFTER_RESTART,
+    CONF_PRICE_ENTITY,
+    CONF_TARIFF_MARKUP_EXPORT,
+    CONF_TARIFF_MARKUP_IMPORT,
+    CONF_TARIFF_SUPPLIER,
+    DOMAIN,
+    SUBENTRY_SET,
+    TARIFF_OWN,
+    installation_model,
+)
 from .coordinator import SetCoordinator
 from .core.totals import CostFlows, Totals, compute_totals, cost_flows
 
@@ -216,12 +226,24 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
 
 async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry[Any]) -> bool:
-    """1.2: live control stays on after a restart by default (the test-phase setting is turned off once)."""
+    """1.2: live control stays on after a restart by default (the test-phase setting is turned off once).
+
+    1.3 (P4): energy tax and VAT come from the central table, the solar bonus from the supplier;
+    the margins are overrides (empty = the table's value). With a supplier the old margin fields
+    (always stored, often 0) are dropped, so the table applies; own tariffs keep theirs."""
     if entry.version > 1:
         return False
     if entry.minor_version < 2:
         options = {**entry.options, CONF_LIVE_OFF_AFTER_RESTART: False}
         hass.config_entries.async_update_entry(entry, options=options, minor_version=2)
+    if entry.minor_version < 3:
+        options = dict(entry.options)
+        for key in ("tariff_energy_tax", "tariff_vat", "tariff_solar_bonus"):
+            options.pop(key, None)
+        if options.get(CONF_TARIFF_SUPPLIER, TARIFF_OWN) != TARIFF_OWN:
+            options.pop(CONF_TARIFF_MARKUP_IMPORT, None)
+            options.pop(CONF_TARIFF_MARKUP_EXPORT, None)
+        hass.config_entries.async_update_entry(entry, options=options, minor_version=3)
     return True
 
 

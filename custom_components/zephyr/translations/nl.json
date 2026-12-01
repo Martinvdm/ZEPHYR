@@ -395,6 +395,10 @@
     "price_source_not_bare": {
       "title": "De prijssensor is niet de kale marktprijs",
       "description": "De gekozen prijssensor {entity} lijkt niet de kale marktprijs per kWh te geven (reden: {reason}; vat = met btw, markup = met opslag of energiebelasting, cents = in centen, different = wijkt af van EnergyZero). ZEPHYR telt opslag, energiebelasting en btw zelf op, dus nu tellen ze dubbel. Kies in ZEPHYR → Instellingen → Bronnen een sensor met de kale prijs, bij Nord Pool (HACS) bijvoorbeeld de variant die eindigt op _3_10_0. Voorstel: {suggestion}."
+    },
+    "tariff_value_missing": {
+      "title": "Tarief ontbreekt voor {supplier}",
+      "description": "{supplier} publiceert dit niet: {fields}. ZEPHYR rekent teruglevering buiten de saldering daarom met de kale marktprijs. Vul de verkoopvergoeding in onder Instellingen → Tarieven (je vindt hem in je contractbevestiging of op de jaarafrekening). De melding verdwijnt vanzelf zodra de waarde er is."
     }
   },
   "options": {
@@ -420,15 +424,12 @@
           "expensive_hours": "Leveren in de duurste uren",
           "reserve_soc": "Reserve",
           "min_price": "Minimumprijs om te leveren",
-          "tariff_energy_tax": "Energiebelasting (excl. btw)",
-          "tariff_markup_import": "Opslag inkoop (excl. btw)",
-          "tariff_markup_export": "Opslag teruglevering (excl. btw)",
-          "tariff_vat": "Btw",
+          "tariff_markup_import": "Inkoopvergoeding (excl. btw, leeg = tabel)",
+          "tariff_markup_export": "Opslag teruglevering (excl. btw, leeg = tabel)",
           "tariff_fixed_month": "Vaste kosten per maand (incl. btw)",
           "tariff_advance_month": "Termijnbedrag per maand (incl. btw)",
           "cost_import_counters": "Metertellers afname",
           "cost_export_counters": "Metertellers teruglevering",
-          "tariff_solar_bonus": "Zonnebonus op teruglevering",
           "tariff_supplier": "Energieleverancier",
           "plan_wear_cost": "Planner: slijtagekosten",
           "plan_grid_charge_cost": "Planner: drempel netladen",
@@ -452,7 +453,8 @@
           "p1_l2_entity": "Vermogen fase L2 (optioneel)",
           "p1_l2_export_entity": "Teruglevering fase L2 (optioneel)",
           "p1_l3_entity": "Vermogen fase L3 (optioneel)",
-          "p1_l3_export_entity": "Teruglevering fase L3 (optioneel)"
+          "p1_l3_export_entity": "Teruglevering fase L3 (optioneel)",
+          "tariff_markup_export_in_saldo": "Opslag teruglevering binnen saldering (excl. btw, leeg = tabel)"
         },
         "data_description": {
           "p1_entity": "Een meter die elke seconde meldt, regelt het nauwkeurigst. Met correcties (EV, airco) kun je de gecorrigeerde sensor van je huidige systeem kiezen.",
@@ -472,15 +474,12 @@
           "expensive_hours": "Aantal uren per dag waarin ZEPHYR mag leveren: de duurste volgens Nord Pool.",
           "reserve_soc": "Extra lading die vrij gebruikt mag worden: zit de accu eronder, dan laadt ZEPHYR bij in de goedkoopste uren vóór het volgende dure blok. In de dure uren levert hij door tot de minimale laadtoestand. 0 = uit.",
           "min_price": "Optioneel, kale Nord Pool-prijs: daaronder nooit leveren, ook niet in de duurste uren.",
-          "tariff_energy_tax": "Kostenlogboek: per kWh, Nederland 2026 €0,09161. De all-in prijs is (markt + opslag + energiebelasting) × (1 + btw).",
-          "tariff_markup_import": "Komt bij de Nord Pool-prijs voor elke kWh die je afneemt.",
-          "tariff_markup_export": "Komt bij de Nord Pool-prijs voor elke kWh die je teruglevert; negatief bij terugleverkosten. Tot 2027 verrekent de saldering ook energiebelasting en btw over teruglevering.",
-          "tariff_vat": "Meestal 21 %.",
+          "tariff_markup_import": "Komt bij de marktprijs voor elke kWh die je afneemt. Leeg: de waarde van je leverancier uit de centrale tarieventabel. Bij Eigen tarieven: leeg = 0.",
+          "tariff_markup_export": "Komt bij de marktprijs voor elke kWh die je teruglevert buiten de saldering; negatief = kosten. Leeg: de waarde uit de tabel.",
           "tariff_fixed_month": "Optioneel: vastrecht + netbeheer − vermindering energiebelasting. Alleen naast de totalen getoond, om met de jaarafrekening te vergelijken.",
           "tariff_advance_month": "Optioneel: je maandelijkse voorschot bij de energieleverancier. Besparing vergelijkt de verwachte rekening ermee.",
           "cost_import_counters": "Optioneel: de kWh-tellers van de meter voor afname (tarief 1 en 2, opgeteld). Zonder tellers integreert ZEPHYR het P1-vermogen.",
           "cost_export_counters": "Optioneel: de kWh-tellers van de meter voor teruglevering (tarief 1 en 2).",
-          "tariff_solar_bonus": "Optioneel: extra % over (marktprijs + opslag teruglevering) bij teruglevering tussen zonsopkomst en zonsondergang, alleen als dat bedrag positief is. Zonneplan: 10 %.",
           "tariff_supplier": "Kies je leverancier: ZEPHYR neemt dan de opslagen, zonnebonus, energiebelasting en btw uit zijn tarieventabel (één keer per maand opgehaald van GitHub). Alleen leveranciers waarvan een gebruiker de bedragen heeft gecontroleerd staan erin. Met \"Eigen tarieven\" gelden de velden hieronder; de vaste kosten per maand gelden in beide gevallen.",
           "plan_wear_cost": "Geavanceerd. Kosten per kWh uit de accu die de planner meeweegt bij zijn keuze (niet in de kosten), zodat hij de accu niet voor een paar cent laat werken. Standaard €0,01 (B39, backtest 29-11).",
           "plan_grid_charge_cost": "Geavanceerd. Winst per kWh die laden uit het net minstens moet opleveren voordat de planner het doet (alleen bij zijn keuze, niet in de kosten), zodat hij niet op een duur moment inkoopt voor een cent. Standaard €0,01.",
@@ -504,7 +503,8 @@
           "p1_l2_entity": "Alleen voor de diagnose. Eén P1-sensor: vermogen op L2 (+ afname, − teruglevering). Twee P1-sensoren: de afname op L2.",
           "p1_l2_export_entity": "Alleen met twee P1-sensoren: teruglevering op L2.",
           "p1_l3_entity": "Alleen voor de diagnose. Eén P1-sensor: vermogen op L3 (+ afname, − teruglevering). Twee P1-sensoren: de afname op L3.",
-          "p1_l3_export_entity": "Alleen met twee P1-sensoren: teruglevering op L3."
+          "p1_l3_export_entity": "Alleen met twee P1-sensoren: teruglevering op L3.",
+          "tariff_markup_export_in_saldo": "Binnen de saldering (tot 2027). Leeg: de waarde uit de tabel, anders de inkoopvergoeding."
         }
       }
     },
