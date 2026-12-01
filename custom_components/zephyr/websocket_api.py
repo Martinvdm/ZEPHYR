@@ -8,7 +8,7 @@ panel formats them. Sign convention: battery + = charging, grid + = import.
 from __future__ import annotations
 
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from datetime import date, datetime, timedelta
 from typing import TYPE_CHECKING, Any, Final
 
@@ -746,6 +746,8 @@ def events_view(entry: ZephyrConfigEntry) -> dict[str, Any]:
                 "relay_24h": c.get("relay_24h"),
                 "failed_24h": w.get("failed_24h", 0),
                 "last_error": w.get("last_error"),
+                # OPDRACHT-apparaten-relais-naar-paneel §2: day totals, oldest first, with relay_by_cause.
+                "days": _days(c),
             }
         )
     # In shadow mode the engine counts what it would send; nothing reaches the set.
@@ -758,6 +760,12 @@ def events_view(entry: ZephyrConfigEntry) -> dict[str, Any]:
         "energy": runtime.energy.diagnostics() if runtime.energy is not None else None,
         "peaks": [{"day": day, **values} for day, values in sorted(control.peak_days.items())],
     }
+
+
+def _days(counts: Mapping[str, Any]) -> list[Any]:
+    """The counters' day totals, oldest first, the last 7."""
+    days = counts.get("days")
+    return list(days)[-7:] if isinstance(days, list) else []
 
 
 def _profile(planner: Any) -> dict[str, Any] | None:

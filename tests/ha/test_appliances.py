@@ -144,6 +144,7 @@ async def test_panel_plans_and_clears_runs_over_the_websocket(
     washer = next(a for a in view["appliances"] if a["name"] == "Wasmachine")
     assert washer["profile"] == "default" and "profile_w" not in washer and washer["plug"] is False
     assert washer["parts"] == ["morning", "afternoon", "evening"] and washer["kwh"] > 0
+    assert washer["runs"] == [] and washer["base_w"] == 0.0  # OPDRACHT-apparaten-relais-naar-paneel §1
     revision = view["revision"]
 
     await client.send_json_auto_id({"type": "zephyr/appliances/plan", "appliance": washer["id"], "runs": 2})

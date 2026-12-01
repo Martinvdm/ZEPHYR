@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### 0.8.174 — Appliance runs and relay switches per cause for the panel
+OPDRACHT-apparaten-relais-naar-paneel.
+- `zephyr/appliances`: per appliance the last 20 runs (`start`, `minutes`, `kwh`, `peak_w`, `counted`, `reason`; no profile) and `base_w`, as in the diagnostics.
+- `zephyr/events`: per set `days`, the counters' day totals of the last 7 days (oldest first) with `relay`, `relay_commanded`, `relay_by_cause` and `relay_mismatch`.
+- Reason `charging_solar_skipped` under H with the value check: the text now names the prices ("exporting pays € 0.45 now, stored it is worth € 0.45 later"). Without a later delivering block the text stays as it was.
+
 ### 0.8.173 — Panel: max power per set and in total
 OPDRACHT-ui-setgrenzen (mock approved; Bjorn 1-12: for now only with more than one set). Uses `power_limits` / `limit_previous` (0.8.165) and `auto_value` / `auto_parts` (0.8.169).
 - **Sets:** with two or more sets a line *Samen: Laden max 2.400 W · Leveren max 2.400 W* above the set cards, and in the opened set *Laden max 800 W (model: 1.000 W)* with an i (the set reports this itself, probably the Zendure app or another system) and for 24 h *laden gewijzigd om 14:32 (was 1.000 W)*.

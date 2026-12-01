@@ -146,6 +146,14 @@ REASON_TEXT: dict[ReasonCode, tuple[str, str]] = {
     ReasonCode.PLAN_EXPORT: ("Plan: exporting {power} W from the battery.", "Plan: levert {power} W terug uit de accu."),
 }
 
+REASON_TEXT_WITH_PRICES: dict[ReasonCode, tuple[str, str]] = {
+    # Under H with the value check (OPDRACHT-apparaten-relais-naar-paneel §3).
+    ReasonCode.CHARGING_SOLAR_SKIPPED: (
+        "Not charging from the solar surplus ({surplus} W): exporting pays {sell} now, stored it is worth {value_later} later.",
+        "Laadt niet uit het zonne-overschot ({surplus} W): terugleveren levert nu {sell} op, opgeslagen is het later {value_later} waard.",
+    ),
+}
+
 
 @dataclass(frozen=True, slots=True)
 class Reason:
@@ -153,9 +161,22 @@ class Reason:
     params: dict[str, Any] = field(default_factory=dict)
 
     def text(self, language: str = "en") -> str:
-        en, nl = REASON_TEXT[self.code]
+        priced = self.params.get("sell") is not None and self.params.get("value_later") is not None
+        texts = REASON_TEXT_WITH_PRICES.get(self.code) if priced else None
+        en, nl = texts or REASON_TEXT[self.code]
         template = nl if language.startswith("nl") else en
-        return template.format(**self.params)
+        params = dict(self.params)
+        if texts is not None:
+            params["sell"] = _euro(params.get("sell"), language)
+            params["value_later"] = _euro(params.get("value_later"), language)
+        return template.format(**params)
+
+
+def _euro(value: Any, language: str) -> str:
+    if value is None:
+        return "–"
+    text = f"€ {float(value):.2f}"
+    return text.replace(".", ",") if language.startswith("nl") else text
 
 
 @dataclass(frozen=True, slots=True)
