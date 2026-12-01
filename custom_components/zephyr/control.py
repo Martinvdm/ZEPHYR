@@ -265,6 +265,7 @@ class ZephyrControl:
         for key, writer in self.writers.items():
             old = handover.writers[key]
             writer.last_props, writer.last_at, writer.limits_before = old.last_props, old.last_at, old.limits_before
+            writer.last_limits, writer.limits_at = old.last_limits, old.limits_at
             writer.recent.extend(old.recent)
         self.live_history.extend(handover.live_history)
         self.handed_over = True
@@ -782,6 +783,8 @@ class ZephyrControl:
             for writer in self.writers.values():
                 writer.last_props = None
                 writer.last_at = None
+                writer.last_limits = None
+                writer.limits_at = None
             self.engine.set_live(True, now, self._views())
             self.shadow = False
             self.live_since = now
@@ -1253,7 +1256,10 @@ class ZephyrControl:
                 continue
             if now - writer.last_at < self.SETTLE_FOR_CHECK or self._checked_report.get(key) == report.timestamp:
                 continue
-            sent = writer.last_props
+            # The limits are checked against the last command that set them, not the last write:
+            # after SOC limits or gridReverse another system could otherwise drive unseen (scan #3).
+            sent = writer.last_limits or {}
+            limits_at = writer.limits_at if writer.limits_at is not None else writer.last_at
             if report.calibrating or report.bypass or report.fault:
                 # The set itself changes its limits (own calibration, bypass, a fault): not a second
                 # controller. ZEPHYR leaves such a set alone and checks again afterwards.
@@ -1265,14 +1271,14 @@ class ZephyrControl:
             )
             before = writer.limits_before
             still_old = before is not None and abs(report.input_limit - before[0]) <= 20 and abs(report.output_limit - before[1]) <= 20
-            if mismatch and still_old and now - writer.last_at < self.NOT_APPLIED_AFTER:
+            if mismatch and still_old and now - limits_at < self.NOT_APPLIED_AFTER:
                 continue  # the set has not applied the command yet (starting): check the next report
             if mismatch and _matches_earlier(report.input_limit, report.output_limit, writer.recent, now, self.EARLIER_COMMAND_FOR):
                 # 28-11: ZEPHYR sent A and soon B; the set still shows A. That is ZEPHYR's own
                 # command, a set catching up, not a second controller: check the next report.
                 continue
             self._checked_report[key] = report.timestamp
-            if sent.get("smartMode") == 1 and report.smart_mode == 0:
+            if writer.last_props.get("smartMode") == 1 and report.smart_mode == 0:
                 writer.stats.smartmode_reverted.append(now)
             if mismatch:
                 self._foreign.append(now)
@@ -1281,7 +1287,7 @@ class ZephyrControl:
                         "set": self.runtime.coordinators[key].number,
                         "reported": [report.input_limit, report.output_limit],
                         "sent": [sent["inputLimit"], sent["outputLimit"]],
-                        "after_s": round(now - writer.last_at, 1),
+                        "after_s": round(now - limits_at, 1),
                     }
                 )
                 del self._foreign_seen[:-4]
@@ -1309,7 +1315,8 @@ class ZephyrControl:
             "set": self.runtime.coordinators[key].number,
             "reported": [report.input_limit, report.output_limit],
             "sent": [sent.get("inputLimit"), sent.get("outputLimit")],
-            "after_s": round(now - (writer.last_at or now), 1),
+            "after_s": round(now - (writer.limits_at or writer.last_at or now), 1),
+            "last_write": sorted(writer.last_props) if writer.last_props else None,
             "before": list(writer.limits_before) if writer.limits_before else None,
             "recent": [[round(now - at, 1), lim_in, lim_out] for at, lim_in, lim_out in writer.recent],
             "report_age_s": age,

@@ -56,6 +56,12 @@ class SetWriter:
         self.last_props: dict[str, int] | None = None
         """The last command written successfully, and when (for checks against the reports)."""
         self.last_at: float | None = None
+        self.last_limits: dict[str, int] | None = None
+        """The last command with both limits (power or standby), and when: what the set's
+        reported limits are checked against. A command without limits (SOC limits,
+        ``gridReverse``) leaves it, so another system writing limits afterwards is still seen
+        (scan #3)."""
+        self.limits_at: float | None = None
         self.limits_before: tuple[int, int] | None = None
         """The limits (in, out) the set reported when the last command was written: while the set
         still shows these, it has not applied the command yet (a start from 0 W takes 9-17 s)."""
@@ -111,11 +117,13 @@ class SetWriter:
         else:
             self.stats.ok.append(time.monotonic())
             self.stats.last_error = None
-            if props != self.last_props:
-                self.limits_before = before
             self.last_props = props
             self.last_at = time.monotonic()
             if "inputLimit" in props and "outputLimit" in props:
+                if props != self.last_limits:
+                    self.limits_before = before
+                self.last_limits = props
+                self.limits_at = self.last_at
                 self.recent.append((self.last_at, props["inputLimit"], props["outputLimit"]))
             ok = True
         self.stats.last_duration = time.monotonic() - started
