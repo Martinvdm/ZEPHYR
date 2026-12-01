@@ -616,17 +616,17 @@
       "main_fuse": {
         "label": "Hoofdzekering",
         "help": "Ampère per fase van je hoofdzekering. Leeg = volgens je aansluiting: 35 A bij 1 fase, 25 A bij 3 fasen.",
-        "more": "Staat op de meter of in de meterkast; in Nederland meestal 1 × 35 A of 3 × 25 A. Laadt ZEPHYR uit het net (plan L of snel laden), dan houdt hij de stroom per fase onder hoofdzekering × marge. Gaat het huis er langer dan 5 s boven, dan laadt de accu minder; na 60 s rustig weer stapsgewijs meer."
+        "more": "Staat op de meter of in de meterkast; in Nederland meestal 1 × 35 A of 3 × 25 A. Alleen tijdens laden uit het net (plan L of snel laden): ZEPHYR houdt de stroom per fase onder hoofdzekering × marge. Gaat het huis er langer dan 5 s boven, dan laadt de accu minder; na 60 s rustig weer stapsgewijs meer. ZEPHYR verlaagt alleen het eigen laden; wat het huis zelf trekt, kan het niet begrenzen."
       },
       "fuse_margin": {
         "label": "Marge op de zekering",
         "help": "Welk deel van de hoofdzekering ZEPHYR mag gebruiken bij laden uit het net.",
-        "more": "Standaard 90 %. Bij 35 A is dat 31,5 A, ongeveer 7,25 kW op één fase."
+        "more": "Standaard 90 %. Bij 35 A is dat 31,5 A, ongeveer 7,25 kW op één fase. Geldt alleen tijdens laden uit het net."
       },
       "max_grid_import": {
         "label": "Maximale netafname",
-        "help": "Optioneel, in W: de afname die ZEPHYR niet overschrijdt bij laden uit het net. Leeg = geen grens.",
-        "more": "Handig als je liever in watt denkt dan in ampère, of een capaciteitstarief hebt. Werkt naast de hoofdzekering: de strengste grens telt."
+        "help": "Optioneel, in W: de totale afname die ZEPHYR niet overschrijdt tijdens laden uit het net. Leeg = geen grens.",
+        "more": "Tijdens laden uit het net houdt ZEPHYR de totale afname (huis + accu) onder deze waarde door minder te laden. ZEPHYR verlaagt alleen het eigen laden: wat het huis of een laadpaal zelf trekt, kan het niet begrenzen. De hoofdzekering wordt altijd bewaakt (leeg = 35 A bij 1 fase, 25 A bij 3 fasen, × de marge); de laagste grens telt. Bij een capaciteitstarief voorkomt dit dat de accu je piek verhoogt; het verlaagt de piek niet. Voorbeeld: 1 × 35 A ≈ 7.000 W met marge; laadt je auto met 7,4 kW, vul dan bijv. 7.000 W in."
       },
       "group_fuse": {
         "label": "Groep van de sets",
@@ -845,7 +845,10 @@
     "auto_sets": "Automatisch: {w} ({build}, zoals de sets melden).",
     "auto_set": "Automatisch: {w}, zoals de set meldt.",
     "auto_own": "Eigen maximum; automatisch zou {w} zijn.",
-    "auto_above": "Hoger dan de sets toestaan; ZEPHYR gebruikt {w}."
+    "auto_above": "Hoger dan de sets toestaan; ZEPHYR gebruikt {w}.",
+    "auto_fuse_1": "Automatisch: {a} A, de gangbare zekering bij 1 fase.",
+    "auto_fuse_3": "Automatisch: {a} A per fase, de gangbare zekering bij 3 fasen.",
+    "grid_import_tip": "Aanbevolen met een laadpaal of warmtepomp."
   },
   "airco": {
     "blocked": "Airco {kw} · niet uit de accu",

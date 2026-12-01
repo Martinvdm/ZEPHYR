@@ -250,6 +250,17 @@ export const MAX_POWER_KEYS = [
   "max_deliver_power",
 ] as const;
 
+/**
+ * The grid guard in Bronnen → Meter (0.8.177): main fuse, margin, circuit and current/voltage per
+ * phase. Not *Maximale netafname*: that one stays for everyone (Bjorn 1-12).
+ */
+export function isGridGuardKey(key: string): boolean {
+  return (
+    ["main_fuse", "fuse_margin", "group_fuse"].includes(key) ||
+    /^p1_l[123]_(current|voltage)_entity$/.test(key)
+  );
+}
+
 /** Saldering has ended: the backend says so with `saldering_until: null` (an older backend sends nothing). */
 export function salderingEnded(view: SettingsView | null | undefined): boolean {
   return !!view && "saldering_until" in view && view.saldering_until === null;
@@ -1354,9 +1365,10 @@ export class ZephyrSettings extends LitElement {
     // After saldering (1-1-2027) the markup within it no longer applies (OPDRACHT-ui-tarieven-tabel).
     if (f.key === "tariff_markup_export_in_saldo" && salderingEnded(this.view))
       return false;
-    // Max power (total): for now only with more than one set (Bjorn 1-12), or once it is set.
+    // Max power (total) and the grid guard: for now only with more than one set (Bjorn 1-12), or once it is set.
     if (
-      (MAX_POWER_KEYS as readonly string[]).includes(f.key) &&
+      ((MAX_POWER_KEYS as readonly string[]).includes(f.key) ||
+        isGridGuardKey(f.key)) &&
       (this.sets?.sets.length ?? 0) < 2 &&
       !this.isModified(f)
     )
@@ -1661,6 +1673,7 @@ export class ZephyrSettings extends LitElement {
             : nothing
         }
         ${this.meta(f)} ${this.tariffSource(f)} ${this.autoLine(f)}
+        ${this.gridImportTip(f)}
         ${this.errors[f.key] ? html`<span class="error" role="alert">${this.errorText(f, this.errors[f.key])}</span>` : nothing}
         ${this.curtailWarning(f) ? html`<span class="warnline" role="note">${this.tr("settings.curtail_rated_missing")}</span>` : nothing}
       </div>
@@ -1670,9 +1683,30 @@ export class ZephyrSettings extends LitElement {
     </li>`;
   }
 
+  /** Under *Maximale netafname*: recommended with a charge point (blue when ZEPHYR knows one). */
+  private gridImportTip(f: SettingField): TemplateResult | typeof nothing {
+    if (f.key !== "max_grid_import") return nothing;
+    const ev = (this.view?.house ?? []).some((d) => d.kind === "ev");
+    return html`<span class=${ev ? "tip on" : "tip"}
+      >${this.tr("settings.grid_import_tip")}</span
+    >`;
+  }
+
   /** "Automatisch: 2 400 W (3 × 800 W, zoals de sets melden)", or a hint when the own value is higher. */
   private autoLine(f: SettingField): TemplateResult | typeof nothing {
     if (f.auto_value == null) return nothing;
+    if (f.key === "main_fuse") {
+      // Empty = by the connection (1 × 35 A, 3 × 25 A).
+      const v = this.shown(f);
+      if (v !== null && v !== undefined && v !== "") return nothing;
+      const phases = this.fieldByKey("grid_phases");
+      const three = phases ? String(this.shown(phases)) === "3" : false;
+      return html`<span class="src"
+        >${this.tr(three ? "settings.auto_fuse_3" : "settings.auto_fuse_1", {
+          a: formatNumber(f.auto_value, 1, this.locale),
+        })}</span
+      >`;
+    }
     const w = (v: number) => `${formatNumber(v, 1, this.locale)} W`;
     const v = this.shown(f);
     const own = v !== null && v !== undefined && v !== "";
@@ -2835,6 +2869,15 @@ export class ZephyrSettings extends LitElement {
       color: var(--z-muted);
       font-size: 12.5px;
       white-space: nowrap;
+    }
+    .tip {
+      display: block;
+      margin-top: 4px;
+      color: var(--z-muted);
+      font-size: 12.5px;
+    }
+    .tip.on {
+      color: var(--z-accent, #4a8cff);
     }
     .src {
       color: var(--z-muted);

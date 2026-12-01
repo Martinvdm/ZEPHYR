@@ -6,6 +6,7 @@ import {
   formatNumber,
   groupSections,
   gridDirection,
+  isGridGuardKey,
   salderingEnded,
   SOLAR_CHARGE_KEYS,
   solarStartBelowMin,
@@ -213,5 +214,25 @@ describe("markup within saldering", () => {
     expect(salderingEnded(v({ saldering_until: null }))).toBe(true);
     expect(salderingEnded(v({}))).toBe(false);
     expect(salderingEnded(null)).toBe(false);
+  });
+});
+
+describe("grid guard fields (only with more than one set, Bjorn 1-12)", () => {
+  it("are the fuse, the margin, the max import and current/voltage per phase", () => {
+    for (const k of [
+      "main_fuse",
+      "fuse_margin",
+      "group_fuse",
+      "p1_l1_current_entity",
+      "p1_l3_voltage_entity",
+    ])
+      expect(isGridGuardKey(k)).toBe(true);
+    for (const k of [
+      "grid_phases",
+      "p1_l1_entity",
+      "target_grid_charge",
+      "max_grid_import",
+    ])
+      expect(isGridGuardKey(k)).toBe(false);
   });
 });
