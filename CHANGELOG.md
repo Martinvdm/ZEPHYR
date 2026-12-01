@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### 0.8.161 — Distributor takes over the real state; shadow data survives reloads and restarts
+OPDRACHT-M7b-overname-historie, from the diagnostics of the tester with 3 × SF 800 Plus (shadow mode next to another controller).
+- **Takeover (SPEC §7.2):** when the distributor starts (HA start, reload, mode change), the sets that really run (|P| ≥ 50 W) become the active ones, in their own direction, without a start-up. Sets that stand still get no command and no standby write. A swap follows the normal rules afterwards (≥ 5 SOC points, minimum on-time from the takeover). Before, it started from the SOC ranking and would have swapped sets for nothing (seen: set 1 instead of the running set 2, 4 points apart).
+- **Shadow mode follows the other controller:** when it switches sets, the distributor follows (`followed`); ZEPHYR's own swaps are only counted (`would_swap`, with the SOCs), so the twins and the real sets stay comparable. When removing a set, the ones the other controller runs stay.
+- Diagnostics `control.distributor.takeover` (sets, power, how long ago) and `would_swap`.
+- **Shadow data kept:** per-set history, events and offline episodes, the grid rows and the distributor's numbers are saved every 15 minutes and at unload, and read back at the start (rows older than 24 h dropped). Before, an update or reload started the 24 h again.
+
 ### 0.8.160 — Air conditioners that share a meter count once (multi-split)
 OPDRACHT-airco-gedeelde-meter (Bjorn 1-12; seen at a tester with 4 air conditioners on 2 Shelly's).
 - Air conditioners with the **same counter** form one meter group: one load with the power and voltage meter (of the first air conditioner) and one stored power factor. Before, each air conditioner got its own load, so a shared meter counted twice: the battery delivered too little, and the cost log, the savings and the planner's air-conditioner profile counted the use twice.

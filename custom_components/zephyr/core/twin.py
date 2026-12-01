@@ -77,6 +77,18 @@ class TwinSet:
     _at: float | None = None
     _history: deque[tuple[float, float]] = field(default_factory=lambda: deque(maxlen=200))
 
+    def adopt(self, now: float, power: float) -> None:
+        """Run at ``power`` right away, as the real set does (the distributor's takeover, M7b)."""
+        self.advance(now)
+        self.standby = False
+        self._wake_at = None
+        self.smart_mode = 1
+        self.power = power
+        if power > 0:
+            self.ac_mode, self.input_limit, self.output_limit = AcMode.CHARGE, round(power), 0
+        elif power < 0:
+            self.ac_mode, self.input_limit, self.output_limit = AcMode.DELIVER, 0, round(-power)
+
     def apply(self, now: float, props: dict[str, int]) -> None:
         """A command ZEPHYR would have sent."""
         self.advance(now)

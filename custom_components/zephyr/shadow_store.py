@@ -1,0 +1,148 @@
+"""Shadow data per set kept over a reload and a restart (OPDRACHT-M7b-overname-historie §2).
+
+Testers update often; each update restarted the 24 h of per-set history, the events, the
+offline episodes and the grid rows. Now they are saved every 15 minutes and at unload, and
+read back at the start. Times that are monotonic in memory are stored as wall-clock times.
+Rows older than 24 hours are dropped. Kept in Home Assistant's storage only (never in the
+diagnostics as such: those show the data without entity ids or serial numbers).
+"""
+
+from __future__ import annotations
+
+import time
+from collections.abc import Callable
+from datetime import datetime, timedelta
+from typing import TYPE_CHECKING, Any, Final
+
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.event import async_track_time_interval
+from homeassistant.helpers.storage import Store
+from homeassistant.util import dt as dt_util
+
+from .const import DOMAIN, LOGGER
+
+if TYPE_CHECKING:
+    from . import ZephyrRuntime
+
+SAVE_EVERY: Final = timedelta(minutes=15)
+KEEP_S: Final = 24 * 3600
+VERSION: Final = 1
+
+
+def _to_wall(mono: float | None, now_mono: float, now_wall: float) -> float | None:
+    return None if mono is None else now_wall - (now_mono - mono)
+
+
+def _to_mono(wall: float | None, now_mono: float, now_wall: float) -> float | None:
+    return None if wall is None else now_mono - (now_wall - wall)
+
+
+def _recent_rows(rows: list[list[Any]], now: datetime) -> list[list[Any]]:
+    out = []
+    for row in rows:
+        try:
+            at = datetime.fromisoformat(str(row[0]))
+        except (ValueError, IndexError):
+            continue
+        if (now - at).total_seconds() <= KEEP_S:
+            out.append(row)
+    return out
+
+
+class ShadowStore:
+    def __init__(self, hass: HomeAssistant, entry_id: str, runtime: ZephyrRuntime) -> None:
+        self.hass = hass
+        self.runtime = runtime
+        self._store: Store[dict[str, Any]] = Store(hass, VERSION, f"{DOMAIN}.{entry_id}.shadow_data")
+
+    def snapshot(self) -> dict[str, Any]:
+        now_mono, now_wall = time.monotonic(), time.time()
+        sets: dict[str, Any] = {}
+        for key, c in self.runtime.coordinators.items():
+            sets[key] = {
+                "history": [list(r) for r in c.history],
+                "events": [[_to_wall(at, now_mono, now_wall), kind, details] for at, kind, details in c.events],
+                "episodes": [[_to_wall(s, now_mono, now_wall), _to_wall(e, now_mono, now_wall)] for s, e in c.health.episodes],
+            }
+        data: dict[str, Any] = {"saved_at": now_wall, "sets": sets}
+        control = self.runtime.control
+        if control is not None:
+            grid = control.grid_history
+            data["grid"] = {"rows": [list(r) for r in grid.rows], "phases": grid.phases}
+            d = control.engine.distributor
+            data["distributor"] = {
+                "counts": dict(d.counts),
+                "transition_wh": d.transition_wh,
+                "sets": {k: {"start_times": list(s.start_times), "failed": s.failed} for k, s in d._states.items()},
+                "would_swap": [{**w, "at": _to_wall(w["at"], now_mono, now_wall)} for w in d.would_swap],
+            }
+        return data
+
+    async def async_save(self, _now: datetime | None = None) -> None:
+        try:
+            await self._store.async_save(self.snapshot())
+        except Exception as err:  # never let saving shadow data break anything
+            LOGGER.debug("Shadow data not saved: %s", err)
+
+    async def async_restore(self, distributor_too: bool = True) -> None:
+        """Read the saved data back into empty structures (a handed-over engine keeps its own distributor)."""
+        try:
+            data = await self._store.async_load() or {}
+        except Exception as err:
+            LOGGER.warning("Stored shadow data ignored: %s", err)
+            return
+        now_mono, now_wall, now = time.monotonic(), time.time(), dt_util.utcnow()
+        oldest = now_wall - KEEP_S
+        for key, saved in (data.get("sets") or {}).items():
+            c = self.runtime.coordinators.get(key)
+            if c is None:
+                continue
+            rows = _recent_rows(saved.get("history") or [], now)
+            if rows and not c.history:
+                c.history.extend(rows)
+            elif rows:
+                kept = list(c.history)
+                c.history.clear()
+                c.history.extend(rows + kept)
+            events = [e for e in saved.get("events") or [] if isinstance(e, list) and len(e) == 3 and (e[0] or 0) >= oldest]
+            restored = [[_to_mono(at, now_mono, now_wall), kind, details] for at, kind, details in events]
+            current = list(c.events)
+            c.events.clear()
+            c.events.extend(restored + current)
+            episodes = [
+                [_to_mono(s, now_mono, now_wall), _to_mono(e if e is not None else data.get("saved_at"), now_mono, now_wall)]
+                for s, e in saved.get("episodes") or []
+                if s is not None and s >= oldest
+            ]
+            if episodes:
+                c.health.episodes[:0] = episodes
+        control = self.runtime.control
+        if control is None:
+            return
+        grid = data.get("grid") or {}
+        rows = _recent_rows(grid.get("rows") or [], now)
+        if rows:
+            kept = list(control.grid_history.rows)
+            control.grid_history.rows.clear()
+            control.grid_history.rows.extend(rows + kept)
+            control.grid_history.phases = control.grid_history.phases or bool(grid.get("phases"))
+        saved = data.get("distributor")
+        if distributor_too and saved:
+            d = control.engine.distributor
+            for name, value in (saved.get("counts") or {}).items():
+                if name in d.counts and isinstance(value, int):
+                    d.counts[name] += value
+            d.transition_wh += float(saved.get("transition_wh") or 0.0)
+            for key, s in (saved.get("sets") or {}).items():
+                state = d._state(key)
+                state.start_times = ([*s.get("start_times", []), *state.start_times])[-10:]
+                state.failed += int(s.get("failed") or 0)
+            d.would_swap = [
+                {**w, "at": _to_mono(w.get("at"), now_mono, now_wall)}
+                for w in saved.get("would_swap") or []
+                if (w.get("at") or 0) >= oldest
+            ][-20:] + d.would_swap
+
+    @callback
+    def async_start(self) -> Callable[[], None]:
+        return async_track_time_interval(self.hass, self.async_save, SAVE_EVERY)

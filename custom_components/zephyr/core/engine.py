@@ -264,6 +264,9 @@ class ZephyrEngine:
         self._twins: dict[str, TwinSet] | None = None
         self.distributor = Distributor()
         self._group: list[SetView] | None = None
+        self._real_power: dict[str, float] = {}
+        self._real_reports: dict[str, SetReport] = {}
+        """AC power of each set as it really runs (in shadow mode not the twins')."""
         """Shadow mode with more than one usable set: the sets the distributor shares over (M7b)."""
         self._real_battery: float | None = None
         self._battery_history: deque[tuple[float, float]] = deque()
@@ -593,6 +596,8 @@ class ZephyrEngine:
             self._twin_empty.popleft()
         self._real_at = now
         self._real_battery = sum(v.report.battery_power_ac for v in sets if v.report is not None and v.online)
+        self._real_power = {v.key: v.report.battery_power_ac for v in sets if v.report is not None and v.online}
+        self._real_reports = {v.key: v.report for v in sets if v.report is not None and v.online}
         self._battery_history.append((now, self._real_battery))
         while self._battery_history and now - self._battery_history[0][0] > BATTERY_HISTORY_FOR:
             self._battery_history.popleft()
@@ -931,7 +936,31 @@ class ZephyrEngine:
             how = PLANNED
         else:
             how = NORMAL
-        return self.distributor.step(now, total, views, how).setpoints
+        shadow = self._twins is not None
+        result = self.distributor.step(now, total, views, how, real=self._real_power if shadow else None, follow=shadow)
+        reports = {v.key: self._real_reports.get(v.key, v.report) for v in group} if shadow else {v.key: v.report for v in group}
+        for key in result.adopted:
+            # Taken over as it runs: no start, no command for what it already does (SPEC §7.2).
+            state = self._sets.setdefault(key, _SetState())
+            state.last_power = result.setpoints.get(key, 0)
+            state.last_sent_at = now
+            state.standby = False
+            r = reports.get(key)
+            if r is not None and r.ac_mode is not None:
+                state.last_ac_mode = r.ac_mode
+            if self._twins is not None and key in self._twins:
+                # The twin runs at ZEPHYR's own share at once (no start-up), not at the other system's power.
+                self._twins[key].adopt(now, float(result.setpoints.get(key, 0)))
+        if result.adopted or (self.distributor.takeover is not None and self.distributor.takeover["at"] == now):
+            for v in group:
+                r = v.report  # in shadow mode the twin: what ZEPHYR's own picture of the set is
+                if v.key in result.adopted or r is None:
+                    continue
+                if r.input_limit == 0 and r.output_limit == 0 and abs(r.battery_power_ac) < 50:
+                    # Already idle: no standby command for a set that is standing still.
+                    state = self._sets.setdefault(v.key, _SetState())
+                    state.standby, state.last_power, state.zero_since = True, 0, now
+        return result.setpoints
 
     def distributor_view(self, now: float) -> dict[str, Any] | None:
         """Diagnostics of the distributor (shadow mode with more than one set)."""
