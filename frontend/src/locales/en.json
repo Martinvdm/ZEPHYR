@@ -142,7 +142,8 @@
     "fc_action_X": "export",
     "fc_label": "Forecast",
     "fc_stats": "avg. {avg} · lowest {lowat} · highest {at}",
-    "fc_info": "for information only"
+    "fc_info": "for information only",
+    "legend_price_bands": "Price: cheap · normal · dear"
   },
   "blocks": {
     "title": "Blocks",
