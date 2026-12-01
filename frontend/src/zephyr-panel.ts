@@ -1,4 +1,5 @@
 // ZEPHYR panel (M6, SPEC-ui). UI-1: header, menu and the three cards of *Now* on the Plan screen.
+import { NOT_LOADED_RETRY_MS, onNotLoaded } from "./reload";
 import { element } from "./define";
 import {
   LitElement,
@@ -139,6 +140,8 @@ export class ZephyrPanel extends LitElement {
   private unsubscribe?: () => Promise<void>;
   private subscribing = false;
   private retryTimer?: number;
+  /** Start of a reload (or of the first subscribe), for the 60 s grace; null once data came. */
+  private reloadSince: number | null = null;
   private clockTimer?: number;
   private watchedConnection?: HomeAssistant["connection"];
 
@@ -242,9 +245,12 @@ export class ZephyrPanel extends LitElement {
           },
         );
     } catch (err) {
-      if ((err as { code?: string }).code === "not_loaded")
-        this.status = "not_loaded";
-      this.retry(10_000);
+      if ((err as { code?: string }).code === "not_loaded") {
+        const next = onNotLoaded(this.reloadSince, Date.now());
+        this.reloadSince = next.since;
+        this.status = next.status;
+        this.retry(next.retryMs);
+      } else this.retry(NOT_LOADED_RETRY_MS);
     } finally {
       this.subscribing = false;
     }
@@ -734,6 +740,7 @@ export class ZephyrPanel extends LitElement {
       this.now = event.data;
       if (this.pendingMode === event.data.mode) this.pendingMode = null;
       this.status = "ok";
+      this.reloadSince = null;
       this.clockMs = Date.now();
       void this.loadPlan();
       void this.loadAppliances();
@@ -743,6 +750,7 @@ export class ZephyrPanel extends LitElement {
       // The installation reloads; the server already closed this subscription.
       this.unsubscribe = undefined;
       this.status = "reloading";
+      this.reloadSince = Date.now();
       this.retry(3_000);
     }
   }
@@ -1112,6 +1120,8 @@ export class ZephyrPanel extends LitElement {
   private renderPlan(): TemplateResult {
     const now = this.now;
     if (!now) {
+      // Really not loaded: only the message, no cards that look like loading.
+      if (this.status === "not_loaded") return html``;
       return html`<section class="cards" aria-busy="true">
         ${[0, 1, 2].map(() => html`<div class="card skeleton" aria-hidden="true"></div>`)}
       </section>`;
@@ -1866,6 +1876,7 @@ export class ZephyrPanel extends LitElement {
       zephyr-sets.stale,
       zephyr-settings.stale {
         opacity: 0.6;
+        pointer-events: none;
       }
       .duo {
         display: flex;
