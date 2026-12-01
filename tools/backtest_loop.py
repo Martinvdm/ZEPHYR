@@ -44,11 +44,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tools"))
-from backtest import TZ, Quarter, Result, build_quarters, planner_strategy, simulate, tariff_rules  # noqa: E402
+from backtest import TZ, Quarter, Result, build_quarters, planner_strategy, read_prices, simulate, tariff_rules  # noqa: E402
 
 import sim  # noqa: E402,F401  (loads the core as zephyr_core)
 from sim.device import SimSet  # noqa: E402
-from sim.history import at, load_series  # noqa: E402
+from sim.history import Series, at, load_series  # noqa: E402
 from sim.runner import Simulation  # noqa: E402
 from zephyr_core.costs import Tariffs  # noqa: E402
 from zephyr_core.engine import Mode, ReasonCode, StepResult  # noqa: E402
@@ -116,6 +116,7 @@ def run_loop(
     sim_eta: float = 0.92,
     efficiency_curve: Callable[[float], float] | None = None,
     dt: float = 1.0,
+    start_soc: float | None = None,
 ) -> LoopRun:
     """Model and closed loop over ``quarters`` (contiguous). ``load_w``/``solar_w``: W at seconds
     since the first quarter; None: the quarter values as constant power."""
@@ -133,11 +134,14 @@ def run_loop(
         model_energy.append(energy)
         model_cost.append(cost)
 
-    model = simulate("model", quarters, tariffs, battery, planner_strategy(tariffs, battery, cfg), on_model)
+    total_kwh = battery.capacity_kwh / _usable(settings)
+    if start_soc is None:
+        start_soc = settings.min_soc + 50 * _usable(settings)  # half full
+    start_soc = min(max(start_soc, settings.min_soc), settings.max_soc)
+    start_energy = (start_soc - settings.min_soc) / 100 * total_kwh
+    model = simulate("model", quarters, tariffs, battery, planner_strategy(tariffs, battery, cfg), on_model, start_energy)
 
     # The closed loop: the same strategy, replanned from the set's SOC.
-    total_kwh = battery.capacity_kwh / _usable(settings)
-    start_soc = settings.min_soc + 50 * _usable(settings)  # half full, as the model
     simset = SimSet(capacity_kwh=total_kwh, soc=start_soc, efficiency=sim_eta, efficiency_curve=efficiency_curve)
     simset.min_soc, simset.max_soc = settings.min_soc, settings.max_soc
     choose = planner_strategy(tariffs, battery, cfg)
@@ -242,6 +246,24 @@ def run_loop(
     return LoopRun(model, loop, rows, model_energy, loop_energy, dict(days), stepped)
 
 
+def quarters_from_history(
+    prices: dict[datetime, float], t0: datetime, t1: datetime, load_w: Profile, solar_w: Profile, step: float = 10.0
+) -> list[Quarter]:
+    """Quarters from second data: load and solar per quarter by integrating the step functions
+    (every ``step`` s), from ``t0`` (a quarter start) up to ``t1``. Stops at the first quarter
+    without a price."""
+    out: list[Quarter] = []
+    start = t0
+    while start + timedelta(minutes=15) <= t1 and start in prices:
+        base = (start - t0).total_seconds()
+        n = int(QUARTER_S / step)
+        load = sum(max(load_w(base + k * step), 0.0) for k in range(n)) * step / 3.6e6
+        sun = sum(max(solar_w(base + k * step), 0.0) for k in range(n)) * step / 3.6e6
+        out.append(Quarter(start, prices[start], load, sun))
+        start += timedelta(minutes=15)
+    return out
+
+
 def _contiguous(quarters: list[Quarter], start: datetime | None, days: int | None) -> list[Quarter]:
     if start is not None:
         quarters = [q for q in quarters if q.start >= start]
@@ -308,8 +330,8 @@ def write_csv(path: Path, quarters: list[Quarter], run: LoopRun) -> None:
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--prices", type=Path, required=True)
-    ap.add_argument("--p1", type=Path, required=True)
-    ap.add_argument("--solar", type=Path, required=True)
+    ap.add_argument("--p1", type=Path, help="hourly grid file (as backtest.py); not needed with --history and --solar-entity")
+    ap.add_argument("--solar", type=Path, help="solar counter history (as backtest.py); idem")
     ap.add_argument("--battery", type=Path)
     ap.add_argument("--start", help="local date, e.g. 2026-11-20 (default: the first full quarter)")
     ap.add_argument("--days", type=int, default=1)
@@ -317,49 +339,73 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--power", type=float, default=2.4, help="kW charge and deliver")
     ap.add_argument("--eta", type=float, default=0.93, help="planner efficiency per direction")
     ap.add_argument("--sim-eta", type=float, default=0.92, help="simulated set efficiency per direction")
+    ap.add_argument("--min-soc", type=float, default=10.0)
+    ap.add_argument("--max-soc", type=float, default=100.0)
     ap.add_argument("--supplier", default="zonneplan")
     ap.add_argument("--rules", choices=["both", "2026", "2027"], default="both")
     ap.add_argument("--history", type=Path, help="Home Assistant history CSV with second data")
     ap.add_argument("--p1-entity")
     ap.add_argument("--solar-entity", help="solar power in W")
     ap.add_argument("--battery-entity", help="battery AC power in W, + charging")
+    ap.add_argument("--soc-entity", help="SOC in %%: the start of model and loop")
     ap.add_argument("--csv", type=Path, help="per quarter (private)")
     ap.add_argument("--dt", type=float, default=1.0)
     args = ap.parse_args(argv)
     if args.history and not args.p1_entity:
         ap.error("--history needs --p1-entity")
+    from_history = bool(args.history and args.solar_entity)
+    if not from_history and not (args.p1 and args.solar):
+        ap.error("give --p1 and --solar, or --history with --p1-entity and --solar-entity")
 
-    quarters = build_quarters(args.prices, args.p1, args.solar, args.battery)
     start = datetime.fromisoformat(args.start).replace(tzinfo=TZ) if args.start else None
-    quarters = _contiguous(quarters, start, args.days)
+    series = {}
+    if args.history:
+        wanted = {args.p1_entity} | {e for e in (args.solar_entity, args.battery_entity, args.soc_entity) if e}
+        series = load_series(args.history, wanted)
+    if from_history:
+        first = series[args.p1_entity][0][0]
+        t0 = start or datetime.fromtimestamp(first, TZ)
+        t0 = t0.replace(minute=t0.minute - t0.minute % 15, second=0, microsecond=0)
+        if t0.timestamp() < first:
+            t0 += timedelta(minutes=15)
+        t1 = t0 + timedelta(days=args.days)
+        base = t0.timestamp()
+        quarters = quarters_from_history(read_prices(args.prices), t0, t1, *_profiles(series, args, base))
+    else:
+        quarters = _contiguous(build_quarters(args.prices, args.p1, args.solar, args.battery), start, args.days)
     if not quarters:
-        ap.error("no contiguous quarters in that period")
+        ap.error("no contiguous quarters with prices in that period")
     battery = Battery(args.capacity, args.power, args.power, args.eta, args.eta)
-    settings = Settings(min_soc=10, max_soc=100).validated()
+    settings = Settings(min_soc=args.min_soc, max_soc=args.max_soc).validated()
 
     load_w: Profile | None = None
     solar_w: Profile | None = None
     if args.history:
-        wanted = {args.p1_entity} | {e for e in (args.solar_entity, args.battery_entity) if e}
-        series = load_series(args.history, wanted)
-        t0 = quarters[0].start.timestamp()
-
-        def solar_at(t: float) -> float:
-            return at(series[args.solar_entity], t0 + t) if args.solar_entity else 0.0
-
-        def load_at(t: float) -> float:
-            p1 = at(series[args.p1_entity], t0 + t)
-            bat = at(series[args.battery_entity], t0 + t) if args.battery_entity else 0.0
-            return p1 + solar_at(t) - bat
-
-        load_w, solar_w = load_at, solar_at
-
+        load_w, solar_w = _profiles(series, args, quarters[0].start.timestamp())
+    start_soc = at(series[args.soc_entity], quarters[0].start.timestamp()) if args.soc_entity else None
+    days = (quarters[-1].start - quarters[0].start).total_seconds() / 86400
     for label, tariffs in tariff_rules(args.supplier, quarters[0].start.date(), args.rules).items():
-        run = run_loop(quarters, tariffs, battery, PlannerSettings(), settings, load_w, solar_w, args.sim_eta, dt=args.dt)
-        print(report(run, f"{label}, {quarters[0].start:%Y-%m-%d} + {args.days} d"))
+        run = run_loop(
+            quarters, tariffs, battery, PlannerSettings(), settings, load_w, solar_w, args.sim_eta, dt=args.dt, start_soc=start_soc
+        )
+        print(report(run, f"{label}, {quarters[0].start.astimezone(TZ):%Y-%m-%d %H:%M} + {days:.1f} d"))
         print()
         if args.csv:
             write_csv(args.csv.with_name(f"{args.csv.stem}-{label[:4]}{args.csv.suffix}"), quarters, run)
+
+
+def _profiles(series: dict[str, Series], args: argparse.Namespace, t0: float) -> tuple[Profile, Profile]:
+    """House and solar in W at seconds after ``t0``: house = P1 + solar − battery."""
+
+    def solar_at(t: float) -> float:
+        return max(at(series[args.solar_entity], t0 + t), 0.0) if args.solar_entity else 0.0
+
+    def load_at(t: float) -> float:
+        p1 = at(series[args.p1_entity], t0 + t)
+        bat = at(series[args.battery_entity], t0 + t) if args.battery_entity else 0.0
+        return p1 + solar_at(t) - bat
+
+    return load_at, solar_at
 
 
 if __name__ == "__main__":

@@ -172,9 +172,10 @@ def simulate(
     battery: Battery | None,
     choose: Strategy | None,
     on_quarter: QuarterHook | None = None,
+    start_energy: float | None = None,
 ) -> Result:
     res = Result(name)
-    energy = battery.capacity_kwh / 2 if battery else 0.0
+    energy = (battery.capacity_kwh / 2 if start_energy is None else start_energy) if battery else 0.0
     prev = Action.DELIVER
     run = 0
     for i, q in enumerate(quarters):
