@@ -638,6 +638,7 @@ class ZephyrOptionsFlow(OptionsFlow):
                     CONF_MAX_DELIVER_POWER,
                     CONF_MAX_GRID_IMPORT,
                     CONF_GROUP_FUSE,
+                    CONF_MAIN_FUSE,
                     CONF_TARIFF_FIXED_MONTH,
                     CONF_TARIFF_ADVANCE_MONTH,
                     CONF_TARIFF_FIXED_SUPPLY,
@@ -680,7 +681,7 @@ class ZephyrOptionsFlow(OptionsFlow):
             for key in keys
         }
         phase_fields |= {
-            vol.Required(CONF_MAIN_FUSE, default=options.get(CONF_MAIN_FUSE, defaults.main_fuse)): _box(6, 100, 1, "A"),
+            vol.Optional(CONF_MAIN_FUSE, description={"suggested_value": options.get(CONF_MAIN_FUSE)}): _box(6, 100, 1, "A"),
             vol.Required(CONF_FUSE_MARGIN, default=options.get(CONF_FUSE_MARGIN, defaults.fuse_margin)): _box(50, 100, 1, "%"),
             vol.Optional(CONF_MAX_GRID_IMPORT, description={"suggested_value": options.get(CONF_MAX_GRID_IMPORT)}): _box(
                 1000, 50000, 10, "W"

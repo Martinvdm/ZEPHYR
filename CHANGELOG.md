@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+### 0.8.179 — Tariff core 0.10.0 and a fixed or variable contract
+VERZOEK-zephyr-kern-0.10-vast-contract (prices chat).
+- **Core 0.10.0** of energieprijzen-nl-be vendored (was 0.7.0), with the current table (33 NL suppliers) and the published test vectors, including the fixed-contract vectors. New in the core: a cap on the solar bonus (`solar_bonus_max`, e.g. Budget Thuis from 2027), the fixed contract and `min_core`.
+- **A table that needs a newer core** is no longer used silently: a repair says so ("calculation core x.y.z"), ZEPHYR keeps the last good table, the repair goes once a table fits again.
+- **Supplier without a published import margin** (14 in the table): a repair asks for the import margin, as for a missing export margin.
+- **Fixed or variable contract** next to the suppliers: supply rate, off-peak rate (optional), feed-in compensation and export costs per kWh, entered as on the tariff sheet (incl. VAT; the feed-in as received). Energy tax, VAT and net metering come from the table, so the end of net metering and the tax of 2027 apply by themselves. Off-peak: weekdays 23:00–07:00 (or 21:00–07:00) and the whole weekend. The planner plans on the all-in prices; there is no solar bonus.
+- The supplier list keeps coming from the table.
+
+### 0.8.178 — Main fuse by the connection; circuit of the sets only with several sets
+- *Main fuse* empty = by the connection: 35 A on one phase, 25 A on three (the usual 1 × 35 A and 3 × 25 A in the Netherlands; was a fixed 25 A). Filled in wins. `zephyr/settings/get` gives the automatic value as `auto_value`.
+- *Circuit of the sets* only shows with more than one set (or once it is filled in).
+
 ### 0.8.177 — Grid guard: stay below the main fuse while charging from the grid
 OPDRACHT-max-vermogen-en-netgrens part B (a tester on 1 × 35 A already peaks at 8.5–9 kW; 2.4 kW grid charging on top could overload the main fuse).
 - While charging from the grid (plan L, fast charging) ZEPHYR watches the current per phase. Above *main fuse × margin* (default 25 A × 90 %) for 5 s, charging goes down by the excess (× voltage) + 200 W; after 60 s below 85 % it goes back up by 200 W every 10 s. The reason keeps its code and gets `grid_limit` (A).

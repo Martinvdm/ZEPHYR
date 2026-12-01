@@ -623,6 +623,8 @@ def settings_view(hass: HomeAssistant, entry: ZephyrConfigEntry) -> dict[str, An
         fields = []
         for field in (f for f in FIELDS if f.group == group):
             value = options.get(field.key, field.default)
+            if field.key == "group_fuse" and value is None and len(runtime.coordinators) < 2:
+                continue  # only with more than one set (Bjorn 1-12); shown again once filled in
             item = field.as_dict() | {"value": value, "modified": is_modified(field, options)}
             if field.key == CONF_TARIFF_SUPPLIER:
                 item["choices"] = suppliers
@@ -636,6 +638,11 @@ def settings_view(hass: HomeAssistant, entry: ZephyrConfigEntry) -> dict[str, An
                 parts = runtime.control.auto_power_parts()["charge" if field.key == "max_charge_power" else "deliver"]
                 item["auto_value"] = sum(parts)
                 item["auto_parts"] = parts
+            if field.key == "main_fuse":
+                # Empty = by the connection (1 × 35 A, 3 × 25 A): the panel shows it as the automatic value.
+                from .control import main_fuse
+
+                item["auto_value"] = main_fuse({k: v for k, v in options.items() if k != "main_fuse"})
             if field.group in ("sources", "corrections") and field.kind in ("entity", "entities"):
                 item["status"] = _source_status(hass, entry, field.key, value)
             fields.append(item)

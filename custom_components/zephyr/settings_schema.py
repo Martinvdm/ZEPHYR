@@ -185,7 +185,8 @@ FIELDS: Final[tuple[Field, ...]] = (
         for key in CONF_P1_PHASE_EXPORT
     ),
     # OPDRACHT-max-vermogen-en-netgrens B: the grid guard while charging from the grid. Live.
-    Field(CONF_MAIN_FUSE, "sources", "number", _S.main_fuse, "A", 6, 100, 1, section="meter"),
+    # Empty = by the connection: 1 × 35 A on one phase, 3 × 25 A on three (the usual NL connections; Bjorn 1-12).
+    Field(CONF_MAIN_FUSE, "sources", "number", None, "A", 6, 100, 1, optional=True, section="meter"),
     Field(CONF_FUSE_MARGIN, "sources", "number", _S.fuse_margin, "%", 50, 100, 1, section="meter"),
     Field(CONF_MAX_GRID_IMPORT, "sources", "number", None, "W", 1000, 50000, 10, optional=True, section="meter"),
     Field(CONF_GROUP_FUSE, "sources", "number", None, "A", 6, 63, 1, optional=True, section="meter"),

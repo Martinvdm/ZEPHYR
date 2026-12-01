@@ -615,8 +615,8 @@
       },
       "main_fuse": {
         "label": "Main fuse",
-        "help": "Amps per phase of your main fuse, e.g. 35 for 1 × 35 A.",
-        "more": "On the meter or in the meter cupboard. When ZEPHYR charges from the grid (plan L or fast charging) it keeps the current per phase below main fuse × margin. If the house stays above it for more than 5 s, the battery charges less; after 60 s of calm it goes back up step by step."
+        "help": "Amps per phase of your main fuse. Empty = by your connection: 35 A on one phase, 25 A on three.",
+        "more": "On the meter or in the meter cupboard; in the Netherlands usually 1 × 35 A or 3 × 25 A. When ZEPHYR charges from the grid (plan L or fast charging) it keeps the current per phase below main fuse × margin. If the house stays above it for more than 5 s, the battery charges less; after 60 s of calm it goes back up step by step."
       },
       "fuse_margin": {
         "label": "Margin on the fuse",

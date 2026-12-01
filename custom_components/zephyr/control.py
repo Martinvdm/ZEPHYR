@@ -1356,7 +1356,7 @@ def _limits(options: Mapping[str, Any]) -> dict[str, Any]:
         CONF_MAX_CHARGE_POWER: _total(options.get(CONF_MAX_CHARGE_POWER)),
         CONF_MAX_DELIVER_POWER: _total(options.get(CONF_MAX_DELIVER_POWER)),
         **_solar(options),
-        CONF_MAIN_FUSE: float(options.get(CONF_MAIN_FUSE, defaults.main_fuse)),
+        CONF_MAIN_FUSE: main_fuse(options),
         CONF_FUSE_MARGIN: float(options.get(CONF_FUSE_MARGIN, defaults.fuse_margin)),
         CONF_MAX_GRID_IMPORT: _total(options.get(CONF_MAX_GRID_IMPORT)),
         CONF_GROUP_FUSE: _amps(options.get(CONF_GROUP_FUSE)),
@@ -1378,6 +1378,14 @@ def _solar(options: Mapping[str, Any]) -> dict[str, Any]:
     minutes = options.get(CONF_SOLAR_MIN_ON)
     out[CONF_SOLAR_MIN_ON] = defaults.solar_min_on if minutes is None else float(minutes) * 60
     return out
+
+
+def main_fuse(options: Mapping[str, Any]) -> float:
+    """The main fuse in A per phase: as filled in, else by the connection (1 × 35 A, 3 × 25 A)."""
+    value = _amps(options.get(CONF_MAIN_FUSE))
+    if value is not None:
+        return value
+    return 25.0 if options.get(CONF_GRID_PHASES, GRID_PHASES_ONE) == GRID_PHASES_THREE else 35.0
 
 
 def _amps(value: Any) -> float | None:
