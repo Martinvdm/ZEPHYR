@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### 0.8.177 — Grid guard: stay below the main fuse while charging from the grid
+OPDRACHT-max-vermogen-en-netgrens part B (a tester on 1 × 35 A already peaks at 8.5–9 kW; 2.4 kW grid charging on top could overload the main fuse).
+- While charging from the grid (plan L, fast charging) ZEPHYR watches the current per phase. Above *main fuse × margin* (default 25 A × 90 %) for 5 s, charging goes down by the excess (× voltage) + 200 W; after 60 s below 85 % it goes back up by 200 W every 10 s. The reason keeps its code and gets `grid_limit` (A).
+- Current per phase: a current sensor (new, optional, e.g. *Stroom fase 1* of the HomeWizard P1), else power ÷ the measured voltage (new, optional), else ÷ 230 V. One phase: the P1 total. Three phases without readings per phase: only the import limit below.
+- *Maximum grid import* (W, optional, B25): the same guard on the total import.
+- *Circuit of the sets* (A, optional, e.g. 16): the sets together charge and deliver at most circuit × 230 V × margin.
+- Settings under Sources → Meter, the limits live (no reload); also in the options screen. Diagnostics `control.grid_guard`: limit, cap now, interventions and highest phase current per day, number of current/voltage sensors.
+- Not yet: the planner taking the room under the limit into account (step 2).
+
 ### 0.8.176 — Tariffs: markup within saldering hidden once saldering has ended
 Follow-up of OPDRACHT-ui-tarieven-tabel.
 - `settings/get` sends `saldering_until` (as `zephyr/savings`): the end date while it is still ahead, `null` once it has ended.

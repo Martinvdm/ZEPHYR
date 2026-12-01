@@ -25,6 +25,7 @@ from .device_table import charging_allowed_by_temperature, delivering_allowed_by
 from .distributor import FAST, NORMAL, PLANNED, Distributor, DistSet
 from .excluded_load import exclusion_for_controller
 from .grid_filter import GridFilter
+from .grid_guard import NOMINAL_V, GridGuard, PhaseReading
 from .models import AcMode, GridReverse, SetReport
 from .p1_profile import P1Profile
 from .planner import Action as PlanAction
@@ -257,6 +258,7 @@ class ZephyrEngine:
         self.settings = (settings or Settings()).validated()
         self.mode = mode
         self.controller = ZeroMeterController(self.settings)
+        self.grid_guard = GridGuard(self.settings.main_fuse, self.settings.fuse_margin, self.settings.max_grid_import)
         self.grid_filter = GridFilter(self.settings)
         self._sets: dict[str, _SetState] = {}
         self._p1_value: float | None = None
@@ -420,6 +422,7 @@ class ZephyrEngine:
 
     def update_settings(self, settings: Settings) -> None:
         self.settings = settings.validated()
+        self.grid_guard.configure(self.settings.main_fuse, self.settings.fuse_margin, self.settings.max_grid_import)
         self.controller.settings = self.settings
         self.grid_filter.settings = self.settings
         for state in self._sets.values():
@@ -480,6 +483,7 @@ class ZephyrEngine:
         excluded_load: float = 0.0,
         export_blocked: bool | None = None,
         solar_value: tuple[float, float | None, float] | None = None,
+        phases: Sequence[PhaseReading] | None = None,
     ) -> StepResult:
         """One control step.
 
@@ -492,7 +496,8 @@ class ZephyrEngine:
         export of the sets' surplus solar (``gridReverse``) at a negative export price; None =
         ZEPHYR does not manage it. ``solar_value``: (export price now, price of the plan's next
         delivering quarter or None, η_in × η_out) for the value check of charging from solar under
-        H (OPDRACHT-zonneladen §1.2.4); None = no check.
+        H (OPDRACHT-zonneladen §1.2.4); None = no check. ``phases``: current, power and voltage
+        per phase for the grid guard while charging from the grid (OPDRACHT-max-vermogen-en-netgrens B).
         """
         s = self.settings
         self._solar_value = solar_value
@@ -572,6 +577,7 @@ class ZephyrEngine:
             total, reason = self._forecast(now, primary, usable, blocked)
         else:
             total, reason = self._zero_meter(now, primary, usable, blocked)
+        total, reason = self._guard_grid(now, total, reason, usable, phases or ())
         if reason.code is not ReasonCode.P1_STALE:
             self._stale = False
         if self.mode is not Mode.FORECAST or total <= 0 or reason.code is not ReasonCode.PLAN_CHARGE:
@@ -614,6 +620,24 @@ class ZephyrEngine:
             battery_power=sum(v.report.battery_power_ac for v in sets if v.report is not None and v.online),
             measured_grid_power=self._p1_measured,
         )
+
+    def _guard_grid(
+        self, now: float, total: int, reason: Reason, usable: Sequence[SetView], phases: Sequence[PhaseReading]
+    ) -> tuple[int, Reason]:
+        """While charging from the grid (plan L, fast charging): stay below the main fuse (and the
+        grid import limit); the grid guard lowers the charging power (OPDRACHT-max-vermogen-en-netgrens B)."""
+        guard = self.grid_guard
+        if total <= 0 or reason.code not in (ReasonCode.PLAN_CHARGE, ReasonCode.FAST_CHARGE):
+            guard.reset()
+            return total, reason
+        charging = sum(max(v.report.battery_power_ac, 0.0) for v in usable if v.report is not None)
+        cap = guard.step(now, phases, self._p1_measured, charging, self.day_of(now))
+        guard.release(float(total))
+        if cap is None or total <= cap:
+            return total, reason
+        limited = int(cap) // 10 * 10
+        params = {**reason.params, "power": limited, "grid_limit": round(guard.limit_a, 1)}
+        return limited, Reason(reason.code, params)
 
     def _twin_views(self, now: float, sets: Sequence[SetView]) -> list[SetView]:
         """The real sets with their battery swapped for the twin; remembers the real power."""
@@ -824,6 +848,10 @@ class ZephyrEngine:
             charge = min(charge, float(s.max_charge_power))
         if s.max_deliver_power is not None:
             deliver = min(deliver, float(s.max_deliver_power))
+        if s.group_fuse is not None:
+            # The sets share one circuit (B16): together within group × 230 V × margin, both ways.
+            group = s.group_fuse * NOMINAL_V * s.fuse_margin / 100
+            charge, deliver = min(charge, group), min(deliver, group)
         return charge, deliver, why
 
     def _all_full(self, primary: SetView) -> bool:

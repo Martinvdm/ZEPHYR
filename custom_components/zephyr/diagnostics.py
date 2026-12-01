@@ -152,6 +152,12 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ZephyrC
             },
             "twin": control.engine.twin_summary(),
             "distributor": _distributor(control),
+            # OPDRACHT-max-vermogen-en-netgrens B: limit, cap now, interventions and highest phase current per day.
+            "grid_guard": control.engine.grid_guard.view()
+            | {
+                "current_sensors": sum(1 for e in control.current_entities if e),
+                "voltage_sensors": sum(1 for e in control.voltage_entities if e),
+            },
             "self_use": control.self_use_view(),
             "leftover_stopped": control.leftover_stopped,
             "excluded_load": None

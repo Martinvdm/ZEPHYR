@@ -475,7 +475,17 @@
           "solar_start_power": "Charging from solar: start threshold",
           "solar_start_window": "Charging from solar: start window",
           "solar_stop_delay": "Charging from solar: stop delay",
-          "solar_min_on": "Charging from solar: minimum on-time"
+          "solar_min_on": "Charging from solar: minimum on-time",
+          "main_fuse": "Main fuse",
+          "fuse_margin": "Margin on the fuse",
+          "max_grid_import": "Maximum grid import",
+          "group_fuse": "Circuit of the sets",
+          "p1_l1_current_entity": "Current phase L1",
+          "p1_l2_current_entity": "Current phase L2",
+          "p1_l3_current_entity": "Current phase L3",
+          "p1_l1_voltage_entity": "Voltage phase L1",
+          "p1_l2_voltage_entity": "Voltage phase L2",
+          "p1_l3_voltage_entity": "Voltage phase L3"
         },
         "data_description": {
           "p1_entity": "A meter that reports every second controls best. With corrections (EV, air conditioning) you can choose the corrected sensor of your current setup.",
@@ -531,7 +541,17 @@
           "solar_start_power": "Mean surplus over the start window before charging starts. 0 = start once the surplus is above the minimum power.",
           "solar_start_window": "Over how many seconds the surplus is averaged.",
           "solar_stop_delay": "How long you take more than 50 W from the grid before charging stops. A short dip lowers charging to the minimum instead of stopping it. 0 = stop at once.",
-          "solar_min_on": "After a start the battery keeps charging at least this long (at the minimum). Full or a change of plan still stops it. 0 = off."
+          "solar_min_on": "After a start the battery keeps charging at least this long (at the minimum). Full or a change of plan still stops it. 0 = off.",
+          "main_fuse": "Amps per phase of your main fuse, e.g. 35 for 1 × 35 A.",
+          "fuse_margin": "How much of the main fuse ZEPHYR may use while charging from the grid.",
+          "max_grid_import": "Optional, in W: the import ZEPHYR does not exceed while charging from the grid. Empty = no limit.",
+          "group_fuse": "Optional: the circuit (A) the sets share, e.g. 16. Empty = no limit.",
+          "p1_l1_current_entity": "Optional: the current (A) on phase L1, e.g. Current phase 1 of the HomeWizard P1.",
+          "p1_l2_current_entity": "Optional: the current (A) on phase L2.",
+          "p1_l3_current_entity": "Optional: the current (A) on phase L3.",
+          "p1_l1_voltage_entity": "Optional: the voltage (V) on phase L1.",
+          "p1_l2_voltage_entity": "Optional: the voltage (V) on phase L2.",
+          "p1_l3_voltage_entity": "Optional: the voltage (V) on phase L3."
         }
       }
     },

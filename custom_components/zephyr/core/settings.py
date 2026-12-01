@@ -25,6 +25,16 @@ class Settings:
     what the sets report. Each set keeps its own reported maximum (OPDRACHT-max-vermogen-en-netgrens A)."""
     """W; None = device limit."""
     max_deliver_power: int | None = None
+    main_fuse: float = 25.0
+    """A per phase of the main fuse (OPDRACHT-max-vermogen-en-netgrens B): the grid guard keeps the
+    current per phase below ``main_fuse × fuse_margin`` while charging from the grid."""
+    fuse_margin: float = 90.0
+    """% of the fuse the grid guard allows."""
+    max_grid_import: int | None = None
+    """W of grid import the grid guard allows while charging from the grid (B25); None: no limit."""
+    group_fuse: float | None = None
+    """A of the circuit the sets share (e.g. B16): their total power stays within
+    ``group_fuse × 230 V × fuse_margin``, both directions; None: no limit."""
     """W; None = device limit."""
     standby_after: float = 300.0
     """s without a setpoint before a set goes to standby."""
@@ -168,6 +178,14 @@ class Settings:
             value = getattr(self, name)
             if not lo <= value <= hi:
                 raise SettingsError(f"{name}={value} outside {lo}–{hi}")
+        if not 6 <= self.main_fuse <= 100:
+            raise SettingsError(f"main_fuse={self.main_fuse} outside 6–100")
+        if not 50 <= self.fuse_margin <= 100:
+            raise SettingsError(f"fuse_margin={self.fuse_margin} outside 50–100")
+        if self.group_fuse is not None and not 6 <= self.group_fuse <= 63:
+            raise SettingsError(f"group_fuse={self.group_fuse} outside 6–63")
+        if self.max_grid_import is not None and not 1000 <= self.max_grid_import <= 50000:
+            raise SettingsError(f"max_grid_import={self.max_grid_import} outside 1000–50000")
         for name in ("max_charge_power", "max_deliver_power"):
             value = getattr(self, name)
             if value is not None and not 0 <= value <= 10000:

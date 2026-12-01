@@ -32,6 +32,14 @@ CONF_GRID_PHASES: Final = "grid_phases"
 GRID_PHASES_ONE: Final = "1"
 GRID_PHASES_THREE: Final = "3"
 CONF_P1_PHASE: Final = ("p1_l1_entity", "p1_l2_entity", "p1_l3_entity")
+CONF_P1_CURRENT: Final = ("p1_l1_current_entity", "p1_l2_current_entity", "p1_l3_current_entity")
+"""Current per phase (A), optional: the grid guard (OPDRACHT-max-vermogen-en-netgrens B)."""
+CONF_P1_VOLTAGE: Final = ("p1_l1_voltage_entity", "p1_l2_voltage_entity", "p1_l3_voltage_entity")
+"""Voltage per phase (V), optional: current = power ÷ voltage when there is no current sensor."""
+CONF_MAIN_FUSE: Final = "main_fuse"
+CONF_FUSE_MARGIN: Final = "fuse_margin"
+CONF_MAX_GRID_IMPORT: Final = "max_grid_import"
+CONF_GROUP_FUSE: Final = "group_fuse"
 """Optional power per phase: signed (one P1 sensor) or the import part (two P1 sensors)."""
 CONF_P1_PHASE_EXPORT: Final = ("p1_l1_export_entity", "p1_l2_export_entity", "p1_l3_export_entity")
 """Optional export power per phase, only with two P1 sensors (import and export)."""
