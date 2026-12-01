@@ -925,7 +925,11 @@
       "second_controller": "Something else controls the set too (second controller)",
       "excluded_on": "Air conditioner outside the battery: {kw}",
       "excluded_off": "Air conditioner no longer outside the battery",
-      "flash": "{set}: {cause} written to flash"
+      "flash": "{set}: {cause} written to flash",
+      "max_limit": "{set}: {parts} W (not by ZEPHYR)",
+      "max_limit_blocked": "{set}: {parts} W (blocked, not by ZEPHYR)",
+      "max_charge": "max charge {from} → {to}",
+      "max_deliver": "deliver {from} → {to}"
     },
     "cause": {
       "standby": "standby",

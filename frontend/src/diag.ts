@@ -15,7 +15,8 @@ export interface DiagEvent {
     | "second_controller"
     | "excluded_on"
     | "excluded_off"
-    | "flash";
+    | "flash"
+    | "max_limit";
   code?: string;
   text?: Localized | null;
   setpoint?: number | null;
@@ -23,6 +24,9 @@ export interface DiagEvent {
   power?: number;
   cause?: string;
   set?: number;
+  /** max_limit: [old, new] W per direction, null when unchanged (0.8.175). */
+  charge?: [number | null, number | null] | null;
+  deliver?: [number | null, number | null] | null;
 }
 
 export interface DiagSet {
@@ -195,9 +199,37 @@ export function eventText(
         set: setText(e.set, lang, names),
         cause: t(lang, `diag.cause.${e.cause ?? ""}`),
       });
+    case "max_limit":
+      return maxLimitText(e, lang, locale, names);
     default:
       return t(lang, `diag.event.${e.kind}`);
   }
+}
+
+/** "Schuur links: max laden 1000 → 800 W (niet door ZEPHYR)"; at 0 W "laden geblokkeerd". */
+export function maxLimitText(
+  e: DiagEvent,
+  lang: Lang,
+  locale: string,
+  names: Record<number, string> = {},
+): string {
+  const n = (v: number | null) =>
+    v === null ? "–" : new Intl.NumberFormat(locale).format(v);
+  const parts = (["charge", "deliver"] as const)
+    .filter((k) => e[k])
+    .map((k) => {
+      const [from, to] = e[k] as [number | null, number | null];
+      return t(lang, `diag.event.max_${k}`, { from: n(from), to: n(to) });
+    });
+  const blocked = e.charge?.[1] === 0 || e.deliver?.[1] === 0;
+  return t(
+    lang,
+    blocked ? "diag.event.max_limit_blocked" : "diag.event.max_limit",
+    {
+      set: setText(e.set, lang, names),
+      parts: parts.join(", "),
+    },
+  );
 }
 
 /** Kind label for the list (a word, not only a colour). */
@@ -214,7 +246,8 @@ export function eventKind(
     return "live";
   if (e.kind === "excluded_on" || e.kind === "excluded_off") return "airco";
   if (e.kind === "flash") return "write";
-  if (e.kind === "second_controller") return "warning";
+  if (e.kind === "second_controller" || e.kind === "max_limit")
+    return "warning";
   return "control";
 }
 
