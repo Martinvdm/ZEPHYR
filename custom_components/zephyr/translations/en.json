@@ -542,7 +542,7 @@
           "solar_start_window": "Over how many seconds the surplus is averaged.",
           "solar_stop_delay": "How long you take more than 50 W from the grid before charging stops. A short dip lowers charging to the minimum instead of stopping it. 0 = stop at once.",
           "solar_min_on": "After a start the battery keeps charging at least this long (at the minimum). Full or a change of plan still stops it. 0 = off.",
-          "main_fuse": "Amps per phase of your main fuse, e.g. 35 for 1 × 35 A.",
+          "main_fuse": "Amps per phase of your main fuse. Empty = by your connection: 35 A on one phase, 25 A on three.",
           "fuse_margin": "How much of the main fuse ZEPHYR may use while charging from the grid.",
           "max_grid_import": "Optional, in W: the import ZEPHYR does not exceed while charging from the grid. Empty = no limit.",
           "group_fuse": "Optional: the circuit (A) the sets share, e.g. 16. Empty = no limit.",

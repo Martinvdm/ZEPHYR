@@ -542,7 +542,7 @@
           "solar_start_window": "Over hoeveel seconden het overschot wordt gemiddeld.",
           "solar_stop_delay": "Hoe lang je meer dan 50 W afneemt voordat het laden stopt. Een korte dip zet het laden op het minimum in plaats van uit. 0 = meteen stoppen.",
           "solar_min_on": "Na een start blijft de accu minstens zo lang laden (op het minimum). Vol of een wissel in het plan stopt het laden wel. 0 = uit.",
-          "main_fuse": "Ampère per fase van je hoofdzekering, bijv. 35 bij 1 × 35 A.",
+          "main_fuse": "Ampère per fase van je hoofdzekering. Leeg = volgens je aansluiting: 35 A bij 1 fase, 25 A bij 3 fasen.",
           "fuse_margin": "Welk deel van de hoofdzekering ZEPHYR mag gebruiken bij laden uit het net.",
           "max_grid_import": "Optioneel, in W: de afname die ZEPHYR niet overschrijdt bij laden uit het net. Leeg = geen grens.",
           "group_fuse": "Optioneel: de groep (A) waarop de sets samen zitten, bijv. 16. Leeg = geen grens.",
