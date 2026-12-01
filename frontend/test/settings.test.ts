@@ -5,6 +5,10 @@ import {
   fromTable,
   formatNumber,
   groupSections,
+  gridDirection,
+  SLOW_P1_S,
+  targetsCrossed,
+  targetsShown,
   type SettingField,
 } from "../src/settings";
 import { t } from "../src/i18n";
@@ -108,6 +112,51 @@ describe("subtabs", () => {
       expect(t("en", `settings.sections.${s}`)).not.toBe(
         `settings.sections.${s}`,
       );
+    }
+  });
+});
+
+describe("grid targets (OPDRACHT-ui-doel-net)", () => {
+  const dir = (w: number) => {
+    const d = gridDirection(w);
+    return t("nl", `settings.target_dir.${d.key}`, { w: d.w });
+  };
+  it("labels the direction as on the Now card", () => {
+    expect(dir(5)).toBe("5 W afname");
+    expect(dir(-30)).toBe("30 W teruglevering");
+    expect(dir(0)).toBe("0 W");
+    expect(dir(-0.4)).toBe("0 W");
+  });
+  it("warns when the charge target is above the deliver target", () => {
+    expect(targetsCrossed(25, -25)).toBe(true);
+    expect(targetsCrossed(-30, 5)).toBe(false);
+    expect(targetsCrossed(5, 5)).toBe(false);
+    expect(targetsCrossed(null, 5)).toBe(false);
+    expect(targetsCrossed("", 5)).toBe(false);
+  });
+  it("shows the targets only for a slow meter or once changed (Bjorn 1-12)", () => {
+    expect(SLOW_P1_S).toBe(2.5);
+    expect(targetsShown(10, false)).toBe(true);
+    expect(targetsShown(1, false)).toBe(false);
+    expect(targetsShown(null, false)).toBe(false);
+    expect(targetsShown(1, true)).toBe(true);
+  });
+  it("has the texts in both languages", () => {
+    for (const loc of [nl, en] as Record<string, any>[]) {
+      const s = loc.settings;
+      for (const k of [
+        "target_box",
+        "target_box_sub",
+        "target_crossed",
+        "target_slow",
+        "target_fast",
+      ])
+        expect(s[k]).toBeTruthy();
+      for (const k of ["t1", "t2", "t3", "t4", "t5"])
+        expect(s.target_more[k]).toBeTruthy();
+      for (const f of ["target_grid_deliver", "target_grid_charge"])
+        for (const k of ["label", "help", "more"])
+          expect(s.fields[f][k]).toBeTruthy();
     }
   });
 });

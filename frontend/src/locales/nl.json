@@ -563,13 +563,13 @@
       },
       "target_grid_deliver": {
         "label": "Doel net bij leveren",
-        "help": "W op de meter terwijl de accu levert (+ afname).",
-        "more": "Wat de meter laat zien terwijl de accu levert, in W (+ afname, − teruglevering). Standaard 5 W. Kies bijvoorbeeld +25 W als je meter het slecht doet wanneer hij steeds tussen afname en teruglevering wisselt; dan blijft hij aan de afnamekant. Bij een negatieve terugleverprijs geldt altijd minstens 0 W."
+        "help": "Waar de accu op mikt terwijl hij levert. Een klein positief getal houdt je meter aan de afnamekant.",
+        "more": "Standaard +5 W. Zie ook de uitleg bij Doel op het net."
       },
       "target_grid_charge": {
         "label": "Doel net bij laden",
-        "help": "W op de meter terwijl de accu uit zon laadt.",
-        "more": "Wat de meter laat zien terwijl de accu laadt uit zonne-overschot, in W. Standaard −30 W (een beetje teruglevering blijft over). Een positieve waarde betekent dat de accu bewust een klein beetje uit het net laadt zolang hij uit zon laadt; zonder zon start hij daardoor niet."
+        "help": "Waar de accu op mikt terwijl hij laadt uit zon. Negatief = een klein beetje teruglevering, zodat er geen netstroom de accu in gaat.",
+        "more": "Standaard −30 W. Boven 0 laadt de accu voor dat aantal watt uit het net."
       }
     },
     "restarting": "ZEPHYR start opnieuw met de nieuwe instellingen…",
@@ -701,7 +701,24 @@
     "table_published": "gepubliceerd {value} incl. btw",
     "table_value": "tabel: {value}",
     "table_unpublished": "Niet gepubliceerd door {supplier}",
-    "table_missing_export": "Vul je verkoopvergoeding in (contractbevestiging of jaarafrekening). Tot dan rekent ZEPHYR teruglevering met de kale marktprijs."
+    "table_missing_export": "Vul je verkoopvergoeding in (contractbevestiging of jaarafrekening). Tot dan rekent ZEPHYR teruglevering met de kale marktprijs.",
+    "target_box": "Doel op het net",
+    "target_box_sub": "Waar de accu op mikt. + = afname, − = teruglevering.",
+    "target_dir": {
+      "import": "{w} W afname",
+      "export": "{w} W teruglevering",
+      "zero": "0 W"
+    },
+    "target_crossed": "Het doel bij laden ligt boven dat bij leveren. Dat werkt, maar de accu kan vaker tussen laden en leveren wisselen.",
+    "target_more": {
+      "t1": "Standaard: leveren +5 W, laden −30 W. Dat geeft de minste afname en teruglevering.",
+      "t2": "Sommige meters doen het niet goed als ze vaak tussen afname en teruglevering wisselen. Kies dan voor beide een positief getal (bijv. +25 W). De meter blijft dan aan de afnamekant. Dat kost wat extra afname: bij +25 W ongeveer 0,025 kWh per uur dat de accu levert of laadt.",
+      "t3": "Doel bij laden boven 0: de accu laadt dan voor dat aantal watt uit het net.",
+      "t4": "Per seizoen wisselen kan met een HA-automatisering op de entiteiten Doel net bij leveren en Doel net bij laden.",
+      "t5": "Bij een negatieve terugleverprijs levert ZEPHYR nooit terug, ook niet als het doel bij leveren negatief is."
+    },
+    "target_slow": "Je meter meldt elke {s} s (DSMR 4 of ouder): sommige van die meters wisselen slecht tussen afname en teruglevering.",
+    "target_fast": "Je meter is snel genoeg; je kunt dit terugzetten naar de standaard."
   },
   "airco": {
     "blocked": "Airco {kw} · niet uit de accu",
