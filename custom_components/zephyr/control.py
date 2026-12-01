@@ -748,6 +748,9 @@ class ZephyrControl:
             reasons.append("P1 is not reporting")
         if not self.runtime.coordinators:
             reasons.append("no sets")
+        elif len(self.runtime.coordinators) > 1:
+            # Live sends the whole setpoint to set 1; spreading over the sets comes in M7c (scan #1).
+            reasons.append("live with more than one set comes in M7c")
         for c in self.runtime.coordinators.values():
             data = c.data
             if data is None or not data.online or data.report is None:

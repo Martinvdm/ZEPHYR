@@ -881,6 +881,7 @@
       "no_p1": "No P1 sensor chosen.",
       "p1_silent": "The P1 sensor is not reporting.",
       "no_sets": "No sets.",
+      "multi_set": "Live with more than one set comes later (M7c). Shadow mode already works with all sets.",
       "offline": "{set} is offline.",
       "serial": "{set} reports a different serial number.",
       "fault": "{set} reports an error.",

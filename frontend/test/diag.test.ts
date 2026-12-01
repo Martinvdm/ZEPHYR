@@ -81,6 +81,9 @@ describe("diagnose", () => {
     expect(blockerText("P1 is not reporting", "nl")).toBe(
       "De P1-sensor meldt niets.",
     );
+    expect(blockerText("live with more than one set comes in M7c", "nl")).toBe(
+      "Live met meer dan één set komt later (M7c). Schaduw werkt al met alle sets.",
+    );
     expect(blockerText("something new", "nl")).toBe("something new");
   });
 

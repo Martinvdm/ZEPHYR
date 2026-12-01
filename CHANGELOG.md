@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### 0.8.184 — Live only with one set (until M7c)
+RAPPORT-scan-kapiteins #1.
+- Live control is refused with more than one set: live gave the whole setpoint to set 1 while the planner counted the power and capacity of all sets. Blocker *Live met meer dan één set komt later (M7c)*; shadow mode keeps working with all sets.
+- A set added while live: the reload already sends the old set 0 W; ZEPHYR stays in shadow mode, and the resume after a restart stays blocked with the reason (*Live niet hervat* after 10 min).
+- Tests: live refused with two sets, second set while live goes back to shadow, panel text.
+
 ### 0.8.183 — Panel: a set maximum changed by another system in Gebeurtenissen
 OPDRACHT-setgrens-gebeurtenis-diagnose §2, on 0.8.175.
 - Diagnose → Gebeurtenissen: *Schuur links: max laden 1.000 → 800 W (niet door ZEPHYR)*, with both directions *max laden 1.000 → 800, leveren 800 → 600 W*; to 0 W *(geblokkeerd, niet door ZEPHYR)*. Label *Let op*.

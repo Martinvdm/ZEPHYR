@@ -537,3 +537,40 @@ async def test_own_use_measurement_stops_when_going_live(
     control.shadow = True
     view = control.self_use_view()
     assert view["running"] is None and view["last"]["stopped"] == "live" and view["last"]["complete"] is False
+
+
+async def _add_second_set(hass: HomeAssistant, fake_sets: FakeSets) -> None:
+    fake_sets.add("10.0.0.11", "standby", serial="EEB4AEXAMPLE002")
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"host": "10.0.0.11"})
+    assert result["reason"] == "set_added"
+    await hass.async_block_till_done()
+
+
+async def test_live_refused_with_more_than_one_set(hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory) -> None:
+    # Scan #1: live sends everything to set 1; more sets wait for M7c, shadow mode works.
+    await _install_with_p1(hass, fake_sets)
+    await _add_second_set(hass, fake_sets)
+    for _ in range(3):
+        await _p1(hass, freezer, 300)
+    control = hass.config_entries.async_entries(DOMAIN)[0].runtime_data.control
+    assert "live with more than one set comes in M7c" in control.live_blockers()
+    with pytest.raises(HomeAssistantError):
+        await _switch(hass, True)
+    assert hass.states.get("switch.zephyr_control").state == "off"
+    assert not [p for _, p in fake_sets.writes if p.get("smartMode") == 1]
+
+
+async def test_second_set_while_live_goes_back_to_shadow(hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory) -> None:
+    await _install_with_p1(hass, fake_sets)
+    for _ in range(3):
+        await _p1(hass, freezer, 300)
+    await _switch(hass, True)
+    await _add_second_set(hass, fake_sets)
+    for _ in range(20):
+        await _p1(hass, freezer, 300)
+    control = hass.config_entries.async_entries(DOMAIN)[0].runtime_data.control
+    assert control.shadow
+    assert hass.states.get("switch.zephyr_control").state == "off"
+    # The old set got 0 W once at the reload; nothing goes to the new set.
+    assert not [p for serial, p in fake_sets.writes if serial == "EEB4AEXAMPLE002" and p.get("smartMode") == 1]
