@@ -150,9 +150,29 @@ class Result:
 
 
 Strategy = Callable[[list[Quarter], int, float, Action], Action]
+QuarterHook = Callable[[int, float, float, float, float], None]
+"""(index, grid import kWh, export kWh, cost €, battery energy after kWh) per quarter."""
 
 
-def simulate(name: str, quarters: list[Quarter], tariffs: Tariffs, battery: Battery | None, choose: Strategy | None) -> Result:
+def tariff_rules(supplier: str, day: date, which: str = "both") -> dict[str, Tariffs]:
+    """The supplier's tariffs from the table, with net metering (2026) and without (2027)."""
+    table = parse_table(json.loads((ROOT / "custom_components/zephyr/data/tariffs.json").read_text(encoding="utf-8")))
+    base = table.tariffs(supplier, max(day, table.updated))  # the table has no history before it
+    assert base is not None, f"supplier {supplier} not in the table"
+    rules = {"2026 (net metering)": base, "2027 (no net metering)": replace(base, saldering_until=date(2000, 1, 1))}
+    if which != "both":
+        rules = {k: v for k, v in rules.items() if k.startswith(which)}
+    return rules
+
+
+def simulate(
+    name: str,
+    quarters: list[Quarter],
+    tariffs: Tariffs,
+    battery: Battery | None,
+    choose: Strategy | None,
+    on_quarter: QuarterHook | None = None,
+) -> Result:
     res = Result(name)
     energy = battery.capacity_kwh / 2 if battery else 0.0
     prev = Action.DELIVER
@@ -165,7 +185,8 @@ def simulate(name: str, quarters: list[Quarter], tariffs: Tariffs, battery: Batt
         if battery is None:
             net = q.load - q.solar
             imp, exp = max(net, 0.0), max(-net, 0.0)
-            res.cost += imp * buy - exp * (sell if sell > 0 else 0.0)
+            cost = imp * buy - exp * (sell if sell > 0 else 0.0)
+            res.cost += cost
         else:
             assert choose is not None
             action = choose(quarters, i, energy, prev)
@@ -181,12 +202,15 @@ def simulate(name: str, quarters: list[Quarter], tariffs: Tariffs, battery: Batt
                     res.one_quarter_blocks += 1
                 run = 0
             imp, exp = r.grid_import, r.grid_export
+            cost = r.cost
             res.cost += r.cost
             res.battery_out += r.delivered
             energy, prev = r.energy_after, action
         res.grid_import += imp
         res.grid_export += exp
         res.saldering_part += exp * part
+        if on_quarter is not None:
+            on_quarter(i, imp, exp, cost, energy)
     if run == 1:
         res.one_quarter_blocks += 1
     return res
@@ -274,7 +298,7 @@ def read_solcast(path: Path) -> dict[datetime, tuple[float, float]]:
 
 def planner_strategy(tariffs: Tariffs, battery: Battery, cfg: PlannerSettings, forecaster: Forecaster | None = None) -> Strategy:
     """Replans when new prices come (13:00 local), when the plan runs out and, with forecasts, every hour."""
-    cache: dict[str, object] = {"start": -1, "actions": []}
+    cache: dict[str, object] = {"start": -1, "actions": [], "slots": []}
 
     def horizon(quarters: list[Quarter], i: int) -> list[Slot]:
         now = quarters[i].start.astimezone(TZ)
@@ -314,11 +338,13 @@ def planner_strategy(tariffs: Tariffs, battery: Battery, cfg: PlannerSettings, f
         actions: list[Action] = cache["actions"]  # type: ignore[assignment]
         hourly = forecaster is not None and not forecaster.perfect and local.minute == 0
         if start < 0 or i - start >= len(actions) or (local.hour == 13 and local.minute == 0) or hourly:
-            result = plan(horizon(quarters, i), battery, energy, cfg, prev)
-            cache["start"], cache["actions"] = i, result.actions
+            slots = horizon(quarters, i)
+            result = plan(slots, battery, energy, cfg, prev)
+            cache["start"], cache["actions"], cache["slots"] = i, result.actions, slots
             start, actions = i, result.actions
         return actions[i - start]
 
+    choose.cache = cache  # type: ignore[attr-defined]  # the current plan, for the closed loop (solar value under H)
     return choose
 
 
@@ -358,10 +384,8 @@ def main(argv: list[str] | None = None) -> None:
     args = ap.parse_args(argv)
 
     quarters = build_quarters(args.prices, args.p1, args.solar, args.battery)
-    table = parse_table(json.loads((ROOT / "custom_components/zephyr/data/tariffs.json").read_text(encoding="utf-8")))
-    day = quarters[0].start.date()
-    base = table.tariffs(args.supplier, max(day, table.updated))  # the table has no history before it
-    assert base is not None, f"supplier {args.supplier} not in the table"
+    rules = tariff_rules(args.supplier, quarters[0].start.date(), args.rules)
+    base = next(iter(rules.values()))
     battery = Battery(args.capacity, args.power, args.power, args.eta, args.eta)
     load = sum(q.load for q in quarters)
     solar = sum(q.solar for q in quarters)
@@ -369,9 +393,6 @@ def main(argv: list[str] | None = None) -> None:
         f"{quarters[0].start:%Y-%m-%d} – {quarters[-1].start:%Y-%m-%d}: {len(quarters)} quarters, "
         f"house {load:.0f} kWh, solar {solar:.0f} kWh, battery {args.capacity} kWh / {args.power} kW, η {args.eta}"
     )
-    rules = {"2026 (net metering)": base, "2027 (no net metering)": replace(base, saldering_until=date(2000, 1, 1))}
-    if args.rules != "both":
-        rules = {k: v for k, v in rules.items() if k.startswith(args.rules)}
     solcast = read_solcast(args.solcast) if args.sun == "solcast" and args.solcast else None
     if args.sun == "solcast" and solcast is None:
         ap.error("--sun solcast needs --solcast")

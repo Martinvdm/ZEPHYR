@@ -11,6 +11,7 @@ from __future__ import annotations
 import copy
 import json
 from collections import deque
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -19,6 +20,15 @@ from zephyr_core.models import SetReport
 from zephyr_core.zensdk import parse_report, validate_command
 
 TEMPLATE = Path(__file__).resolve().parent.parent / "tests" / "fixtures" / "report_standby.json"
+_TEMPLATE_DATA: dict[str, Any] | None = None
+
+
+def _template() -> dict[str, Any]:
+    """The report template, read once (a day in the backtest reads ~43 000 reports)."""
+    global _TEMPLATE_DATA
+    if _TEMPLATE_DATA is None:
+        _TEMPLATE_DATA = json.loads(TEMPLATE.read_text())
+    return copy.deepcopy(_TEMPLATE_DATA)
 
 
 @dataclass
@@ -32,6 +42,9 @@ class SimSet:
     ramp_down: float = 2000.0
     report_lag: float = 1.0
     efficiency: float = 0.92
+    efficiency_curve: Callable[[float], float] | None = None
+    """Efficiency per direction as a function of |AC power| in W (T4, rendement per vermogensband);
+    None: ``efficiency`` at every power."""
     min_soc: float = 10.0
     max_soc: float = 100.0
     fault: bool = False
@@ -88,10 +101,11 @@ class SimSet:
         step = rate * dt
         self.power = target if abs(diff) <= step else self.power + step * (1 if diff > 0 else -1)
         energy_kwh = self.power * dt / 3600 / 1000
+        eta = self.efficiency_curve(abs(self.power)) if self.efficiency_curve is not None else self.efficiency
         if self.power > 0:
-            self.soc += 100 * energy_kwh * self.efficiency / self.capacity_kwh
+            self.soc += 100 * energy_kwh * eta / self.capacity_kwh
         else:
-            self.soc += 100 * energy_kwh / self.efficiency / self.capacity_kwh
+            self.soc += 100 * energy_kwh / eta / self.capacity_kwh
         self.soc = min(100.0, max(0.0, self.soc))
         self._history.append((now, self.power, self.soc))
 
@@ -101,7 +115,7 @@ class SimSet:
             if t <= now - self.report_lag:
                 lagged_power, lagged_soc = p, soc
                 break
-        data: dict[str, Any] = copy.deepcopy(json.loads(TEMPLATE.read_text()))
+        data: dict[str, Any] = _template()
         props = data["properties"]
         data["sn"] = self.serial
         charge = max(lagged_power, 0.0)

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### 0.8.166 — Closed-loop backtest (tools only)
+OPDRACHT-backtest-gesloten-lus, step 1–2. No change to the integration itself.
+- `tools/backtest_loop.py`: the planner's plans (same strategy as `tools/backtest.py`, replanned every quarter from the set's SOC) carried out per second by the real engine on a simulated set, next to the planner model. Per day a table (cost model/loop, Δ, maximum SOC gap, solar not stored, demand not served, seconds `plan_charge_wait` / `charging_solar_skipped`, charge starts, flash) and optionally a CSV per quarter. Second data from a Home Assistant history CSV (`--history`), or the quarter values as constant power (said in the output: then without cloud peaks).
+- `sim`: `plan_action` / `solar_value` to the engine, a fast mode without a trace (`record=False`, `tally`), efficiency per power (`efficiency_curve`, off by default), the report template read once. `sim/history.py` shared with `tools/replay_opname.py`.
+- `tools/backtest.py`: `tariff_rules()` and a per-quarter hook in `simulate`, shared with the loop.
+- About 11 s per simulated day.
+
 ### 0.8.165 — A set's maximum power changed by another system is reported
 OPDRACHT-setgrenzen-melding. The three SolarFlow 800 Plus of a tester report 800 W maximum charging (the model can do 1000 W): something else set it lower. ZEPHYR uses the reported maximum as its limit, so a change by another system changed ZEPHYR's behaviour unnoticed.
 - `chargeMaxLimit` is now on the never-write list too (`inverseMaxPower` already was): a change always comes from someone else.

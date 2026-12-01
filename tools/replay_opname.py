@@ -15,8 +15,6 @@ The entity ids of the recorded system are required (they differ per installation
 from __future__ import annotations
 
 import argparse
-import bisect
-import csv
 import datetime as dt
 import sys
 from collections.abc import Callable
@@ -25,33 +23,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import sim  # noqa: F401
 from sim.device import SimSet
+from sim.history import at, load_series
 from sim.runner import Simulation, energy_wh, share_within, writes
-
-
-def load_series(path: Path, entities: set[str]) -> dict[str, tuple[list[float], list[float]]]:
-    raw: dict[str, list[tuple[float, float]]] = {e: [] for e in entities}
-    with path.open(encoding="utf-8") as fh:
-        for row in csv.DictReader(fh):
-            e = row["entity_id"]
-            if e not in raw:
-                continue
-            try:
-                v = float(row["state"])
-            except ValueError:
-                continue
-            t = dt.datetime.fromisoformat(row["last_changed"].replace("Z", "+00:00")).timestamp()
-            raw[e].append((t, v))
-    out = {}
-    for e, pts in raw.items():
-        pts.sort()
-        out[e] = ([p[0] for p in pts], [p[1] for p in pts])
-    return out
-
-
-def at(series: tuple[list[float], list[float]], t: float) -> float:
-    ts, vs = series
-    i = bisect.bisect_right(ts, t) - 1
-    return vs[i] if i >= 0 else 0.0
 
 
 def main() -> None:
