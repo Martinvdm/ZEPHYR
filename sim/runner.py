@@ -50,7 +50,8 @@ class Simulation:
     load: Profile
     solar: Profile = field(default_factory=lambda: constant(0.0))
     sets: list[SimSet] = field(default_factory=lambda: [SimSet()])
-    settings: Settings = field(default_factory=Settings)
+    settings: Settings = field(default_factory=lambda: Settings(max_soc=95))
+    """The scenarios were written with max SOC 95 % (the default until 0.8.147)."""
     mode: Mode = Mode.ZERO_METER
     p1_interval: float = 1.0
     p1_jitter: float = 0.0

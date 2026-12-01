@@ -18,7 +18,7 @@ class Settings:
     # Battery limits
     min_soc: float = 10.0
     """%, 5–50."""
-    max_soc: float = 95.0
+    max_soc: float = 100.0
     """%, 70–100."""
     max_charge_power: int | None = None
     """W; None = device limit."""

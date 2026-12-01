@@ -134,7 +134,7 @@ def test_reason_stays_full_between_decisions() -> None:
     for pack in data["packData"]:
         pack["socLevel"] = 98
     view = SetView("a", 1, parse_report(data), True)
-    e = ZephyrEngine()
+    e = ZephyrEngine(Settings(max_soc=95))
     e.controller.trust_commands = False
     reasons = set()
     for t in range(40):
