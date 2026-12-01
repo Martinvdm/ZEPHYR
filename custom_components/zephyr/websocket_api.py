@@ -643,6 +643,8 @@ def settings_view(hass: HomeAssistant, entry: ZephyrConfigEntry) -> dict[str, An
         "house": runtime.house.view(None) if runtime.house is not None else [],
         "house_picture": runtime.house.picture_view() if runtime.house is not None else None,
         "aircos": _aircos_view(hass, entry),
+        # OPDRACHT-zonneladen-instelbaar: for the hint below the solar thresholds.
+        "min_power": runtime.control.engine.settings.min_power if runtime.control is not None else None,
     }
 
 

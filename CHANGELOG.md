@@ -4,7 +4,8 @@
 
 ### 0.8.170 — Thresholds for charging from solar adjustable
 OPDRACHT-zonneladen-instelbaar (backend; the panel shows the fields from the schema).
-- Four settings under Battery, live without a reload, also in the options screen: start threshold (W, default 250), start window (s, 30), stop delay (s, 30), minimum on-time (min, 5). 0 switches the threshold off.
+- Four settings under Sources → Solar (after the solar sources; Bjorn 1-12), live without a reload, also in the options screen: start threshold (W, default 250), start window (s, 30), stop delay (s, 30), minimum on-time (min, 5). 0 switches the threshold off.
+- `zephyr/settings/get` also gives `min_power` (W), for the hint below the thresholds.
 - The values are in the diagnostics (`control.settings`).
 
 ### 0.8.169 — Max charging and delivering power (total) adjustable
