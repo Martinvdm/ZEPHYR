@@ -105,3 +105,74 @@ def meter_value(state: Any, unit: Any) -> float | None:
         return None
     factor = POWER_UNITS.get(unit) or CURRENT_UNITS.get(unit) or 1.0
     return value * factor
+
+
+# --- shared meters (multi-split; OPDRACHT-airco-gedeelde-meter) --------------------------------
+
+POWER_DIFFERS: Final = "power_differs"
+"""Same counter, another power meter: ZEPHYR uses the first one."""
+POWER_SHARED: Final = "power_shared"
+"""Same power meter, another counter: no group, the meter counts twice."""
+
+
+@dataclass(frozen=True, slots=True)
+class MeterGroup:
+    """Air conditioners with the same counter: one outdoor unit, measured once."""
+
+    key: str
+    """The id of the first air conditioner of the group."""
+    energy_entity: str
+    power_entity: str | None
+    voltage_entity: str | None
+    members: tuple[AircoConfig, ...]
+
+    @property
+    def climates(self) -> list[tuple[str, str]]:
+        """(air conditioner id, climate entity) of the members that have one."""
+        return [(a.id, a.climate_entity) for a in self.members if a.climate_entity]
+
+    @property
+    def all_have_climate(self) -> bool:
+        return all(a.climate_entity for a in self.members)
+
+
+def meter_groups(aircos: list[AircoConfig]) -> list[MeterGroup]:
+    """One group per counter, in the order of the air conditioners; power and voltage meter of the first."""
+    by_counter: dict[str, list[AircoConfig]] = {}
+    for airco in aircos:
+        by_counter.setdefault(airco.energy_entity, []).append(airco)
+    groups: list[MeterGroup] = []
+    for counter, members in by_counter.items():
+        power = next((a.power_entity for a in members if a.power_entity), None)
+        voltage = next((a.voltage_entity for a in members if a.voltage_entity), None)
+        groups.append(MeterGroup(members[0].id, counter, power, voltage, tuple(members)))
+    return groups
+
+
+def shared_with(aircos: list[AircoConfig]) -> dict[str, list[str]]:
+    """Per air conditioner the others with the same counter (empty: its own meter)."""
+    out: dict[str, list[str]] = {}
+    for group in meter_groups(aircos):
+        ids = [a.id for a in group.members]
+        for airco_id in ids:
+            out[airco_id] = [other for other in ids if other != airco_id]
+    return out
+
+
+def meter_warnings(aircos: list[AircoConfig]) -> dict[str, str]:
+    """Per air conditioner a warning when meters are shared in a way that does not add up (§3)."""
+    out: dict[str, str] = {}
+    for group in meter_groups(aircos):
+        powers = {a.power_entity for a in group.members if a.power_entity}
+        if len(powers) > 1:
+            for a in group.members:
+                if a.power_entity and a.power_entity != group.power_entity:
+                    out[a.id] = POWER_DIFFERS
+    by_power: dict[str, set[str]] = {}
+    for a in aircos:
+        if a.power_entity:
+            by_power.setdefault(a.power_entity, set()).add(a.energy_entity)
+    for a in aircos:
+        if a.power_entity and len(by_power[a.power_entity]) > 1:
+            out.setdefault(a.id, POWER_SHARED)
+    return out

@@ -14,6 +14,7 @@ from homeassistant.helpers import entity_registry as er
 from . import ZephyrConfigEntry
 from .const import CONF_COST_IMPORT_COUNTERS, CONF_HOST, CONF_SERIAL, CONF_SET_NAME
 from .coordinator import HISTORY_COLUMNS, unknown_pack_details
+from .core.aircos import meter_warnings, shared_with
 from .core.settings import Settings
 
 TO_REDACT = {"sn", CONF_SERIAL, CONF_HOST, "serial"}
@@ -94,6 +95,8 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ZephyrC
     control_info: dict[str, Any] | None = None
     if control is not None:
         result = control.result
+        shared = shared_with(control.aircos)
+        warnings = meter_warnings(control.aircos)
         settings_now = control.engine.settings
         defaults_now = Settings()
         control_info = {
@@ -164,6 +167,9 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ZephyrC
                         "meter_set": a.power_entity is not None,
                         "voltage_set": a.voltage_entity is not None,
                         "meter_unit_unknown": a.id in control.airco_meter_units,
+                        # Shared counter (multi-split): numbers of the other air conditioners, not ids.
+                        "shares_meter_with": [str(control.aircos.index(o) + 1) for o in control.aircos if o.id in shared.get(a.id, [])],
+                        "meter_warning": warnings.get(a.id),
                         **control.excluded.loads[a.id].diagnostics(time.monotonic()),
                     }
                     for a in control.aircos

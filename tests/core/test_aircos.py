@@ -4,7 +4,18 @@ from __future__ import annotations
 
 import pytest
 
-from zephyr_core.aircos import FIRST_ID, aircos_from_options, meter_kind, meter_value
+from zephyr_core.aircos import (
+    FIRST_ID,
+    POWER_DIFFERS,
+    POWER_SHARED,
+    AircoConfig,
+    aircos_from_options,
+    meter_groups,
+    meter_kind,
+    meter_value,
+    meter_warnings,
+    shared_with,
+)
 from zephyr_core.excluded_load import METER_HOLD, PF_START, ExcludedLoad, ExcludedLoads
 
 KEYS = {"energy_key": "excluded_energy_entity", "climate_key": "excluded_climate_entity", "list_key": "excluded_aircos"}
@@ -135,3 +146,92 @@ def test_the_sum_goes_to_the_controller_and_one_without_steps_drops_out_alone() 
     b.observe_meter(600.0, 500.0)
     assert loads.power(500.0) == pytest.approx(2400.0)
     assert loads.first is a and set(loads.energy_by_id()) == {"airco", "airco_2"}
+
+
+# --- shared meters (multi-split; OPDRACHT-airco-gedeelde-meter) ---------------------------------
+
+
+def _four() -> list[AircoConfig]:
+    """Like the tester: four indoor units, two counters (two multi-splits)."""
+    return [
+        AircoConfig("airco", "Woonkamer", "sensor.a_kwh", "sensor.a_w", climate_entity="climate.woon"),
+        AircoConfig("airco_2", "Slaapkamer", "sensor.a_kwh", "sensor.a_w", climate_entity="climate.slaap"),
+        AircoConfig("airco_3", "Werkkamer", "sensor.b_kwh", "sensor.b_w", climate_entity="climate.werk"),
+        AircoConfig("airco_4", "Lobke", "sensor.b_kwh", "sensor.b_w", climate_entity="climate.lobke"),
+    ]
+
+
+def _loads(aircos: list[AircoConfig]) -> ExcludedLoads:
+    groups = meter_groups(aircos)
+    by_group = {g.key: ExcludedLoad(("heat",), has_climate=g.all_have_climate) for g in groups}
+    return ExcludedLoads((a.id, by_group[g.key]) for g in groups for a in g.members)
+
+
+def test_four_aircos_two_counters_count_each_meter_once() -> None:
+    aircos = _four()
+    groups = meter_groups(aircos)
+    assert [(g.key, [a.id for a in g.members]) for g in groups] == [("airco", ["airco", "airco_2"]), ("airco_3", ["airco_3", "airco_4"])]
+    loads = _loads(aircos)
+    a, b = loads.loads["airco"], loads.loads["airco_3"]
+    assert loads.loads["airco_2"] is a and loads.loads["airco_4"] is b
+    for load, watts, source in ((a, 1000.0, "airco"), (b, 600.0, "airco_3")):
+        load.set_meter("power")
+        load.observe_meter(watts, 0.0)
+        load.observe_climate("heat", "heating", 0.0, source)
+    assert loads.power(1.0) == pytest.approx(1600.0)  # not 3200
+    for load, kwh in ((a, 10.0), (b, 20.0)):
+        load.observe_counter(kwh, 0.0)
+        load.observe_counter(kwh + 0.5, 600.0)
+    assert loads.energy_total == pytest.approx(1.0)  # each counter once
+    assert loads.energy_by_id() == {"airco": 0.5, "airco_2": 0.5, "airco_3": 0.5, "airco_4": 0.5}
+    assert shared_with(aircos) == {"airco": ["airco_2"], "airco_2": ["airco"], "airco_3": ["airco_4"], "airco_4": ["airco_3"]}
+    assert meter_warnings(aircos) == {}
+
+
+def test_shared_meter_stays_blocked_while_any_indoor_unit_heats() -> None:
+    load = _loads(_four()).loads["airco"]
+    load.set_meter("power")
+    load.observe_meter(1200.0, 0.0)
+    load.observe_climate("heat", "heating", 0.0, "airco")
+    load.observe_climate("off", "off", 0.0, "airco_2")
+    assert load.active() and load.power(1.0) == pytest.approx(1200.0)
+    # The living room goes off while the bedroom heats: still blocked, no new start.
+    load.observe_climate("heat", "heating", 5.0, "airco_2")
+    load.observe_climate("off", "off", 6.0, "airco")
+    assert load.active() and load.power(7.0) == pytest.approx(1200.0)
+    load.observe_climate("off", "off", 8.0, "airco_2")
+    assert not load.active() and load.power(9.0) == 0.0
+
+
+@pytest.mark.parametrize(
+    ("first", "second", "blocked"), [(("heat", "heating"), ("cool", "cooling"), True), (("cool", "cooling"), ("cool", "cooling"), False)]
+)
+def test_heat_and_cool_on_one_meter(first: tuple[str, str], second: tuple[str, str], blocked: bool) -> None:
+    load = _loads(_four()).loads["airco"]
+    load.observe_climate(*first, 0.0, "airco")
+    load.observe_climate(*second, 0.0, "airco_2")
+    assert load.active() is blocked
+
+
+def test_meters_that_do_not_add_up_are_reported() -> None:
+    same_counter = [
+        AircoConfig("airco", "A", "sensor.a_kwh", "sensor.a_w"),
+        AircoConfig("airco_2", "B", "sensor.a_kwh", "sensor.other_w"),
+    ]
+    group = meter_groups(same_counter)[0]
+    assert group.power_entity == "sensor.a_w"  # the first one is used
+    assert meter_warnings(same_counter) == {"airco_2": POWER_DIFFERS}
+    same_power = [
+        AircoConfig("airco", "A", "sensor.a_kwh", "sensor.a_w"),
+        AircoConfig("airco_2", "B", "sensor.b_kwh", "sensor.a_w"),
+    ]
+    assert len(meter_groups(same_power)) == 2
+    assert meter_warnings(same_power) == {"airco": POWER_SHARED, "airco_2": POWER_SHARED}
+
+
+def test_own_meter_works_as_before() -> None:
+    one = [AircoConfig("airco", "A", "sensor.a_kwh", climate_entity="climate.a")]
+    loads = _loads(one)
+    load = loads.loads["airco"]
+    load.observe_climate("heat", "heating", 0.0)  # the old call without a source still works
+    assert load.active() and shared_with(one) == {"airco": []}
