@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { controlValue, formatNumber, groupSections, type SettingField } from "../src/settings";
+import {
+  controlValue,
+  fromTable,
+  formatNumber,
+  groupSections,
+  type SettingField,
+} from "../src/settings";
 import { t } from "../src/i18n";
 import en from "../src/locales/en.json";
 import nl from "../src/locales/nl.json";
@@ -19,8 +25,12 @@ describe("settings", () => {
     expect(Object.keys(nl.settings.fields).sort()).toEqual(keys.sort());
     for (const key of keys) {
       for (const part of ["label", "help", "more"]) {
-        expect(t("nl", `settings.fields.${key}.${part}`)).not.toBe(`settings.fields.${key}.${part}`);
-        expect(t("en", `settings.fields.${key}.${part}`)).not.toBe(`settings.fields.${key}.${part}`);
+        expect(t("nl", `settings.fields.${key}.${part}`)).not.toBe(
+          `settings.fields.${key}.${part}`,
+        );
+        expect(t("en", `settings.fields.${key}.${part}`)).not.toBe(
+          `settings.fields.${key}.${part}`,
+        );
       }
     }
   });
@@ -28,33 +38,55 @@ describe("settings", () => {
 
 describe("tariff fields from the table", () => {
   const field = (over: Partial<SettingField>): SettingField =>
-    ({ key: "tariff_markup_import", kind: "number", tariff: true, active: false, in_use: 0.01653, value: 0, ...over }) as SettingField;
+    ({
+      key: "tariff_markup_import",
+      kind: "number",
+      tariff: true,
+      active: false,
+      in_use: 0.01653,
+      value: 0,
+      ...over,
+    }) as SettingField;
 
-  it("shows the amount in use while the supplier's table applies", () => {
-    expect(controlValue(field({}), 0)).toBe(0.01653);
+  it("fills an empty field with the amount in use from the table (Bjorn 1-12)", () => {
+    expect(controlValue(field({ active: true }), null)).toBe(0.01653);
+    expect(controlValue(field({ active: true }), "")).toBe(0.01653);
+    expect(
+      fromTable(field({ table: { value: 0.018, incl_vat: true } }), null),
+    ).toBe(true);
+    expect(fromTable(field({ table: { value: 0.018 } }), 0.02)).toBe(false);
+    expect(fromTable(field({ table: null }), null)).toBe(false);
   });
 
   it("shows the own value with own tariffs or without an amount in use", () => {
     expect(controlValue(field({ active: true }), 0.02)).toBe(0.02);
-    expect(controlValue(field({ in_use: null }), 0)).toBe(0);
+    expect(controlValue(field({ in_use: null }), null)).toBeNull();
     expect(controlValue(field({ tariff: false }), 5)).toBe(5);
   });
 
   it("explains that an empty margin takes the table's value (P4)", () => {
-    expect(t("nl", "settings.fields.tariff_markup_import.help")).toContain("Leeg = de tabel");
-    expect(t("en", "settings.fields.tariff_markup_export_in_saldo.label")).toContain("net metering");
+    expect(t("nl", "settings.fields.tariff_markup_import.help")).toContain(
+      "Leeg = de tabel",
+    );
+    expect(
+      t("en", "settings.fields.tariff_markup_export_in_saldo.label"),
+    ).toContain("net metering");
   });
 });
 
 describe("subtabs", () => {
-  const f = (key: string, section: string | null): SettingField => ({ key, section }) as SettingField;
+  const f = (key: string, section: string | null): SettingField =>
+    ({ key, section }) as SettingField;
 
   it("lists the sections in the order of their first field", () => {
-    expect(groupSections([f("p1", "meter"), f("price", "prices"), f("fc", "solar"), f("p1b", "meter")])).toEqual([
-      "meter",
-      "prices",
-      "solar",
-    ]);
+    expect(
+      groupSections([
+        f("p1", "meter"),
+        f("price", "prices"),
+        f("fc", "solar"),
+        f("p1b", "meter"),
+      ]),
+    ).toEqual(["meter", "prices", "solar"]);
   });
 
   it("has none for a group without sections", () => {
@@ -62,9 +94,20 @@ describe("subtabs", () => {
   });
 
   it("has a name for every section in both languages", () => {
-    for (const s of ["meter", "prices", "solar", "counters", "plan", "curtail"]) {
-      expect(t("nl", `settings.sections.${s}`)).not.toBe(`settings.sections.${s}`);
-      expect(t("en", `settings.sections.${s}`)).not.toBe(`settings.sections.${s}`);
+    for (const s of [
+      "meter",
+      "prices",
+      "solar",
+      "counters",
+      "plan",
+      "curtail",
+    ]) {
+      expect(t("nl", `settings.sections.${s}`)).not.toBe(
+        `settings.sections.${s}`,
+      );
+      expect(t("en", `settings.sections.${s}`)).not.toBe(
+        `settings.sections.${s}`,
+      );
     }
   });
 });
