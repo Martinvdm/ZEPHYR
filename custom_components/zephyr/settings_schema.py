@@ -152,11 +152,6 @@ FIELDS: Final[tuple[Field, ...]] = (
     # OPDRACHT-max-vermogen-en-netgrens A: total of all sets, empty = what the sets report.
     Field(CONF_MAX_CHARGE_POWER, "battery", "number", None, "W", 0, 10000, 10, optional=True),
     Field(CONF_MAX_DELIVER_POWER, "battery", "number", None, "W", 0, 10000, 10, optional=True),
-    # OPDRACHT-zonneladen-instelbaar: charging from solar starts and stops calmly; 0 = off.
-    Field(CONF_SOLAR_START_POWER, "battery", "number", _S.solar_start_power, "W", 0, 1000, 10),
-    Field(CONF_SOLAR_START_WINDOW, "battery", "number", _S.solar_start_window, "s", 0, 300, 5),
-    Field(CONF_SOLAR_STOP_DELAY, "battery", "number", _S.solar_stop_delay, "s", 0, 300, 5),
-    Field(CONF_SOLAR_MIN_ON, "battery", "number", round(_S.solar_min_on / 60), "min", 0, 30, 1),
     Field(CONF_P1_SOURCE, "sources", "select", P1_SOURCE_SINGLE, options=(P1_SOURCE_SINGLE, P1_SOURCE_PAIR), reload=True, section="meter"),
     Field(CONF_P1_ENTITY, "sources", "entity", device_class="power", optional=True, reload=True, show_if=_P1_SINGLE, section="meter"),
     Field(CONF_P1_IMPORT, "sources", "entity", device_class="power", optional=True, reload=True, show_if=_P1_PAIR, section="meter"),
@@ -191,6 +186,11 @@ FIELDS: Final[tuple[Field, ...]] = (
     Field(CONF_PRICE_FORECAST_VALUE, "sources", "select", "low", options=("low", "mid"), show_if=_HAS_FORECAST, section="prices"),
     Field(CONF_SOLAR_ENERGY, "sources", "entity", device_class="energy", optional=True, reload=True, section="solar"),
     Field(CONF_SOLAR_POWER, "sources", "entities", device_class="power", optional=True, section="solar"),
+    # OPDRACHT-zonneladen-instelbaar: charging from solar starts and stops calmly; 0 = off. Live (Bjorn 1-12: under Sources → Solar).
+    Field(CONF_SOLAR_START_POWER, "sources", "number", _S.solar_start_power, "W", 0, 1000, 10, section="solar"),
+    Field(CONF_SOLAR_START_WINDOW, "sources", "number", _S.solar_start_window, "s", 0, 300, 5, section="solar"),
+    Field(CONF_SOLAR_STOP_DELAY, "sources", "number", _S.solar_stop_delay, "s", 0, 300, 5, section="solar"),
+    Field(CONF_SOLAR_MIN_ON, "sources", "number", round(_S.solar_min_on / 60), "min", 0, 30, 1, section="solar"),
     Field(CONF_EXCLUDED_ENERGY, "corrections", "entity", device_class="energy", optional=True, reload=True),
     Field(CONF_EXCLUDED_CLIMATE, "corrections", "entity", optional=True, reload=True, domain="climate", show_if=_HAS_COUNTER),
     Field(

@@ -453,3 +453,8 @@ async def test_solar_thresholds_are_live_settings(hass: HomeAssistant, fake_sets
     assert entry.runtime_data is runtime
     settings = runtime.control.engine.settings
     assert (settings.solar_start_power, settings.solar_start_window, settings.solar_stop_delay, settings.solar_min_on) == (0, 60, 0, 600)
+    await client.send_json_auto_id({"type": "zephyr/settings/get"})
+    view = (await client.receive_json())["result"]
+    assert view["min_power"] == 100
+    sources = next(g for g in view["groups"] if g["key"] == "sources")
+    assert [f["section"] for f in sources["fields"] if f["key"] in changes] == ["solar"] * 4
