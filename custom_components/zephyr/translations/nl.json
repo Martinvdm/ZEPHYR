@@ -404,6 +404,10 @@
     "tariff_value_missing": {
       "title": "Tarief ontbreekt voor {supplier}",
       "description": "{supplier} publiceert dit niet: {fields}. ZEPHYR rekent teruglevering buiten de saldering daarom met de kale marktprijs. Vul de verkoopvergoeding in onder Instellingen → Tarieven (je vindt hem in je contractbevestiging of op de jaarafrekening). De melding verdwijnt vanzelf zodra de waarde er is."
+    },
+    "set_max_charge_zero": {
+      "title": "Set {number} kan niet laden",
+      "description": "Set {number} meldt een maximaal laadvermogen van 0 W en kan dus niet laden. ZEPHYR verandert deze waarde nooit: een ander systeem (Gielz, een proxy of de Zendure-app) heeft hem zo gezet. De planner zou laden plannen dat niet gebeurt. Zet het maximale laadvermogen van de set terug in dat systeem of in de Zendure-app."
     }
   },
   "options": {

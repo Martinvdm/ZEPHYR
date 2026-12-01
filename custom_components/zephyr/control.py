@@ -1037,6 +1037,10 @@ class ZephyrControl:
             )
         del self.test["reports"][:-60]
 
+    def log_max_limit(self, number: int, details: dict[str, list[int | None]]) -> None:
+        """A set's maximum changed by another system (OPDRACHT-setgrenzen-melding §1): a log line."""
+        self._log_event("max_limit", set=number, **details)
+
     def _log_event(self, event: str, **extra: Any) -> None:
         self.log_file.add({"time": dt_util.utcnow().isoformat(timespec="seconds"), "event": event, **extra})
 

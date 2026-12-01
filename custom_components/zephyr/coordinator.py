@@ -102,6 +102,14 @@ class SetCoordinator(DataUpdateCoordinator[SetData]):
         self.zephyr_w: int | None = None
         """Last setpoint of ZEPHYR for this set (set by the control loop)."""
         self._last_status: SetStatus | None = None
+        self.max_limits: tuple[int | None, int | None] | None = None
+        """Last reported (chargeMaxLimit, inverseMaxPower). ZEPHYR never writes them: a change is
+        someone else's (OPDRACHT-setgrenzen-melding §1). Kept in the shadow store over a restart."""
+        self.limit_changed_at: str | None = None
+        """UTC ISO time of the last change of those limits, or None."""
+        self.limit_previous: dict[str, int | None] = {}
+        """The values before the last change, per changed limit (``charge``/``deliver``): "was 1000 W"."""
+        self._max_zero_shown: bool | None = None
         super().__init__(
             hass,
             LOGGER,
@@ -154,6 +162,81 @@ class SetCoordinator(DataUpdateCoordinator[SetData]):
         elif now - pending["at"] >= REACHED_WAIT_S:
             self.events.append([now, "not_reached", {"target": pending["target"], "w": round(power)}])
             self._pending = None
+
+    def _watch_max_limits(self, now: float, report: SetReport) -> None:
+        """A changed maximum (by Gielz, a proxy or the Zendure app): an event, a log line and a new plan."""
+        new = (report.charge_max_limit, report.inverse_max_power)
+        old = self.max_limits
+        self.max_limits = new
+        if old is None or old == new:
+            return
+        self._max_limit_changed(now, old, new)
+
+    def restore_max_limits(
+        self, saved: list[int | None] | None, changed_at: str | None, previous: dict[str, int | None] | None = None
+    ) -> None:
+        """The limits from before a restart: a change during the restart is seen too."""
+        if not saved or len(saved) != 2:
+            return
+        self.limit_changed_at = self.limit_changed_at or changed_at
+        self.limit_previous = self.limit_previous or dict(previous or {})
+        old = (saved[0], saved[1])
+        if self.max_limits is None:
+            self.max_limits = old
+        elif self.max_limits != old:
+            self._max_limit_changed(time.monotonic(), old, self.max_limits)
+
+    def _max_limit_changed(self, now: float, old: tuple[int | None, int | None], new: tuple[int | None, int | None]) -> None:
+        details: dict[str, list[int | None]] = {}
+        if old[0] != new[0]:
+            details["charge"] = [old[0], new[0]]
+        if old[1] != new[1]:
+            details["deliver"] = [old[1], new[1]]
+        self.events.append([now, "max_limit", details])
+        self.limit_previous = {kind: values[0] for kind, values in details.items()}
+        self.limit_changed_at = dt_util.utcnow().isoformat(timespec="seconds")
+        LOGGER.info("Set %s: maximum changed by another system: %s", self.number, details)
+        runtime = getattr(self.config_entry, "runtime_data", None) if self.config_entry is not None else None
+        control = getattr(runtime, "control", None)
+        if control is not None:
+            control.log_max_limit(self.number, details)
+        planner = getattr(runtime, "planner", None)
+        if planner is not None:
+            planner.async_request()  # plan with the new power (§4)
+
+    def _update_max_zero_issue(self, report: SetReport) -> None:
+        """Charging blocked by a maximum of 0 W: the planner would plan charging that never happens."""
+        zero = report.charge_max_limit == 0
+        if zero == self._max_zero_shown:
+            return
+        self._max_zero_shown = zero
+        if not zero:
+            ir.async_delete_issue(self.hass, DOMAIN, self.max_zero_issue_id)
+            return
+        ir.async_create_issue(
+            self.hass,
+            DOMAIN,
+            self.max_zero_issue_id,
+            is_fixable=False,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key="set_max_charge_zero",
+            translation_placeholders={"number": str(self.number)},
+        )
+
+    @property
+    def max_zero_issue_id(self) -> str:
+        return f"set_max_charge_zero_{self.subentry_id}"
+
+    def power_limits(self) -> dict[str, dict[str, int | None]] | None:
+        """Reported maximum next to the model's (§2): lower can be on purpose, so information only."""
+        report = self._last_report
+        if report is None:
+            return None
+        info = model_info(report.product or self.product)
+        return {
+            "charge": {"reported": report.charge_max_limit, "model": info.max_charge_power if info else None},
+            "deliver": {"reported": report.inverse_max_power, "model": info.max_deliver_power if info else None},
+        }
 
     def _watch_standby(self, now: float, status: SetStatus) -> None:
         if status == SetStatus.OFFLINE:
@@ -222,6 +305,8 @@ class SetCoordinator(DataUpdateCoordinator[SetData]):
                 ):
                     self.report_changed_at = now
                 self._watch_events(now, old, report)
+                self._watch_max_limits(now, report)
+                self._update_max_zero_issue(report)
                 self._last_report = report
                 self._last_raw = raw
                 if self._history_at is None or now - self._history_at >= HISTORY_EVERY_S:

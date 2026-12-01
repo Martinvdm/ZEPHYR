@@ -81,6 +81,9 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ZephyrC
                 "history": {"columns": list(HISTORY_COLUMNS), "rows": list(coordinator.history)},
                 # Limits, start times (reached after_s), standby; as [ago_s, kind, details].
                 "events": _events(coordinator.events),
+                "power_limits": coordinator.power_limits(),
+                "limit_changed_at": coordinator.limit_changed_at,
+                "limit_previous": coordinator.limit_previous,
                 "capacity": {
                     "capacity_kwh": data.capacity.capacity_kwh,
                     "unknown_pack_count": len(data.capacity.unknown_packs),
