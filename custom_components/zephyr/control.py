@@ -14,7 +14,7 @@ from collections import deque
 from collections.abc import Callable, Iterable, Mapping
 from datetime import datetime, timedelta
 from functools import partial
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Final
 
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP, RESTART_EXIT_CODE, STATE_UNAVAILABLE, STATE_UNKNOWN, UnitOfEnergy, UnitOfPower
 from homeassistant.core import Event, EventStateChangedData, EventStateReportedData, HomeAssistant, State, callback
@@ -46,6 +46,8 @@ from .const import (
     CONF_PRICE_ENTITY,
     CONF_SOLAR_ENERGY,
     CONF_SOLAR_POWER,
+    CONF_TARGET_GRID_CHARGE,
+    CONF_TARGET_GRID_DELIVER,
     DEFAULT_EXCLUDED_MODES,
     DOMAIN,
     GRID_PHASES_ONE,
@@ -1276,10 +1278,15 @@ def _limits(options: Mapping[str, Any]) -> dict[str, float]:
     return {
         CONF_MIN_SOC: float(options.get(CONF_MIN_SOC, defaults.min_soc)),
         CONF_MAX_SOC: float(options.get(CONF_MAX_SOC, defaults.max_soc)),
+        CONF_TARGET_GRID_DELIVER: float(options.get(CONF_TARGET_GRID_DELIVER, defaults.target_grid_deliver)),
+        CONF_TARGET_GRID_CHARGE: float(options.get(CONF_TARGET_GRID_CHARGE, defaults.target_grid_charge)),
     }
+
+
+LIVE_SETTING_KEYS: Final = (CONF_MIN_SOC, CONF_MAX_SOC, CONF_TARGET_GRID_DELIVER, CONF_TARGET_GRID_CHARGE)
 
 
 def settings_from_options(options: Mapping[str, Any]) -> Settings:
     """Settings with the values the user chose in the options."""
-    changes = {key: float(options[key]) for key in (CONF_MIN_SOC, CONF_MAX_SOC) if key in options}
+    changes = {key: float(options[key]) for key in LIVE_SETTING_KEYS if key in options}
     return Settings().with_changes(**changes) if changes else Settings()

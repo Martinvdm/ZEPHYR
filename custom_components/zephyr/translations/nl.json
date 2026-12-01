@@ -342,6 +342,14 @@
       "appliance_clear": {
         "name": "Geplande runs wissen"
       }
+    },
+    "number": {
+      "target_grid_deliver": {
+        "name": "Doel net bij leveren"
+      },
+      "target_grid_charge": {
+        "name": "Doel net bij laden"
+      }
     }
   },
   "issues": {
@@ -449,7 +457,9 @@
           "p1_l3_entity": "Vermogen fase L3 (optioneel)",
           "p1_l3_export_entity": "Teruglevering fase L3 (optioneel)",
           "tariff_markup_export_in_saldo": "Opslag teruglevering binnen saldering (excl. btw, leeg = tabel)",
-          "grid_phases": "Netaansluiting"
+          "grid_phases": "Netaansluiting",
+          "target_grid_deliver": "Doel net bij leveren",
+          "target_grid_charge": "Doel net bij laden"
         },
         "data_description": {
           "p1_entity": "Een meter die elke seconde meldt, regelt het nauwkeurigst. Met correcties (EV, airco) kun je de gecorrigeerde sensor van je huidige systeem kiezen.",
@@ -497,7 +507,9 @@
           "p1_l3_entity": "Alleen voor de diagnose. Eén P1-sensor: vermogen op L3 (+ afname, − teruglevering). Twee P1-sensoren: de afname op L3.",
           "p1_l3_export_entity": "Alleen met twee P1-sensoren: teruglevering op L3.",
           "tariff_markup_export_in_saldo": "Binnen de saldering (tot 2027). Leeg: de waarde uit de tabel, anders de inkoopvergoeding.",
-          "grid_phases": "Hoeveel fasen je aansluiting heeft (op de meter: 1×35 A of 3×25 A). De sensoren per fase tellen alleen bij 3 fasen."
+          "grid_phases": "Hoeveel fasen je aansluiting heeft (op de meter: 1×35 A of 3×25 A). De sensoren per fase tellen alleen bij 3 fasen.",
+          "target_grid_deliver": "Wat de meter laat zien terwijl de accu levert, in W (+ afname, − teruglevering). Standaard 5 W. Kies bijvoorbeeld +25 W als je meter het slecht doet wanneer hij steeds tussen afname en teruglevering wisselt; dan blijft hij aan de afnamekant. Bij een negatieve terugleverprijs geldt altijd minstens 0 W.",
+          "target_grid_charge": "Wat de meter laat zien terwijl de accu laadt uit zonne-overschot, in W. Standaard −30 W (een beetje teruglevering blijft over). Een positieve waarde betekent dat de accu bewust een klein beetje uit het net laadt zolang hij uit zon laadt; zonder zon start hij daardoor niet."
         }
       }
     },

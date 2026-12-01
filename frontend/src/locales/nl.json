@@ -560,6 +560,16 @@
         "label": "Aansluiting",
         "help": "Hoeveel fasen je netaansluiting heeft.",
         "more": "Staat op de meter of in de meterkast: 1×35 A is 1 fase, 3×25 A is 3 fasen. Bij 3 fasen kun je per fase een sensor kiezen; die gebruikt ZEPHYR voor de diagnose en later om de fase van elke set te herkennen."
+      },
+      "target_grid_deliver": {
+        "label": "Doel net bij leveren",
+        "help": "W op de meter terwijl de accu levert (+ afname).",
+        "more": "Wat de meter laat zien terwijl de accu levert, in W (+ afname, − teruglevering). Standaard 5 W. Kies bijvoorbeeld +25 W als je meter het slecht doet wanneer hij steeds tussen afname en teruglevering wisselt; dan blijft hij aan de afnamekant. Bij een negatieve terugleverprijs geldt altijd minstens 0 W."
+      },
+      "target_grid_charge": {
+        "label": "Doel net bij laden",
+        "help": "W op de meter terwijl de accu uit zon laadt.",
+        "more": "Wat de meter laat zien terwijl de accu laadt uit zonne-overschot, in W. Standaard −30 W (een beetje teruglevering blijft over). Een positieve waarde betekent dat de accu bewust een klein beetje uit het net laadt zolang hij uit zon laadt; zonder zon start hij daardoor niet."
       }
     },
     "restarting": "ZEPHYR start opnieuw met de nieuwe instellingen…",

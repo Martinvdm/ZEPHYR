@@ -52,6 +52,8 @@ from .const import (
     CONF_SOLAR_ENERGY,
     CONF_SOLAR_FORECAST,
     CONF_SOLAR_POWER,
+    CONF_TARGET_GRID_CHARGE,
+    CONF_TARGET_GRID_DELIVER,
     CONF_TARIFF_ADVANCE_MONTH,
     CONF_TARIFF_FIXED_MONTH,
     CONF_TARIFF_MARKUP_EXPORT,
@@ -148,6 +150,9 @@ FIELDS: Final[tuple[Field, ...]] = (
     Field(
         CONF_GRID_PHASES, "sources", "select", GRID_PHASES_ONE, options=(GRID_PHASES_ONE, GRID_PHASES_THREE), reload=True, section="meter"
     ),
+    # OPDRACHT-doel-net-instelbaar: the grid target the controller aims for, live (no reload).
+    Field(CONF_TARGET_GRID_DELIVER, "sources", "number", _S.target_grid_deliver, "W", -200, 200, 1, section="meter"),
+    Field(CONF_TARGET_GRID_CHARGE, "sources", "number", _S.target_grid_charge, "W", -500, 100, 1, section="meter"),
     *(
         Field(key, "sources", "entity", device_class="power", optional=True, reload=True, show_if=_THREE_PHASES, section="meter")
         for key in CONF_P1_PHASE

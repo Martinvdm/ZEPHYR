@@ -568,7 +568,14 @@ def _source_status(hass: HomeAssistant, entry: ZephyrConfigEntry, key: str, valu
     if key in (CONF_P1_ENTITY, CONF_P1_IMPORT, CONF_P1_EXPORT) and runtime.control is not None:
         result = runtime.control.result
         interval = None if result is None else result.p1_interval
-        return {"state": "ok", "interval_s": None if interval is None else round(interval, 1)}
+        slow_after = runtime.control.engine.settings.slow_p1_interval
+        return {
+            "state": "ok",
+            "interval_s": None if interval is None else round(interval, 1),
+            # OPDRACHT-nul-op-de-meter-eenvoudig §D: the panel shows the grid targets for a slow meter.
+            "slow": None if interval is None else interval > slow_after,
+            "slow_after_s": slow_after,
+        }
     if key == CONF_PRICE_ENTITY and runtime.planner is not None:
         return {"state": "ok", "price_slots": runtime.planner.inputs.get("price_slots")}
     return {"state": "ok"}
