@@ -6594,9 +6594,7 @@ var K = class extends w {
 			color: "#23435a",
 			icon: "leaf",
 			title: x`<b class="big">${this.tr("house.title")}</b>`,
-			lines: r.length ? r.map((e) => e.to.length === 1 ? x`${t(e.from)} <b>${this.w(e.total)}</b> →
-                  ${n(e.to[0][0])}` : x`${t(e.from)} <b>${this.w(e.total)}</b> →
-                  ${e.to.map(([e, t], r) => x`${r ? " · " : ""}${n(e)} ${this.w(t)}`)}`) : [this.tr("house.sub")],
+			lines: r.length ? r.flatMap((e) => e.to.map(([r, i]) => x`${t(e.from)} → ${n(r)} <b>${this.w(i)}</b>`)) : [this.tr("house.sub")],
 			power: 0
 		};
 	}
