@@ -74,7 +74,11 @@ class PackHistory:
     """Set serial → last moment (ISO) the set reported ≥ 99.5 %."""
 
     def note_pack(self, serial: str, day: date, soc: float, delta_mv: int | None, is_judged: bool) -> bool:
-        """Record one reading; True when something changed (to save)."""
+        """Record one reading; True when something changed (to save).
+
+        ``max_mv`` keeps the largest judged difference (full and at rest). ``low_mv`` / ``high_mv``
+        keep the smallest and largest difference of every reading that day, judged or not: the
+        panel's "Celspreiding vandaag" (OPDRACHT-celspreiding-vandaag, 0.8.202)."""
         if not serial:
             return False
         days = self.packs.setdefault(serial, {})
@@ -83,6 +87,13 @@ class PackHistory:
         if delta_mv is not None and is_judged and (entry["max_mv"] is None or delta_mv > entry["max_mv"]):
             entry["max_mv"] = delta_mv
             changed = True
+        if delta_mv is not None:
+            if entry.get("low_mv") is None or delta_mv < entry["low_mv"]:
+                entry["low_mv"] = delta_mv
+                changed = True
+            if entry.get("high_mv") is None or delta_mv > entry["high_mv"]:
+                entry["high_mv"] = delta_mv
+                changed = True
         if soc >= FULL_SOC and not entry["full"]:
             entry["full"] = True
             changed = True
@@ -104,14 +115,24 @@ class PackHistory:
                 del self.packs[serial]
 
     def last_days(self, serial: str, today: date, count: int = 7) -> list[dict[str, Any]]:
-        """``count`` days ending today, oldest first; days without a judged moment have ``max_mv`` None."""
+        """``count`` days ending today, oldest first; days without a judged moment have ``max_mv`` None,
+        days without any reading ``low_mv`` / ``high_mv`` None (also days stored before 0.8.202)."""
         days = self.packs.get(serial, {})
         out = []
         for back in range(count - 1, -1, -1):
             day = (today - timedelta(days=back)).isoformat()
             entry = days.get(day, {})
             max_mv = entry.get("max_mv")
-            out.append({"day": day, "max_mv": max_mv, "status": label(max_mv), "full": bool(entry.get("full"))})
+            out.append(
+                {
+                    "day": day,
+                    "max_mv": max_mv,
+                    "status": label(max_mv),
+                    "full": bool(entry.get("full")),
+                    "low_mv": entry.get("low_mv"),
+                    "high_mv": entry.get("high_mv"),
+                }
+            )
         return out
 
     def as_dict(self) -> dict[str, Any]:

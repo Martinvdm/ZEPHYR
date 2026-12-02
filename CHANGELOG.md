@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### 0.8.202 — Cell spread today (backend)
+OPDRACHT-celspreiding-vandaag (UI chat, panel in 0.8.201).
+- Per battery per day, next to `max_mv` (judged moments only, unchanged), `low_mv` and `high_mv`: the smallest and largest cell difference of every reading that day, judged or not. Saved when either changes (the existing save delay).
+- `history` in `zephyr/sets` carries both per day; `null` on a day without a reading and on days stored before this version (no new store rule).
+- Thresholds (30 / 100 mV) and the judging moment unchanged; no serial numbers to the panel (B18).
+
 ### 0.8.200 — Own sidebar icon (M6)
 - The sidebar shows the ZEPHYR logo (wind with lightning) instead of `mdi:home-lightning-bolt`: `zephyr-icons.js` registers the custom icon set `zephyr` with the icon `zephyr:logo`, loaded on every page via `add_extra_js_url`.
 - Monochrome like the other sidebar icons: HA colours it grey in rest and in the primary colour when the panel is open.
