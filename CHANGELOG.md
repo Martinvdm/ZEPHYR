@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### 0.8.205 — Plan: solar per day in the day cards (M6)
+- The Vandaag and Morgen cards above the price chart show the solar of the day: "zon vandaag 4,5 kWh · nog 3,1 kWh" (past quarters as recorded, the rest from the forecast; "nog" while solar is still to come) and "zon verwacht 4,5 kWh" for tomorrow. Hidden without solar data. Summed in the panel from the plan quarters (`sunTotals`); no backend change.
+
 ### 0.8.204 — Order of the modes (M6)
 - The mode list (select entity and panel) is now: Standby, Dynamische Forecasting, Snel opladen, Snel ontladen, Nul op de meter (Bjorn 02-12). Dynamische Forecasting only with a price sensor, as before.
 - `core/engine.py` `mode_options` holds the order for both; tests.

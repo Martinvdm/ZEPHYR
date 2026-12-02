@@ -30,6 +30,7 @@ import {
   socPoints,
   spreadPct,
   sunLane,
+  sunTotals,
   stats,
   ticks,
   type Period,
@@ -230,7 +231,29 @@ export class ZephyrPricesPlan extends LitElement {
           high: clock(s.max.start, this.locale, this.timeZone),
         })}${known}</span
       >
+      ${this.sunLine(quarters, tomorrow)}
     </div>`;
+  }
+
+  /** Solar of the day: tomorrow expected, today measured so far plus expected, with what is still to come (Bjorn 02-12). */
+  private sunLine(
+    quarters: Quarter[],
+    tomorrow: boolean,
+  ): TemplateResult | typeof nothing {
+    const sun = sunTotals(quarters);
+    if (!sun) return nothing;
+    return html`<span class="sub sun"
+      ><span class="dot"></span>${this.tr(
+        tomorrow ? "plan.sun_day" : "plan.sun_today",
+        {
+          kwh: kwh(sun.total, this.locale),
+        },
+      )}${
+        !tomorrow && sun.rest > 0.05 && sun.rest < sun.total - 0.05
+          ? ` · ${this.tr("plan.sun_rest", { kwh: kwh(sun.rest, this.locale) })}`
+          : ""
+      }</span
+    >`;
   }
 
   private notes(
@@ -639,6 +662,15 @@ export class ZephyrPricesPlan extends LitElement {
         gap: 16px;
         color: var(--z-text);
         font-family: var(--z-font);
+      }
+      .sun .dot {
+        display: inline-block;
+        width: 8px;
+        height: 8px;
+        border-radius: 2px;
+        background: var(--z-sun, #f2c94c);
+        margin-right: 6px;
+        vertical-align: 0;
       }
       .spread {
         margin-left: 10px;
