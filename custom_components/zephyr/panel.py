@@ -2,7 +2,8 @@
 
 The built panel lives in ``frontend/`` (one ES module plus fonts) and is served
 under ``/zephyr_static``. The version is part of the module URL so a browser
-loads the new panel after an update.
+loads the new panel after an update. ``zephyr-icons.js`` registers the own
+sidebar icon ``zephyr:logo`` (HA custom icon set) and loads on every page.
 """
 
 from __future__ import annotations
@@ -20,7 +21,8 @@ from .const import DOMAIN
 PANEL_URL: Final = "zephyr"
 STATIC_URL: Final = "/zephyr_static"
 WEBCOMPONENT: Final = "zephyr-panel"
-SIDEBAR_ICON: Final = "mdi:home-lightning-bolt"
+SIDEBAR_ICON: Final = "zephyr:logo"
+ICONS_JS: Final = "zephyr-icons.js"
 FRONTEND_DIR: Final = Path(__file__).parent / "frontend"
 _DATA: Final = f"{DOMAIN}_panel"
 
@@ -37,6 +39,10 @@ async def async_register_panel(hass: HomeAssistant, entry_id: str) -> bool:
 
         await hass.http.async_register_static_paths([StaticPathConfig(STATIC_URL, str(FRONTEND_DIR), cache_headers=False)])
         hass.http.register_view(HousePictureView())
+        from homeassistant.components.frontend import add_extra_js_url
+
+        version = (await async_get_integration(hass, DOMAIN)).version
+        add_extra_js_url(hass, f"{STATIC_URL}/{ICONS_JS}?v={version}")
         data["static"] = True
     if not data["registered"]:
         from homeassistant.components import panel_custom

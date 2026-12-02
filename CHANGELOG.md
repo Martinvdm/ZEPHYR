@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### 0.8.200 — Own sidebar icon (M6)
+- The sidebar shows the ZEPHYR logo (wind with lightning) instead of `mdi:home-lightning-bolt`: `zephyr-icons.js` registers the custom icon set `zephyr` with the icon `zephyr:logo`, loaded on every page via `add_extra_js_url`.
+- Monochrome like the other sidebar icons: HA colours it grey in rest and in the primary colour when the panel is open.
+- Tests: icon file shipped, sidebar icon `zephyr:logo`, extra JS URL with version.
+
 ### 0.8.199 — Hotfix: setup failed on newer Home Assistant (same set elsewhere, 0.8.190)
 - Newer HA versions allow device identifiers with three parts (domain, id, config entry). The check for the same set in another integration unpacked them as pairs and stopped the setup with `too many values to unpack`. Identifiers are now read part by part.
 - `DeviceEntry.config_entries` is deprecated (a device belongs to one config entry): `config_entry_id` is used when there.
