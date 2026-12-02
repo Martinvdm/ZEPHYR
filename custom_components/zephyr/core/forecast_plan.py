@@ -25,6 +25,7 @@ from datetime import UTC, datetime, timedelta, tzinfo
 from typing import Any, Final
 
 from .appliances import PlannedRun, place_runs
+from .battery_model import NO_THRESHOLDS, Thresholds
 from .planner import Action, Battery, Plan, PlannerSettings, Slot, Step, plan, step
 from .price_window import PriceSlot, parse_nordpool_raw
 from .solar_history import ForecastPeriod
@@ -288,6 +289,8 @@ class BatteryInput:
     """%-points above min_SOC the planner keeps free (B37)."""
     eta_in: float = 0.93
     eta_out: float = 0.93
+    thresholds: Thresholds = NO_THRESHOLDS
+    """The engine's thresholds (scan #7)."""
 
     @property
     def floor(self) -> float:
@@ -301,7 +304,7 @@ class BatteryInput:
 
     def battery(self) -> Battery:
         usable = self.capacity_kwh * max(self.max_soc - self.min_soc, 0.0) / 100
-        return Battery(usable, self.charge_kw, self.deliver_kw, self.eta_in, self.eta_out, self.reserve_kwh)
+        return Battery(usable, self.charge_kw, self.deliver_kw, self.eta_in, self.eta_out, self.reserve_kwh, self.thresholds)
 
     @property
     def energy_now(self) -> float:

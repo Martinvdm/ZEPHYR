@@ -727,3 +727,17 @@ async def test_cost_log_keeps_the_plan_action_and_what_the_engine_did(
     assert record["plan_action"] == "L"
     assert next(iter(record["plan_reasons"])) == "plan_charge"
     assert record["plan_other_s"] < record["plan_seconds"] / 2
+
+
+async def test_plan_knows_the_calibration_rest(hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory) -> None:
+    """Scan #9: during the calibration rest the plan does not deliver (the engine blocks it anyway)."""
+    _set_prices(hass)
+    entry = await _setup(hass, fake_sets, freezer, (17, 0), price_entity=PRICE)
+    planner = entry.runtime_data.planner
+    planner.calibration.resting_since = dt_util.utcnow() - timedelta(minutes=30)  # 1.5 h of rest left
+    planner.async_request()
+    await _tick(hass, freezer, 10, step=1)
+    outcome = planner.outcome
+    assert outcome is not None
+    assert planner._rest_slots(outcome.slots) in (6, 7)
+    assert all(a.value not in ("N", "X") for a in outcome.plan.actions[:6])

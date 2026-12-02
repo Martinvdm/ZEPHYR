@@ -56,12 +56,13 @@ from .const import (
     LOGGER,
 )
 from .core.aircos import aircos_from_options, meter_groups
-from .core.calibration import DEFAULT_INTERVAL_DAYS, Calibration
+from .core.calibration import DEFAULT_INTERVAL_DAYS, REST_MAX, Calibration
 from .core.engine import Mode
 from .core.forecast_plan import (
     DEFAULT_LOAD_KWH_PER_HOUR,
     QUARTER,
     BatteryInput,
+    HorizonSlot,
     PlanOutcome,
     PlanState,
     build_horizon,
@@ -557,7 +558,11 @@ class PlanRunner:
             markets = extension.markets
         slots = horizon(markets)
         prev_action = previous.action if previous is not None and previous.slots else Action.DELIVER
-        settings = dataclasses.replace(self.settings, calibration_penalty=self.calibration.penalty(dt_util.utcnow()))
+        settings = dataclasses.replace(
+            self.settings,
+            calibration_penalty=self.calibration.penalty(dt_util.utcnow()),
+            no_deliver_slots=self._rest_slots(slots),
+        )
         began = time.perf_counter()
         appliances = self.runtime.appliances
         if appliances is not None and appliances.planned:
@@ -909,6 +914,14 @@ class PlanRunner:
             LOGGER.debug("Consumption profile filled from %s cost quarters", len(records))
             self._save(10)
 
+    def _rest_slots(self, slots: Sequence[HorizonSlot]) -> int:
+        """Slots that start inside the calibration rest (scan #9): the engine does not deliver then."""
+        since = self.calibration.resting_since
+        if since is None:
+            return 0
+        until = since + REST_MAX
+        return sum(1 for slot in slots if slot.start < until)
+
     def _calibration_tick(self, now: datetime) -> None:
         """SPEC-planner §3.5: track the last full battery, raise the limit when due, rest at 100 %."""
         totals = self.runtime.totals()
@@ -920,6 +933,8 @@ class PlanRunner:
         control = self.runtime.control
         if control is not None:
             control.set_calibration(*state)
+        if state[1] != was[1]:
+            self.async_request()  # the rest began or ended: plan with or without it (scan #9)
         if event is not None:
             LOGGER.info("Calibration: %s (%s)", event, self.calibration.view(now))
             self._save(5)

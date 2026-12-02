@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### 0.8.197 — The plan knows the calibration rest; the engine's thresholds measured
+RAPPORT-scan-kapiteins #9 and #7.
+- **#9:** during the calibration rest at 100 % (at most 2 h) the engine delivers nothing, but the plan counted on N/X (full at 16:00, evening peak at 17:00). The quarters that start inside the rest now forbid N and X in the plan (`PlannerSettings.no_deliver_slots`); a new plan is made when the rest begins and ends. The plan's cost shows what the rest costs.
+- **#7:** new `core/battery_model.py`: the engine's thresholds (solar start power, minimum power) in the planner's terms, as the share of a quarter's mean surplus or demand that is stored or delivered. Measured in the closed loop on Bjorn's week 24–30-11: neutral (2026 € 23.26 → € 23.26, 2027 € 24.91 → € 24.92 per week; SOC gap not smaller). The model gap left (≈ € 0.5 a week in 2027) is zero-meter tracking: the loop imports and exports some 2 kWh a week more than the model (≈ 13 W each way). So the live planner does not use it; `tools/backtest_loop.py --thresholds` measures it on other data (Peter's slow meter next).
+- Tests: plan without N/X in the rest, rest slots from the calibration, thresholds in the planner step.
+
 ### 0.8.196 — H0: the planner chooses to export solar, the engine only carries it out
 RAPPORT-scan-kapiteins #8, Bjorn's choice (option 1): one captain.
 - New plan action **H0** (*Vasthouden, zon naar het net*): hold, and the solar surplus goes to the grid instead of into the battery. The planner weighs H and H0 per quarter over the whole horizon; only offered with a solar surplus at a positive export price. Counts as H for the switching costs.

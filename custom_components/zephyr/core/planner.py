@@ -25,6 +25,8 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Final
 
+from .battery_model import NO_THRESHOLDS, Thresholds
+
 
 class Action(StrEnum):
     CHARGE = "L"
@@ -95,6 +97,9 @@ class Battery:
     """Buffer (B37): the bottom part of ``capacity_kwh`` the planner never plans to deliver from.
     Charging into it is allowed; energy in it is worth more than any charge in the horizon
     (``plan``), so it is always refilled, at the cheapest moment (Bjorn 30-11)."""
+    thresholds: Thresholds = NO_THRESHOLDS
+    """The engine's thresholds (scan #7): no storing below the solar start power, no delivering
+    below the minimum power, on the quarter's mean. Default none: the ideal battery."""
 
 
 BUFFER_MARGIN = 0.15
@@ -119,6 +124,9 @@ class PlannerSettings:
     """€ per kWh charged from the grid (L), in the choice only: grid charging must win at least
     this much per kWh. Keeps the planner from buying at an expensive moment for a cent of gain
     that rests on a forecast (e.g. topping up before the sun to export the solar with a bonus)."""
+    no_deliver_slots: int = 0
+    """The first slots in which the battery may not deliver (N, X): the calibration rest at 100 %
+    (scan #9). The engine blocks delivering then; without this the plan counted on it."""
     curtail: bool = False
     """Surplus solar is curtailed when the export price is negative (the inverter is limited, by
     ZEPHYR or another system). Without that the surplus is exported and pays the negative price,
@@ -153,7 +161,8 @@ def step(slot: Slot, battery: Battery, energy: float, action: Action, load_margi
     room = battery.capacity_kwh - energy
     # The set charges at most charge_kw in total, solar and grid together (closed-loop backtest 1-12).
     max_in = battery.charge_kw * slot.hours
-    into = min(surplus, room / battery.eta_in, max_in) if room > 0 and action is not Action.HOLD_EXPORT else 0.0
+    share = 1.0 if action is Action.CHARGE else battery.thresholds.stored_share(surplus, slot.hours)
+    into = min(surplus * share, room / battery.eta_in, max_in) if room > 0 and action is not Action.HOLD_EXPORT else 0.0
     s1 = energy + into * battery.eta_in
     spill = surplus - into
     charged, delivered, grid_charged = into, 0.0, 0.0
@@ -167,6 +176,7 @@ def step(slot: Slot, battery: Battery, energy: float, action: Action, load_margi
         grid_charged = extra
     elif action is Action.DELIVER:
         out = min(need, max(s1 - battery.reserve_kwh, 0.0) * battery.eta_out, battery.deliver_kw * slot.hours)
+        out *= battery.thresholds.delivered_share(need, slot.hours)
         s1 -= out / battery.eta_out
         imp -= out
         delivered = out
@@ -254,9 +264,15 @@ def plan(
     def reached(done: bool, energy: float) -> bool:
         return done or not calibrate or energy >= full_at
 
+    def allowed(t: int, slot: Slot) -> list[Action]:
+        out = options_for(slot, cfg.allow_export, cfg.load_margin)
+        if t < cfg.no_deliver_slots:
+            out = [a for a in out if a not in (Action.DELIVER, Action.EXPORT)]
+        return out
+
     tables: list[dict[bool, dict[Action, list[float]]]] = [future]
-    for slot in reversed(slots):
-        options = options_for(slot, cfg.allow_export, cfg.load_margin)
+    for t_back, slot in enumerate(reversed(slots)):
+        options = allowed(len(slots) - 1 - t_back, slot)
         current: dict[bool, dict[Action, list[float]]] = {}
         for done in layers:
             # Per energy step: cost + value after, per action (independent of the previous action).
@@ -277,7 +293,7 @@ def plan(
     energy, prev = energy_now, _group(previous)
     done = reached(False, energy_now)
     for t, slot in enumerate(slots):
-        options = options_for(slot, cfg.allow_export, cfg.load_margin)
+        options = allowed(t, slot)
         best: tuple[float, Action, Step] | None = None
         for a in options:
             r = step(slot, battery, energy, a, cfg.load_margin, cfg.curtail)
