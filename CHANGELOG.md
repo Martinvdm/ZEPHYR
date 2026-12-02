@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### 0.8.216 — Plan: calmer colour style, no stripes (M6)
+- Kleurstijl (Bjorn 02-12), dark theme: prices in five steps (very cheap #238B57, cheap #65A982, normal #858B89, dear #D77979, very dear #C74747; two greens and two reds instead of three). Battery activity muted and solid: charge #668EB8, deliver #C18D60, hold #78838C, export #65A69A, empty #41494F; sun #C5AB59, sun to spare #A9A16B.
+- No stripes or hatching: hold and empty are solid; hold with the sun to the grid is slate with a thin sea-green edge (now also in the legend when it occurs); forecast price bars are fainter instead of striped; appliance runs solid. A thin edge between the blocks.
+- Applies everywhere these colours are used (Blokken, Waarom dit plan, the battery's day chart). Light theme: stripes gone, colours barely changed.
+
 ### 0.8.215 — Accu and Plan: colours for SoC and temperature (M6)
 - Kleurspecificatie (Bjorn 02-12). SoC percentage: red below 20 %, yellow 20–49 %, green from 50 %; on the set card, every pack, the compact set cards, the SOC spread tile (lowest pack) and the Accu card on Plan.
 - SoC bars: one smooth gradient over the whole track (red, red→yellow around 20 %, yellow 35 %, yellow→green around 50 %, green), cut off at the SoC.

@@ -631,9 +631,10 @@ export class ZephyrPricesPlan extends LitElement {
       ${item(actionFill("deliver"), "action.deliver")}
       ${item(actionFill("hold"), "action.hold")}
       ${item(actionFill("export"), "action.export")}
+      ${quarters.some((q) => q.action === "hold_export") ? item(actionFill("hold_export"), "action.hold_export") : nothing}
       ${quarters.some((q) => q.empty && !q.past) ? item(actionFill("empty"), "plan.legend_empty") : nothing}
       ${item("var(--z-solar)", "plan.legend_solar")}
-      ${item("var(--z-solar)", "plan.legend_solar_over", "sw over")}
+      ${item("var(--z-solar-over)", "plan.legend_solar_over")}
       ${negative ? item("var(--z-red, #d64545)", "plan.legend_negative") : nothing}
       <span class="li"
         ><span class="line solid"></span
@@ -870,12 +871,8 @@ export class ZephyrPricesPlan extends LitElement {
         opacity: 0.8;
       }
       .bar.ind {
-        background: repeating-linear-gradient(
-          45deg,
-          var(--bar, var(--z-bar)) 0 3px,
-          transparent 3px 6px
-        );
-        opacity: 0.7;
+        /* Forecast quarters: the same colour, fainter (no stripes; the dashed line shows the forecast). */
+        opacity: 0.45;
       }
       .bar.cur {
         background: var(--z-text);
@@ -983,6 +980,10 @@ export class ZephyrPricesPlan extends LitElement {
         overflow: hidden;
         background: var(--z-track);
       }
+      .seg + .seg {
+        /* A subtle edge between the blocks instead of patterns. */
+        box-shadow: inset 1px 0 0 var(--z-card);
+      }
       .seg.past {
         opacity: 0.4;
       }
@@ -1040,11 +1041,7 @@ export class ZephyrPricesPlan extends LitElement {
         position: absolute;
         height: 16px;
         border-radius: 5px;
-        background: repeating-linear-gradient(
-          135deg,
-          color-mix(in srgb, var(--z-charge) 30%, transparent) 0 4px,
-          color-mix(in srgb, var(--z-charge) 18%, transparent) 4px 8px
-        );
+        background: color-mix(in srgb, var(--z-charge) 22%, transparent);
         border: 1px solid color-mix(in srgb, var(--z-charge) 60%, transparent);
         color: var(--z-text);
         font-size: 10.5px;
@@ -1079,10 +1076,7 @@ export class ZephyrPricesPlan extends LitElement {
         opacity: 0.55;
       }
       .sq i.over {
-        box-shadow: inset 0 2px 0 var(--z-export);
-      }
-      .sw.over {
-        box-shadow: inset 0 3px 0 var(--z-export);
+        background: var(--z-solar-over);
       }
       .ticks {
         position: relative;
