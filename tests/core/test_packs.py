@@ -57,13 +57,25 @@ def test_history_keeps_the_largest_judged_difference_and_full_days() -> None:
     assert h.note_pack("G1", d1, 100.0, 50, True)
     assert h.note_pack("G1", d1, 100.0, 120, True)
     assert not h.note_pack("G1", d1, 100.0, 70, True)  # smaller: no change
-    assert not h.note_pack("G1", d1, 60.0, 200, False)  # not judged
+    assert h.note_pack("G1", d1, 60.0, 200, False)  # not judged: only the day's spread
+    assert h.note_pack("G1", d1, 60.0, 10, False)  # new low
+    assert not h.note_pack("G1", d1, 60.0, 90, False)  # inside the spread: nothing to save
     assert h.note_pack("G1", d2, 100.0, None, False)  # only full
     days = h.last_days("G1", d2, 3)
     assert [d["day"] for d in days] == ["2026-11-24", "2026-11-25", "2026-11-26"]
-    assert days[0] == {"day": "2026-11-24", "max_mv": None, "status": None, "full": False}
-    assert days[1] == {"day": "2026-11-25", "max_mv": 120, "status": "imbalance", "full": True}
+    empty = {"day": "2026-11-24", "max_mv": None, "status": None, "full": False, "low_mv": None, "high_mv": None}
+    assert days[0] == empty
+    assert days[1] == {"day": "2026-11-25", "max_mv": 120, "status": "imbalance", "full": True, "low_mv": 10, "high_mv": 200}
     assert days[2]["max_mv"] is None and days[2]["full"] is True
+    assert days[2]["low_mv"] is None and days[2]["high_mv"] is None  # no difference measured that day
+
+
+def test_days_stored_before_the_spread_give_none() -> None:
+    from zephyr_core.packs import RULE
+
+    h = PackHistory.from_dict({"rule": RULE, "packs": {"G1": {"2026-11-25": {"max_mv": 20, "full": True}}}, "sets_full": {}})
+    day = h.last_days("G1", date(2026, 11, 25), 1)[0]
+    assert day["max_mv"] == 20 and day["low_mv"] is None and day["high_mv"] is None
 
 
 def test_history_prunes_round_trips_and_drops_the_old_rule() -> None:
