@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### 0.8.214 — Write tests measure what MEET-W9 needs; time idle below the minimum power
+MEET-W9 (smallest sensible power per model), §4, §6 and §7.1.7.
+- Per report during a write test: time since the start, report timestamp, AC to the house and from the grid apart, DC (sum of the packs), SOC, P1, modes and limits. The same report is no longer stored twice.
+- The last 10 tests are kept with a summary (`control.live.tests`): reached AC (mean of the last 40 s), deviation, standard deviation, DC, efficiency (delivering AC ÷ DC, charging DC ÷ AC), time to within ±10 W (or ±10 %), P1 before and during. One diagnostics download after the seven steps is enough.
+- `idle_small_24h` (diagnostics `control`, panel snapshot): how often, how long and with how much grid import the engine stood still in the last 24 h because the demand was below `min_power`. For the UI chat: the line on the Diagnose page.
+
 ### 0.8.213 — Why this plan: the sun
 OPDRACHT-waarom-zon (UI chat), addition to 0.8.207.
 - `limit: "solar"` with `solar_kwh_later` on a `charge_grid` block: grid charging stops before full because the sun fills the battery later (until the next grid charge, at most a day). Without it the battery seemed to charge "too little".

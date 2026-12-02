@@ -89,6 +89,7 @@ from .core.self_use import (
 from .core.settings import Settings
 from .core.solar_now import CounterPower, total, watts
 from .core.stroom import ZERO_REASONS, RegulationLog, ZeroScore
+from .core.test_summary import IdleSmall, summarize
 from .core.zensdk import power_command, standby_command
 from .handover import Handover, park, take
 from .log_file import FLUSH_EVERY, MAX_LINES, LogFile
@@ -206,6 +207,12 @@ class ZephyrControl:
         self._smartmode_issues: dict[str, int] = {}
         """Per set: does the last checked report show the fall-back to smartMode 0 (one count per fall-back)."""
         self.test: dict[str, Any] | None = None
+        self.tests: deque[dict[str, Any]] = deque(maxlen=10)
+        """Summaries of the last write tests (MEET-W9 §6): one diagnostics download after a series."""
+        self._test_started = 0.0
+        self._test_seen: dict[str, int | None] = {}
+        self.idle_small = IdleSmall()
+        """How long and with how much import the engine stood still below ``min_power`` (MEET-W9 §7.1.7)."""
         self.p1_watts: float | None = None
         """Last P1 value (W, + import) and when it came (monotonic); read by the cost log."""
         self.p1_at: float | None = None
@@ -935,7 +942,15 @@ class ZephyrControl:
         self._test_task = self.hass.async_create_background_task(self._run_test(int(power), float(duration)), "zephyr write test")
 
     async def _run_test(self, power: int, duration: float) -> None:
-        self.test = {"power": power, "duration": duration, "started": dt_util.utcnow().isoformat(timespec="seconds"), "reports": []}
+        self.test = {
+            "power": power,
+            "duration": duration,
+            "started": dt_util.utcnow().isoformat(timespec="seconds"),
+            "p1_before": None if self.result is None or self.result.grid_power is None else round(self.result.grid_power),
+            "reports": [],
+        }
+        self._test_started = time.monotonic()
+        self._test_seen = {}
         try:
             if power != 0:
                 for key, writer in self.writers.items():
@@ -962,6 +977,8 @@ class ZephyrControl:
             self._log_event("test_end")
             if self.test is not None:
                 self.test["finished"] = dt_util.utcnow().isoformat(timespec="seconds")
+                if power != 0:
+                    self.tests.append({"started": self.test["started"], "duration": duration, **summarize(self.test)})
             self.async_step()
 
     # --- measurement of the own use (V16) ----------------------------------------------
@@ -1103,21 +1120,33 @@ class ZephyrControl:
     def _record_test_reports(self) -> None:
         if self.test is None:
             return
-        for c in self.runtime.coordinators.values():
+        t = round(time.monotonic() - self._test_started, 1)
+        p1 = None if self.result is None or self.result.grid_power is None else round(self.result.grid_power)
+        for key, c in self.runtime.coordinators.items():
             r = c.data.report if c.data else None
             if r is None:
                 continue
+            if r.timestamp is not None and self._test_seen.get(key) == r.timestamp:
+                continue  # the same report again: no new sample
+            self._test_seen[key] = r.timestamp
             self.test["reports"].append(
                 {
+                    "t": t,
                     "set": c.number,
+                    "ts": r.timestamp,
                     "battery": round(r.battery_power_ac),
+                    "home": round(r.output_home_power),
+                    "grid_in": round(r.grid_input_power),
+                    "dc": round(sum(p.power for p in r.packs)),
+                    "soc": r.soc,
+                    "p1": p1,
                     "smartMode": r.smart_mode,
                     "acMode": None if r.ac_mode is None else int(r.ac_mode),
                     "inputLimit": r.input_limit,
                     "outputLimit": r.output_limit,
                 }
             )
-        del self.test["reports"][:-60]
+        del self.test["reports"][:-200]
 
     def log_max_limit(self, number: int, details: dict[str, list[int | None]]) -> None:
         """A set's maximum changed by another system (OPDRACHT-setgrenzen-melding §1): a log line."""
@@ -1163,6 +1192,7 @@ class ZephyrControl:
             self.engine.set_mode(self._previous_mode, now)
         previous = self.result
         self.result = result
+        self.idle_small.add(time.monotonic(), result.reason.code.value == "idle_small", result.grid_power)
         self.plan_execution.add(dt_util.utcnow(), None if plan_action is None else plan_action.value, result.reason.code.value)
         for key, target in result.targets.items():
             coordinator = self.runtime.coordinators.get(key)
