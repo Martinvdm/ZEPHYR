@@ -115,6 +115,8 @@ class TariffProvider:
         self.fixed = fixed_values(options)
         self.offpeak_from = int(options.get(CONF_TARIFF_OFFPEAK_FROM) or 23)
         self.fixed_month = float(options.get(CONF_TARIFF_FIXED_MONTH) or 0.0)
+        self.ignored_own: list[str] = []
+        """Own margins kept in the options that do not count with the chosen supplier (the table has them)."""
         self.needs_core: str | None = None
         """Set when the downloaded table needs a newer core (``min_core``): a repair asks to update."""
         self.table: TariffTable | None = None
@@ -235,7 +237,7 @@ class TariffProvider:
             if tariffs is None:
                 tariffs = Tariffs(fixed_month=self.fixed_month, source="fallback", missing=("supply",))
         elif self.table is not None:
-            user = dict(self.user)
+            user = self._user_for(day)
             if self.supplier == TARIFF_OWN:
                 user.setdefault("markup_import", 0.0)
                 user.setdefault("markup_export", 0.0)
@@ -249,6 +251,28 @@ class TariffProvider:
             self._cache.clear()
         self._cache[day] = tariffs
         return tariffs
+
+    def _user_for(self, day: date) -> dict[str, float]:
+        """The own margins that count on ``day`` (OPDRACHT-eigen-tarieven-apart, 0.8.211).
+
+        Own tariffs: all of them. A supplier from the table: only for a field the table has no
+        value for (e.g. a feed-in fee not published yet); a field the table knows always uses the
+        table, so an own amount kept from before cannot silently stay in force after a switch.
+        The own amounts stay in the options either way."""
+        if self.supplier == TARIFF_OWN or self.table is None:
+            return dict(self.user)
+        info = self.table.field_info(self.supplier, day)
+        kept = {name: value for name, value in self.user.items() if (info.get(name) or {}).get("value") is None}
+        ignored = sorted(set(self.user) - set(kept))
+        if ignored != self.ignored_own:
+            self.ignored_own = ignored
+            if ignored:
+                LOGGER.warning(
+                    "Own amounts for %s no longer count with supplier %s (the table has them); choose own tariffs to use them",
+                    ", ".join(ignored),
+                    self.supplier,
+                )
+        return kept
 
     def field_info(self, day: date) -> dict[str, Any]:
         """Per margin: the table's value with source and check date (panel, P4 §6)."""
@@ -300,6 +324,7 @@ class TariffProvider:
         return {
             "supplier": self.supplier,
             "user_values": sorted(self.user),
+            "own_not_counted": self.ignored_own,
             "in_use": in_use.as_dict(),
             "table": None if table is None else {"updated": table.updated.isoformat(), "origin": self.origin},
             "core_version": CORE_VERSION,
