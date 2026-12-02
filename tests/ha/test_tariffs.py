@@ -189,3 +189,42 @@ async def test_fixed_contract(hass: HomeAssistant, fake_sets: FakeSets, freezer:
     provider.apply_options({k: v for k, v in options.items() if k != "tariff_fixed_feed_in"})
     issue = ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_MISSING)
     assert issue is not None and issue.translation_placeholders["fields"] == "feed_in"
+
+
+async def test_supplier_from_the_table_ignores_own_amounts_it_knows(
+    hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory
+) -> None:
+    """OPDRACHT-eigen-tarieven-apart: an own margin kept from before does not silently stay in force."""
+    entry = await _setup(hass, fake_sets, freezer)
+    provider = entry.runtime_data.tariffs
+    assert provider is not None
+    day = date(2026, 12, 1)
+    options = {"tariff_supplier": "tibber", "tariff_markup_import": 0.05}
+    provider.apply_options(options)
+    assert provider.tariffs_for(day).markup_import == pytest.approx(0.018 / 1.21)  # the table, not 0.05
+    assert provider.ignored_own == ["markup_import"]
+    # Own tariffs: the own amount counts again; nothing was wiped.
+    provider.apply_options({**options, "tariff_supplier": "own"})
+    assert provider.tariffs_for(day).markup_import == pytest.approx(0.05)
+    assert provider.user == {"markup_import": 0.05}
+    provider.apply_options(options)
+    assert provider.tariffs_for(day).markup_import == pytest.approx(0.018 / 1.21)
+
+
+async def test_own_amount_counts_where_the_table_has_none(hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory) -> None:
+    entry = await _setup(hass, fake_sets, freezer)
+    provider = entry.runtime_data.tariffs
+    assert provider is not None
+    day = date(2026, 12, 1)
+    provider.apply_options({"tariff_supplier": "frank_energie", "tariff_markup_export": -0.02})
+    assert provider.field_info(day)["markup_export"] is None or provider.field_info(day)["markup_export"]["value"] is None
+    assert provider.tariffs_for(day).markup_export == pytest.approx(-0.02)
+    assert "markup_export" not in provider.ignored_own
+
+
+async def test_settings_say_own_amounts_are_kept(hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory) -> None:
+    from custom_components.zephyr.websocket_api import settings_view
+
+    entry = await _setup(hass, fake_sets, freezer, tariff_supplier="tibber")
+    view = settings_view(hass, entry)
+    assert view["tariffs_own_kept"] is True and "own_not_counted" in view

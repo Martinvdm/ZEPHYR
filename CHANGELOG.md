@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### 0.8.211 — Own tariffs apart from the supplier
+OPDRACHT-eigen-tarieven-apart (UI chat).
+- With a supplier from the table only the table's margins count. An own amount counts only in a field the table has no value for (e.g. a feed-in fee not published yet). Before, an own amount entered once stayed in force after switching supplier, unseen.
+- With *Eigen tarieven* the own amounts count, as before. They stay in the options either way: switching back makes them count again.
+- Existing installations with a supplier and an own amount the table knows: that amount no longer counts. ZEPHYR logs it once per start, and the diagnostics show `own_not_counted`; it does not switch to own tariffs by itself.
+- `settings/get`: `tariffs_own_kept: true` (the panel knows this rule applies) and `own_not_counted`.
+- The repair for a missing value is unchanged (fields the table does not know that are empty).
+
 ### 0.8.210 — The plan may use the buffer when a cheap refill comes soon
 Bjorn 2-12: on an expensive day (3 dec, spread 62 %) the plan stopped at min-SOC + buffer (20 %) while power still cost € 0.65–0.90, and refilled at 03:45 for € 0.38 anyway.
 - New setting *Buffer gebruiken bij goedkoop bijladen binnen* (Planner → Plan, default **8 h**, 0 = never, the old behaviour). In a quarter where the grid within that many hours is cheap enough to refill the buffer with a gain (price now > cheapest refill / (η_in × η_out) + wear + € 0.05), the plan may deliver from the buffer. The buffer is still worth more than any charge at the end of the horizon, so the plan refills it before then; using it costs € 0.05 per kWh in the choice.
