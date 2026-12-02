@@ -340,7 +340,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ZephyrConfigEntry) -> bo
     entry.async_on_unload(lambda: ir.async_delete_issue(hass, DOMAIN, foreign.ISSUE_ID))
     from .elsewhere import Elsewhere
 
-    runtime.elsewhere = Elsewhere(hass, runtime.coordinators)
+    runtime.elsewhere = Elsewhere(hass, runtime)
     entry.async_on_unload(runtime.elsewhere.async_start())
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(runtime.control.async_start())

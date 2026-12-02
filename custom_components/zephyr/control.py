@@ -769,6 +769,10 @@ class ZephyrControl:
                 reasons.append(f"set {c.number} reports an error")
         if self._test_task is not None and not self._test_task.done():
             reasons.append("a write test is running")
+        from .elsewhere import sets_elsewhere
+
+        for found in sets_elsewhere(self.hass, self.runtime.coordinators):
+            reasons.append(f"set {found['set']} is also in {found['integration']}")
         now = time.monotonic()
         for key, at in self.foreign_in_shadow.items():
             coordinator = self.runtime.coordinators.get(key)

@@ -4,8 +4,11 @@ from __future__ import annotations
 
 from datetime import timedelta
 
+import pytest
 from freezegun.api import FrozenDateTimeFactory
+from homeassistant.config_entries import ConfigEntryDisabler
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import issue_registry as ir
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
@@ -15,57 +18,73 @@ from custom_components.zephyr.diagnostics import async_get_config_entry_diagnost
 from custom_components.zephyr.elsewhere import ISSUE_ID
 
 from .conftest import FakeSets
+from .test_live import _p1, _switch
 from .test_shadow import _install_with_p1
 
 
-def _other_device(hass: HomeAssistant, serial: str, **kwargs: object) -> dr.DeviceEntry:
+def _other_device(hass: HomeAssistant, **kwargs: object) -> tuple[MockConfigEntry, dr.DeviceEntry]:
     other = MockConfigEntry(domain="zendure_ha", title="Zendure")
     other.add_to_hass(hass)
-    return dr.async_get(hass).async_get_or_create(config_entry_id=other.entry_id, **kwargs)  # type: ignore[arg-type]
+    return other, dr.async_get(hass).async_get_or_create(config_entry_id=other.entry_id, **kwargs)  # type: ignore[arg-type]
 
 
-async def test_same_set_in_another_integration_gives_a_repair(
-    hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory
-) -> None:
-    entry = await _install_with_p1(hass, fake_sets)
-    serial = next(iter(entry.runtime_data.coordinators.values())).serial
-    assert ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_ID) is None
-    device = _other_device(hass, serial, identifiers={("zendure_ha", serial.lower())}, name="SolarFlow 2400 AC")
+async def _ten_minutes(hass: HomeAssistant, freezer: FrozenDateTimeFactory) -> None:
     freezer.tick(timedelta(minutes=10, seconds=1))
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
+
+
+async def test_in_shadow_mode_only_diagnostics_and_live_is_refused(
+    hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory
+) -> None:
+    # Shadow mode is meant to run next to another system: no repair, but live waits.
+    entry = await _install_with_p1(hass, fake_sets)
+    serial = next(iter(entry.runtime_data.coordinators.values())).serial
+    _, device = _other_device(hass, identifiers={("zendure_ha", serial.lower())}, name="SolarFlow 2400 AC")
+    await _ten_minutes(hass, freezer)
+    assert ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_ID) is None
+    diag = await async_get_config_entry_diagnostics(hass, entry)
+    assert diag["sets_elsewhere"] == [{"set": 1, "integration": "zendure_ha"}]
+    assert serial not in str(diag["sets_elsewhere"])
+    for _ in range(3):
+        await _p1(hass, freezer, 300)
+    control = entry.runtime_data.control
+    assert "set 1 is also in zendure_ha" in control.live_blockers()
+    with pytest.raises(HomeAssistantError):
+        await _switch(hass, True)
+    # Removed from the other integration: live can start.
+    dr.async_get(hass).async_remove_device(device.id)
+    assert "set 1 is also in zendure_ha" not in control.live_blockers()
+
+
+async def test_repair_when_it_turns_up_while_live(hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory) -> None:
+    entry = await _install_with_p1(hass, fake_sets)
+    serial = next(iter(entry.runtime_data.coordinators.values())).serial
+    for _ in range(3):
+        await _p1(hass, freezer, 300)
+    await _switch(hass, True)
+    _, device = _other_device(hass, identifiers={("zendure_ha", "abc")}, serial_number=serial)
+    await _ten_minutes(hass, freezer)
     issue = ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_ID)
     assert issue is not None
     assert issue.translation_placeholders == {"sets": "1", "integrations": "zendure_ha"}
-    diag = await async_get_config_entry_diagnostics(hass, entry)
-    assert diag["sets_elsewhere"] == [{"set": 1, "integration": "zendure_ha"}]
-    assert serial not in str(diag["sets_elsewhere"]) and serial not in str(issue.translation_placeholders)
-    # Removed from the other integration: the repair goes away.
+    assert serial not in str(issue.translation_placeholders)
     dr.async_get(hass).async_remove_device(device.id)
-    freezer.tick(timedelta(minutes=10, seconds=1))
-    async_fire_time_changed(hass)
-    await hass.async_block_till_done()
+    await _ten_minutes(hass, freezer)
     assert ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_ID) is None
 
 
-async def test_serial_number_field_and_own_devices(hass: HomeAssistant, fake_sets: FakeSets) -> None:
+async def test_disabled_integration_and_own_devices_do_not_count(hass: HomeAssistant, fake_sets: FakeSets) -> None:
     entry = await _install_with_p1(hass, fake_sets)
     serial = next(iter(entry.runtime_data.coordinators.values())).serial
-    # ZEPHYR's own set device carries the serial too: not counted.
-    assert entry.runtime_data.elsewhere is not None
-    entry.runtime_data.elsewhere.check()
-    assert entry.runtime_data.elsewhere.found == []
-    _other_device(hass, serial, identifiers={("zendure_ha", "abc")}, serial_number=serial)
-    _other_device(hass, serial, identifiers={("zendure_ha", "other-set")}, name="Hyper 2000")
-    entry.runtime_data.elsewhere.check()
-    assert entry.runtime_data.elsewhere.found == [{"set": 1, "integration": "zendure_ha"}]
-
-
-async def test_unload_removes_the_repair(hass: HomeAssistant, fake_sets: FakeSets) -> None:
-    entry = await _install_with_p1(hass, fake_sets)
-    serial = next(iter(entry.runtime_data.coordinators.values())).serial
-    _other_device(hass, serial, identifiers={("zendure_ha", serial)})
-    entry.runtime_data.elsewhere.check()
-    assert ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_ID) is not None
-    await hass.config_entries.async_unload(entry.entry_id)
-    assert ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_ID) is None
+    elsewhere = entry.runtime_data.elsewhere
+    assert elsewhere is not None
+    elsewhere.check()
+    assert elsewhere.found == []  # ZEPHYR's own set device carries the serial too
+    other, _ = _other_device(hass, identifiers={("zendure_ha", serial)})
+    _other_device(hass, identifiers={("zendure_ha", "other-set")}, name="Hyper 2000")
+    elsewhere.check()
+    assert elsewhere.found == [{"set": 1, "integration": "zendure_ha"}]
+    await hass.config_entries.async_set_disabled_by(other.entry_id, ConfigEntryDisabler.USER)
+    elsewhere.check()
+    assert elsewhere.found == []

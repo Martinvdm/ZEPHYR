@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### 0.8.192 — Same set in another integration: no repair in shadow mode, live waits
+Follow-up of 0.8.190 (scan #6), after Bjorn: shadow mode is meant to run next to another system.
+- **Shadow mode:** no repair any more, only `sets_elsewhere` in the diagnostics.
+- **Live** is refused while it lasts: *Set 1 zit ook in zendure_ha. Haal de set daar weg of zet die integratie uit; daarna kan live.* Also the resume after a restart waits.
+- **Repair** only when it turns up while ZEPHYR is live (checked every 10 minutes).
+- A disabled device, or a device of a disabled integration, no longer counts: switching the other integration off is enough.
+
 ### 0.8.191 — Plan: calmer price colours, three steps
 Bjorn 2-12 (palette option 4).
 - The price bars use three greens (#A4B8AC, #65A982, #238B57) and three reds (#B99A9A, #D77979, #C74747) instead of a continuous, saturated gradient; the red no longer glares on a dark screen.

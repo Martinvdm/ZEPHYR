@@ -417,7 +417,7 @@
     },
     "set_elsewhere": {
       "title": "Een set van ZEPHYR zit ook in een andere integratie",
-      "description": "Set {sets} staat ook als apparaat in: {integrations}. Twee integraties die naar dezelfde set schrijven, vechten erom, ook als ZEPHYR in schaduw staat. Haal de set uit de andere integratie of zet die integratie uit voordat ZEPHYR live gaat. Alleen lezen (sensoren) is geen probleem als die integratie nooit schrijft. Deze melding verdwijnt vanzelf."
+      "description": "Set {sets} staat ook als apparaat in: {integrations}, terwijl ZEPHYR live staat. Twee integraties die naar dezelfde set schrijven, vechten erom. Haal de set uit de andere integratie of zet die integratie uit. Alleen lezen (sensoren) is geen probleem als die integratie nooit schrijft. Deze melding verdwijnt vanzelf."
     },
     "set_max_charge_zero": {
       "title": "Set {number} kan niet laden",

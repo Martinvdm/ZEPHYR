@@ -417,7 +417,7 @@
     },
     "set_elsewhere": {
       "title": "A set of ZEPHYR is also in another integration",
-      "description": "Set {sets} also shows up as a device of: {integrations}. Two integrations that write to the same set fight over it, also while ZEPHYR is in shadow mode. Remove the set from the other integration, or switch that integration off, before ZEPHYR goes live. Only reading (sensors) is no problem if that integration never writes. This message goes away by itself."
+      "description": "Set {sets} also shows up as a device of: {integrations}, while ZEPHYR is live. Two integrations that write to the same set fight over it. Remove the set from the other integration or disable that integration. Only reading (sensors) is no problem if that integration never writes. This message goes away by itself."
     },
     "set_max_charge_zero": {
       "title": "Set {number} cannot charge",

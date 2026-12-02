@@ -892,7 +892,8 @@
       "serial": "{set} meldt een ander serienummer.",
       "fault": "{set} meldt een fout.",
       "test": "Er loopt een schrijftest.",
-      "foreign": "{set} werd {ago} s geleden nog door een ander systeem gestuurd. Zet dat eerst uit; live kan 5 minuten nadat het stopte."
+      "foreign": "{set} werd {ago} s geleden nog door een ander systeem gestuurd. Zet dat eerst uit; live kan 5 minuten nadat het stopte.",
+      "elsewhere": "{set} zit ook in {integration}. Haal de set daar weg of zet die integratie uit; daarna kan live."
     }
   },
   "diag": {
