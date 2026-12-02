@@ -415,6 +415,10 @@
       "title": "Set {number} keeps falling back from ZEPHYR's control",
       "description": "Set {number} fell back to its own control (smartMode 0) {count} times in the last hour. Each time ZEPHYR has to write its command again. Usual causes: the set restarts (power, wifi, firmware update), the Zendure app, or another system (Gielz, a proxy, an automation) writing to the set. If it is another system: switch it off. This message goes away after an hour without a fall-back."
     },
+    "set_elsewhere": {
+      "title": "A set of ZEPHYR is also in another integration",
+      "description": "Set {sets} also shows up as a device of: {integrations}. Two integrations that write to the same set fight over it, also while ZEPHYR is in shadow mode. Remove the set from the other integration, or switch that integration off, before ZEPHYR goes live. Only reading (sensors) is no problem if that integration never writes. This message goes away by itself."
+    },
     "set_max_charge_zero": {
       "title": "Set {number} cannot charge",
       "description": "Set {number} reports a maximum charging power of 0 W, so it cannot charge. ZEPHYR never changes this value: another system (Gielz, a proxy or the Zendure app) set it. The planner would plan charging that does not happen. Set the maximum charging power of the set back in that system or in the Zendure app."

@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### 0.8.190 — Repair when a set is also in another integration
+RAPPORT-scan-kapiteins #6.
+- A device of another integration (the fork, the official Zendure integration, a proxy) with the serial number of one of ZEPHYR's sets is a second writer, also in shadow mode, where the checks of #3-#5 do not look. Found in HA's device registry, by serial number, identifier or device name; at setup and every 10 minutes.
+- Repair *Een set van ZEPHYR zit ook in een andere integratie*, naming the set number and the other integration's domain; it goes away by itself when the device is gone. No serial number in the text or the diagnostics (B18).
+- Diagnostics: `sets_elsewhere` ([{set, integration}]).
+- Not seen: the same set in a second HA. While live the second-controller check catches that, in shadow mode the blocker of #5.
+- Tests: repair and gone again, `serial_number` field, own devices not counted, removed at unload.
+
 ### 0.8.189 — Live waits while another system still drives a set
 RAPPORT-scan-kapiteins #5 (the Qempzor case).
 - In shadow mode ZEPHYR writes nothing, so limits of a set that change (more than 20 W, new report) belong to another system: Gielz, a proxy, an automation or the Zendure app. Not counted: the set calibrating, in bypass or with a fault, and the first minute after a write of ZEPHYR itself (leaving live, a write test).
