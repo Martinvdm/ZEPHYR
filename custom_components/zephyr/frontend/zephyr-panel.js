@@ -843,7 +843,35 @@ var nt = {
 			title_today: "Waarom dit plan, vandaag",
 			title_tomorrow: "Waarom dit plan, morgen",
 			title_both: "Waarom dit plan",
-			solar: "Zon laadt de accu {day}tussen {from} en {to} (± {kwh})."
+			solar: "Zon laadt de accu {day}tussen {from} en {to} (± {kwh}).",
+			b: {
+				cost: "Een kWh kost in de accu dan {cost} (verlies en slijtage meegerekend).",
+				later: "Later vervangt hij stroom van gemiddeld {later}.",
+				later_gain: "Later vervangt hij stroom van gemiddeld {later}: scheelt ± {gain}.",
+				limit_full: "Om {time} is de accu vol ({soc}).",
+				limit_enough: "Tot {soc}: meer laden levert later niets extra op.",
+				earlier_dearer: "Eerder laden is duurder: vóór {time} {price}.",
+				charge_solar: "Zonoverschot gaat de accu in.",
+				hold_for_later: "De lading is straks meer waard: vanaf {from} gemiddeld {later}.",
+				hold_for_later_peak: "De lading is straks meer waard: vanaf {from} gemiddeld {later}, piek {peak} om {at}.",
+				hold_wait_cheaper: "De accu is leeg; laden wacht op {time}, dan {price}.",
+				hold_empty: "De accu is leeg en laden uit het net loont nu niet.",
+				buffer: "De planner houdt {buffer} buffer achter voor onverwacht verbruik (instelling Buffer). Valt het verbruik hoger uit, dan levert de accu door tot {min}.",
+				hold_full: "De accu is vol; leveren loont nu niet.",
+				hold_no_gain: "Leveren levert nu niet meer op dan bewaren: de prijs wordt later niet hoger.",
+				hold_calibration: "Kalibratie: de accu blijft vol tot de set klaar is.",
+				hold_export: "Zon gaat naar het net voor {price} per kWh; de accu houdt zijn lading vast.",
+				deliver: "De stroom kost dan meer dan de {cost} die de lading kostte.",
+				deliver_start: "De stroom kost dan gemiddeld {later}; de accu levert wat er al in zat.",
+				export: "Terugleveren levert {price} per kWh, meer dan bijladen later kost ({later}).",
+				export_plain: "Terugleveren levert {price} per kWh.",
+				empty_from: "Vanaf {time} leeg",
+				avg: "gem. {price}",
+				no_grid_charge_title: "Geen laden uit het net",
+				no_grid_charge: "Het grootste prijsverschil is te klein na verlies en slijtage.",
+				saving_today: "Verwacht rest van vandaag: {cost} stroomkosten, zonder accu {without} · besparing ± {saving}",
+				saving_day: "Verwacht {day}: {cost} stroomkosten, zonder accu {without} · besparing ± {saving}"
+			}
 		},
 		sets: {
 			none: "Nog geen set gevonden.",
@@ -1719,7 +1747,35 @@ var nt = {
 			title_today: "Why this plan, today",
 			title_tomorrow: "Why this plan, tomorrow",
 			title_both: "Why this plan",
-			solar: "The sun charges the battery {day}between {from} and {to} (± {kwh})."
+			solar: "The sun charges the battery {day}between {from} and {to} (± {kwh}).",
+			b: {
+				cost: "A kWh then costs {cost} in the battery (loss and wear included).",
+				later: "Later it replaces power at {later} on average.",
+				later_gain: "Later it replaces power at {later} on average: saves about {gain}.",
+				limit_full: "At {time} the battery is full ({soc}).",
+				limit_enough: "Up to {soc}: charging more gains nothing later.",
+				earlier_dearer: "Charging earlier costs more: before {time} {price}.",
+				charge_solar: "Solar surplus goes into the battery.",
+				hold_for_later: "The charge is worth more later: from {from} {later} on average.",
+				hold_for_later_peak: "The charge is worth more later: from {from} {later} on average, peak {peak} at {at}.",
+				hold_wait_cheaper: "The battery is empty; charging waits for {time}, then {price}.",
+				hold_empty: "The battery is empty and charging from the grid does not pay now.",
+				buffer: "The planner keeps a {buffer} buffer for unexpected use (setting Buffer). If use turns out higher, the battery delivers down to {min}.",
+				hold_full: "The battery is full; delivering does not pay now.",
+				hold_no_gain: "Delivering now gains no more than keeping it: the price does not rise later.",
+				hold_calibration: "Calibration: the battery stays full until the set is done.",
+				hold_export: "Solar goes to the grid for {price} per kWh; the battery keeps its charge.",
+				deliver: "Power then costs more than the {cost} the charge cost.",
+				deliver_start: "Power then costs {later} on average; the battery delivers what was already in it.",
+				export: "Exporting earns {price} per kWh, more than recharging later costs ({later}).",
+				export_plain: "Exporting earns {price} per kWh.",
+				empty_from: "Empty from {time}",
+				avg: "avg. {price}",
+				no_grid_charge_title: "No charging from the grid",
+				no_grid_charge: "The largest price difference is too small after loss and wear.",
+				saving_today: "Expected rest of today: {cost} power cost, without battery {without} · saving about {saving}",
+				saving_day: "Expected {day}: {cost} power cost, without battery {without} · saving about {saving}"
+			}
 		},
 		sets: {
 			none: "No set found yet.",
@@ -14253,36 +14309,149 @@ var $ = class extends w {
             </p>`}
     </article>`;
 	}
+	when(e) {
+		let t = M(e, this.locale, this.timeZone);
+		return P(e, this.clockMs, this.timeZone) ? t : `${this.tr("blocks.tomorrow")} ${t}`;
+	}
+	whyText(e, t) {
+		let n = e.why, r = (e) => O(e ?? 0, this.locale), i = (e) => j(e ?? 0, this.locale).replace(" ", "\xA0"), a = [], o = () => {
+			n.limit === "full" ? a.push(this.tr("why.b.limit_full", {
+				time: this.when(e.end),
+				soc: i(n.soc_end)
+			})) : n.limit === "enough" && n.soc_end !== void 0 && a.push(this.tr("why.b.limit_enough", { soc: i(n.soc_end) }));
+		};
+		switch (n.code) {
+			case "charge_grid": {
+				a.push(this.tr("why.b.cost", { cost: r(n.cost_in_battery) })), n.value_later !== void 0 && a.push(this.tr(n.gain !== void 0 && n.gain >= .05 ? "why.b.later_gain" : "why.b.later", {
+					later: r(n.value_later),
+					gain: r(n.gain)
+				})), o();
+				let i = t.find((t) => t.code === "earlier_dearer" && t.before === e.start);
+				i && i.code === "earlier_dearer" && a.push(this.tr("why.b.earlier_dearer", {
+					time: this.when(i.before),
+					price: r(i.price)
+				}));
+				break;
+			}
+			case "charge_solar":
+				a.push(this.tr("why.b.charge_solar")), o();
+				break;
+			case "hold_for_later":
+				a.push(this.tr(n.peak ? "why.b.hold_for_later_peak" : "why.b.hold_for_later", {
+					from: this.when(n.later_from ?? e.end),
+					later: r(n.value_later),
+					peak: r(n.peak?.price),
+					at: n.peak ? this.when(n.peak.start) : ""
+				}));
+				break;
+			case "hold_wait_cheaper":
+				a.push(this.tr("why.b.hold_wait_cheaper", {
+					time: this.when(n.wait_for?.start ?? e.end),
+					price: r(n.wait_for?.price)
+				}));
+				break;
+			case "hold_empty": {
+				let e = t.find((e) => e.code === "buffer");
+				a.push(e && e.code === "buffer" ? this.tr("why.b.buffer", {
+					buffer: i(e.buffer_pct),
+					min: i(e.min_soc)
+				}) : this.tr("why.b.hold_empty"));
+				break;
+			}
+			case "deliver":
+				a.push(this.tr(n.cost_in_battery === void 0 ? "why.b.deliver_start" : "why.b.deliver", {
+					later: r(n.value_later),
+					cost: r(n.cost_in_battery)
+				}));
+				break;
+			case "export":
+				a.push(this.tr(n.value_later === void 0 ? "why.b.export_plain" : "why.b.export", {
+					price: r(e.price),
+					later: r(n.value_later)
+				}));
+				break;
+			case "hold_export":
+				a.push(this.tr("why.b.hold_export", { price: r(n.value_later) }));
+				break;
+			default: a.push(this.tr(`why.b.${n.code}`));
+		}
+		return a.join(" ");
+	}
+	renderWhyBlocks(e) {
+		let t = this.shownBlocks(e).filter((e) => e.why);
+		if (!t.length) return null;
+		let n = e.why_notes ?? [], r = mt(e.quarters, this.period, this.timeZone), i = (e) => new Intl.DateTimeFormat("en-CA", { timeZone: this.timeZone }).format(new Date(e)), a = new Set(r.map((e) => i(e.start))), o = i(new Date(this.clockMs).toISOString()), s = t.map((e) => {
+			let t = e.why.code === "hold_empty", r = t ? this.tr("why.b.empty_from", { time: this.when(e.start) }) : `${this.tr(`blocks.what_${e.action === "hold_export" ? "hold" : e.action}`)} ${this.range(e)}`, i = t || e.action === "hold_export" ? "" : ` · ${e.action === "deliver" ? this.tr("why.b.avg", { price: O(e.price, this.locale) }) : O(e.price, this.locale)}`;
+			return x`<li class="wb">
+        <span
+          class="wbar"
+          style="background:${t ? "var(--z-empty, repeating-linear-gradient(135deg, var(--z-muted) 0 2px, transparent 2px 5px))" : L(e.action)}"
+        ></span>
+        <div>
+          <b>${r}</b><span class="muted">${i}</span><br />
+          <span class="muted">${this.whyText(e, n)}</span>
+        </div>
+      </li>`;
+		});
+		n.find((e) => e.code === "no_grid_charge") && !t.some((e) => e.action === "charge") && s.push(x`<li class="wb">
+          <span
+            class="bar"
+            style="background:${L("charge")};opacity:.35"
+          ></span>
+          <div>
+            <b>${this.tr("why.b.no_grid_charge_title")}</b><br />
+            <span class="muted">${this.tr("why.b.no_grid_charge")}</span>
+          </div>
+        </li>`);
+		let c = n.filter((e) => e.code === "day_saving" && a.has(e.day));
+		return x`<article class="card">
+      <h2>${this.tr(`why.title_${this.period}`)}</h2>
+      ${e.reason && this.period !== "tomorrow" ? x`<p class="text why-now">${e.reason[this.uiLang]}</p>` : C}
+      <ul class="why wbs">
+        ${s}
+      </ul>
+      ${c.map((e) => x`<p class="why-foot">
+            ${this.tr(e.day === o ? "why.b.saving_today" : "why.b.saving_day", {
+			day: N(`${e.day}T12:00:00Z`, this.locale, this.timeZone),
+			cost: O(e.cost, this.locale),
+			without: O(e.cost_no_battery, this.locale),
+			saving: O(e.cost_no_battery - e.cost, this.locale)
+		})}
+          </p>`)}
+    </article>`;
+	}
 	renderWhy(e) {
-		let t = [];
-		e.reason && this.period !== "tomorrow" && t.push(e.reason[this.uiLang]);
-		let n = this.shownBlocks(e).filter((e) => !e.indicative), r = n.filter((e) => e.action === "charge").sort((e, t) => e.price - t.price)[0];
-		r ? t.push(this.tr("why.cheapest", {
-			time: this.range(r),
-			price: O(r.price, this.locale)
-		})) : n.length && t.push(this.tr("why.no_charge"));
-		let i = mt(e.quarters, this.period, this.timeZone).filter((e) => !e.past);
+		let t = this.renderWhyBlocks(e);
+		if (t) return t;
+		let n = [];
+		e.reason && this.period !== "tomorrow" && n.push(e.reason[this.uiLang]);
+		let r = this.shownBlocks(e).filter((e) => !e.indicative), i = r.filter((e) => e.action === "charge").sort((e, t) => e.price - t.price)[0];
+		i ? n.push(this.tr("why.cheapest", {
+			time: this.range(i),
+			price: O(i.price, this.locale)
+		})) : r.length && n.push(this.tr("why.no_charge"));
+		let a = mt(e.quarters, this.period, this.timeZone).filter((e) => !e.past);
 		for (let e of [!0, !1]) {
-			let r = jt(n.filter((t) => P(t.start, this.clockMs, this.timeZone) === e), i);
-			r && t.push(this.tr("why.solar", {
+			let t = jt(r.filter((t) => P(t.start, this.clockMs, this.timeZone) === e), a);
+			t && n.push(this.tr("why.solar", {
 				day: e ? "" : `${this.tr("blocks.tomorrow")} `,
-				from: M(r.start, this.locale, this.timeZone),
-				to: M(r.end, this.locale, this.timeZone),
-				kwh: A(r.kwh, this.locale)
+				from: M(t.start, this.locale, this.timeZone),
+				to: M(t.end, this.locale, this.timeZone),
+				kwh: A(t.kwh, this.locale)
 			}));
 		}
-		let a = gt(i)?.max;
-		if (a && a.action === "deliver") {
-			let e = `${P(a.start, this.clockMs, this.timeZone) ? "" : `${this.tr("blocks.tomorrow")} `}${M(a.start, this.locale, this.timeZone)}`;
-			t.push(this.tr("why.peak", {
+		let o = gt(a)?.max;
+		if (o && o.action === "deliver") {
+			let e = `${P(o.start, this.clockMs, this.timeZone) ? "" : `${this.tr("blocks.tomorrow")} `}${M(o.start, this.locale, this.timeZone)}`;
+			n.push(this.tr("why.peak", {
 				time: e,
-				price: O(a.buy, this.locale)
+				price: O(o.buy, this.locale)
 			}));
 		}
-		return i.some((e) => e.indicative) && t.push(this.tr("why.indicative")), x`<article class="card">
+		return a.some((e) => e.indicative) && n.push(this.tr("why.indicative")), x`<article class="card">
       <h2>${this.tr(`why.title_${this.period}`)}</h2>
       <ul class="why">
-        ${t.map((e) => x`<li>${e}</li>`)}
+        ${n.map((e) => x`<li>${e}</li>`)}
       </ul>
     </article>`;
 	}
@@ -14868,6 +15037,35 @@ var $ = class extends w {
         display: flex;
         flex-direction: column;
         gap: 10px;
+      }
+      .why.wbs {
+        gap: 14px;
+      }
+      .why li.wb {
+        display: grid;
+        grid-template-columns: 6px 1fr;
+        gap: 12px;
+        padding-left: 0;
+      }
+      .why li.wb::before {
+        display: none;
+      }
+      .why li.wb .wbar {
+        display: block;
+        border-radius: 3px;
+      }
+      .why li.wb .muted {
+        color: var(--z-muted);
+      }
+      .why-now {
+        margin: 0 0 14px;
+      }
+      .why-foot {
+        margin: 16px 0 0;
+        padding-top: 12px;
+        border-top: 1px solid var(--z-line, rgba(127, 127, 127, 0.2));
+        font-size: 13px;
+        color: var(--z-muted);
       }
       .why li {
         padding-left: 18px;

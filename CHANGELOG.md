@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### 0.8.208 — Plan: "Waarom dit plan" per block (M6)
+- With the reasons from 0.8.207 (`why` per block, `why_notes`), the card lists every shown block with its colour bar: what (action, time, price) and why in words: what a kWh costs in the battery against what it replaces later and the gain; full at …; earlier is dearer; holding for a dearer moment (with the peak); waiting for cheaper charging; delivering for more than the charge cost; empty from … because of the buffer (with the buffer and the minimum); hold codes `hold_full`, `hold_no_gain`, `hold_calibration`, `hold_export`. "Geen laden uit het net" when it does not pay. Footer: expected power cost of the day with and without the battery.
+- Without `why` (older backend) the old lines stay.
+
 ### 0.8.207 — Why this plan: a reason per block, notes for the plan
 OPDRACHT-waarom-dit-plan (UI chat). The panel makes the sentences; the backend gives codes and numbers. The plan itself does not change.
 - New `core/plan_why.py`: follows the energy through the battery first in, first out, so a charge block knows which later quarters it feeds and a delivering block what its energy cost. Energy of before the plan has no known cost.

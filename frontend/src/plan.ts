@@ -34,7 +34,43 @@ export interface PlanBlock {
   indicative: boolean;
   /** kWh from the sun into the battery in the block (0.8.114); missing with an older backend. */
   solar_kwh?: number;
+  /** Why this block (OPDRACHT-waarom-dit-plan, 0.8.207); missing with an older backend. */
+  why?: BlockWhy | null;
 }
+
+/** Codes and numbers from ``core/plan_why.py``; the panel makes the sentences. € per kWh unless noted. */
+export interface BlockWhy {
+  code:
+    | "charge_grid"
+    | "charge_solar"
+    | "hold_for_later"
+    | "hold_wait_cheaper"
+    | "hold_empty"
+    | "hold_full"
+    | "hold_no_gain"
+    | "hold_calibration"
+    | "hold_export"
+    | "deliver"
+    | "export";
+  cost_in_battery?: number;
+  value_later?: number;
+  later_from?: string;
+  later_to?: string;
+  peak?: { start: string; price: number };
+  /** € for the whole block. */
+  gain?: number;
+  wait_for?: { start: string; price: number };
+  limit?: "full" | "enough";
+  soc_end?: number;
+}
+
+/** A note on the whole plan (``why_notes``). */
+export type WhyNote =
+  | { code: "limit_full"; at: string; soc: number | null }
+  | { code: "earlier_dearer"; before: string; price: number }
+  | { code: "buffer"; from: string; buffer_pct: number; min_soc: number }
+  | { code: "no_grid_charge"; best_gain: number }
+  | { code: "day_saving"; day: string; cost: number; cost_no_battery: number };
 
 export interface PlanView {
   now: string;
@@ -49,6 +85,8 @@ export interface PlanView {
   curtail_mode?: string | null;
   /** jeroen.nl forecast after the known prices (OPDRACHT-ui-prijsvoorspelling); null when off. */
   price_forecast?: PriceForecast | null;
+  /** Notes on the whole plan (0.8.207); missing with an older backend. */
+  why_notes?: WhyNote[];
 }
 
 export interface ForecastSlot {
