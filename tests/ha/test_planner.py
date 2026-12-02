@@ -682,3 +682,31 @@ async def test_buffer_not_refilled_melding(hass: HomeAssistant, fake_sets: FakeS
     # The plan refills it (or it is full again): the melding goes.
     runner._check_buffer(SimpleNamespace(buffer={**short.buffer, "refill_at": "2026-11-30T02:00:00+00:00", "refill_by": "grid"}))
     assert registry.async_get_issue(DOMAIN, "buffer_not_refilled") is None and runner.buffer_alert is None
+
+
+async def test_reload_during_grid_charging_keeps_the_plan(hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory) -> None:
+    """Scan #11: right after a reload the plan of before is used until the new one is there."""
+    _set_prices(hass)
+    entry = await _setup(hass, fake_sets, freezer, (1, 0), price_entity=PRICE)
+    fake_sets.answers["10.0.0.10"]["properties"]["electricLevel"] = 15
+    await hass.services.async_call(
+        "select", "select_option", {"entity_id": "select.zephyr_mode", "option": "dynamic_forecasting"}, blocking=True
+    )
+    await _tick(hass, freezer, 10, step=1)
+    assert entry.runtime_data.control.result.reason.code.value == "plan_charge"
+    # The new planner has no plan yet for a while (a slow history fill or calculation).
+    with patch("custom_components.zephyr.planner_runner.PlanRunner.async_request"):
+        assert await hass.config_entries.async_reload(entry.entry_id)
+        await hass.async_block_till_done()
+        control = entry.runtime_data.control
+        assert control.handed_over and entry.runtime_data.planner.outcome is None
+        await _tick(hass, freezer, 30, step=1)
+        assert entry.runtime_data.planner.outcome is None
+        assert control.result.reason.code.value == "plan_charge"  # before: stopped after 10 s, then 2 min pause
+    entry.runtime_data.planner.async_request()
+    await _tick(hass, freezer, 5, step=1)
+    assert entry.runtime_data.planner.outcome is not None  # own plan from now on
+    # Not longer than 15 minutes on the old plan.
+    entry.runtime_data.planner.outcome = None
+    freezer.tick(timedelta(minutes=16))
+    assert entry.runtime_data.planner.action_at(dt_util.utcnow()) is None
