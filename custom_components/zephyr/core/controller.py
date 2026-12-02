@@ -76,6 +76,8 @@ class ZeroMeterController:
         self.settings = settings
         self.trust_commands = trust_commands
         self.extra_settle = 0.0
+        self.startup_time: float | None = None
+        """Start time of the sets' model (s), set in shadow mode; None = ``settings.startup_time``."""
         """s added to the settling time (shadow mode with the twin: the virtual grid lags)."""
         self.followed_battery = False
         self.wait_for_reach = False
@@ -146,7 +148,8 @@ class ZeroMeterController:
         starting = self._prev_setpoint == 0 or self._prev_setpoint * self.setpoint < 0
         if self._prev_setpoint * self.setpoint < 0:
             ramp = abs(self.setpoint)
-        settle = ramp / s.ramp_up_rate + s.report_lag + (s.startup_time if starting and self.setpoint != 0 else 0.0)
+        startup = self.startup_time if self.startup_time is not None else s.startup_time
+        settle = ramp / s.ramp_up_rate + s.report_lag + (startup if starting and self.setpoint != 0 else 0.0)
         # The extra lag only matters after a real change (not after a reset to 0).
         extra = self.extra_settle if self.setpoint != self._prev_setpoint else 0.0
         return max(s.min_settle, settle, p1_interval) + extra

@@ -71,6 +71,8 @@ class TwinSet:
     """AC energy into the twin since the start (Wh)."""
     delivered_wh: float = 0.0
     resyncs: deque[dict[str, Any]] = field(default_factory=lambda: deque(maxlen=20))
+    startup_time: float | None = None
+    """The model's measured start time (s); None = ``settings.startup_time`` (M7b toets 2-12)."""
     _real_edge: str | None = None
     """``full`` / ``empty`` while the real set is there (a resync happens on the way in)."""
     _wake_at: float | None = None
@@ -106,7 +108,7 @@ class TwinSet:
             self._wake_at = None
         elif self.standby and (self.input_limit or self.output_limit):
             self.standby = False
-            self._wake_at = now + self.settings.startup_time
+            self._wake_at = now + (self.startup_time if self.startup_time is not None else self.settings.startup_time)
 
     def _target(self, now: float) -> float:
         if self.standby or (self._wake_at is not None and now < self._wake_at):

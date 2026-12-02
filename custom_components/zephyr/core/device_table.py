@@ -27,6 +27,8 @@ class ModelInfo:
     """Allowed charging temperature range in °C."""
     deliver_temperature: tuple[float, float]
     """Allowed discharging temperature range in °C."""
+    startup_s: float | None = None
+    """Measured time from a power command to power (s); None = not measured, the setting's value."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -52,8 +54,8 @@ def _key(product: str) -> str:
     return "".join(ch for ch in product.lower() if ch not in " -_")
 
 
-def _model(product: str, name: str, charge: int, deliver: int) -> ModelInfo:
-    return ModelInfo(product, name, charge, deliver, _CHARGE_T, _DELIVER_T)
+def _model(product: str, name: str, charge: int, deliver: int, startup_s: float | None = None) -> ModelInfo:
+    return ModelInfo(product, name, charge, deliver, _CHARGE_T, _DELIVER_T, startup_s)
 
 
 # Models with the local zenSDK API. Keys are the `product` of the report in
@@ -64,12 +66,14 @@ MODELS: Final[dict[str, ModelInfo]] = {
     _key(m.product): m
     for m in (
         _model("solarFlow800", "SolarFlow 800", 1000, 800),
-        _model("solarFlow800Plus", "SolarFlow 800 Plus", 1000, 800),
+        # Start times (REF-zendure-catalogus §1a): 800 Plus 2.5-6 s, median ~4.7 s (Qempzor, 30
+        # starts, 2-12); 2400 Pro 9-11 s from 0 W with the relay open (Bjorn, M4b week).
+        _model("solarFlow800Plus", "SolarFlow 800 Plus", 1000, 800, startup_s=5.0),
         _model("solarFlow800Pro", "SolarFlow 800 Pro", 1000, 800),
         _model("solarFlow1600AC+", "SolarFlow 1600 AC+", 1600, 1600),
         _model("solarFlow2400AC", "SolarFlow 2400 AC", 2400, 2400),
         _model("solarFlow2400AC+", "SolarFlow 2400 AC+", 2400, 2400),
-        _model("solarFlow2400Pro", "SolarFlow 2400 Pro", 2400, 2400),  # measured
+        _model("solarFlow2400Pro", "SolarFlow 2400 Pro", 2400, 2400, startup_s=10.0),  # measured
         _model("solarFlow4000AC+", "SolarFlow 4000 AC+", 2400, 2400),
     )
 }
@@ -92,6 +96,12 @@ TEMPERATURE_MARGIN: Final = 2.0
 def model_info(product: str) -> ModelInfo | None:
     """Limits of a known model, or None."""
     return MODELS.get(_key(product))
+
+
+def startup_time(product: str) -> float | None:
+    """Measured start time of the model (s), or None when not measured."""
+    info = model_info(product)
+    return None if info is None else info.startup_s
 
 
 def pack_info(product: str, pack_type: int, serial: str) -> PackInfo | None:
