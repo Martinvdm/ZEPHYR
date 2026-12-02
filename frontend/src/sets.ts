@@ -296,7 +296,9 @@ export function summarize(sets: SetInfo[]): Summary {
   let judgedToday: number | null = null;
   for (const p of packs) {
     const d = p.history[p.history.length - 1];
-    for (const v of [d?.low_mv, d?.high_mv, p.cell_delta_mv])
+    // The judged maximum counts too: the label comes from it, so the range must show it
+    // (before low/high were kept, a judged 120 mV next to "0–30 mV"; Bjorn 02-12).
+    for (const v of [d?.low_mv, d?.high_mv, d?.max_mv, p.cell_delta_mv])
       if (v !== null && v !== undefined) seen.push(v);
     if (d?.max_mv !== null && d?.max_mv !== undefined)
       judgedToday = Math.max(judgedToday ?? 0, d.max_mv);
