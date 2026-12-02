@@ -272,6 +272,7 @@ const BLOCKERS: [RegExp, string][] = [
   [/^set (\d+) reports a different serial number$/, "serial"],
   [/^set (\d+) reports an error$/, "fault"],
   [/^a write test is running$/, "test"],
+  [/^set (\d+) was controlled by another system (\d+) s ago$/, "foreign"],
 ];
 
 /** Why live control cannot start, in the panel's language (the backend gives English sentences). */
@@ -285,6 +286,7 @@ export function blockerText(
     if (m)
       return t(lang, `control.blocker.${key}`, {
         set: m[1] ? setText(m[1], lang, names) : "",
+        ago: m[2] ?? "",
       });
   }
   return blocker;

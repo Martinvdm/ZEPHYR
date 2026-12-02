@@ -644,3 +644,47 @@ async def test_repeated_smartmode_fallback_gives_a_repair(hass: HomeAssistant, f
         props.update({"inputLimit": sent["inputLimit"], "outputLimit": sent["outputLimit"]})
         await _p1(hass, freezer, 20, seconds=600)
     assert ir.async_get(hass).async_get_issue(DOMAIN, f"smartmode_reverted_{key}") is None
+
+
+async def test_live_waits_while_another_system_still_drives_the_set(
+    hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory
+) -> None:
+    # Scan #5: in shadow mode ZEPHYR writes nothing; changing limits are another system's.
+    await _install_with_p1(hass, fake_sets)
+    for _ in range(3):
+        await _p1(hass, freezer, 300)
+    answer = fake_sets.answers["10.0.0.10"]
+    for i, watts in enumerate((900, 1200)):
+        answer["properties"].update({"outputLimit": watts, "inputLimit": 0})
+        answer["timestamp"] = 1795500000 + i
+        await _p1(hass, freezer, 300, seconds=10)
+    control = hass.config_entries.async_entries(DOMAIN)[0].runtime_data.control
+    blockers = control.live_blockers()
+    assert any(b.startswith("set 1 was controlled by another system") for b in blockers), blockers
+    with pytest.raises(HomeAssistantError):
+        await _switch(hass, True)
+    assert [e for e in control.log if e.get("event") == "foreign_in_shadow"]
+    # Five quiet minutes later live can start.
+    for _ in range(31):
+        await _p1(hass, freezer, 300, seconds=10)
+    assert control.live_blockers() == []
+    await _switch(hass, True)
+    assert hass.states.get("switch.zephyr_control").state == "on"
+
+
+async def test_own_zero_when_leaving_live_is_not_another_system(
+    hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory
+) -> None:
+    await _install_with_p1(hass, fake_sets)
+    for _ in range(3):
+        await _p1(hass, freezer, 300)
+    await _switch(hass, True)
+    for _ in range(3):
+        await _p1(hass, freezer, 300)
+    await _switch(hass, False)
+    answer = fake_sets.answers["10.0.0.10"]
+    answer["properties"].update({"outputLimit": 0, "inputLimit": 0})  # the set shows ZEPHYR's 0 W
+    answer["timestamp"] = 1795500100
+    await _p1(hass, freezer, 300, seconds=5)
+    control = hass.config_entries.async_entries(DOMAIN)[0].runtime_data.control
+    assert control.live_blockers() == []

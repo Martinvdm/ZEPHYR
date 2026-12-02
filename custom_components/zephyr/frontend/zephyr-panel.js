@@ -986,7 +986,8 @@ var nt = {
 				offline: "{set} is offline.",
 				serial: "{set} meldt een ander serienummer.",
 				fault: "{set} meldt een fout.",
-				test: "Er loopt een schrijftest."
+				test: "Er loopt een schrijftest.",
+				foreign: "{set} werd {ago} s geleden nog door een ander systeem gestuurd. Zet dat eerst uit; live kan 5 minuten nadat het stopte."
 			}
 		},
 		diag: {
@@ -1861,7 +1862,8 @@ var nt = {
 				offline: "{set} is offline.",
 				serial: "{set} reports a different serial number.",
 				fault: "{set} reports an error.",
-				test: "A write test is running."
+				test: "A write test is running.",
+				foreign: "{set} was still controlled by another system {ago} s ago. Switch that off first; live is possible 5 minutes after it stopped."
 			}
 		},
 		diag: {
@@ -9933,12 +9935,16 @@ var Lr = [
 	[/^set (\d+) is offline$/, "offline"],
 	[/^set (\d+) reports a different serial number$/, "serial"],
 	[/^set (\d+) reports an error$/, "fault"],
-	[/^a write test is running$/, "test"]
+	[/^a write test is running$/, "test"],
+	[/^set (\d+) was controlled by another system (\d+) s ago$/, "foreign"]
 ];
 function Rr(e, t, n = {}) {
 	for (let [r, i] of Lr) {
 		let a = r.exec(e);
-		if (a) return F(t, `control.blocker.${i}`, { set: a[1] ? Nr(a[1], t, n) : "" });
+		if (a) return F(t, `control.blocker.${i}`, {
+			set: a[1] ? Nr(a[1], t, n) : "",
+			ago: a[2] ?? ""
+		});
 	}
 	return e;
 }

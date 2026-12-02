@@ -194,6 +194,10 @@ class ZephyrControl:
         self._foreign: deque[float] = deque(maxlen=20)
         self._checked_report: dict[str, int | None] = {}
         self._reverted: dict[str, bool] = {}
+        self._shadow_limits: dict[str, tuple[int | None, int, int]] = {}
+        """Per set in shadow mode: report timestamp and limits (in, out) last seen."""
+        self.foreign_in_shadow: dict[str, float] = {}
+        """Per set: when (monotonic) its limits last changed in shadow mode without a write of ZEPHYR."""
         self._smartmode_issues: dict[str, int] = {}
         """Per set: does the last checked report show the fall-back to smartMode 0 (one count per fall-back)."""
         self.test: dict[str, Any] | None = None
@@ -765,6 +769,11 @@ class ZephyrControl:
                 reasons.append(f"set {c.number} reports an error")
         if self._test_task is not None and not self._test_task.done():
             reasons.append("a write test is running")
+        now = time.monotonic()
+        for key, at in self.foreign_in_shadow.items():
+            coordinator = self.runtime.coordinators.get(key)
+            if coordinator is not None and now - at <= self.FOREIGN_BEFORE_LIVE:
+                reasons.append(f"set {coordinator.number} was controlled by another system {round(now - at)} s ago")
         return reasons
 
     async def async_set_live(self, live: bool, reason: str = "user") -> None:
@@ -1099,6 +1108,8 @@ class ZephyrControl:
     @callback
     def async_step(self) -> None:
         now = time.monotonic()
+        if self.shadow:
+            self._watch_limits_in_shadow(now)
         views = self._views()
         plan_action = None
         solar_value = None
@@ -1310,6 +1321,42 @@ class ZephyrControl:
         if len(recent) >= 2:
             self._foreign.clear()
             self.hass.async_create_task(self._stop_for_second_controller())
+
+    FOREIGN_BEFORE_LIVE = 300.0
+    """Live waits until no other system changed a set's limits for this long (scan #5)."""
+    OWN_WRITE_SETTLES = 60.0
+    """A change of limits this soon after ZEPHYR wrote to the set (leaving live, a test) is ZEPHYR's own."""
+
+    def _watch_limits_in_shadow(self, now: float) -> None:
+        """In shadow mode ZEPHYR writes nothing: limits that change belong to another system.
+
+        The Qempzor case: Gielz or a proxy still drives the sets when live is switched on. Live
+        would only stop after two clashes; now the panel says beforehand why it waits."""
+        for key, coordinator in self.runtime.coordinators.items():
+            data = coordinator.data
+            report = data.report if data is not None and data.online else None
+            if report is None:
+                continue
+            seen = (report.timestamp, report.input_limit, report.output_limit)
+            before = self._shadow_limits.get(key)
+            self._shadow_limits[key] = seen
+            if before is None or before[0] == seen[0]:
+                continue
+            if abs(seen[1] - before[1]) <= 20 and abs(seen[2] - before[2]) <= 20:
+                continue
+            if report.calibrating or report.bypass or report.fault:
+                continue  # the set changes its own limits
+            writer = self.writers.get(key)
+            if writer is not None and writer.last_at is not None and now - writer.last_at < self.OWN_WRITE_SETTLES:
+                continue
+            if now - self.foreign_in_shadow.get(key, -1e9) > self.FOREIGN_BEFORE_LIVE:
+                self._log_event(
+                    "foreign_in_shadow",
+                    set=coordinator.number,
+                    reported=[seen[1], seen[2]],
+                    before=[before[1], before[2]],
+                )
+            self.foreign_in_shadow[key] = now
 
     SMARTMODE_ISSUE_AT = 4
     """Fall-backs to smartMode 0 within an hour from which the user gets a repair (scan #4)."""
