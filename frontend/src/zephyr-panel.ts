@@ -19,6 +19,7 @@ import { property, state } from "lit/decorators.js";
 
 import {
   clock,
+  day,
   euro,
   kwh,
   minutesUntil,
@@ -39,6 +40,7 @@ import {
   type Period,
   type PlanBlock,
   type PlanView,
+  type WhyNote,
 } from "./plan";
 import { storedPeriod } from "./prices-plan";
 import "./prices-plan";
@@ -1257,7 +1259,201 @@ export class ZephyrPanel extends LitElement {
     </article>`;
   }
 
+  /** A time with "morgen" in front when it is not today. */
+  private when(iso: string): string {
+    const time = clock(iso, this.locale, this.timeZone);
+    return sameDay(iso, this.clockMs, this.timeZone)
+      ? time
+      : `${this.tr("blocks.tomorrow")} ${time}`;
+  }
+
+  /** The reason of a block in words, from its ``why`` (OPDRACHT-waarom-dit-plan). */
+  private whyText(b: PlanBlock, notes: WhyNote[]): string {
+    const w = b.why!;
+    const e = (v: number | undefined) => euro(v ?? 0, this.locale);
+    const pct = (v: number | undefined) =>
+      percent(v ?? 0, this.locale).replace(" ", "\u00a0");
+    const out: string[] = [];
+    const limit = () => {
+      if (w.limit === "full")
+        out.push(
+          this.tr("why.b.limit_full", {
+            time: this.when(b.end),
+            soc: pct(w.soc_end),
+          }),
+        );
+      else if (w.limit === "enough" && w.soc_end !== undefined)
+        out.push(this.tr("why.b.limit_enough", { soc: pct(w.soc_end) }));
+    };
+    switch (w.code) {
+      case "charge_grid": {
+        out.push(this.tr("why.b.cost", { cost: e(w.cost_in_battery) }));
+        if (w.value_later !== undefined)
+          out.push(
+            this.tr(
+              w.gain !== undefined && w.gain >= 0.05
+                ? "why.b.later_gain"
+                : "why.b.later",
+              { later: e(w.value_later), gain: e(w.gain) },
+            ),
+          );
+        limit();
+        const dearer = notes.find(
+          (n) => n.code === "earlier_dearer" && n.before === b.start,
+        );
+        if (dearer && dearer.code === "earlier_dearer")
+          out.push(
+            this.tr("why.b.earlier_dearer", {
+              time: this.when(dearer.before),
+              price: e(dearer.price),
+            }),
+          );
+        break;
+      }
+      case "charge_solar":
+        out.push(this.tr("why.b.charge_solar"));
+        limit();
+        break;
+      case "hold_for_later":
+        out.push(
+          this.tr(
+            w.peak ? "why.b.hold_for_later_peak" : "why.b.hold_for_later",
+            {
+              from: this.when(w.later_from ?? b.end),
+              later: e(w.value_later),
+              peak: e(w.peak?.price),
+              at: w.peak ? this.when(w.peak.start) : "",
+            },
+          ),
+        );
+        break;
+      case "hold_wait_cheaper":
+        out.push(
+          this.tr("why.b.hold_wait_cheaper", {
+            time: this.when(w.wait_for?.start ?? b.end),
+            price: e(w.wait_for?.price),
+          }),
+        );
+        break;
+      case "hold_empty": {
+        const buffer = notes.find((n) => n.code === "buffer");
+        out.push(
+          buffer && buffer.code === "buffer"
+            ? this.tr("why.b.buffer", {
+                buffer: pct(buffer.buffer_pct),
+                min: pct(buffer.min_soc),
+              })
+            : this.tr("why.b.hold_empty"),
+        );
+        break;
+      }
+      case "deliver":
+        out.push(
+          this.tr(
+            w.cost_in_battery !== undefined
+              ? "why.b.deliver"
+              : "why.b.deliver_start",
+            { later: e(w.value_later), cost: e(w.cost_in_battery) },
+          ),
+        );
+        break;
+      case "export":
+        out.push(
+          this.tr(
+            w.value_later !== undefined ? "why.b.export" : "why.b.export_plain",
+            { price: e(b.price), later: e(w.value_later) },
+          ),
+        );
+        break;
+      case "hold_export":
+        out.push(this.tr("why.b.hold_export", { price: e(w.value_later) }));
+        break;
+      default:
+        out.push(this.tr(`why.b.${w.code}`));
+    }
+    return out.join(" ");
+  }
+
+  /** Per block: what, then why (Bjorn 02-12). Null when the backend gives no reasons. */
+  private renderWhyBlocks(view: PlanView): TemplateResult | null {
+    const blocks = this.shownBlocks(view).filter((b) => b.why);
+    if (!blocks.length) return null;
+    const notes = view.why_notes ?? [];
+    const shown = quartersOf(view.quarters, this.period, this.timeZone);
+    const dayOf = (iso: string) =>
+      new Intl.DateTimeFormat("en-CA", { timeZone: this.timeZone }).format(
+        new Date(iso),
+      );
+    const shownDays = new Set(shown.map((q) => dayOf(q.start)));
+    const today = dayOf(new Date(this.clockMs).toISOString());
+    const items = blocks.map((b) => {
+      const empty = b.why!.code === "hold_empty";
+      const title = empty
+        ? this.tr("why.b.empty_from", { time: this.when(b.start) })
+        : `${this.tr(`blocks.what_${b.action === "hold_export" ? "hold" : b.action}`)} ${this.range(b)}`;
+      const price =
+        empty || b.action === "hold_export"
+          ? ""
+          : ` · ${b.action === "deliver" ? this.tr("why.b.avg", { price: euro(b.price, this.locale) }) : euro(b.price, this.locale)}`;
+      return html`<li class="wb">
+        <span
+          class="wbar"
+          style="background:${empty ? "var(--z-empty, repeating-linear-gradient(135deg, var(--z-muted) 0 2px, transparent 2px 5px))" : actionFill(b.action)}"
+        ></span>
+        <div>
+          <b>${title}</b><span class="muted">${price}</span><br />
+          <span class="muted">${this.whyText(b, notes)}</span>
+        </div>
+      </li>`;
+    });
+    const noCharge = notes.find((n) => n.code === "no_grid_charge");
+    if (noCharge && !blocks.some((b) => b.action === "charge"))
+      items.push(
+        html`<li class="wb">
+          <span
+            class="bar"
+            style="background:${actionFill("charge")};opacity:.35"
+          ></span>
+          <div>
+            <b>${this.tr("why.b.no_grid_charge_title")}</b><br />
+            <span class="muted">${this.tr("why.b.no_grid_charge")}</span>
+          </div>
+        </li>`,
+      );
+    const savings = notes.filter(
+      (n): n is Extract<WhyNote, { code: "day_saving" }> =>
+        n.code === "day_saving" && shownDays.has(n.day),
+    );
+    return html`<article class="card">
+      <h2>${this.tr(`why.title_${this.period}`)}</h2>
+      ${
+        view.reason && this.period !== "tomorrow"
+          ? html`<p class="text why-now">${view.reason[this.uiLang]}</p>`
+          : nothing
+      }
+      <ul class="why wbs">
+        ${items}
+      </ul>
+      ${savings.map(
+        (n) =>
+          html`<p class="why-foot">
+            ${this.tr(
+              n.day === today ? "why.b.saving_today" : "why.b.saving_day",
+              {
+                day: day(`${n.day}T12:00:00Z`, this.locale, this.timeZone),
+                cost: euro(n.cost, this.locale),
+                without: euro(n.cost_no_battery, this.locale),
+                saving: euro(n.cost_no_battery - n.cost, this.locale),
+              },
+            )}
+          </p>`,
+      )}
+    </article>`;
+  }
+
   private renderWhy(view: PlanView): TemplateResult {
+    const reasons = this.renderWhyBlocks(view);
+    if (reasons) return reasons;
     const lines: string[] = [];
     // The plan's reason is about now: not for tomorrow.
     if (view.reason && this.period !== "tomorrow")
@@ -1989,6 +2185,35 @@ export class ZephyrPanel extends LitElement {
         display: flex;
         flex-direction: column;
         gap: 10px;
+      }
+      .why.wbs {
+        gap: 14px;
+      }
+      .why li.wb {
+        display: grid;
+        grid-template-columns: 6px 1fr;
+        gap: 12px;
+        padding-left: 0;
+      }
+      .why li.wb::before {
+        display: none;
+      }
+      .why li.wb .wbar {
+        display: block;
+        border-radius: 3px;
+      }
+      .why li.wb .muted {
+        color: var(--z-muted);
+      }
+      .why-now {
+        margin: 0 0 14px;
+      }
+      .why-foot {
+        margin: 16px 0 0;
+        padding-top: 12px;
+        border-top: 1px solid var(--z-line, rgba(127, 127, 127, 0.2));
+        font-size: 13px;
+        color: var(--z-muted);
       }
       .why li {
         padding-left: 18px;
