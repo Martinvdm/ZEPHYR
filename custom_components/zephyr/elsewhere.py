@@ -25,7 +25,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.event import async_track_time_interval
 
-from .const import DOMAIN
+from .const import DOMAIN, LOGGER
 
 if TYPE_CHECKING:
     from . import ZephyrRuntime
@@ -35,11 +35,26 @@ ISSUE_ID: Final = "set_elsewhere"
 CHECK_EVERY: Final = timedelta(minutes=10)
 
 
+def _domains(device: dr.DeviceEntry) -> set[str]:
+    """Domains of the device's identifiers. Newer HA versions allow identifiers with more than
+    two parts (domain, id, config entry), so they are not unpacked as pairs (0.8.199)."""
+    return {str(next(iter(ident))) for ident in device.identifiers if ident}
+
+
+def _entry_ids(device: dr.DeviceEntry) -> list[str]:
+    """The device's config entries: ``config_entry_id`` on newer HA (``config_entries`` is
+    deprecated, a device belongs to one entry there), ``config_entries`` on older."""
+    one = getattr(device, "config_entry_id", None)
+    if one:
+        return [one]
+    return list(getattr(device, "config_entries", ()) or ())
+
+
 def _matches(device: dr.DeviceEntry, serial: str) -> bool:
     """Does a device carry this serial number: as serial, in an identifier or in its name."""
     if (device.serial_number or "").lower() == serial:
         return True
-    if any(serial in str(value).lower() for _, value in device.identifiers):
+    if any(serial in str(value).lower() for ident in device.identifiers for value in tuple(ident)[1:]):
         return True
     return any(serial in (name or "").lower() for name in (device.name, device.name_by_user))
 
@@ -48,7 +63,7 @@ def _active(hass: HomeAssistant, device: dr.DeviceEntry) -> bool:
     """A device that is enabled and has an enabled integration (other than ZEPHYR)."""
     if device.disabled_by is not None:
         return False
-    for entry_id in device.config_entries:
+    for entry_id in _entry_ids(device):
         entry = hass.config_entries.async_get_entry(entry_id)
         if entry is not None and entry.domain != DOMAIN and entry.disabled_by is None:
             return True
@@ -56,18 +71,16 @@ def _active(hass: HomeAssistant, device: dr.DeviceEntry) -> bool:
 
 
 def _integration(hass: HomeAssistant, device: dr.DeviceEntry) -> str:
-    for entry_id in device.config_entries:
+    for entry_id in _entry_ids(device):
         entry = hass.config_entries.async_get_entry(entry_id)
         if entry is not None and entry.domain != DOMAIN:
             return entry.domain
-    return next((domain for domain, _ in device.identifiers if domain != DOMAIN), "?")
+    return next((domain for domain in _domains(device) if domain != DOMAIN), "?")
 
 
 def sets_elsewhere(hass: HomeAssistant, coordinators: Mapping[str, SetCoordinator]) -> list[dict[str, Any]]:
     """Every set of ZEPHYR that also shows up as a device of another integration."""
-    devices = [
-        d for d in dr.async_get(hass).devices.values() if not any(domain == DOMAIN for domain, _ in d.identifiers) and _active(hass, d)
-    ]
+    devices = [d for d in dr.async_get(hass).devices.values() if DOMAIN not in _domains(d) and _active(hass, d)]
     found: list[dict[str, Any]] = []
     for coordinator in coordinators.values():
         serial = coordinator.serial.strip().lower()
@@ -89,7 +102,11 @@ class Elsewhere:
 
     @callback
     def check(self, *_: Any) -> None:
-        self.found = sets_elsewhere(self.hass, self.runtime.coordinators)
+        try:
+            self.found = sets_elsewhere(self.hass, self.runtime.coordinators)
+        except Exception:
+            LOGGER.exception("Looking for ZEPHYR's sets in other integrations failed")
+            self.found = []
         control = self.runtime.control
         live = control is not None and not control.shadow
         if not self.found or not live:
