@@ -2,19 +2,25 @@
 
 ## Unreleased
 
-### 0.8.212 — Why this plan: the sun
+### 0.8.213 — Why this plan: the sun
 OPDRACHT-waarom-zon (UI chat), addition to 0.8.207.
 - `limit: "solar"` with `solar_kwh_later` on a `charge_grid` block: grid charging stops before full because the sun fills the battery later (until the next grid charge, at most a day). Without it the battery seemed to charge "too little".
 - Note `solar_day` per local day with a solar forecast, also a small one: `kwh`, `to_battery_kwh`, `to_house_kwh`, `to_grid_kwh`.
 - `charge_solar` unchanged.
 
-### 0.8.211 — Own tariffs apart from the supplier
+### 0.8.212 — Own tariffs apart from the supplier
 OPDRACHT-eigen-tarieven-apart (UI chat).
 - With a supplier from the table only the table's margins count. An own amount counts only in a field the table has no value for (e.g. a feed-in fee not published yet). Before, an own amount entered once stayed in force after switching supplier, unseen.
 - With *Eigen tarieven* the own amounts count, as before. They stay in the options either way: switching back makes them count again.
 - Existing installations with a supplier and an own amount the table knows: that amount no longer counts. ZEPHYR logs it once per start, and the diagnostics show `own_not_counted`; it does not switch to own tariffs by itself.
 - `settings/get`: `tariffs_own_kept: true` (the panel knows this rule applies) and `own_not_counted`.
 - The repair for a missing value is unchanged (fields the table does not know that are empty).
+
+### 0.8.211 — Settings: own tariffs apart from the supplier (panel) (M6)
+- With `tariffs_own_kept` from the backend (OPDRACHT-eigen-tarieven-apart): with a supplier the fields the table knows always show the table's amount; own amounts stay kept for Eigen tarieven.
+- Changing such an amount switches the supplier to Eigen tarieven in the form: fields without an own amount get the supplier's amounts, plus the change; a note says so. Final only with Bewaren en herstarten; Annuleren undoes it. Fields the table does not know (e.g. a missing feed-in fee) keep you at the supplier.
+- The table source lines hide after switching away from the saved supplier; the supplier note explains the new rule.
+- Without the flag (older backend) nothing changes.
 
 ### 0.8.210 — The plan may use the buffer when a cheap refill comes soon
 Bjorn 2-12: on an expensive day (3 dec, spread 62 %) the plan stopped at min-SOC + buffer (20 %) while power still cost € 0.65–0.90, and refilled at 03:45 for € 0.38 anyway.

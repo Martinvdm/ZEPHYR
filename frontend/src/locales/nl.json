@@ -888,7 +888,9 @@
     "auto_fuse_3": "Automatisch: {a} A per fase, de gangbare zekering bij 3 fasen.",
     "grid_import_tip": "Aanbevolen met een laadpaal of warmtepomp.",
     "fixed_note": "Vast of variabel contract: vul de bedragen per kWh van je tarievenblad in, inclusief btw. Energiebelasting, btw en saldering komen uit de tarieventabel; de marktprijs telt niet mee.",
-    "appl_base_load": "Dit apparaat draait altijd; het zit al in het basisverbruik."
+    "appl_base_load": "Dit apparaat draait altijd; het zit al in het basisverbruik.",
+    "switched_own": "Overgezet naar Eigen tarieven: de bedragen van {supplier} staan erin, met jouw aanpassing. Pas aan wat je wilt; Annuleren zet het terug.",
+    "supplier_note_kept": "Met een leverancier gelden de bedragen uit de tarieventabel ({source}). Vul je zelf een bedrag in, dan ga je over naar Eigen tarieven; je eigen bedragen blijven daar bewaard."
   },
   "airco": {
     "blocked": "Airco {kw} · niet uit de accu",
