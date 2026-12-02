@@ -501,6 +501,11 @@
         "help": "Part of the battery the planner keeps free.",
         "more": "Default 0 %; e.g. 10 % if you want a reserve for unexpected consumption. The planner does not plan this part; the controller may use it when consumption turns out higher. The planner then refills it when that is cheap."
       },
+      "plan_buffer_release": {
+        "label": "Use the buffer when a cheap refill comes within",
+        "help": "Hours: when the battery can be refilled cheaply within this time, the plan may use the buffer. 0 = never.",
+        "more": "Default 8 hours. On an expensive evening the battery then also delivers from the buffer, when it can be refilled within this time cheaply enough to pay off (after efficiency, wear and a € 0.05 margin). The plan refills the buffer afterwards. 0 = the buffer always stays."
+      },
       "live_off_after_restart": {
         "label": "Live control off after a restart (test phase)",
         "help": "Off (default): after a restart live control comes back on its own as soon as the P1 reports and the sets are online (if it was on). On: it stays off and you switch it on yourself.",

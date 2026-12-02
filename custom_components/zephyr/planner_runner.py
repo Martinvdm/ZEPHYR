@@ -41,6 +41,7 @@ from .const import (
     CONF_EXCLUDED_MODES,
     CONF_PLAN_ALLOW_EXPORT,
     CONF_PLAN_BUFFER,
+    CONF_PLAN_BUFFER_RELEASE,
     CONF_PLAN_CHARGE_START_COST,
     CONF_PLAN_GRID_CHARGE_COST,
     CONF_PLAN_LOAD_MARGIN,
@@ -49,6 +50,7 @@ from .const import (
     CONF_WORKDAY_ENTITY,
     CURTAIL_OFF,
     DEFAULT_EXCLUDED_MODES,
+    DEFAULT_PLAN_BUFFER_RELEASE,
     DEFAULT_PLAN_CHARGE_START_COST,
     DEFAULT_PLAN_GRID_CHARGE_COST,
     DEFAULT_PLAN_WEAR_COST,
@@ -124,6 +126,7 @@ def planner_settings(options: Mapping[str, Any]) -> PlannerSettings:
         allow_export=bool(options.get(CONF_PLAN_ALLOW_EXPORT, False)),
         load_margin=float(options.get(CONF_PLAN_LOAD_MARGIN, 0.0)) / 100,
         curtail=planner_curtails(options),
+        buffer_release_hours=float(options.get(CONF_PLAN_BUFFER_RELEASE, DEFAULT_PLAN_BUFFER_RELEASE)),
     )
 
 

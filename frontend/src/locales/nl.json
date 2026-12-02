@@ -501,6 +501,11 @@
         "help": "Deel van de accu dat de planner niet inplant.",
         "more": "Standaard 0 %; bijv. 10 % als je een reserve wilt voor onverwacht verbruik. De planner plant dit deel niet in; de regelaar mag het wel gebruiken als het verbruik hoger uitvalt. Daarna vult de planner het bij als dat goedkoop kan."
       },
+      "plan_buffer_release": {
+        "label": "Buffer gebruiken bij goedkoop bijladen binnen",
+        "help": "Uren: valt er binnen deze tijd goedkoop bij te laden, dan mag het plan de buffer gebruiken. 0 = nooit.",
+        "more": "Standaard 8 uur. Op een dure avond levert de accu dan ook uit de buffer, als er binnen deze tijd zo goedkoop bijgeladen kan worden dat het loont (ook na rendement, slijtage en € 0,05 marge). Het plan laadt de buffer daarna weer bij. 0 = de buffer blijft altijd staan."
+      },
       "live_off_after_restart": {
         "label": "Live sturen uit na een herstart (testfase)",
         "help": "Uit (standaard): na een herstart komt live sturen vanzelf terug zodra de P1 meldt en de sets online zijn (als het aan stond). Aan: het blijft uit en je zet het zelf weer aan.",

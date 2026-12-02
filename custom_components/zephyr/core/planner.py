@@ -21,7 +21,7 @@ cost per kWh) is a setting, off by default until the backtest justifies a value.
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from enum import StrEnum
 from typing import Final
 
@@ -83,6 +83,8 @@ class Slot:
     load_kwh: float
     """House consumption in the slot (without separately counted loads)."""
     solar_kwh: float
+    reserve_free: bool = False
+    """The buffer may be delivered from in this slot: a refill is cheaper soon (``buffer_release_hours``)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -104,6 +106,8 @@ class Battery:
 
 BUFFER_MARGIN = 0.15
 """€/kWh above the dearest charge in the horizon: the buffer always wins a refill (B37, 30-11)."""
+BUFFER_RELEASE_MARGIN = 0.05
+"""€/kWh the buffer must win at least before the plan delivers from it (Bjorn 2-12)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -127,6 +131,10 @@ class PlannerSettings:
     no_deliver_slots: int = 0
     """The first slots in which the battery may not deliver (N, X): the calibration rest at 100 %
     (scan #9). The engine blocks delivering then; without this the plan counted on it."""
+    buffer_release_hours: float = 0.0
+    """Bjorn 2-12: the buffer may be delivered from when, within this many hours, the grid is cheap
+    enough to refill it with a gain (price now > cheapest refill / (η_in × η_out) + margin). The
+    plan still refills it before the end of the horizon. 0 = never (the buffer is kept, B37)."""
     curtail: bool = False
     """Surplus solar is curtailed when the export price is negative (the inverter is limited, by
     ZEPHYR or another system). Without that the surplus is exported and pays the negative price,
@@ -149,6 +157,8 @@ class Step:
     """kWh from the grid into the battery (L, AC side)."""
     spill: float = 0.0
     """Solar surplus that fits neither the house nor the battery (exported, or curtailed at a negative price)."""
+    buffer_used: float = 0.0
+    """Energy taken from the buffer in this slot (kWh in the battery; only in a ``reserve_free`` slot)."""
 
 
 def step(slot: Slot, battery: Battery, energy: float, action: Action, load_margin: float = 0.0, curtail: bool = False) -> Step:
@@ -174,14 +184,16 @@ def step(slot: Slot, battery: Battery, energy: float, action: Action, load_margi
         imp += extra
         charged += extra
         grid_charged = extra
-    elif action is Action.DELIVER:
-        out = min(need, max(s1 - battery.reserve_kwh, 0.0) * battery.eta_out, battery.deliver_kw * slot.hours)
+    floor = 0.0 if slot.reserve_free else battery.reserve_kwh
+    before = s1
+    if action is Action.DELIVER:
+        out = min(need, max(s1 - floor, 0.0) * battery.eta_out, battery.deliver_kw * slot.hours)
         out *= battery.thresholds.delivered_share(need, slot.hours)
         s1 -= out / battery.eta_out
         imp -= out
         delivered = out
     elif action is Action.EXPORT:
-        out = min(max(s1 - battery.reserve_kwh, 0.0) * battery.eta_out, battery.deliver_kw * slot.hours)
+        out = min(max(s1 - floor, 0.0) * battery.eta_out, battery.deliver_kw * slot.hours)
         s1 -= out / battery.eta_out
         house = min(need, out)
         imp -= house
@@ -195,7 +207,8 @@ def step(slot: Slot, battery: Battery, energy: float, action: Action, load_margi
         battery_export = exp - spill if action is Action.EXPORT else 0.0
         cost = imp * slot.buy - battery_export * slot.sell
         exp = battery_export
-    return Step(max(min(s1, battery.capacity_kwh), 0.0), imp, exp, cost, charged, delivered, grid_charged, spill)
+    used = max(min(before, battery.reserve_kwh) - s1, 0.0) if slot.reserve_free else 0.0
+    return Step(max(min(s1, battery.capacity_kwh), 0.0), imp, exp, cost, charged, delivered, grid_charged, spill, used)
 
 
 @dataclass(slots=True)
@@ -208,7 +221,7 @@ class Plan:
 
 def _choice(cfg: PlannerSettings, r: Step) -> float:
     """Costs that only steer the choice (not in the grid costs): wear and the grid-charge threshold."""
-    return cfg.wear_cost * r.delivered + cfg.grid_charge_cost * r.grid_charged
+    return cfg.wear_cost * r.delivered + cfg.grid_charge_cost * r.grid_charged + BUFFER_RELEASE_MARGIN * r.buffer_used
 
 
 def _interp(values: list[float], energy: float, capacity: float, n: int) -> float:
@@ -218,6 +231,25 @@ def _interp(values: list[float], energy: float, capacity: float, n: int) -> floa
     i = min(int(x), n - 1)
     frac = x - i
     return values[i] * (1 - frac) + values[i + 1] * frac
+
+
+def release_buffer(slots: Sequence[Slot], battery: Battery, cfg: PlannerSettings) -> list[Slot]:
+    """Mark the slots in which the buffer may be delivered from (Bjorn 2-12): within
+    ``buffer_release_hours`` the grid is cheap enough to refill it with a gain."""
+    out = list(slots)
+    if cfg.buffer_release_hours <= 0 or battery.reserve_kwh <= 0:
+        return out
+    eta = max(battery.eta_in * battery.eta_out, 0.25)
+    for t, slot in enumerate(out):
+        window, hours = [], 0.0
+        for later in out[t + 1 :]:
+            if hours >= cfg.buffer_release_hours:
+                break
+            window.append(later.buy)
+            hours += later.hours
+        if window and slot.buy > (min(window) + cfg.grid_charge_cost) / eta + cfg.wear_cost + BUFFER_RELEASE_MARGIN:
+            out[t] = replace(slot, reserve_free=True)
+    return out
 
 
 def plan(
@@ -233,6 +265,7 @@ def plan(
     cap = battery.capacity_kwh
     if not slots:
         return Plan()
+    slots = release_buffer(slots, battery, cfg)
     grid = [cap * i / n for i in range(n + 1)]
     # End value: what is left is worth the cheapest price in the horizon (§3.3).
     end_price = min(s.buy for s in slots) * (1.0 if cfg.allow_export else battery.eta_out)

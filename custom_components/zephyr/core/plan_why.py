@@ -210,7 +210,21 @@ def _notes(
             notes.append({"code": "earlier_dearer", "before": b.start.isoformat(), "price": _money(before.buy)})
     else:
         notes.append({"code": "no_grid_charge", "best_gain": _money(_best_gain(slots, settings, eta_in, eta_out))})
-    if reserve > EPS_KWH:
+    used = [i for i, st in enumerate(steps) if st.buffer_used > 1e-6]
+    if used:
+        # Bjorn 2-12: the buffer is used on an expensive stretch and refilled cheaply afterwards.
+        refill = next((slots[i].start for i in range(used[-1] + 1, len(steps)) if steps[i].grid_charged > EPS_KWH), None)
+        notes.append(
+            {
+                "code": "buffer_used",
+                "from": slots[used[0]].start.isoformat(),
+                "kwh": round(sum(steps[i].buffer_used for i in used) * eta_out, 2),
+                "refill_at": None if refill is None else refill.isoformat(),
+                "buffer_pct": bat.buffer,
+                "min_soc": bat.min_soc,
+            }
+        )
+    elif reserve > EPS_KWH:
         was_above = False
         for i, st in enumerate(steps):
             if st.energy_after > reserve + EPS_KWH:

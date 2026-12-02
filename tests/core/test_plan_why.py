@@ -90,3 +90,12 @@ def test_empty_with_buffer_note() -> None:
     outcome = _plan([0.40] * 20 + [0.10] * 4, bat, load=0.3)
     note = next(n for n in outcome.why_notes if n["code"] == "buffer")
     assert note["buffer_pct"] == 10.0 and note["min_soc"] == 10.0 and note["from"]
+
+
+def test_buffer_used_note() -> None:
+    bat = BatteryInput(capacity_kwh=10.0, soc=40.0, min_soc=10.0, max_soc=90.0, charge_kw=2.4, deliver_kw=2.4, buffer=10.0)
+    settings = PlannerSettings(wear_cost=0.03, buffer_release_hours=8)
+    outcome = _plan([0.30] * 3 + [0.90] * 3 + [0.20] * 18, bat, load=0.4, settings=settings)
+    note = next(n for n in outcome.why_notes if n["code"] == "buffer_used")
+    assert note["kwh"] > 0 and note["refill_at"] is not None and note["refill_at"] > note["from"]
+    assert not [n for n in outcome.why_notes if n["code"] == "buffer"]

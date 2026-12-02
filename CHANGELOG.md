@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### 0.8.209 — The plan may use the buffer when a cheap refill comes soon
+Bjorn 2-12: on an expensive day (3 dec, spread 62 %) the plan stopped at min-SOC + buffer (20 %) while power still cost € 0.65–0.90, and refilled at 03:45 for € 0.38 anyway.
+- New setting *Buffer gebruiken bij goedkoop bijladen binnen* (Planner → Plan, default **8 h**, 0 = never, the old behaviour). In a quarter where the grid within that many hours is cheap enough to refill the buffer with a gain (price now > cheapest refill / (η_in × η_out) + wear + € 0.05), the plan may deliver from the buffer. The buffer is still worth more than any charge at the end of the horizon, so the plan refills it before then; using it costs € 0.05 per kWh in the choice.
+- Without a cheap moment within the window (several dear days in a row) the buffer stays, as before. The engine is unchanged (it never goes below min-SOC).
+- *Waarom dit plan*: note `buffer_used` (`from`, `kwh`, `refill_at`, `buffer_pct`, `min_soc`) instead of `buffer` when the plan uses it. For the UI chat: a sentence for it.
+- `tools/backtest_loop.py --buffer` / `--buffer-release`. Bjorn's week 24–30-11 with 10 % buffer: 2027 € 24.96 → € 24.92 per week, 2026 unchanged (a week with a small spread); on a day like 3 dec ≈ € 0.40.
+
 ### 0.8.208 — Plan: "Waarom dit plan" per block (M6)
 - With the reasons from 0.8.207 (`why` per block, `why_notes`), the card lists every shown block with its colour bar: what (action, time, price) and why in words: what a kWh costs in the battery against what it replaces later and the gain; full at …; earlier is dearer; holding for a dearer moment (with the peak); waiting for cheaper charging; delivering for more than the charge cost; empty from … because of the buffer (with the buffer and the minimum); hold codes `hold_full`, `hold_no_gain`, `hold_calibration`, `hold_export`. "Geen laden uit het net" when it does not pay. Footer: expected power cost of the day with and without the battery.
 - Without `why` (older backend) the old lines stay.

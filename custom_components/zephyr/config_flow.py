@@ -66,6 +66,7 @@ from .const import (
     CONF_P1_VOLTAGE,
     CONF_PLAN_ALLOW_EXPORT,
     CONF_PLAN_BUFFER,
+    CONF_PLAN_BUFFER_RELEASE,
     CONF_PLAN_CHARGE_START_COST,
     CONF_PLAN_GRID_CHARGE_COST,
     CONF_PLAN_LOAD_MARGIN,
@@ -102,6 +103,7 @@ from .const import (
     CURTAIL_MODES,
     CURTAIL_OFF,
     DEFAULT_EXCLUDED_MODES,
+    DEFAULT_PLAN_BUFFER_RELEASE,
     DEFAULT_PLAN_CHARGE_START_COST,
     DEFAULT_PLAN_GRID_CHARGE_COST,
     DEFAULT_PLAN_WEAR_COST,
@@ -799,6 +801,9 @@ class ZephyrOptionsFlow(OptionsFlow):
                 vol.Required(CONF_PLAN_ALLOW_EXPORT, default=options.get(CONF_PLAN_ALLOW_EXPORT, False)): bool,
                 vol.Required(CONF_PLAN_LOAD_MARGIN, default=options.get(CONF_PLAN_LOAD_MARGIN, 0)): _percent(0, 50),
                 vol.Required(CONF_PLAN_BUFFER, default=options.get(CONF_PLAN_BUFFER, 0)): _percent(0, 50),
+                vol.Required(CONF_PLAN_BUFFER_RELEASE, default=options.get(CONF_PLAN_BUFFER_RELEASE, DEFAULT_PLAN_BUFFER_RELEASE)): vol.All(
+                    vol.Coerce(float), vol.Range(min=0, max=24)
+                ),
                 vol.Required(CONF_CALIBRATION_DAYS, default=options.get(CONF_CALIBRATION_DAYS, 21)): _box(0, 90, 1, "d"),
                 vol.Optional(CONF_PRICE_FORECAST_ENTITY, description={"suggested_value": options.get(CONF_PRICE_FORECAST_ENTITY)}): (
                     selector.EntitySelector(selector.EntitySelectorConfig(domain="sensor"))
