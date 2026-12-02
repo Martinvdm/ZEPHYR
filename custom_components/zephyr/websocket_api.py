@@ -24,7 +24,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import CONF_PLAN_BUFFER, CONF_SET_NAME, CONF_SET_PHASE, CONF_TARIFF_ADVANCE_MONTH, DOMAIN, PHASES, SET_NAME_MAX
 from .core.device_table import pack_info
-from .core.engine import Mode
+from .core.engine import mode_options
 from .core.forecast_plan import ACTION_KEYS, PlanOutcome, reason
 from .core.packs import PackHistory, cell_delta_mv, cell_status, judged
 from .core.plan_view import past_action
@@ -35,7 +35,6 @@ if TYPE_CHECKING:
     from .control import ZephyrControl
 
 THROTTLE_S: Final = 2.0
-PLAN_MODES: Final = [Mode.STANDBY, Mode.ZERO_METER, Mode.FAST_CHARGE, Mode.FAST_DISCHARGE]
 
 
 @callback
@@ -262,7 +261,7 @@ def now_snapshot(hass: HomeAssistant, entry: ZephyrConfigEntry) -> dict[str, Any
     totals = runtime.totals()
     result = control.result
     settings = control.engine.settings
-    modes = [*PLAN_MODES, Mode.FORECAST] if runtime.planner is not None else list(PLAN_MODES)
+    modes = mode_options(runtime.planner is not None)
     outcome = runtime.planner.outcome if runtime.planner is not None else None
     return {
         "updated_at": dt_util.utcnow().isoformat(),

@@ -8,11 +8,8 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
 
 from . import ZephyrConfigEntry, ZephyrRuntime
-from .core.engine import Mode
+from .core.engine import Mode, mode_options
 from .entity import ZephyrControlEntity
-
-MODES = [Mode.STANDBY, Mode.ZERO_METER, Mode.FAST_CHARGE, Mode.FAST_DISCHARGE]
-"""Dynamic Forecasting is added when the planner runs (a price sensor is chosen)."""
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ZephyrConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback) -> None:
@@ -22,8 +19,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ZephyrConfigEntry, async
 class ZephyrModeSelect(ZephyrControlEntity, SelectEntity, RestoreEntity):
     def __init__(self, runtime: ZephyrRuntime, entry: ZephyrConfigEntry) -> None:
         super().__init__(runtime, entry, "mode", "select")
-        modes = [*MODES, Mode.FORECAST] if runtime.planner is not None else MODES
-        self._attr_options = [m.value for m in modes]
+        # Dynamic Forecasting only when the planner runs (a price sensor is chosen).
+        self._attr_options = [m.value for m in mode_options(runtime.planner is not None)]
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
