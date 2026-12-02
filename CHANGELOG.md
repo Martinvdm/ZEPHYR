@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### 0.8.193 — Panel slow again: live switch no longer written at every P1 reading
+Regression of 0.8.189 (scan #5), found by Bjorn: every tab of the panel opened slower.
+- The blocker said *… 42 s geleden*. The blockers are a state attribute of `switch.zephyr_control`, so while another system drove a set in shadow mode the switch state changed at every P1 reading: a recorder write and a state event to every open HA screen each second. Now the text has no seconds: *Set 1 wordt nog door een ander systeem gestuurd. Zet dat eerst uit; live kan 5 minuten nadat het stopte.*
+- The device registry (scan #6) is looked at when going live, every 10 minutes and when a device changes, no longer at every state write of the switch.
+- Test: the switch state is not written again while the blocker lasts.
+
 ### 0.8.192 — Same set in another integration: no repair in shadow mode, live waits
 Follow-up of 0.8.190 (scan #6), after Bjorn: shadow mode is meant to run next to another system.
 - **Shadow mode:** no repair any more, only `sets_elsewhere` in the diagnostics.

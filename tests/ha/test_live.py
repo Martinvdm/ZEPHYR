@@ -660,7 +660,11 @@ async def test_live_waits_while_another_system_still_drives_the_set(
         await _p1(hass, freezer, 300, seconds=10)
     control = hass.config_entries.async_entries(DOMAIN)[0].runtime_data.control
     blockers = control.live_blockers()
-    assert any(b.startswith("set 1 was controlled by another system") for b in blockers), blockers
+    assert "set 1 is controlled by another system" in blockers
+    # The switch state is not written again for every P1 reading while it lasts.
+    state = hass.states.get("switch.zephyr_control")
+    await _p1(hass, freezer, 300, seconds=10)
+    assert hass.states.get("switch.zephyr_control").last_updated == state.last_updated
     with pytest.raises(HomeAssistantError):
         await _switch(hass, True)
     assert [e for e in control.log if e.get("event") == "foreign_in_shadow"]
