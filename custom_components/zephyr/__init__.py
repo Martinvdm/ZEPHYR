@@ -57,6 +57,7 @@ if TYPE_CHECKING:
     from .control import ZephyrControl
     from .cost_recorder import CostRecorder
     from .curtail import CurtailManager
+    from .elsewhere import Elsewhere
     from .energy_recorder import EnergyRecorder
     from .pack_recorder import PackRecorder
     from .planner_runner import PlanRunner
@@ -88,6 +89,8 @@ class ZephyrRuntime:
     prices: CoreNordPool | None = None
     """Prices from HA's own Nord Pool integration, when the price sensor is one of its sensors."""
     house: StroomDevices | None = None
+    elsewhere: Elsewhere | None = None
+    """The same set as a device of another integration (scan #6)."""
     shadow_store: ShadowStore | None = None
     """Per-set history, events, grid rows and distributor numbers over a reload or restart (M7b)."""
     """Consumers in view on the screen Stroom (plugs of the appliances, airco)."""
@@ -335,6 +338,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ZephyrConfigEntry) -> bo
 
     foreign.check(hass, entry.options)
     entry.async_on_unload(lambda: ir.async_delete_issue(hass, DOMAIN, foreign.ISSUE_ID))
+    from .elsewhere import Elsewhere
+
+    runtime.elsewhere = Elsewhere(hass, runtime.coordinators)
+    entry.async_on_unload(runtime.elsewhere.async_start())
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(runtime.control.async_start())
     from .shadow_store import ShadowStore

@@ -415,6 +415,10 @@
       "title": "Set {number} valt steeds terug uit de sturing van ZEPHYR",
       "description": "Set {number} viel het afgelopen uur {count} keer terug op eigen sturing (smartMode 0). Elke keer moet ZEPHYR zijn opdracht opnieuw schrijven. Gebruikelijke oorzaken: de set herstart (stroom, wifi, firmware-update), de Zendure-app, of een ander systeem (Gielz, een proxy, een automation) schrijft naar de set. Is het een ander systeem: zet dat uit. Deze melding verdwijnt na een uur zonder terugval."
     },
+    "set_elsewhere": {
+      "title": "Een set van ZEPHYR zit ook in een andere integratie",
+      "description": "Set {sets} staat ook als apparaat in: {integrations}. Twee integraties die naar dezelfde set schrijven, vechten erom, ook als ZEPHYR in schaduw staat. Haal de set uit de andere integratie of zet die integratie uit voordat ZEPHYR live gaat. Alleen lezen (sensoren) is geen probleem als die integratie nooit schrijft. Deze melding verdwijnt vanzelf."
+    },
     "set_max_charge_zero": {
       "title": "Set {number} kan niet laden",
       "description": "Set {number} meldt een maximaal laadvermogen van 0 W en kan dus niet laden. ZEPHYR verandert deze waarde nooit: een ander systeem (Gielz, een proxy of de Zendure-app) heeft hem zo gezet. De planner zou laden plannen dat niet gebeurt. Zet het maximale laadvermogen van de set terug in dat systeem of in de Zendure-app."
