@@ -52,10 +52,25 @@ Requirements: HEMS turned off in the Zendure app; Home Assistant 2026.1 or newer
 Moving from the Gielz packages or the Forecasting fork: [old entities and what replaces them](docs/migration-en.md).
 
 ## Supported sets and batteries
-- Sets with the local zenSDK API: SolarFlow 800, 800 Plus, 800 Pro, 1600 AC+, 2400 AC, 2400 AC+, 2400 Pro and 4000 AC+. Tested so far: 2400 Pro and 2400 AC+.
-- Batteries are recognised by their serial number: AB1000, AB1000S, AB2000(S/X), AB3000X, AB3000L and the built-in batteries of the 2400 Pro, 2400 AC+, 4000 AC+ and AIO 2400.
-- Newer models (800 AC+, 800 Pro 2, 3000/4000 Mix) and batteries (AB2000L, AB3000S, B6400) probably work for reading, but are not in the tables yet; a diagnostics download lets us add them.
-- **Not supported** (no local zenSDK API): SolarFlow Hub 1200/2000, Hyper 2000, Ace 1500, AIO 2400 and SuperBase.
+ZEPHYR recognises a set by the `product` field of its local zenSDK report and a battery by the start of its serial number.
+
+| Set | Status |
+|---|---|
+| SolarFlow 2400 Pro | **Tested** |
+| SolarFlow 2400 AC+ | **Tested** |
+| SolarFlow 800 Plus | **Tested** (three sets with an AB2000L each, in shadow mode) |
+| SolarFlow 800, 800 Pro, 1600 AC+, 2400 AC, 4000 (Mix) AC+ | In the tables, not tested yet |
+| SolarFlow 800 AC+, 800 Pro 2, 3000 Mix AC+, 4000 Mix Pro | Local API expected, not in the tables yet: reading works, enter the capacity yourself |
+| SolarFlow Hub 1200/2000, Hyper 2000, Ace 1500, AIO 2400, SuperBase | **Not supported** (no local zenSDK API) |
+
+| Battery | Status |
+|---|---|
+| AB2000L, AB3000L, built-in batteries of the 2400 Pro, 2400 AC+ and 800 Plus | **Tested** |
+| AB1000, AB1000S, AB2000, AB2000S, AB2000X, AB3000X; built-in batteries of the 800 Pro, 1600 AC+ and 4000 AC+; the AIO 2400 battery as a pack on a SolarFlow | In the tables, not tested yet |
+| AB3000S, Satellite Battery B6400 | Not in the tables yet |
+
+- **More than one set:** up to six sets in one installation. Shadow mode spreads the power over all sets; live control with more than one set comes later. Until then ZEPHYR refuses live with more than one set.
+- **Your model or battery not in the list, or not tested?** A diagnostics download (Home Assistant → ZEPHYR → ⋮ → *Download diagnostics*) is all we need to add it; serial numbers are left out of it.
 - Battery not recognised? Home Assistant shows a repair notice. Enter the capacity via ZEPHYR → the set → *Reconfigure*, and please open an issue with the line from the notice.
 
 ## Origin
