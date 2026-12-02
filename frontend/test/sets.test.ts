@@ -173,6 +173,16 @@ describe("sets", () => {
       ]),
     ]);
     expect(s.today).toEqual({ low: 10, high: 120, status: "imbalance" });
+    // A judged maximum outside the kept spread widens the range, so it matches the label.
+    const wide = summarize([
+      set([
+        pack(0, "2400 Pro", true, 0, {
+          cell_delta_mv: 0,
+          history: today(0, 30, 120),
+        }),
+      ]),
+    ]);
+    expect(wide.today).toEqual({ low: 0, high: 120, status: "imbalance" });
     // Before the backend keeps the spread: the live values, without a label.
     const live = summarize([
       set([
