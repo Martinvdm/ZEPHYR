@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### 0.8.188 — Repair when a set keeps falling back from ZEPHYR's control
+RAPPORT-scan-kapiteins #4, PLAN-M4b §2.7.
+- A set that falls back to `smartMode` 0 while ZEPHYR controls it in RAM was only counted. From 4 fall-backs within an hour: repair *Set n valt steeds terug uit de sturing van ZEPHYR* (cause: restart, the Zendure app or another system). It goes away after an hour without a fall-back. Live stays on: ZEPHYR writes its command again, as before.
+- Counted once per fall-back, no longer once per report until ZEPHYR wrote again. The counter is cleaned after 24 h (it grew before). Diagnostics: `smartmode_reverted_1h` next to `_24h`.
+- Diagnose → Gebeurtenissen: *Set 1: 4× in een uur teruggevallen op eigen sturing*, label *Let op*.
+- Not done: `acMode` as a second signal. The set may change it itself (full, empty); first look at it in diagnostics.
+- Tests: repair at 4 and gone after an hour, event, panel text.
+
 ### 0.8.187 — Second controller also seen after a write without limits
 RAPPORT-scan-kapiteins #3.
 - The check of the reported limits used the last write. After a write without limits (`gridReverse`, SOC limits) it had nothing to compare, so another system could drive the set unseen until ZEPHYR sent power again (for instance in standby at night).

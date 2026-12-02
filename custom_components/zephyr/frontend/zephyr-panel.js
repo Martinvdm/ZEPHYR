@@ -1025,6 +1025,7 @@ var nt = {
 				test: "Schrijftest {power} W",
 				test_end: "Schrijftest klaar",
 				second_controller: "Iets anders stuurt de set ook (tweede regelaar)",
+				smartmode_reverted: "{set}: {count}× in een uur teruggevallen op eigen sturing",
 				excluded_on: "Airco buiten de accu: {kw}",
 				excluded_off: "Airco niet meer buiten de accu",
 				flash: "{set}: {cause} in flash geschreven",
@@ -1899,6 +1900,7 @@ var nt = {
 				test: "Write test {power} W",
 				test_end: "Write test finished",
 				second_controller: "Something else controls the set too (second controller)",
+				smartmode_reverted: "{set}: fell back to its own control {count}× in an hour",
 				excluded_on: "Air conditioner outside the battery: {kw}",
 				excluded_off: "Air conditioner no longer outside the battery",
 				flash: "{set}: {cause} written to flash",
@@ -9900,6 +9902,10 @@ function Pr(e, t, n, r = {}) {
 			cause: F(t, `diag.cause.${e.cause ?? ""}`)
 		});
 		case "max_limit": return Fr(e, t, n, r);
+		case "smartmode_reverted": return F(t, "diag.event.smartmode_reverted", {
+			set: Nr(e.set, t, r),
+			count: String(e.count ?? 0)
+		});
 		default: return F(t, `diag.event.${e.kind}`);
 	}
 }
@@ -9917,7 +9923,7 @@ function Fr(e, t, n, r = {}) {
 	});
 }
 function Ir(e) {
-	return e.kind === "mode" ? "mode" : e.kind === "live" || e.kind === "shadow" || e.kind === "test" || e.kind === "test_end" ? "live" : e.kind === "excluded_on" || e.kind === "excluded_off" ? "airco" : e.kind === "flash" ? "write" : e.kind === "second_controller" || e.kind === "max_limit" ? "warning" : "control";
+	return e.kind === "mode" ? "mode" : e.kind === "live" || e.kind === "shadow" || e.kind === "test" || e.kind === "test_end" ? "live" : e.kind === "excluded_on" || e.kind === "excluded_off" ? "airco" : e.kind === "flash" ? "write" : e.kind === "second_controller" || e.kind === "max_limit" || e.kind === "smartmode_reverted" ? "warning" : "control";
 }
 var Lr = [
 	[/^no P1 sensor chosen$/, "no_p1"],
