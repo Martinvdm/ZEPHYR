@@ -186,10 +186,7 @@
     "all_online": "{n} · all online",
     "some_offline": "{n} · not all online",
     "soc_spread": "SOC spread",
-    "largest_delta": "Cell difference now",
-    "in_short": "In short:",
-    "line_ok": "all fine.",
-    "offline_line": "{sets} is offline; the values are from the last reading.",
+    "cell_spread_today": "Cell spread today",
     "set": "Set {n}",
     "packs_n": "{n} batteries",
     "power": "Power",
@@ -231,11 +228,6 @@
       "full": "Full",
       "empty": "Empty"
     },
-    "line_now": "{pack} is out of balance now ({mv} mV). Let the set charge fully a few times.",
-    "line_recent": "{pack} was out of balance on {day} ({mv} mV); that usually evens out after a full charge.",
-    "line_persistent": "{pack} stays out of balance ({days} of the last 7 days). Let the set charge fully a few times; if it stays, contact Zendure.",
-    "line_not_full": "the batteries were not (nearly) full this week, so the cell difference was not judged.",
-    "largest_delta_day": "Cell difference {day}",
     "not_judged": "judged when full",
     "not_judged_title": "The cell difference is judged when the battery is (nearly) full and the current is small.",
     "days_title": "What the battery did per day · last 7 days",
@@ -351,12 +343,12 @@
       "min_soc": {
         "label": "Minimum state of charge",
         "help": "Below this the battery stops delivering.",
-        "more": "Default 10 %; common 5–15 %. Lower = more usable energy, but the battery is more often nearly empty. ZEPHYR also sets this in the set, so it stops when ZEPHYR is not running. Example: 11 kWh and 10 % → 1.1 kWh always stays."
+        "more": "Default 10 %, as Zendure advises. Lower gives more usable energy, but the battery may then have trouble charging."
       },
       "max_soc": {
         "label": "Maximum state of charge",
         "help": "Above this the battery stops charging.",
-        "more": "Default 100 %: the whole battery is usable and the set reaches 100 % regularly by itself, which resets its SOC reading and balances the cells. 90–95 % saves a little wear but gives about 5 % less usable energy; the set then needs 100 % now and then to reset its SOC reading and balance the cells; see Calibration after days."
+        "more": "Default 100 %: the whole battery is usable and the set reaches 100 % regularly by itself, which resets its SOC reading and balances the cells."
       },
       "p1_source": {
         "label": "P1 measurement",
@@ -411,7 +403,7 @@
       "cost_import_counters": {
         "label": "Import counters",
         "help": "The kWh counters of your smart meter (tariff 1 and 2).",
-        "more": "Choose both kWh counters of your smart meter: Energy consumption (tarif 1) and (tarif 2). More precise than adding up power; for the cost log and savings."
+        "more": "Choose both kWh counters of your smart meter: Energy consumption (tarif 1) and (tarif 2). This is more precise than adding up power; for the cost log and savings."
       },
       "cost_export_counters": {
         "label": "Export counters",
@@ -526,12 +518,12 @@
       "calibration_days": {
         "label": "Calibration after days",
         "help": "After this many days without 100 % the planner charges the battery full and lets the set calibrate.",
-        "more": "Default 21 days; 0 = off. The longer the battery has not been full, the further the packs drift apart. From half of these days the planner looks for a cheap moment or sun to charge to full; on the last day it must. ZEPHYR then does not deliver until the set has finished calibrating (max. 2 hours)."
+        "more": "Default 21 days; 0 = off. The longer the battery has not been full, the further the packs drift apart. From half of these days the planner looks for a cheap moment or sun to charge to full; on the last day it must."
       },
       "price_forecast_entity": {
         "label": "Price forecast (jeroen.nl)",
         "help": "Optional: the sensor of ha-jeroen-nl, to look past the known prices.",
-        "more": "Install the HACS integration ha-jeroen-nl with your own jeroen.nl API key and choose its price sensor here. ZEPHYR reads only that sensor and never fetches anything from jeroen.nl itself. Only forecast quarters after the last known Nord Pool price are used; Nord Pool always leads. Source: jeroen.nl."
+        "more": "Install the HACS integration ha-jeroen-nl with your own jeroen.nl API key and choose its price sensor here. ZEPHYR reads only that sensor and never fetches anything from jeroen.nl itself. Only forecast quarters after the last known Nord Pool price are used; Nord Pool always leads."
       },
       "price_forecast_mode": {
         "label": "Use in the plan",

@@ -148,6 +148,50 @@ export function byFloor(devices: HouseDevice[]): Record<string, HouseDevice[]> {
   return out;
 }
 
+/** How often a floor box ranks its consumers again (Bjorn 02-12: no flicker). */
+export const RANK_MS = 5 * 60_000;
+
+/** A floor box's ranking: consumer ids from high to low use, and when it was made. */
+export interface Ranking {
+  ids: string[];
+  at: number;
+}
+
+/**
+ * The order of the consumers in a floor box. With more than two they are ranked by use, high
+ * to low; the ranking is kept for {@link RANK_MS} (or until the consumers change), so lines do
+ * not jump at every update. Up to two: the order from the settings.
+ */
+export function rankDevices(
+  devs: HouseDevice[],
+  prev: Ranking | undefined,
+  nowMs: number,
+  everyMs = RANK_MS,
+): { devs: HouseDevice[]; ranking: Ranking | undefined } {
+  if (devs.length <= 2) return { devs, ranking: undefined };
+  const same =
+    prev !== undefined &&
+    prev.ids.length === devs.length &&
+    devs.every((d) => prev.ids.includes(d.id));
+  const ranking =
+    same && nowMs - prev.at < everyMs
+      ? prev
+      : {
+          ids: devs
+            .map((d, i) => ({ d, i }))
+            .sort(
+              (a, b) => (b.d.power_w ?? 0) - (a.d.power_w ?? 0) || a.i - b.i,
+            )
+            .map((x) => x.d.id),
+          at: nowMs,
+        };
+  const pos = new Map(ranking.ids.map((id, i) => [id, i]));
+  return {
+    devs: [...devs].sort((a, b) => (pos.get(a.id) ?? 0) - (pos.get(b.id) ?? 0)),
+    ranking,
+  };
+}
+
 export type ItemKey =
   | "roof"
   | "shed_solar"
@@ -558,6 +602,8 @@ export class ZephyrHouse extends LitElement {
   }
 
   @state() private dom: Source | null = null;
+  /** The ranking per floor box, kept between updates (not a state: it follows the data). */
+  private ranking: Partial<Record<FloorKey, Ranking>> = {};
   /**
    * Where the stacked boxes of the new houses ended up, in picture units: the middle of each
    * box (`y`), the right edge of the left column (`lx`) and the left edge of the right one (`rx`).
@@ -791,7 +837,10 @@ export class ZephyrHouse extends LitElement {
     const name = (d: HouseDevice) => d.name ?? this.tr(`stroom.kind_${d.kind}`);
     const floorBox = (k: FloorKey) => {
       const top = m.top?.[k] ?? (L.floors[k] ?? 0) - 44;
-      const devs = onFloor(k);
+      const ranked = rankDevices(onFloor(k), this.ranking[k], Date.now());
+      if (ranked.ranking) this.ranking[k] = ranked.ranking;
+      else delete this.ranking[k];
+      const devs = ranked.devs;
       return this.nbox(null, {
         key: k,
         cap: this.tr(`settings.floors.${k}`),
@@ -799,7 +848,8 @@ export class ZephyrHouse extends LitElement {
         accent: true,
         cls: "fbox",
         style: k === "shed" ? undefined : `top:${(top / NH) * 100}%`,
-        // Every consumer on its own line in a fixed order, also at 0 W (no jumping; Bjorn 29-11).
+        // Every consumer on its own line, also at 0 W; with more than two ranked by use, at most
+        // once per 5 minutes (no jumping; Bjorn 29-11, 02-12).
         lines: devs.length
           ? devs.map(
               (d) =>
@@ -874,12 +924,8 @@ export class ZephyrHouse extends LitElement {
             color: c,
             frame: true,
             big: this.w(f.house),
-            lines: [
-              ...this.header(f.paths).lines,
-              html`<span class="dim"
-                >${this.tr("house.rest_of")} ${this.w(it.home.power)}</span
-              >`,
-            ],
+            // Only energy flows here; the rest of the house is on its own line (Bjorn 02-12).
+            lines: this.header(f.paths).lines,
           })}
         </div>
         ${floors.map((x) => floorBox(x.k))}

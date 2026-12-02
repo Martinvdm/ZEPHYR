@@ -22,6 +22,9 @@ export interface PackDay {
   max_mv: number | null;
   status: CellStatus | null;
   full: boolean;
+  /** Lowest and highest cell difference of all readings that day (judged or not). */
+  low_mv?: number | null;
+  high_mv?: number | null;
 }
 
 export type CellStatus = "good" | "balancing" | "imbalance";
@@ -242,6 +245,8 @@ export interface Summary {
   lastDay: { day: string; mv: number; status: CellStatus } | null;
   /** Pack with the most imbalance days in the last 7 days, and how many. */
   imbalance: { pack: Pack; days: number; lastDay: string; mv: number } | null;
+  /** Spread of the cell difference today over all packs (all readings, also the live ones), with the judged label. */
+  today: { low: number; high: number; status: CellStatus | null } | null;
   /** No judged day in the last 7 days and nothing judged now. */
   notFull: boolean;
   offline: SetInfo[];
@@ -287,6 +292,27 @@ export function summarize(sets: SetInfo[]): Summary {
         mv: last.max_mv as number,
       };
   }
+  const seen: number[] = [];
+  let judgedToday: number | null = null;
+  for (const p of packs) {
+    const d = p.history[p.history.length - 1];
+    for (const v of [d?.low_mv, d?.high_mv, p.cell_delta_mv])
+      if (v !== null && v !== undefined) seen.push(v);
+    if (d?.max_mv !== null && d?.max_mv !== undefined)
+      judgedToday = Math.max(judgedToday ?? 0, d.max_mv);
+  }
+  const judgedNow = now?.mv ?? null;
+  const judged =
+    judgedToday === null && judgedNow === null
+      ? null
+      : Math.max(judgedToday ?? 0, judgedNow ?? 0);
+  const today: Summary["today"] = seen.length
+    ? {
+        low: Math.min(...seen),
+        high: Math.max(...seen),
+        status: judged === null ? null : STATUS_FOR(judged),
+      }
+    : null;
   const judgedDays = packs.some((p) =>
     p.history.some((d) => d.max_mv !== null),
   );
@@ -299,6 +325,7 @@ export function summarize(sets: SetInfo[]): Summary {
     now,
     lastDay,
     imbalance,
+    today,
     notFull: !now && !judgedDays,
     offline: sets.filter((s) => !s.online),
   };
@@ -356,7 +383,7 @@ export class ZephyrSets extends LitElement {
       : undefined;
     const editing = view.sets.find((s) => s.id === this.editing);
     return html`
-      ${this.renderSummary(sum, view.sets)}
+      ${this.renderSummary(sum)}
       ${
         many
           ? html`${this.renderPhases(view.sets)} ${this.renderTotal(view.sets)}
@@ -401,51 +428,14 @@ export class ZephyrSets extends LitElement {
     </div>`;
   }
 
-  private renderSummary(sum: Summary, sets: SetInfo[]): TemplateResult {
-    const packs = sets.flatMap((s) => s.packs);
-    const modelOf = (p: Pack) => sets.find((s) => s.packs.includes(p))?.model;
-    let line: string;
-    if (sum.offline.length)
-      line = this.tr("sets.offline_line", {
-        sets: sum.offline.map((s) => setLabel(s, this.uiLang)).join(", "),
-      });
-    else if (sum.imbalance && sum.imbalance.days >= 3)
-      line = this.tr("sets.line_persistent", {
-        pack: packName(
-          sum.imbalance.pack,
-          packs,
-          this.uiLang,
-          modelOf(sum.imbalance.pack),
-        ),
-        days: sum.imbalance.days,
-      });
-    else if (sum.now?.status === "imbalance")
-      line = this.tr("sets.line_now", {
-        pack: packName(sum.now.pack, packs, this.uiLang, modelOf(sum.now.pack)),
-        mv: sum.now.mv,
-      });
-    else if (sum.imbalance)
-      line = this.tr("sets.line_recent", {
-        pack: packName(
-          sum.imbalance.pack,
-          packs,
-          this.uiLang,
-          modelOf(sum.imbalance.pack),
-        ),
-        day: day(
-          `${sum.imbalance.lastDay}T12:00:00Z`,
-          this.locale,
-          this.timeZone,
-        ),
-        mv: sum.imbalance.mv,
-      });
-    else if (sum.notFull) line = this.tr("sets.line_not_full");
-    else line = this.tr("sets.line_ok");
-    const cells = sum.now
-      ? `${this.num(sum.now.mv)} mV · ${this.tr(`sets.cell.${sum.now.status}`)}`
-      : sum.lastDay
-        ? `${this.num(sum.lastDay.mv)} mV · ${this.tr(`sets.cell.${sum.lastDay.status}`)}`
-        : "–";
+  private renderSummary(sum: Summary): TemplateResult {
+    // The spread of the cell difference today (Bjorn 02-12); the label only from a judged moment.
+    const t = sum.today;
+    const cells = t
+      ? `${t.low === t.high ? this.num(t.high) : `${this.num(t.low)}–${this.num(t.high)}`} mV${
+          t.status ? ` · ${this.tr(`sets.cell.${t.status}`)}` : ""
+        }`
+      : "–";
     return html`<section
       class="card summary"
       aria-label=${this.tr("sets.summary")}
@@ -460,8 +450,7 @@ export class ZephyrSets extends LitElement {
             : `${this.num(sum.socMin)}–${percent(sum.socMax as number, this.locale)}`,
       )}
       ${this.stat(this.tr("sets.inverter"), sum.inverter === null ? "–" : `${this.num(sum.inverter)} °C`)}
-      ${this.stat(sum.now || !sum.lastDay ? this.tr("sets.largest_delta") : this.tr("sets.largest_delta_day", { day: day(`${sum.lastDay.day}T12:00:00Z`, this.locale, this.timeZone) }), cells)}
-      <p class="line"><strong>${this.tr("sets.in_short")}</strong> ${line}</p>
+      ${this.stat(this.tr("sets.cell_spread_today"), cells)}
     </section>`;
   }
 
@@ -687,7 +676,7 @@ export class ZephyrSets extends LitElement {
         <div>
           ${this.renderName(s, "h2")}
           <span class="muted idl"
-            >${this.renderId(s)}${s.packs.length ? ` · ${this.tr(s.packs.length === 1 ? "sets.packs_1" : "sets.packs_n", { n: s.packs.length })}` : ""}${
+            >${this.badge(s.phase ?? null)}${s.packs.length ? ` · ${this.tr(s.packs.length === 1 ? "sets.packs_1" : "sets.packs_n", { n: s.packs.length })}` : ""}${
               s.capacity_kwh ? ` · ${kwh(s.capacity_kwh, this.locale)}` : ""
             }</span
           >
@@ -1054,16 +1043,6 @@ export class ZephyrSets extends LitElement {
       font-size: 24px;
       font-weight: 700;
       font-variant-numeric: tabular-nums;
-    }
-    .line {
-      flex: 1 1 300px;
-      margin: 0;
-      font-size: 14px;
-      line-height: 1.5;
-      color: var(--z-muted);
-    }
-    .line strong {
-      color: var(--z-text);
     }
     .nm {
       display: flex;
