@@ -552,7 +552,7 @@ def test_total_maximum_is_shared_over_the_sets() -> None:
 
 def test_mode_options_order() -> None:
     """Standby, Dynamic Forecasting, fast charge, fast discharge, zero meter (Bjorn 02-12)."""
-    from custom_components.zephyr.core.engine import mode_options
+    from zephyr_core.engine import mode_options
 
     assert [str(m) for m in mode_options(True)] == ["standby", "dynamic_forecasting", "fast_charge", "fast_discharge", "zero_meter"]
     assert [str(m) for m in mode_options(False)] == ["standby", "fast_charge", "fast_discharge", "zero_meter"]
