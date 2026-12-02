@@ -576,3 +576,17 @@ export function bandColor(b: PriceBand | undefined): string | null {
   const step = b.k < 1 / 3 ? 0 : b.k < 2 / 3 ? 1 : 2;
   return (b.band === "cheap" ? CHEAP_STEPS : DEAR_STEPS)[step];
 }
+
+/** Solar of a day in kWh: the whole day and what is still to come (not past quarters). Null without solar data. */
+export function sunTotals(
+  quarters: Quarter[],
+): { total: number; rest: number } | null {
+  if (!quarters.some((q) => q.solar !== null)) return null;
+  let total = 0;
+  let rest = 0;
+  for (const q of quarters) {
+    total += q.solar ?? 0;
+    if (!q.past) rest += q.solar ?? 0;
+  }
+  return { total, rest };
+}

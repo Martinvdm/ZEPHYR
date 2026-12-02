@@ -19,6 +19,7 @@ import {
   upcomingBlocks,
   type PlanBlock,
   type Period,
+  sunTotals,
   type Quarter,
   bandColor,
   priceBands,
@@ -374,5 +375,20 @@ describe("price colour per day (Bjorn 2-12)", () => {
     expect(bandColor({ band: "cheap", k: 1 })).toBe("#238B57");
     expect(bandColor({ band: "dear", k: 0 })).toBe("#B99A9A");
     expect(bandColor({ band: "dear", k: 0.7 })).toBe("#C74747");
+  });
+});
+
+describe("sunTotals (solar per day, Bjorn 02-12)", () => {
+  const q = (solar: number | null, past: boolean) =>
+    ({ solar, past }) as unknown as Quarter;
+
+  it("sums the day and what is still to come", () => {
+    expect(
+      sunTotals([q(0.5, true), q(1, false), q(null, false), q(0.25, false)]),
+    ).toEqual({ total: 1.75, rest: 1.25 });
+  });
+
+  it("is null without solar data", () => {
+    expect(sunTotals([q(null, true), q(null, false)])).toBeNull();
   });
 });
