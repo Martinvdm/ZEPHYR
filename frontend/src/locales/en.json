@@ -888,7 +888,9 @@
     "auto_fuse_3": "Automatic: {a} A per phase, the usual fuse with 3 phases.",
     "grid_import_tip": "Recommended with a charge point or heat pump.",
     "fixed_note": "Fixed or variable contract: fill in the amounts per kWh from your tariff sheet, incl. VAT. Energy tax, VAT and net metering come from the tariff table; the market price does not count.",
-    "appl_base_load": "This appliance is always on; it is already part of the base use."
+    "appl_base_load": "This appliance is always on; it is already part of the base use.",
+    "switched_own": "Switched to own tariffs: the amounts of {supplier} are filled in, with your change. Adjust what you like; Cancel undoes it.",
+    "supplier_note_kept": "With a supplier the amounts from the tariff table apply ({source}). Fill in an amount yourself and you switch to own tariffs; your own amounts are kept there."
   },
   "airco": {
     "blocked": "Air conditioner {kw} · not from the battery",
