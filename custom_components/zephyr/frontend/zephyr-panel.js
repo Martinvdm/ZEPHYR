@@ -987,7 +987,8 @@ var nt = {
 				serial: "{set} meldt een ander serienummer.",
 				fault: "{set} meldt een fout.",
 				test: "Er loopt een schrijftest.",
-				foreign: "{set} werd {ago} s geleden nog door een ander systeem gestuurd. Zet dat eerst uit; live kan 5 minuten nadat het stopte."
+				foreign: "{set} werd {ago} s geleden nog door een ander systeem gestuurd. Zet dat eerst uit; live kan 5 minuten nadat het stopte.",
+				elsewhere: "{set} zit ook in {integration}. Haal de set daar weg of zet die integratie uit; daarna kan live."
 			}
 		},
 		diag: {
@@ -1863,7 +1864,8 @@ var nt = {
 				serial: "{set} reports a different serial number.",
 				fault: "{set} reports an error.",
 				test: "A write test is running.",
-				foreign: "{set} was still controlled by another system {ago} s ago. Switch that off first; live is possible 5 minutes after it stopped."
+				foreign: "{set} was still controlled by another system {ago} s ago. Switch that off first; live is possible 5 minutes after it stopped.",
+				elsewhere: "{set} is also in {integration}. Remove the set there or disable that integration; then live is possible."
 			}
 		},
 		diag: {
@@ -9945,14 +9947,16 @@ var zr = [
 	[/^set (\d+) reports a different serial number$/, "serial"],
 	[/^set (\d+) reports an error$/, "fault"],
 	[/^a write test is running$/, "test"],
-	[/^set (\d+) was controlled by another system (\d+) s ago$/, "foreign"]
+	[/^set (\d+) was controlled by another system (\d+) s ago$/, "foreign"],
+	[/^set (\d+) is also in (\S+)$/, "elsewhere"]
 ];
 function Br(e, t, n = {}) {
 	for (let [r, i] of zr) {
 		let a = r.exec(e);
 		if (a) return F(t, `control.blocker.${i}`, {
 			set: a[1] ? Fr(a[1], t, n) : "",
-			ago: a[2] ?? ""
+			ago: a[2] ?? "",
+			integration: a[2] ?? ""
 		});
 	}
 	return e;

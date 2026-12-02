@@ -100,6 +100,9 @@ describe("diagnose", () => {
     ).toBe(
       "Set 2 werd 42 s geleden nog door een ander systeem gestuurd. Zet dat eerst uit; live kan 5 minuten nadat het stopte.",
     );
+    expect(blockerText("set 1 is also in zendure_ha", "nl")).toBe(
+      "Set 1 zit ook in zendure_ha. Haal de set daar weg of zet die integratie uit; daarna kan live.",
+    );
     expect(blockerText("something new", "nl")).toBe("something new");
   });
 
