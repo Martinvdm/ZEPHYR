@@ -26,6 +26,7 @@ EXECUTING: Final[dict[str, frozenset[str]]] = {
     "X": frozenset({"plan_export"}),
     "N": frozenset({"delivering", "charging_solar", "charging_solar_skipped", "idle_small", "switching"}),
     "H": frozenset({"plan_hold", "charging_solar", "charging_solar_skipped", "idle_small"}),
+    "H0": frozenset({"plan_hold_export", "plan_hold", "idle_small"}),
 }
 """Reasons that carry out the plan's action; any other reason is the engine doing something else."""
 

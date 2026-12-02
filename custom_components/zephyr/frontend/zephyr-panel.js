@@ -690,6 +690,7 @@ var nt = {
 			charge: "Laden",
 			deliver: "Leveren",
 			hold: "Vasthouden",
+			hold_export: "Vasthouden, zon naar het net",
 			export: "Terugleveren",
 			blocked: "Geblokkeerd",
 			calibration: "Kalibratie"
@@ -729,6 +730,7 @@ var nt = {
 			deliver: "{kwh} uit de accu; stroom kost dan gemiddeld {price}.",
 			export: "{kwh} terugleveren voor gemiddeld {price}.",
 			hold: "Accu houdt de lading vast; stroom kost dan gemiddeld {price}.",
+			hold_export: "Accu houdt de lading vast en zon gaat naar het net: terugleveren levert nu meer op dan opslaan; stroom kost dan gemiddeld {price}.",
 			indicative: "Indicatief: de prijzen van morgen zijn nog niet bekend.",
 			none: "Geen wissel meer in het plan.",
 			no_price_source: "Kies een prijsbron in de opties om een plan te maken.",
@@ -801,6 +803,7 @@ var nt = {
 			fc_source: "bron: {name}",
 			fc_action_L: "laden",
 			fc_action_H: "vasthouden",
+			fc_action_H0: "vasthouden, zon naar het net",
 			fc_action_N: "leveren",
 			fc_action_X: "terugleveren",
 			fc_label: "Verwacht",
@@ -815,6 +818,7 @@ var nt = {
 			charge: "{kwh} · gem. {price}",
 			deliver: "{kwh} · stroom gem. {price}",
 			hold: "stroom gem. {price}",
+			hold_export: "zon naar het net · stroom gem. {price}",
 			export: "{kwh} · gem. {price}",
 			what_charge: "Laden uit het net",
 			what_deliver: "Leveren aan het huis",
@@ -1567,6 +1571,7 @@ var nt = {
 			charge: "Charging",
 			deliver: "Delivering",
 			hold: "Holding",
+			hold_export: "Holding, solar to the grid",
 			export: "Exporting",
 			blocked: "Blocked",
 			calibration: "Calibration"
@@ -1606,6 +1611,7 @@ var nt = {
 			deliver: "{kwh} from the battery; power then costs {price} on average.",
 			export: "{kwh} exported for {price} on average.",
 			hold: "The battery keeps its charge; power then costs {price} on average.",
+			hold_export: "The battery keeps its charge and solar goes to the grid: exporting pays more now than storing; power then costs {price} on average.",
 			indicative: "Indicative: tomorrow's prices are not known yet.",
 			none: "No more changes in the plan.",
 			no_price_source: "Choose a price source in the options to get a plan.",
@@ -1678,6 +1684,7 @@ var nt = {
 			fc_source: "source: {name}",
 			fc_action_L: "charge",
 			fc_action_H: "hold",
+			fc_action_H0: "hold, solar to the grid",
 			fc_action_N: "deliver",
 			fc_action_X: "export",
 			fc_label: "Forecast",
@@ -1692,6 +1699,7 @@ var nt = {
 			charge: "{kwh} · avg {price}",
 			deliver: "{kwh} · power avg {price}",
 			hold: "power avg {price}",
+			hold_export: "solar to the grid · power avg {price}",
 			export: "{kwh} · avg {price}",
 			what_charge: "Charging from the grid",
 			what_deliver: "Delivering to the house",
@@ -2801,6 +2809,7 @@ function L(e) {
 		case "deliver": return "var(--z-deliver)";
 		case "export": return "var(--z-export)";
 		case "hold": return "repeating-linear-gradient(45deg, var(--z-hold-a) 0 3px, var(--z-hold-b) 3px 6px)";
+		case "hold_export": return "repeating-linear-gradient(45deg, var(--z-export) 0 3px, var(--z-hold-b) 3px 6px)";
 		case "empty": return "repeating-linear-gradient(-45deg, var(--z-muted) 0 2px, transparent 2px 6px)";
 		default: return "var(--z-muted)";
 	}

@@ -41,7 +41,7 @@ export interface NextBlock {
   indicative: boolean;
 }
 
-export type PlanAction = "charge" | "hold" | "deliver" | "export";
+export type PlanAction = "charge" | "hold" | "deliver" | "export" | "hold_export";
 
 export interface PlanNow {
   state: string;

@@ -82,6 +82,9 @@ export function actionFill(action: string | null | undefined): string {
       return "var(--z-export)";
     case "hold":
       return "repeating-linear-gradient(45deg, var(--z-hold-a) 0 3px, var(--z-hold-b) 3px 6px)";
+    case "hold_export":
+      // Hold with the solar going out: the hold stripes in the export colour.
+      return "repeating-linear-gradient(45deg, var(--z-export) 0 3px, var(--z-hold-b) 3px 6px)";
     case "empty":
       return "repeating-linear-gradient(-45deg, var(--z-muted) 0 2px, transparent 2px 6px)";
     default:
