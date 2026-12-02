@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### 0.8.207 — Why this plan: a reason per block, notes for the plan
+OPDRACHT-waarom-dit-plan (UI chat). The panel makes the sentences; the backend gives codes and numbers. The plan itself does not change.
+- New `core/plan_why.py`: follows the energy through the battery first in, first out, so a charge block knows which later quarters it feeds and a delivering block what its energy cost. Energy of before the plan has no known cost.
+- Per block `why` (only when there is a reason; indicative blocks only with the price forecast counting in the plan):
+  - `charge_grid`: `cost_in_battery` (price / (η_in × η_out) + wear), `value_later`, `later_from` / `later_to`, `peak`, `gain`, `limit` (`full` / `enough`), `soc_end`;
+  - `charge_solar` (hold with ≥ 0.1 kWh sun into the battery): `soc_end`, `limit`;
+  - `hold_for_later`: `value_later`, `later_from`, `peak`; `hold_wait_cheaper`: `wait_for`; `hold_empty`; `hold_full`; `hold_calibration`; **new** `hold_no_gain` (not full, nothing later pays more, e.g. a flat price) and `hold_export` (H0, `value_later` = export price);
+  - `deliver` / `export`: `cost_in_battery`, `value_later`.
+- `why_notes` next to `blocks` (plan response, plan view, diagnostics): `limit_full`, `earlier_dearer`, `buffer`, `no_grid_charge` (`best_gain` per kWh), `day_saving` per local day (known prices only).
+- For the UI chat: the codes `hold_no_gain` and `hold_export` were not in the order.
 ### 0.8.206 — Stroom: one line per flow in the Huis box (M6)
 - The Huis box lists every flow on its own line, source → destination: "Accu → huis 652 W", "Accu → net 17 W" (Bjorn 02-12), for all seven combinations (zon → huis/accu/net, accu → huis/net, net → huis/accu). Flows under 10 W stay hidden, as before.
 

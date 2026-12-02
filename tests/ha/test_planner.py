@@ -741,3 +741,18 @@ async def test_plan_knows_the_calibration_rest(hass: HomeAssistant, fake_sets: F
     assert outcome is not None
     assert planner._rest_slots(outcome.slots) in (6, 7)
     assert all(a.value not in ("N", "X") for a in outcome.plan.actions[:6])
+
+
+async def test_plan_blocks_carry_why_and_notes(hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory) -> None:
+    """OPDRACHT-waarom-dit-plan: codes and numbers per block, notes for the plan."""
+    _set_prices(hass)
+    entry = await _setup(hass, fake_sets, freezer, (1, 0), price_entity=PRICE)
+    planner = entry.runtime_data.planner
+    await _tick(hass, freezer, 10, step=1)
+    outcome = planner.outcome
+    assert outcome is not None
+    assert any(b.why for b in outcome.blocks)
+    assert any(n["code"] == "day_saving" for n in outcome.why_notes)
+    response = planner.plan_response()
+    assert response["why_notes"] == outcome.why_notes
+    assert any("why" in b for b in response["blocks"])
