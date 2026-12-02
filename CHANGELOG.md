@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### 0.8.217 — Settings: the supplier list shows Eigen tarieven after switching by typing
+Bjorn 03-12: at Zonneplan, typing an own amount switched to *Eigen tarieven* (the note said so, and it was saved), but the list kept showing Zonneplan, also after saving.
+- The list's value is now also set as a property (`live`), not only with the `selected` attribute: once an option was picked by hand, the browser no longer follows that attribute, so a choice the panel made itself did not show.
+
 ### 0.8.216 — Plan: calmer colour style, no stripes (M6)
 - Kleurstijl (Bjorn 02-12), dark theme: prices in five steps (very cheap #238B57, cheap #65A982, normal #858B89, dear #D77979, very dear #C74747; two greens and two reds instead of three). Battery activity muted and solid: charge #668EB8, deliver #C18D60, hold #78838C, export #65A69A, empty #41494F; sun #C5AB59, sun to spare #A9A16B.
 - No stripes or hatching: hold and empty are solid; hold with the sun to the grid is slate with a thin sea-green edge (now also in the legend when it occurs); forecast price bars are fainter instead of striped; appliance runs solid. A thin edge between the blocks.
