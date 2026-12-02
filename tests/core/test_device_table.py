@@ -96,3 +96,13 @@ def test_product_names_with_spaces_and_dashes() -> None:
         assert info is not None and info.name == model_info("solarFlow800Plus").name  # type: ignore[union-attr]
     assert model_info("solarFlow 2400 Pro") is model_info("solarFlow2400Pro")
     assert model_info("solarFlow 9999") is None
+
+
+def test_start_time_per_model() -> None:
+    # REF-zendure-catalogus §1a: 800 Plus ~5 s (Qempzor), 2400 Pro ~10 s cold (Bjorn).
+    from zephyr_core.device_table import startup_time
+
+    assert startup_time("solarFlow800Plus") == 5.0
+    assert startup_time("SolarFlow 2400 Pro") == 10.0
+    assert startup_time("solarFlow2400AC+") is None  # not measured: the setting's value
+    assert startup_time("unknown") is None

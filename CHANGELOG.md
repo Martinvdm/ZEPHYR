@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### 0.8.198 — Shadow twin: start time per model
+From the 24-hour shadow test of the distributor (OPDRACHT-M7b, REF-zendure-catalogus §1a).
+- The twin took 2.5 s from standby to power for every set. Measured: SolarFlow 800 Plus 2.5–6 s, median ≈ 4.7 s (Qempzor, 30 starts); 2400 Pro 9–11 s from 0 W with the relay open (Bjorn). The device table now has a start time per measured model (800 Plus 5 s, 2400 Pro 10 s); other models keep the setting (2.5 s).
+- In shadow mode the twin and the controller's settle time use it (the controller waits for the slowest model). Live is unchanged: there the controller waits until the set reaches the command.
+- Shadow-twin scenario now with a 10 s start for its 2400 Pro, live and shadow alike.
+
 ### 0.8.197 — The plan knows the calibration rest; the engine's thresholds measured
 RAPPORT-scan-kapiteins #9 and #7.
 - **#9:** during the calibration rest at 100 % (at most 2 h) the engine delivers nothing, but the plan counted on N/X (full at 16:00, evening peak at 17:00). The quarters that start inside the rest now forbid N and X in the plan (`PlannerSettings.no_deliver_slots`); a new plan is made when the rest begins and ends. The plan's cost shows what the rest costs.

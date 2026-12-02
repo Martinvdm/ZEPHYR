@@ -21,7 +21,7 @@ from typing import Any
 
 from .controller import ControllerInput, ZeroMeterController
 from .counters import SetCounters
-from .device_table import charging_allowed_by_temperature, delivering_allowed_by_temperature
+from .device_table import charging_allowed_by_temperature, delivering_allowed_by_temperature, startup_time
 from .distributor import FAST, NORMAL, PLANNED, Distributor, DistSet
 from .excluded_load import exclusion_for_controller
 from .grid_filter import GridFilter
@@ -331,6 +331,7 @@ class ZephyrEngine:
         self._twin_reset()
         if live:
             self._twins = None
+            self.controller.startup_time = None  # live waits for the set to reach (wait_for_reach)
             self._real_battery = None
             self._battery_history.clear()
             self._twin_p1_at = self._twin_real_at_p1 = None
@@ -648,7 +649,11 @@ class ZephyrEngine:
             twin = self._twins.setdefault(v.key, TwinSet(self.settings))
             twin.settings = self.settings
             twin.capacity_kwh = v.capacity_kwh
+            twin.startup_time = startup_time(v.report.product)
             out.append(replace(v, report=twin.view(v.report, now, self.clock())))
+        # The controller waits as long as the slowest twin takes to start (same model as the twin).
+        measured = [t for v in sets if v.report is not None and (t := startup_time(v.report.product)) is not None]
+        self.controller.startup_time = max(measured) if measured else None
         self._twin_day_roll(now, sets)
         return out
 

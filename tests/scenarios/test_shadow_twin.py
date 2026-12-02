@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import random
 
+from sim.device import SimSet
 from sim.runner import Profile, Simulation, energy_wh, writes
 from zephyr_core.engine import Mode, ZephyrEngine
 from zephyr_core.settings import Settings
@@ -37,7 +38,8 @@ def _shadow(other: Settings, mode: Mode = Mode.ZERO_METER) -> tuple[Simulation, 
     load, solar = _house()
     observer = ZephyrEngine()
     observer.enable_twin()
-    sim = Simulation(load=load, solar=solar, settings=other, mode=mode, observer=observer)
+    # A 2400 Pro starts in ~10 s from standby (REF-zendure-catalogus §1a): the twin uses that too.
+    sim = Simulation(load=load, solar=solar, settings=other, mode=mode, observer=observer, sets=[SimSet(startup=10.0)])
     trace = sim.run(DURATION)
     power = [c for _, r in trace.shadow for c in r.commands if c.kind == "power"]
     swaps = sum(1 for c in power if "acMode" in c.props)
@@ -46,7 +48,7 @@ def _shadow(other: Settings, mode: Mode = Mode.ZERO_METER) -> tuple[Simulation, 
 
 def _live() -> tuple[int, int, float, float]:
     load, solar = _house()
-    sim = Simulation(load=load, solar=solar)
+    sim = Simulation(load=load, solar=solar, sets=[SimSet(startup=10.0)])
     trace = sim.run(DURATION)
     swaps = sum(1 for _, w in sim.sets[0].writes if "acMode" in w)
     return writes(sim), swaps, energy_wh(trace, +1), energy_wh(trace, -1)
@@ -81,7 +83,6 @@ def test_twin_ignores_a_grid_charge_by_the_other_system() -> None:
 def test_shadow_with_three_sets_shares_over_their_twins() -> None:
     """M7b, the tester's setup: 3 × 800 W, no own solar, another controller drives the real sets.
     In shadow ZEPHYR shares over the three twins: one set for a small demand, all three for 2400 W."""
-    from sim.device import SimSet
 
     def load(t: float) -> float:
         return 300.0 if t < 300 or t >= 1200 else 2400.0
