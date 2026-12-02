@@ -16,6 +16,7 @@ interface HouseDraft {
 }
 import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { property, state } from "lit/decorators.js";
+import { live } from "lit/directives/live.js";
 
 import { t, type Lang } from "./i18n";
 import "./set-edit";
@@ -2019,8 +2020,12 @@ export class ZephyrSettings extends LitElement {
       case "select":
         if (f.multiple)
           return this.multi(f, id, (value as string[] | null) ?? [], disabled);
+        // .value as well as ?selected: once the user picked an option, the browser no longer follows
+        // the selected attribute, so a choice the panel makes itself (switching to Eigen tarieven by
+        // typing an amount) stayed on the old supplier on screen (Bjorn 03-12).
         return html`<select
           id=${id}
+          .value=${live(String(value ?? ""))}
           ?disabled=${disabled}
           @change=${(e: Event) => this.change(f, (e.target as HTMLSelectElement).value)}
         >
