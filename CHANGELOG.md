@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### 0.8.195 — Plan against execution per quarter
+RAPPORT-scan-kapiteins #10 (B38).
+- Plan against reality compared energy and cost only; "L asked, but full" or "X asked, but paused" was not visible. The control now adds every step's seconds to the quarter by the plan's action and the engine's reason (new `core/plan_execution.py`).
+- Cost log per quarter: `plan_action`, `plan_seconds`, `plan_reasons` (top 3, seconds) and `plan_other_s` (seconds the engine did something else than the action asks). In shadow mode: what ZEPHYR would have done.
+- `zephyr/plan_check` and the diagnostics: per day and in the summary `actions`: per action the quarters, those not executed (the engine did something else half the time or more) and why (seconds per reason). Also for days without a day-ahead plan.
+- Executing reasons: L `plan_charge`; X `plan_export`; N zero on the meter (`delivering`, `charging_solar`, `charging_solar_skipped`, `idle_small`, `switching`); H `plan_hold`, `charging_solar`, `charging_solar_skipped`, `idle_small`.
+- For the UI chat: `actions` in Plan → Plan tegenover werkelijkheid.
+
 ### 0.8.194 — The plan goes along with a reload
 RAPPORT-scan-kapiteins #11.
 - A reload (a setting, a set added) handed the engine over but not the plan. Until the new planner had its first plan (5 s and the calculation, sometimes a history fill), the engine had no plan: grid charging (L) stopped after 10 s, then a relay switch and 2 minutes pause, zero on the meter meanwhile.
