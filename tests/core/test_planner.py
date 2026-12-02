@@ -262,3 +262,49 @@ def test_h0_step_exports_the_surplus() -> None:
     bat = Battery(capacity_kwh=5.0, charge_kw=2.4, deliver_kw=2.4)
     s = step(Slot(0.25, 0.30, 0.30, 0.1, 0.6), bat, 2.0, Action.HOLD_EXPORT)
     assert s.charged == 0 and s.energy_after == 2.0 and abs(s.grid_export - 0.5) < 1e-9
+
+
+# --- Scan #7: the engine's thresholds in the planner ----------------------------------------------
+
+
+def test_thresholds_small_surplus_and_demand_partly_served() -> None:
+    from zephyr_core.battery_model import Thresholds
+
+    ideal = Battery(capacity_kwh=5.0, charge_kw=2.4, deliver_kw=2.4)
+    real = Battery(capacity_kwh=5.0, charge_kw=2.4, deliver_kw=2.4, thresholds=Thresholds(0.1, 0.25))
+    cloudy = Slot(0.25, 0.30, 0.10, 0.05, 0.10)  # 200 W surplus on average: 80 % of 250 W
+    assert abs(step(cloudy, ideal, 2.0, Action.HOLD).charged - 0.05) < 1e-9
+    assert abs(step(cloudy, real, 2.0, Action.HOLD).charged - 0.04) < 1e-9
+    sunny = Slot(0.25, 0.30, 0.10, 0.05, 0.20)  # 600 W surplus: all
+    assert abs(step(sunny, real, 2.0, Action.HOLD).charged - 0.15) < 1e-9
+    night = Slot(0.25, 0.30, 0.10, 0.02, 0.0)  # 80 W base load: 80 % of 100 W
+    assert abs(step(night, ideal, 2.0, Action.DELIVER).delivered - 0.02) < 1e-9
+    assert abs(step(night, real, 2.0, Action.DELIVER).delivered - 0.016) < 1e-9
+    # Grid charging (L) and export (X) are not held back by them.
+    assert step(cloudy, real, 2.0, Action.CHARGE).charged > 0.5
+    assert step(night, real, 2.0, Action.EXPORT).delivered > 0.5
+
+
+def test_thresholds_from_the_engine_settings() -> None:
+    from zephyr_core.battery_model import Thresholds
+    from zephyr_core.settings import Settings
+
+    t = Thresholds.of(Settings())
+    assert (t.min_power_kw, t.solar_start_kw) == (0.1, 0.25)
+
+
+# --- Scan #9: the calibration rest in the plan ----------------------------------------------------
+
+
+def test_no_delivering_in_the_calibration_rest() -> None:
+    # Full at 16:00, the evening peak at 17:00: during the rest (2 h) the engine delivers nothing,
+    # so the plan may not count on it.
+    bat = Battery(capacity_kwh=5.0, charge_kw=2.4, deliver_kw=2.4)
+    peak = [Slot(0.25, 0.45, 0.10, 0.4, 0.0)] * 12 + [Slot(0.25, 0.20, 0.10, 0.4, 0.0)] * 4  # cheap night after
+    free = plan(peak, bat, 5.0)
+    assert free.actions[0] is Action.DELIVER
+    rest = plan(peak, bat, 5.0, PlannerSettings(no_deliver_slots=8))
+    assert all(a not in (Action.DELIVER, Action.EXPORT) for a in rest.actions[:8])
+    assert all(s.delivered == 0 for s in rest.steps[:8])
+    assert Action.DELIVER in rest.actions[8:12]
+    assert rest.cost > free.cost  # the plan's cost now shows what the rest costs

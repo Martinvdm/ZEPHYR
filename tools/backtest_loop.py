@@ -50,6 +50,7 @@ import sim  # noqa: E402,F401  (loads the core as zephyr_core)
 from sim.device import SimSet  # noqa: E402
 from sim.history import Series, at, load_series  # noqa: E402
 from sim.runner import Simulation  # noqa: E402
+from zephyr_core.battery_model import Thresholds  # noqa: E402
 from zephyr_core.costs import Tariffs  # noqa: E402
 from zephyr_core.engine import Mode, ReasonCode, StepResult  # noqa: E402
 from zephyr_core.planner import Action, Battery, PlannerSettings  # noqa: E402
@@ -328,6 +329,12 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--power", type=float, default=2.4, help="kW charge and deliver")
     ap.add_argument("--eta", type=float, default=0.93, help="planner efficiency per direction")
     ap.add_argument("--sim-eta", type=float, default=0.93, help="simulated set efficiency per direction")
+    ap.add_argument(
+        "--thresholds",
+        action=argparse.BooleanOptionalAction,
+        default=False,
+        help="the planner knows the engine's thresholds (scan #7, core/battery_model.py); default the ideal battery",
+    )
     ap.add_argument("--min-soc", type=float, default=10.0)
     ap.add_argument("--max-soc", type=float, default=100.0)
     ap.add_argument("--supplier", default="zonneplan")
@@ -364,8 +371,9 @@ def main(argv: list[str] | None = None) -> None:
         quarters = _contiguous(build_quarters(args.prices, args.p1, args.solar, args.battery), start, args.days)
     if not quarters:
         ap.error("no contiguous quarters with prices in that period")
-    battery = Battery(args.capacity, args.power, args.power, args.eta, args.eta)
     settings = Settings(min_soc=args.min_soc, max_soc=args.max_soc).validated()
+    thresholds = Thresholds.of(settings) if args.thresholds else Thresholds()
+    battery = Battery(args.capacity, args.power, args.power, args.eta, args.eta, thresholds=thresholds)
 
     load_w: Profile | None = None
     solar_w: Profile | None = None
