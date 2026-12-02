@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### 0.8.206 — Stroom: one line per flow in the Huis box (M6)
+- The Huis box lists every flow on its own line, source → destination: "Accu → huis 652 W", "Accu → net 17 W" (Bjorn 02-12), for all seven combinations (zon → huis/accu/net, accu → huis/net, net → huis/accu). Flows under 10 W stay hidden, as before.
+
 ### 0.8.205 — Plan: solar per day in the day cards (M6)
 - The Vandaag and Morgen cards above the price chart show the solar of the day: "zon vandaag 4,5 kWh · nog 3,1 kWh" (past quarters as recorded, the rest from the forecast; "nog" while solar is still to come) and "zon verwacht 4,5 kWh" for tomorrow. Hidden without solar data. Summed in the panel from the plan quarters (`sunTotals`); no backend change.
 

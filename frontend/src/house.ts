@@ -1194,13 +1194,12 @@ export class ZephyrHouse extends LitElement {
       color: "#23435a",
       icon: "leaf",
       title: html`<b class="big">${this.tr("house.title")}</b>`,
+      // One line per flow, source → destination (Bjorn 02-12): "Accu → huis 652 W", "Accu → net 17 W".
       lines: parts.length
-        ? parts.map((p) =>
-            p.to.length === 1
-              ? html`${src(p.from)} <b>${this.w(p.total)}</b> →
-                  ${dst(p.to[0][0])}`
-              : html`${src(p.from)} <b>${this.w(p.total)}</b> →
-                  ${p.to.map(([d, w], i) => html`${i ? " · " : ""}${dst(d)} ${this.w(w)}`)}`,
+        ? parts.flatMap((p) =>
+            p.to.map(
+              ([d, w]) => html`${src(p.from)} → ${dst(d)} <b>${this.w(w)}</b>`,
+            ),
           )
         : [this.tr("house.sub")],
       power: 0,
