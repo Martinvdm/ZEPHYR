@@ -252,6 +252,29 @@ export interface Summary {
   offline: SetInfo[];
 }
 
+/** SoC colour bands (kleurspecificatie, Bjorn 02-12): below 20 % red, below 50 % yellow, else green. */
+export function socBand(soc: number | null): "low" | "mid" | "good" | null {
+  if (soc === null || soc === undefined || Number.isNaN(soc)) return null;
+  return soc < 20 ? "low" : soc < 50 ? "mid" : "good";
+}
+
+/** Inverter temperature bands: below 5 °C cold (blue), up to 45 °C normal (green), up to 50 °C raised (orange), else hot (red). */
+export function tempBand(
+  t: number | null,
+): "cold" | "normal" | "warm" | "hot" | null {
+  if (t === null || t === undefined || Number.isNaN(t)) return null;
+  return t < 5 ? "cold" : t < 45 ? "normal" : t < 50 ? "warm" : "hot";
+}
+
+/**
+ * The fill of a SoC bar: one smooth gradient over the whole track (red 0 %, red→yellow around 20 %,
+ * yellow 35 %, yellow→green around 50 %, green to 100 %), cut off at the SoC, so the tip has the colour of its level.
+ */
+export function socFill(soc: number): string {
+  const w = Math.max(soc, 1);
+  return `width:${soc}%;background:linear-gradient(90deg,var(--z-soc-low,#e06c6c) 0%,var(--z-soc-low,#e06c6c) 10%,var(--z-soc-mid,#e3c45a) 35%,var(--z-soc-good,#5fb37f) 65%,var(--z-soc-good,#5fb37f) 100%);background-size:${(100 / w) * 100}% 100%`;
+}
+
 const STATUS_FOR = (mv: number): CellStatus =>
   mv <= 30 ? "good" : mv <= 100 ? "balancing" : "imbalance";
 
@@ -424,9 +447,14 @@ export class ZephyrSets extends LitElement {
     `;
   }
 
-  private stat(label: string, value: string): TemplateResult {
+  private stat(
+    label: string,
+    value: string,
+    tone: string | null = null,
+  ): TemplateResult {
     return html`<div class="stat">
-      <span class="cap">${label}</span><span class="value">${value}</span>
+      <span class="cap">${label}</span
+      ><span class="value ${tone ? `t-${tone}` : ""}">${value}</span>
     </div>`;
   }
 
@@ -450,8 +478,10 @@ export class ZephyrSets extends LitElement {
           : sum.socMin === sum.socMax
             ? percent(sum.socMin, this.locale)
             : `${this.num(sum.socMin)}–${percent(sum.socMax as number, this.locale)}`,
+        // The lowest pack decides the colour (kleurspecificatie: the overview follows the same rules).
+        socBand(sum.socMin),
       )}
-      ${this.stat(this.tr("sets.inverter"), sum.inverter === null ? "–" : `${this.num(sum.inverter)} °C`)}
+      ${this.stat(this.tr("sets.inverter"), sum.inverter === null ? "–" : `${this.num(sum.inverter)} °C`, tempBand(sum.inverter))}
       ${this.stat(this.tr("sets.cell_spread_today"), cells)}
     </section>`;
   }
@@ -639,7 +669,7 @@ export class ZephyrSets extends LitElement {
         <span class="chip ${status}">${this.tr(`sets.status.${status}`)}</span>
       </div>
       <div class="crow">
-        <span class="csoc"
+        <span class="csoc t-${socBand(s.soc) ?? "none"}"
           >${s.soc === null ? "–" : percent(s.soc, this.locale)}</span
         >
         <span class="muted"
@@ -654,7 +684,7 @@ export class ZephyrSets extends LitElement {
         >
       </div>
       <div class="bar thin" aria-hidden="true">
-        <div class="fill" style="width:${s.soc ?? 0}%"></div>
+        <div class="fill" style=${socFill(s.soc ?? 0)}></div>
       </div>
       ${this.renderBlocked(s)}
     </article>`;
@@ -663,10 +693,14 @@ export class ZephyrSets extends LitElement {
   private renderSet(s: SetInfo, count: number): TemplateResult {
     const soc = s.soc ?? 0;
     const status = s.online ? (s.status ?? "standby") : "offline";
-    const dl = (label: string, value: string): TemplateResult =>
+    const dl = (
+      label: string,
+      value: string,
+      tone: string | null = null,
+    ): TemplateResult =>
       html`<div>
         <dt>${label}</dt>
-        <dd>${value}</dd>
+        <dd class=${tone ? `t-${tone}` : ""}>${value}</dd>
       </div>`;
     const lastFull = s.last_full
       ? sameDay(s.last_full, Date.now(), this.timeZone)
@@ -690,7 +724,9 @@ export class ZephyrSets extends LitElement {
         s.soc === null
           ? html`<p class="text">${this.tr("battery.unknown")}</p>`
           : html`<div class="big-row">
-                <span class="big">${percent(soc, this.locale)}</span>
+                <span class="big t-${socBand(soc)}"
+                  >${percent(soc, this.locale)}</span
+                >
                 ${
                   s.energy_kwh !== null && s.capacity_kwh
                     ? html`<span class="muted"
@@ -707,7 +743,7 @@ export class ZephyrSets extends LitElement {
                 aria-valuenow=${Math.round(soc)}
                 aria-label=${this.tr("battery.title")}
               >
-                <div class="fill" style="width:${soc}%"></div>
+                <div class="fill" style=${socFill(soc)}></div>
                 ${s.limits?.min != null ? html`<div class="mark" style="left:${s.limits.min}%"></div>` : nothing}
                 ${s.limits?.max != null ? html`<div class="mark" style="left:${s.limits.max}%"></div>` : nothing}
               </div>`
@@ -715,7 +751,7 @@ export class ZephyrSets extends LitElement {
       <dl>
         ${dl(this.tr("sets.power"), s.power_w === null ? "–" : signedWatts(s.power_w, this.locale))}
         ${s.solar_w ? dl(this.tr("sets.solar"), signedWatts(s.solar_w, this.locale).replace("+", "")) : nothing}
-        ${dl(this.tr("sets.inverter"), s.enclosure_temp === null ? "–" : `${this.num(s.enclosure_temp)} °C`)}
+        ${dl(this.tr("sets.inverter"), s.enclosure_temp === null ? "–" : `${this.num(s.enclosure_temp)} °C`, tempBand(s.enclosure_temp))}
         ${dl(this.tr("sets.last_full"), lastFull)}
         ${dl(this.tr("sets.switches"), s.relays_24h === null ? "–" : this.tr("sets.switches_n", { n: s.relays_24h }))}
         ${dl(
@@ -753,11 +789,13 @@ export class ZephyrSets extends LitElement {
               >
             </div>
             <div class="big-row">
-              <span class="mid">${percent(p.soc, this.locale)}</span>
+              <span class="mid t-${socBand(p.soc)}"
+                >${percent(p.soc, this.locale)}</span
+              >
               ${p.energy_kwh !== null ? html`<span class="muted">${kwh(p.energy_kwh, this.locale, 2)}</span>` : nothing}
             </div>
             <div class="bar thin">
-              <div class="fill" style="width:${p.soc}%"></div>
+              <div class="fill" style=${socFill(p.soc)}></div>
             </div>
             <dl>
               <div>
@@ -766,7 +804,9 @@ export class ZephyrSets extends LitElement {
               </div>
               <div>
                 <dt>${this.tr("sets.temp")}</dt>
-                <dd>${p.temp === null ? "–" : `${this.num(p.temp)} °C`}</dd>
+                <dd class="t-${tempBand(p.temp) ?? "none"}">
+                  ${p.temp === null ? "–" : `${this.num(p.temp)} °C`}
+                </dd>
               </div>
               <div>
                 <dt>${this.tr("sets.cells")}</dt>
@@ -1264,10 +1304,34 @@ export class ZephyrSets extends LitElement {
     .bar.thin {
       height: 8px;
     }
+    :host {
+      --z-soc-low: #e06c6c;
+      --z-soc-mid: #e3c45a;
+      --z-soc-good: #5fb37f;
+      --z-temp-cold: #5aa9e6;
+      --z-temp-warm: #e8954a;
+    }
     .fill {
       height: 100%;
       background: var(--z-text);
       border-radius: 6px;
+    }
+    .t-low,
+    .t-hot {
+      color: var(--z-soc-low);
+    }
+    .t-mid {
+      color: var(--z-soc-mid);
+    }
+    .t-good,
+    .t-normal {
+      color: var(--z-soc-good);
+    }
+    .t-cold {
+      color: var(--z-temp-cold);
+    }
+    .t-warm {
+      color: var(--z-temp-warm);
     }
     .mark {
       position: absolute;

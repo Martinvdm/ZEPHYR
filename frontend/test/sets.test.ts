@@ -6,7 +6,10 @@ import {
   limitRecent,
   limitTotal,
   packName,
+  socBand,
+  socFill,
   summarize,
+  tempBand,
   type BatteryDay,
   type Pack,
   type PackDay,
@@ -260,5 +263,38 @@ describe("set power limits (OPDRACHT-ui-setgrenzen)", () => {
     expect(limitRecent("2026-12-01T14:32:00Z", now)).toBe(true);
     expect(limitRecent("2026-11-30T15:00:00Z", now)).toBe(false);
     expect(limitRecent(null, now)).toBe(false);
+  });
+});
+
+describe("colours (kleurspecificatie, Bjorn 02-12)", () => {
+  it("bands the SoC: red below 20 %, yellow below 50 %, else green", () => {
+    expect([0, 19, 20, 49, 50, 100].map(socBand)).toEqual([
+      "low",
+      "low",
+      "mid",
+      "mid",
+      "good",
+      "good",
+    ]);
+    expect(socBand(null)).toBeNull();
+  });
+
+  it("bands the temperature: blue below 5 °C, green below 45, orange below 50, else red", () => {
+    expect([-20, 4, 4.9, 5, 44, 45, 49, 50, 60].map(tempBand)).toEqual([
+      "cold",
+      "cold",
+      "cold",
+      "normal",
+      "normal",
+      "warm",
+      "warm",
+      "hot",
+      "hot",
+    ]);
+  });
+
+  it("stretches the gradient over the whole track", () => {
+    expect(socFill(50)).toContain("width:50%");
+    expect(socFill(50)).toContain("background-size:200% 100%");
   });
 });
