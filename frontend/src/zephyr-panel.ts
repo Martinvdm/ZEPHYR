@@ -50,7 +50,7 @@ import "./settings";
 import type { SettingsView } from "./settings";
 import type { SetResult } from "./settings-edit";
 import { blockerText, type EventsView } from "./diag";
-import { setNames } from "./sets";
+import { setNames, socBand, socFill } from "./sets";
 import "./diagnostics";
 import "./savings";
 import "./appliances";
@@ -1663,7 +1663,7 @@ export class ZephyrPanel extends LitElement {
     return html`<article class="card">
       <div class="label">${this.tr("battery.title")}</div>
       <div class="big-row">
-        <span class="big">${percent(soc, this.locale)}</span>
+        <span class="big t-${socBand(soc)}">${percent(soc, this.locale)}</span>
         ${
           now.energy_kwh !== null && now.capacity_kwh !== null
             ? html`<span class="muted"
@@ -1680,7 +1680,7 @@ export class ZephyrPanel extends LitElement {
         aria-valuenow=${Math.round(soc)}
         aria-label=${this.tr("battery.title")}
       >
-        <div class="fill" style="width:${soc}%"></div>
+        <div class="fill" style=${socFill(soc)}></div>
         ${
           buffer > 0
             ? html`<div
@@ -2406,6 +2406,15 @@ export class ZephyrPanel extends LitElement {
         height: 100%;
         background: var(--z-text);
         border-radius: 6px;
+      }
+      .t-low {
+        color: var(--z-soc-low, #e06c6c);
+      }
+      .t-mid {
+        color: var(--z-soc-mid, #e3c45a);
+      }
+      .t-good {
+        color: var(--z-soc-good, #5fb37f);
       }
       .buffer {
         position: absolute;

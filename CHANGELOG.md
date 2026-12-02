@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### 0.8.215 — Accu and Plan: colours for SoC and temperature (M6)
+- Kleurspecificatie (Bjorn 02-12). SoC percentage: red below 20 %, yellow 20–49 %, green from 50 %; on the set card, every pack, the compact set cards, the SOC spread tile (lowest pack) and the Accu card on Plan.
+- SoC bars: one smooth gradient over the whole track (red, red→yellow around 20 %, yellow 35 %, yellow→green around 50 %, green), cut off at the SoC.
+- Temperature: blue below 5 °C, green up to 44 °C, orange 45–49 °C, red from 50 °C; for the inverter (tile and set card) and every pack. Decimals between 4 and 5 °C count as cold.
+- Tests for `socBand`, `tempBand`, `socFill`.
+
 ### 0.8.214 — Write tests measure what MEET-W9 needs; time idle below the minimum power
 MEET-W9 (smallest sensible power per model), §4, §6 and §7.1.7.
 - Per report during a write test: time since the start, report timestamp, AC to the house and from the grid apart, DC (sum of the packs), SOC, P1, modes and limits. The same report is no longer stored twice.
