@@ -302,6 +302,8 @@ export interface SettingsView {
   aircos?: AircoSetting[];
   supplier: string;
   tariffs_source: string | null;
+  /** With a supplier only the table counts; own amounts are kept for Eigen tarieven (OPDRACHT-eigen-tarieven-apart). */
+  tariffs_own_kept?: boolean;
   can_edit: boolean;
 }
 
@@ -394,6 +396,8 @@ export class ZephyrSettings extends LitElement {
   @state() private sectionOf: Record<string, string> = {};
   /** Unsaved changes of fields that need a restart (value, or RESET for the standard value). */
   @state() private draft: Record<string, unknown> = {};
+  /** The supplier the tariffs were taken over from when switching to Eigen tarieven by typing. */
+  @state() private switchedFrom: string | null = null;
   @state() private errors: Record<string, string> = {};
   @state() private busy = false;
   @state() private saved: string | null = null;
@@ -434,7 +438,60 @@ export class ZephyrSettings extends LitElement {
     );
   }
 
+  /** A supplier from the table is chosen (not own, not a fixed contract). */
+  private tableSupplier(): boolean {
+    const s = this.supplier();
+    return s !== "own" && s !== "fixed";
+  }
+
+  /** The table knows this amount for the chosen supplier: then it counts, not an own amount. */
+  private tableKnows(f: SettingField): boolean {
+    return (
+      Boolean(this.view?.tariffs_own_kept) &&
+      f.tariff &&
+      this.tableSupplier() &&
+      this.supplier() === this.view?.supplier &&
+      f.table?.value !== null &&
+      f.table?.value !== undefined
+    );
+  }
+
+  /** The value behind a tariff field: with a supplier the kept own amount does not show (it does not count). */
+  private shownTariff(f: SettingField): unknown {
+    return this.tableKnows(f) && !(f.key in this.draft) ? null : this.shown(f);
+  }
+
+  /**
+   * An own amount where the table has one: switch to Eigen tarieven, with the supplier's amounts
+   * in the fields without an own amount, plus this one (Bjorn 02-12).
+   */
+  private toOwnTariffs(f: SettingField, value: unknown): boolean {
+    if (!this.tableKnows(f) || sameValue(value, f.in_use)) return false;
+    const name =
+      this.fieldByKey("tariff_supplier")?.choices?.find(
+        (c) => c.value === this.view?.supplier,
+      )?.label ??
+      this.view?.supplier ??
+      "";
+    const draft: Record<string, unknown> = {
+      ...this.draft,
+      tariff_supplier: "own",
+    };
+    for (const g of this.view?.groups.flatMap((x) => x.fields) ?? []) {
+      if (!g.tariff || g.key === f.key || !this.tableKnows(g)) continue;
+      const own = g.value;
+      if ((own === null || own === undefined || own === "") && g.in_use != null)
+        draft[g.key] = g.in_use;
+    }
+    draft[f.key] = value;
+    this.draft = draft;
+    this.switchedFrom = name;
+    return true;
+  }
+
   private change(f: SettingField, value: unknown): void {
+    if (f.tariff && this.toOwnTariffs(f, value)) return;
+    if (f.key === "tariff_supplier") this.switchedFrom = null;
     const { [f.key]: _old, ...errors } = this.errors;
     this.errors = errors;
     if (f.reload) {
@@ -523,6 +580,7 @@ export class ZephyrSettings extends LitElement {
     this.errors = errors;
     if (await this.send(changes, reset, null)) {
       this.draft = {};
+      this.switchedFrom = null;
       this.restarting = true;
     } else if (!this.errors.base) {
       // A field was refused: say so in the bar too, the message at the field is easy to miss.
@@ -532,6 +590,7 @@ export class ZephyrSettings extends LitElement {
 
   private cancelDraft(): void {
     this.draft = {};
+    this.switchedFrom = null;
     this.errors = {};
   }
 
@@ -583,10 +642,24 @@ export class ZephyrSettings extends LitElement {
                 ${
                   this.supplier() === "fixed"
                     ? this.tr("settings.fixed_note")
-                    : this.tr("settings.supplier_note", {
-                        source: view.tariffs_source ?? "–",
-                      })
+                    : this.tr(
+                        view.tariffs_own_kept
+                          ? "settings.supplier_note_kept"
+                          : "settings.supplier_note",
+                        {
+                          source: view.tariffs_source ?? "–",
+                        },
+                      )
                 }
+              </p>`
+            : nothing
+        }
+        ${
+          current.key === "tariffs" &&
+          this.switchedFrom !== null &&
+          this.supplier() === "own"
+            ? html`<p class="note" role="status">
+                ${this.tr("settings.switched_own", { supplier: this.switchedFrom })}
               </p>`
             : nothing
         }
@@ -1752,8 +1825,10 @@ export class ZephyrSettings extends LitElement {
   /** Under a tariff field: where the amount comes from (OPDRACHT-ui-tarieven-tabel). */
   private tariffSource(f: SettingField): TemplateResult | typeof nothing {
     if (!f.tariff || !f.table) return nothing;
+    // The table lines belong to the saved supplier: not after switching away in the form.
+    if (this.supplier() !== this.view?.supplier) return nothing;
     const t = f.table;
-    const own = !fromTable(f, this.shown(f)) && f.in_use !== null;
+    const own = !fromTable(f, this.shownTariff(f)) && f.in_use !== null;
     const supplier =
       this.fieldByKey("tariff_supplier")?.choices?.find(
         (c) => c.value === this.view?.supplier,
@@ -1913,7 +1988,7 @@ export class ZephyrSettings extends LitElement {
   private control(f: SettingField, id: string): TemplateResult {
     const disabled =
       !this.editable || this.busy || (f.active === false && f.tariff);
-    const value = controlValue(f, this.shown(f));
+    const value = controlValue(f, this.shownTariff(f));
     switch (f.kind) {
       case "bool":
         return html`<button

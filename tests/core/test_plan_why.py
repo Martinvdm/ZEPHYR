@@ -99,3 +99,40 @@ def test_buffer_used_note() -> None:
     note = next(n for n in outcome.why_notes if n["code"] == "buffer_used")
     assert note["kwh"] > 0 and note["refill_at"] is not None and note["refill_at"] > note["from"]
     assert not [n for n in outcome.why_notes if n["code"] == "buffer"]
+
+
+def _sunny(sun_kwh: float):  # type: ignore[no-untyped-def]
+    from zephyr_core.forecast_plan import build_horizon
+
+    today = _midnight(2026, 11, 26)
+    day = [0.05] * 6 + [0.35] * 3 + [0.10] * 8 + [0.60] * 4 + [0.25] * 3
+    slots = market_slots({"raw_today": _raw(today, day), "raw_tomorrow": _raw(_midnight(2026, 11, 27), day)})
+    now = today + timedelta(hours=1)
+    horizon = build_horizon(
+        horizon_markets(slots, now, TZ),
+        now,
+        buy=lambda t, m: m + 0.12,
+        sell=lambda t, m, d: m,
+        load=lambda t, ahead: 0.15,
+        solar=lambda t: sun_kwh if 9 <= t.astimezone(TZ).hour < 15 else 0.0,
+        daylight=lambda t: 9 <= t.astimezone(TZ).hour < 15,
+    )
+    empty = BatteryInput(capacity_kwh=11.04, soc=10.0, min_soc=10.0, max_soc=95.0, charge_kw=2.4, deliver_kw=2.4)
+    outcome = make_plan(horizon, empty, now, SETTINGS)
+    explain(outcome, SETTINGS, TZ)
+    return outcome
+
+
+def test_grid_charging_stops_early_for_the_sun() -> None:
+    outcome = _sunny(0.5)  # 2 kW of sun over 6 h: the battery fills from the sun
+    charge = next(b for b in outcome.blocks if b.action is Action.CHARGE)
+    assert charge.why is not None and charge.why["limit"] == "solar"
+    assert charge.why["solar_kwh_later"] > 1.0
+    day = next(n for n in outcome.why_notes if n["code"] == "solar_day")
+    assert day["to_battery_kwh"] > 1.0
+
+
+def test_little_sun_goes_to_the_house() -> None:
+    outcome = _sunny(0.03)  # 120 W: less than the house uses
+    day = next(n for n in outcome.why_notes if n["code"] == "solar_day")
+    assert day["kwh"] > 0 and day["to_battery_kwh"] == 0 and day["to_house_kwh"] == day["kwh"]

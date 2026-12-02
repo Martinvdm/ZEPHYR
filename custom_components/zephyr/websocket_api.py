@@ -650,6 +650,10 @@ def settings_view(hass: HomeAssistant, entry: ZephyrConfigEntry) -> dict[str, An
     return {
         "groups": groups,
         "supplier": supplier,
+        # OPDRACHT-eigen-tarieven-apart: with a supplier from the table only the table's margins
+        # count; own amounts are kept and count again with own tariffs.
+        "tariffs_own_kept": True,
+        "own_not_counted": [] if provider is None else list(provider.ignored_own),
         "tariffs_source": in_use.get("source"),
         "vacation": _vacation(hass, entry),
         "house": runtime.house.view(None) if runtime.house is not None else [],
