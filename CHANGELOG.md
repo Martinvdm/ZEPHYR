@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### 0.8.203 — Stroom and Accu: small points; setting texts reviewed (M6)
+- Stroom: floor boxes with more than two consumers list them from high to low use. The order is kept for 5 minutes (or until the consumers change), so the lines do not jump. Up to two consumers: the order from the settings.
+- Stroom: the Huis box only shows energy flows; the line "waarvan overig" is gone.
+- Accu: the summary tile is now **Celspreiding vandaag**: lowest–highest cell difference today over all packs (`low_mv`/`high_mv` from 0.8.202 plus the live values), with the label only from a judged moment. "In het kort" is gone.
+- Accu: the set card shows phase · packs · capacity, without model and serial.
+- Settings: i-texts of minimum and maximum charge level, calibration, price forecast and import counters as reviewed by Bjorn (02-12).
+- Tests for `rankDevices` and the cell spread.
+
 ### 0.8.202 — Cell spread today (backend)
 OPDRACHT-celspreiding-vandaag (UI chat, panel in 0.8.201).
 - Per battery per day, next to `max_mv` (judged moments only, unchanged), `low_mv` and `high_mv`: the smallest and largest cell difference of every reading that day, judged or not. Saved when either changes (the existing save delay).

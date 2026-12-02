@@ -150,6 +150,39 @@ describe("sets", () => {
     expect(s.imbalance?.lastDay).toBe("2026-11-24");
   });
 
+  it("spreads the cell difference of today over the packs (Bjorn 02-12)", () => {
+    const today = (
+      low: number | null,
+      high: number | null,
+      max: number | null,
+    ) => {
+      const h = days([null, null, null, null, null, null, max]);
+      h[6] = { ...h[6], low_mv: low, high_mv: high };
+      return h;
+    };
+    const s = summarize([
+      set([
+        pack(0, "2400 Pro", true, 0, {
+          cell_delta_mv: 10,
+          history: today(10, 120, 120),
+        }),
+        pack(1, "AB3000L", false, 1, {
+          cell_delta_mv: 10,
+          history: today(10, 40, null),
+        }),
+      ]),
+    ]);
+    expect(s.today).toEqual({ low: 10, high: 120, status: "imbalance" });
+    // Before the backend keeps the spread: the live values, without a label.
+    const live = summarize([
+      set([
+        pack(0, "AB3000L", false, 1, { cell_delta_mv: 20 }),
+        pack(1, "AB3000L", false, 2, { cell_delta_mv: 30 }),
+      ]),
+    ]);
+    expect(live.today).toEqual({ low: 20, high: 30, status: null });
+  });
+
   it("lists offline sets", () => {
     expect(summarize([set([], false)]).offline).toHaveLength(1);
   });

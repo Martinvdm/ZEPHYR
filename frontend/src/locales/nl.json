@@ -186,10 +186,7 @@
     "all_online": "{n} · alle online",
     "some_offline": "{n} · niet alle online",
     "soc_spread": "SOC-spreiding",
-    "largest_delta": "Celverschil nu",
-    "in_short": "In het kort:",
-    "line_ok": "alles in orde.",
-    "offline_line": "{sets} is offline; de waarden zijn van de laatste meting.",
+    "cell_spread_today": "Celspreiding vandaag",
     "set": "Set {n}",
     "packs_n": "{n} accu's",
     "power": "Vermogen",
@@ -231,11 +228,6 @@
       "full": "Vol",
       "empty": "Leeg"
     },
-    "line_now": "{pack} is nu uit balans ({mv} mV). Laat de set een paar keer helemaal vol laden.",
-    "line_recent": "{pack} was {day} uit balans ({mv} mV); dat trekt meestal bij na een volle lading.",
-    "line_persistent": "{pack} blijft uit balans ({days} van de laatste 7 dagen). Laat de set een paar keer vol laden; blijft het, neem dan contact op met Zendure.",
-    "line_not_full": "de accu's zijn deze week niet (bijna) vol geweest; het celverschil is daarom niet beoordeeld.",
-    "largest_delta_day": "Celverschil {day}",
     "not_judged": "bij vol beoordeeld",
     "not_judged_title": "Het celverschil wordt beoordeeld als de accu (bijna) vol is en met weinig stroom laadt.",
     "days_title": "Wat deed de accu per dag · afgelopen 7 dagen",
@@ -351,12 +343,12 @@
       "min_soc": {
         "label": "Minimaal laadpercentage",
         "help": "Hieronder levert de accu niet meer.",
-        "more": "Standaard 10 %; gangbaar 5–15 %. Lager = meer bruikbare energie, maar de accu staat vaker bijna leeg. ZEPHYR zet dit ook in de set, zodat die stopt als ZEPHYR niet draait. Voorbeeld: 11 kWh en 10 % → 1,1 kWh blijft altijd over."
+        "more": "Standaard 10 %, het advies van Zendure. Lager geeft meer bruikbare energie, maar dan kan de accu problemen krijgen met laden."
       },
       "max_soc": {
         "label": "Maximaal laadpercentage",
         "help": "Hierboven laadt de accu niet verder.",
-        "more": "Standaard 100 %: de hele accu is bruikbaar en de set haalt vanzelf geregeld 100 %, wat de SOC-meting gelijk zet en de cellen balanceert. 90–95 % scheelt een beetje slijtage maar geeft ± 5 % minder bruikbare energie; de set moet dan af en toe 100 % halen om de SOC-meting gelijk te zetten en de cellen te balanceren; zie Kalibratie na dagen."
+        "more": "Standaard 100 %: de hele accu is bruikbaar en de set haalt vanzelf geregeld 100 %, wat de SOC-meting gelijk zet en de cellen balanceert."
       },
       "p1_source": {
         "label": "P1-meting",
@@ -411,7 +403,7 @@
       "cost_import_counters": {
         "label": "Tellers afname",
         "help": "De kWh-tellers van je slimme meter (tarief 1 en 2).",
-        "more": "Kies beide kWh-tellers van je slimme meter: Energy consumption (tarif 1) en (tarif 2). Preciezer dan het vermogen optellen; voor het kostenlogboek en de besparing."
+        "more": "Kies beide kWh-tellers van je slimme meter: Energy consumption (tarif 1) en (tarif 2). Dit is preciezer dan het vermogen optellen; voor het kostenlogboek en de besparing."
       },
       "cost_export_counters": {
         "label": "Tellers teruglevering",
@@ -526,12 +518,12 @@
       "calibration_days": {
         "label": "Kalibratie na dagen",
         "help": "Na zoveel dagen zonder 100 % laadt de planner de accu vol en laat hij de set kalibreren.",
-        "more": "Standaard 21 dagen; 0 = uit. Hoe langer de accu niet vol was, hoe verder de packs uit elkaar lopen. Vanaf de helft van deze dagen zoekt de planner een goedkoop moment of zon om vol te laden; op de laatste dag moet het. Daarna levert ZEPHYR niet tot de set klaar is met kalibreren (max. 2 uur)."
+        "more": "Standaard 21 dagen; 0 = uit. Hoe langer de accu niet vol was, hoe verder de packs uit elkaar lopen. Vanaf de helft van deze dagen zoekt de planner een goedkoop moment of zon om vol te laden; op de laatste dag moet het."
       },
       "price_forecast_entity": {
         "label": "Prijsvoorspelling (jeroen.nl)",
         "help": "Optioneel: de sensor van ha-jeroen-nl, om voorbij de bekende prijzen te kijken.",
-        "more": "Installeer de HACS-integratie ha-jeroen-nl met je eigen API-sleutel van jeroen.nl en kies hier de prijssensor. ZEPHYR leest alleen die sensor en haalt zelf nooit iets op bij jeroen.nl. Alleen voorspelde kwartieren na de laatste bekende Nord Pool-prijs worden gebruikt; Nord Pool blijft leidend. Bron: jeroen.nl."
+        "more": "Installeer de HACS-integratie ha-jeroen-nl met je eigen API-sleutel van jeroen.nl en kies hier de prijssensor. ZEPHYR leest alleen die sensor en haalt zelf nooit iets op bij jeroen.nl. Alleen voorspelde kwartieren na de laatste bekende Nord Pool-prijs worden gebruikt; Nord Pool blijft leidend."
       },
       "price_forecast_mode": {
         "label": "Gebruik in het plan",
