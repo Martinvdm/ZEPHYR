@@ -182,6 +182,7 @@ def plan_view(
         "curtail_mode": curtail_mode,
         "quarters": plan_quarters(outcome, prices, now, tz, buy=buy, sell=sell, daylight=daylight, history=history, curtail=curtail),
         "blocks": [] if outcome is None else [b.as_dict() for b in outcome.blocks],
+        "why_notes": [] if outcome is None else outcome.why_notes,
     }
 
 

@@ -83,6 +83,7 @@ from .core.forecast_plan import (
 from .core.load_profile import WEEKEND, WORKDAY, HourEnergy, LoadProfile, blocked_share, day_type_of, profile_from_history
 from .core.plan_check import expectations, record_fields
 from .core.plan_view import local_midnight, plan_view
+from .core.plan_why import explain
 from .core.planner import Action, PlannerSettings
 from .core.price_forecast import MODE_USE
 from .core.price_window import PriceSlot
@@ -303,6 +304,7 @@ class PlanRunner:
             "calculated_at": outcome.calculated_at.isoformat(),
             "summary": outcome.summary(),
             "blocks": [b.as_dict() for b in outcome.blocks],
+            "why_notes": outcome.why_notes,
             "timeline": outcome.timeline(),
         }
 
@@ -573,6 +575,7 @@ class PlanRunner:
             slots = with_appliances(slots, extra)
             appliances.published()
         outcome = await self.hass.async_add_executor_job(make_plan, slots, battery, now, settings, prev_action)
+        explain(outcome, settings, dt_util.get_default_time_zone(), indicative=with_forecast and self.price_forecast.mode == MODE_USE)
         outcome.duration_s = time.perf_counter() - began
         self.price_forecast.compare = None
         if with_forecast and self.price_forecast.mode != MODE_USE:
@@ -992,6 +995,7 @@ class PlanRunner:
             "inputs": self.inputs,
             "outcome": None if outcome is None else outcome.summary(),
             "blocks": [] if outcome is None else [b.as_dict() for b in outcome.blocks],
+            "why_notes": [] if outcome is None else outcome.why_notes,
             "timeline": [] if outcome is None else self._private_timeline(outcome.timeline()),
             "snapshots": list(self.snapshots),
             "profile": self.profile.as_dict(),

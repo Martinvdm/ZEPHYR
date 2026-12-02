@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### 0.8.205 — Why this plan: a reason per block, notes for the plan
+OPDRACHT-waarom-dit-plan (UI chat). The panel makes the sentences; the backend gives codes and numbers. The plan itself does not change.
+- New `core/plan_why.py`: follows the energy through the battery first in, first out, so a charge block knows which later quarters it feeds and a delivering block what its energy cost. Energy of before the plan has no known cost.
+- Per block `why` (only when there is a reason; indicative blocks only with the price forecast counting in the plan):
+  - `charge_grid`: `cost_in_battery` (price / (η_in × η_out) + wear), `value_later`, `later_from` / `later_to`, `peak`, `gain`, `limit` (`full` / `enough`), `soc_end`;
+  - `charge_solar` (hold with ≥ 0.1 kWh sun into the battery): `soc_end`, `limit`;
+  - `hold_for_later`: `value_later`, `later_from`, `peak`; `hold_wait_cheaper`: `wait_for`; `hold_empty`; `hold_full`; `hold_calibration`; **new** `hold_no_gain` (not full, nothing later pays more, e.g. a flat price) and `hold_export` (H0, `value_later` = export price);
+  - `deliver` / `export`: `cost_in_battery`, `value_later`.
+- `why_notes` next to `blocks` (plan response, plan view, diagnostics): `limit_full`, `earlier_dearer`, `buffer`, `no_grid_charge` (`best_gain` per kWh), `day_saving` per local day (known prices only).
+- For the UI chat: the codes `hold_no_gain` and `hold_export` were not in the order.
+
 ### 0.8.204 — Order of the modes (M6)
 - The mode list (select entity and panel) is now: Standby, Dynamische Forecasting, Snel opladen, Snel ontladen, Nul op de meter (Bjorn 02-12). Dynamische Forecasting only with a price sensor, as before.
 - `core/engine.py` `mode_options` holds the order for both; tests.

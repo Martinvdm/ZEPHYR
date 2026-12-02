@@ -328,9 +328,11 @@ class Block:
     indicative: bool
     solar_kwh: float = 0.0
     """kWh from the sun into the battery in the block (AC side; OPDRACHT-zon-in-blokken)."""
+    why: dict[str, Any] | None = None
+    """Why this block: a code and its numbers (``core/plan_why.py``, OPDRACHT-waarom-dit-plan)."""
 
     def as_dict(self) -> dict[str, Any]:
-        return {
+        out = {
             "action": ACTION_KEYS[self.action],
             "start": self.start.isoformat(),
             "end": self.end.isoformat(),
@@ -339,6 +341,9 @@ class Block:
             "indicative": self.indicative,
             "solar_kwh": round(self.solar_kwh, 2),
         }
+        if self.why:
+            out["why"] = self.why
+        return out
 
 
 @dataclass(slots=True)
@@ -356,6 +361,8 @@ class PlanOutcome:
     energy: list[float] = field(default_factory=list)
     """Per slot: energy above the planning floor at the start (kWh)."""
     blocks: list[Block] = field(default_factory=list)
+    why_notes: list[dict[str, Any]] = field(default_factory=list)
+    """Notes on the whole plan (``core/plan_why.py``): limit_full, earlier_dearer, buffer, no_grid_charge, day_saving."""
     battery: BatteryInput | None = None
     duration_s: float = 0.0
     no_prices_since: datetime | None = None
