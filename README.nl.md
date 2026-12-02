@@ -52,10 +52,25 @@ Vereisten: HEMS uit in de Zendure-app; Home Assistant 2026.1 of nieuwer.
 Overstappen van de pakketten van Gielz of de Forecasting-fork: [oude entiteiten en hun vervanger](docs/migratie-nl.md).
 
 ## Ondersteunde sets en accu's
-- Sets met de lokale zenSDK-API: SolarFlow 800, 800 Plus, 800 Pro, 1600 AC+, 2400 AC, 2400 AC+, 2400 Pro en 4000 AC+. Tot nu toe getest: 2400 Pro en 2400 AC+.
-- Accu's worden herkend aan hun serienummer: AB1000, AB1000S, AB2000(S/X), AB3000X, AB3000L en de ingebouwde accu's van de 2400 Pro, 2400 AC+, 4000 AC+ en AIO 2400.
-- Nieuwere modellen (800 AC+, 800 Pro 2, 3000/4000 Mix) en accu's (AB2000L, AB3000S, B6400) werken waarschijnlijk voor uitlezen, maar staan nog niet in de tabellen; met een diagnose-download kunnen we ze toevoegen.
-- **Niet ondersteund** (geen lokale zenSDK-API): SolarFlow Hub 1200/2000, Hyper 2000, Ace 1500, AIO 2400 en SuperBase.
+ZEPHYR herkent een set aan het veld `product` in de lokale zenSDK-melding en een accu aan het begin van het serienummer.
+
+| Set | Status |
+|---|---|
+| SolarFlow 2400 Pro | **Getest** |
+| SolarFlow 2400 AC+ | **Getest** |
+| SolarFlow 800 Plus | **Getest** (drie sets met elk een AB2000L, in schaduwmodus) |
+| SolarFlow 800, 800 Pro, 1600 AC+, 2400 AC, 4000 (Mix) AC+ | In de tabellen, nog niet getest |
+| SolarFlow 800 AC+, 800 Pro 2, 3000 Mix AC+, 4000 Mix Pro | Lokale API verwacht, nog niet in de tabellen: uitlezen werkt, de capaciteit vul je zelf in |
+| SolarFlow Hub 1200/2000, Hyper 2000, Ace 1500, AIO 2400, SuperBase | **Niet ondersteund** (geen lokale zenSDK-API) |
+
+| Accu | Status |
+|---|---|
+| AB2000L, AB3000L, ingebouwde accu's van de 2400 Pro, 2400 AC+ en 800 Plus | **Getest** |
+| AB1000, AB1000S, AB2000, AB2000S, AB2000X, AB3000X; ingebouwde accu's van de 800 Pro, 1600 AC+ en 4000 AC+; de accu van de AIO 2400 als pack aan een SolarFlow | In de tabellen, nog niet getest |
+| AB3000S, Satellite Battery B6400 | Nog niet in de tabellen |
+
+- **Meer dan één set:** tot zes sets in één installatie. In schaduwmodus verdeelt ZEPHYR het vermogen over alle sets; live sturen met meer dan één set komt later. Tot dan weigert ZEPHYR live met meer dan één set.
+- **Jouw model of accu staat er niet bij, of is nog niet getest?** Een diagnose-download (Home Assistant → ZEPHYR → ⋮ → *Diagnostische gegevens downloaden*) is genoeg om hem toe te voegen; serienummers staan er niet in.
 - Accu niet herkend? Home Assistant toont een reparatiemelding. Vul de capaciteit in via ZEPHYR → de set → *Opnieuw configureren*, en open graag een issue met de regel uit de melding.
 
 ## Herkomst
