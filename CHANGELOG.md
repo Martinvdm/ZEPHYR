@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### 0.8.211 — Settings: own tariffs apart from the supplier (panel) (M6)
+- With `tariffs_own_kept` from the backend (OPDRACHT-eigen-tarieven-apart): with a supplier the fields the table knows always show the table's amount; own amounts stay kept for Eigen tarieven.
+- Changing such an amount switches the supplier to Eigen tarieven in the form: fields without an own amount get the supplier's amounts, plus the change; a note says so. Final only with Bewaren en herstarten; Annuleren undoes it. Fields the table does not know (e.g. a missing feed-in fee) keep you at the supplier.
+- The table source lines hide after switching away from the saved supplier; the supplier note explains the new rule.
+- Without the flag (older backend) nothing changes.
+
 ### 0.8.210 — The plan may use the buffer when a cheap refill comes soon
 Bjorn 2-12: on an expensive day (3 dec, spread 62 %) the plan stopped at min-SOC + buffer (20 %) while power still cost € 0.65–0.90, and refilled at 03:45 for € 0.38 anyway.
 - New setting *Buffer gebruiken bij goedkoop bijladen binnen* (Planner → Plan, default **8 h**, 0 = never, the old behaviour). In a quarter where the grid within that many hours is cheap enough to refill the buffer with a gain (price now > cheapest refill / (η_in × η_out) + wear + € 0.05), the plan may deliver from the buffer. The buffer is still worth more than any charge at the end of the horizon, so the plan refills it before then; using it costs € 0.05 per kWh in the choice.
