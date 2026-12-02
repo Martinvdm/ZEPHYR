@@ -115,6 +115,12 @@ def explain(outcome: PlanOutcome, settings: PlannerSettings, tz: tzinfo, indicat
                 why["peak"] = {"start": slots[peak.slot].start.isoformat(), "price": _money(peak.price)}
                 why["gain"] = _money(sum(p.ac_kwh * p.price - p.ac_kwh / eta_out * (p.cost_dc or 0.0) - p.ac_kwh * wear for p in parts))
             why["limit"] = "full" if full else "enough"
+            if not full:
+                # OPDRACHT-waarom-zon: grid charging stops early because the sun fills the battery later.
+                sun_later = _solar_later(outcome, last)
+                if sun_later >= SOLAR_BLOCK_KWH:
+                    why["limit"] = "solar"
+                    why["solar_kwh_later"] = round(sun_later, 2)
             why["soc_end"] = soc_end
         elif block.action is Action.HOLD_EXPORT:
             why = {"code": "hold_export", "value_later": _money(block.price)}
@@ -252,7 +258,47 @@ def _notes(
         totals[1] += without
     for day, (with_battery, without) in days.items():
         notes.append({"code": "day_saving", "day": day, "cost": _money(with_battery), "cost_no_battery": _money(without)})
+    notes.extend(_solar_days(outcome, tz))
     return notes
+
+
+def _solar_later(outcome: PlanOutcome, last: int) -> float:
+    """Sun into the battery (AC) after slot ``last`` until the next grid charge or within a day."""
+    total = 0.0
+    steps, actions = outcome.plan.steps, outcome.plan.actions
+    for i in range(last + 1, min(len(steps), last + 1 + 96)):
+        if actions[i] is Action.CHARGE:
+            break
+        total += max(steps[i].charged - steps[i].grid_charged, 0.0)
+    return total
+
+
+def _solar_days(outcome: PlanOutcome, tz: tzinfo) -> list[dict[str, Any]]:
+    """Per local day with a solar forecast: where the sun goes (OPDRACHT-waarom-zon)."""
+    days: dict[str, list[float]] = {}
+    for slot, st in zip(outcome.slots, outcome.plan.steps, strict=False):
+        if slot.solar_kwh <= 0:
+            continue
+        day = slot.start.astimezone(tz).date().isoformat()
+        totals = days.setdefault(day, [0.0, 0.0, 0.0])
+        totals[0] += slot.solar_kwh
+        totals[1] += max(st.charged - st.grid_charged, 0.0)
+        totals[2] += min(slot.load_kwh, slot.solar_kwh)
+    out = []
+    for day, (kwh, battery, house) in days.items():
+        battery = min(battery, kwh)
+        house = min(house, kwh - battery)
+        out.append(
+            {
+                "code": "solar_day",
+                "day": day,
+                "kwh": round(kwh, 2),
+                "to_battery_kwh": round(battery, 2),
+                "to_house_kwh": round(house, 2),
+                "to_grid_kwh": round(max(kwh - battery - house, 0.0), 2),
+            }
+        )
+    return out
 
 
 def _best_gain(slots: list[Any], settings: PlannerSettings, eta_in: float, eta_out: float) -> float:
