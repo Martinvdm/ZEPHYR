@@ -308,3 +308,40 @@ def test_no_delivering_in_the_calibration_rest() -> None:
     assert all(s.delivered == 0 for s in rest.steps[:8])
     assert Action.DELIVER in rest.actions[8:12]
     assert rest.cost > free.cost  # the plan's cost now shows what the rest costs
+
+
+# --- Bjorn 2-12: use the buffer when a cheap refill comes soon -----------------------------------
+
+
+def _evening_then_cheap_night() -> list[Slot]:
+    evening = [Slot(0.25, 0.90, 0.10, 0.4, 0.0)] * 8  # 2 h expensive
+    night = [Slot(0.25, 0.38, 0.10, 0.1, 0.0)] * 16  # cheap night after
+    morning = [Slot(0.25, 0.60, 0.10, 0.3, 0.0)] * 8
+    return evening + night + morning
+
+
+def test_buffer_used_on_an_expensive_evening_and_refilled_at_night() -> None:
+    bat = Battery(capacity_kwh=5.0, charge_kw=2.4, deliver_kw=2.4, reserve_kwh=1.0)
+    kept = plan(_evening_then_cheap_night(), bat, 1.5, PlannerSettings())
+    assert min(s.energy_after for s in kept.steps[:8]) >= 1.0 - 1e-6  # default: the buffer stays
+    used = plan(_evening_then_cheap_night(), bat, 1.5, PlannerSettings(buffer_release_hours=8))
+    assert min(s.energy_after for s in used.steps[:8]) < 0.5  # into the buffer at € 0.90
+    assert sum(s.buffer_used for s in used.steps) > 0.5
+    assert used.steps[-1].energy_after >= 1.0 - 1e-6  # refilled before the end
+    assert used.cost < kept.cost
+
+
+def test_buffer_kept_without_a_cheap_refill_in_time() -> None:
+    bat = Battery(capacity_kwh=5.0, charge_kw=2.4, deliver_kw=2.4, reserve_kwh=1.0)
+    dear = [Slot(0.25, 0.90, 0.10, 0.4, 0.0)] * 8 + [Slot(0.25, 0.80, 0.10, 0.1, 0.0)] * 40 + [Slot(0.25, 0.38, 0.10, 0.1, 0.0)] * 8
+    result = plan(dear, bat, 1.5, PlannerSettings(buffer_release_hours=8))
+    assert min(s.energy_after for s in result.steps[:8]) >= 1.0 - 1e-6  # cheap only after 12 h
+
+
+def test_release_needs_a_real_gain() -> None:
+    from zephyr_core.planner import release_buffer
+
+    bat = Battery(capacity_kwh=5.0, charge_kw=2.4, deliver_kw=2.4, reserve_kwh=1.0)
+    slots = [Slot(0.25, 0.45, 0.1, 0.4, 0.0), Slot(0.25, 0.40, 0.1, 0.1, 0.0)]
+    # 0.40 / (0.93 × 0.93) + 0.05 ≈ 0.51 > 0.45: no gain, no release.
+    assert not release_buffer(slots, bat, PlannerSettings(buffer_release_hours=8))[0].reserve_free

@@ -329,6 +329,8 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--power", type=float, default=2.4, help="kW charge and deliver")
     ap.add_argument("--eta", type=float, default=0.93, help="planner efficiency per direction")
     ap.add_argument("--sim-eta", type=float, default=0.93, help="simulated set efficiency per direction")
+    ap.add_argument("--buffer", type=float, default=0.0, help="planner buffer above min-SOC, %% of the capacity (B37)")
+    ap.add_argument("--buffer-release", type=float, default=0.0, help="hours: deliver from the buffer when a cheap refill comes within")
     ap.add_argument(
         "--thresholds",
         action=argparse.BooleanOptionalAction,
@@ -373,7 +375,9 @@ def main(argv: list[str] | None = None) -> None:
         ap.error("no contiguous quarters with prices in that period")
     settings = Settings(min_soc=args.min_soc, max_soc=args.max_soc).validated()
     thresholds = Thresholds.of(settings) if args.thresholds else Thresholds()
-    battery = Battery(args.capacity, args.power, args.power, args.eta, args.eta, thresholds=thresholds)
+    battery = Battery(
+        args.capacity, args.power, args.power, args.eta, args.eta, reserve_kwh=args.capacity * args.buffer / 100, thresholds=thresholds
+    )
 
     load_w: Profile | None = None
     solar_w: Profile | None = None
@@ -383,7 +387,16 @@ def main(argv: list[str] | None = None) -> None:
     days = (quarters[-1].start - quarters[0].start).total_seconds() / 86400
     for label, tariffs in tariff_rules(args.supplier, quarters[0].start.date(), args.rules).items():
         run = run_loop(
-            quarters, tariffs, battery, PlannerSettings(), settings, load_w, solar_w, args.sim_eta, dt=args.dt, start_soc=start_soc
+            quarters,
+            tariffs,
+            battery,
+            PlannerSettings(buffer_release_hours=args.buffer_release),
+            settings,
+            load_w,
+            solar_w,
+            args.sim_eta,
+            dt=args.dt,
+            start_soc=start_soc,
         )
         print(report(run, f"{label}, {quarters[0].start.astimezone(TZ):%Y-%m-%d %H:%M} + {days:.1f} d"))
         print()
