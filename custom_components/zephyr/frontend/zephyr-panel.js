@@ -4196,6 +4196,7 @@ function $t(e) {
 		for (let n of [
 			t?.low_mv,
 			t?.high_mv,
+			t?.max_mv,
 			e.cell_delta_mv
 		]) n != null && c.push(n);
 		t?.max_mv !== null && t?.max_mv !== void 0 && (l = Math.max(l ?? 0, t.max_mv));

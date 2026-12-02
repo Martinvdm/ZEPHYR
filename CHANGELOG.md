@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### 0.8.209 — Accu: cell spread range includes the judged maximum (M6)
+- Celspreiding vandaag showed "0–30 mV · Onbalans": the label came from a judged 120 mV earlier today (from before `low_mv`/`high_mv` were kept), while the range did not include it. The judged maximum of today now counts in the range too, so range and label agree ("0–120 mV · Onbalans"). Thresholds unchanged: ≤ 30 mV Goed, ≤ 100 mV Balanceert.
+
 ### 0.8.208 — Plan: "Waarom dit plan" per block (M6)
 - With the reasons from 0.8.207 (`why` per block, `why_notes`), the card lists every shown block with its colour bar: what (action, time, price) and why in words: what a kWh costs in the battery against what it replaces later and the gain; full at …; earlier is dearer; holding for a dearer moment (with the peak); waiting for cheaper charging; delivering for more than the charge cost; empty from … because of the buffer (with the buffer and the minimum); hold codes `hold_full`, `hold_no_gain`, `hold_calibration`, `hold_export`. "Geen laden uit het net" when it does not pay. Footer: expected power cost of the day with and without the battery.
 - Without `why` (older backend) the old lines stay.
