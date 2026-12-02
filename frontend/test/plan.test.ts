@@ -369,7 +369,10 @@ describe("price colour per day (Bjorn 2-12)", () => {
   it("colours only cheap and dear", () => {
     expect(bandColor({ band: "mid", k: 0 })).toBeNull();
     expect(bandColor(undefined)).toBeNull();
-    expect(bandColor({ band: "cheap", k: 1 })).toMatch(/^hsl\(150 /);
-    expect(bandColor({ band: "dear", k: 0 })).toMatch(/^hsl\(358 /);
+    expect(bandColor({ band: "cheap", k: 0.1 })).toBe("#A4B8AC");
+    expect(bandColor({ band: "cheap", k: 0.5 })).toBe("#65A982");
+    expect(bandColor({ band: "cheap", k: 1 })).toBe("#238B57");
+    expect(bandColor({ band: "dear", k: 0 })).toBe("#B99A9A");
+    expect(bandColor({ band: "dear", k: 0.7 })).toBe("#C74747");
   });
 });

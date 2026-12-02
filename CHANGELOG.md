@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### 0.8.191 — Plan: calmer price colours, three steps
+Bjorn 2-12 (palette option 4).
+- The price bars use three greens (#A4B8AC, #65A982, #238B57) and three reds (#B99A9A, #D77979, #C74747) instead of a continuous, saturated gradient; the red no longer glares on a dark screen.
+- Unchanged: measured per day against its mean, colour from 10 % below or above; the step goes from that limit to the day's cheapest or dearest price (thirds). Grey in between follows the theme.
+- Tests: `bandColor` per step.
 ### 0.8.190 — Repair when a set is also in another integration
 RAPPORT-scan-kapiteins #6.
 - A device of another integration (the fork, the official Zendure integration, a proxy) with the serial number of one of ZEPHYR's sets is a second writer, also in shadow mode, where the checks of #3-#5 do not look. Found in HA's device registry, by serial number, identifier or device name; at setup and every 10 minutes.

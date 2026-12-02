@@ -566,11 +566,13 @@ export function priceBands(
   return out;
 }
 
-/** The colour of a price band: deeper green or red towards the day's extreme; grey in between. */
+/** Three steps per side (Bjorn 2-12): light, middle, deep, from the 10 % limit to the day's extreme. */
+export const CHEAP_STEPS = ["#A4B8AC", "#65A982", "#238B57"] as const;
+export const DEAR_STEPS = ["#B99A9A", "#D77979", "#C74747"] as const;
+
+/** The colour of a price band: one of three greens or reds; grey (the theme's bar) in between. */
 export function bandColor(b: PriceBand | undefined): string | null {
   if (!b || b.band === "mid") return null;
-  const k = Math.max(0, Math.min(1, b.k));
-  return b.band === "cheap"
-    ? `hsl(150 ${Math.round(35 + 30 * k)}% ${Math.round(52 - 18 * k)}%)`
-    : `hsl(358 ${Math.round(45 + 30 * k)}% ${Math.round(62 - 18 * k)}%)`;
+  const step = b.k < 1 / 3 ? 0 : b.k < 2 / 3 ? 1 : 2;
+  return (b.band === "cheap" ? CHEAP_STEPS : DEAR_STEPS)[step];
 }
