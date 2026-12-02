@@ -605,13 +605,14 @@ export function priceBands(
 }
 
 /** Three steps per side (Bjorn 2-12): light, middle, deep, from the 10 % limit to the day's extreme. */
-export const CHEAP_STEPS = ["#A4B8AC", "#65A982", "#238B57"] as const;
-export const DEAR_STEPS = ["#B99A9A", "#D77979", "#C74747"] as const;
+/** Kleurstijl (Bjorn 02-12): cheap, very cheap; dear, very dear. Grey in between is the theme's bar (#858B89). */
+export const CHEAP_STEPS = ["#65A982", "#238B57"] as const;
+export const DEAR_STEPS = ["#D77979", "#C74747"] as const;
 
-/** The colour of a price band: one of three greens or reds; grey (the theme's bar) in between. */
+/** The colour of a price band: one of two greens or reds; grey (the theme's bar) in between. */
 export function bandColor(b: PriceBand | undefined): string | null {
   if (!b || b.band === "mid") return null;
-  const step = b.k < 1 / 3 ? 0 : b.k < 2 / 3 ? 1 : 2;
+  const step = b.k < 0.5 ? 0 : 1;
   return (b.band === "cheap" ? CHEAP_STEPS : DEAR_STEPS)[step];
 }
 

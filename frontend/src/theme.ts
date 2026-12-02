@@ -14,6 +14,9 @@ export const theme = css`
     --z-deliver: #f0a04b;
     --z-hold-a: #aeb8c8;
     --z-hold-b: #eef1f6;
+    --z-hold: #a7b0b8;
+    --z-empty: #c9ced2;
+    --z-solar-over: #b5ac5a;
     --z-export: #16917a;
     --z-import: #c62828;
     --z-solar: #f2c230;
@@ -45,17 +48,21 @@ export const theme = css`
     --z-muted: #a4aca7;
     --z-track: #2b312e;
     --z-on-text: #0f1211;
-    --z-charge: #3d7be6;
-    --z-deliver: #f2a65a;
+    /* Plan colours (kleurstijl, Bjorn 02-12): muted, solid; the prices stay dominant. */
+    --z-charge: #668eb8;
+    --z-deliver: #c18d60;
     --z-hold-a: #56607a;
     --z-hold-b: #232833;
-    --z-export: #3cc4a8;
+    --z-hold: #78838c;
+    --z-empty: #41494f;
+    --z-export: #65a69a;
     --z-import: #ff7a7a;
-    --z-solar: #e8c547;
+    --z-solar: #c5ab59;
+    --z-solar-over: #a9a16b;
     --z-warn-bg: #3a2a14;
     --z-warn-text: #f7d4a8;
     --z-info-bg: #1b2433;
-    --z-bar: #6f7a75;
+    --z-bar: #858b89;
     --z-good-bg: #163b33;
     --z-good-text: #9fe3cf;
     --z-bad-bg: #3d1a1a;
@@ -71,7 +78,7 @@ export const theme = css`
   }
 `;
 
-/** Fill of an action swatch (hold is striped, so colour is never the only cue). */
+/** Fill of an action swatch: solid colours, no stripes (kleurstijl, Bjorn 02-12). */
 export function actionFill(action: string | null | undefined): string {
   switch (action) {
     case "charge":
@@ -81,12 +88,12 @@ export function actionFill(action: string | null | undefined): string {
     case "export":
       return "var(--z-export)";
     case "hold":
-      return "repeating-linear-gradient(45deg, var(--z-hold-a) 0 3px, var(--z-hold-b) 3px 6px)";
+      return "var(--z-hold)";
     case "hold_export":
-      // Hold with the solar going out: the hold stripes in the export colour.
-      return "repeating-linear-gradient(45deg, var(--z-export) 0 3px, var(--z-hold-b) 3px 6px)";
+      // Hold with the solar going out: hold, with a thin export edge on top.
+      return "linear-gradient(var(--z-export) 0 30%, var(--z-hold) 30% 100%)";
     case "empty":
-      return "repeating-linear-gradient(-45deg, var(--z-muted) 0 2px, transparent 2px 6px)";
+      return "var(--z-empty)";
     default:
       return "var(--z-muted)";
   }

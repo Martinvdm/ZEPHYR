@@ -1398,7 +1398,7 @@ export class ZephyrPanel extends LitElement {
       return html`<li class="wb">
         <span
           class="wbar"
-          style="background:${empty ? "var(--z-empty, repeating-linear-gradient(135deg, var(--z-muted) 0 2px, transparent 2px 5px))" : actionFill(b.action)}"
+          style="background:${empty ? "var(--z-empty)" : actionFill(b.action)}"
         ></span>
         <div>
           <b>${title}</b><span class="muted">${price}</span><br />

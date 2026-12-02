@@ -2765,18 +2765,10 @@ function Nt(e, t, n = Mt) {
 	}
 	return a;
 }
-var Pt = [
-	"#A4B8AC",
-	"#65A982",
-	"#238B57"
-], Ft = [
-	"#B99A9A",
-	"#D77979",
-	"#C74747"
-];
+var Pt = ["#65A982", "#238B57"], Ft = ["#D77979", "#C74747"];
 function It(e) {
 	if (!e || e.band === "mid") return null;
-	let t = e.k < 1 / 3 ? 0 : e.k < 2 / 3 ? 1 : 2;
+	let t = e.k < .5 ? 0 : 1;
 	return (e.band === "cheap" ? Pt : Ft)[t];
 }
 function Lt(e) {
@@ -2802,6 +2794,9 @@ var Rt = u`
     --z-deliver: #f0a04b;
     --z-hold-a: #aeb8c8;
     --z-hold-b: #eef1f6;
+    --z-hold: #a7b0b8;
+    --z-empty: #c9ced2;
+    --z-solar-over: #b5ac5a;
     --z-export: #16917a;
     --z-import: #c62828;
     --z-solar: #f2c230;
@@ -2833,17 +2828,21 @@ var Rt = u`
     --z-muted: #a4aca7;
     --z-track: #2b312e;
     --z-on-text: #0f1211;
-    --z-charge: #3d7be6;
-    --z-deliver: #f2a65a;
+    /* Plan colours (kleurstijl, Bjorn 02-12): muted, solid; the prices stay dominant. */
+    --z-charge: #668eb8;
+    --z-deliver: #c18d60;
     --z-hold-a: #56607a;
     --z-hold-b: #232833;
-    --z-export: #3cc4a8;
+    --z-hold: #78838c;
+    --z-empty: #41494f;
+    --z-export: #65a69a;
     --z-import: #ff7a7a;
-    --z-solar: #e8c547;
+    --z-solar: #c5ab59;
+    --z-solar-over: #a9a16b;
     --z-warn-bg: #3a2a14;
     --z-warn-text: #f7d4a8;
     --z-info-bg: #1b2433;
-    --z-bar: #6f7a75;
+    --z-bar: #858b89;
     --z-good-bg: #163b33;
     --z-good-text: #9fe3cf;
     --z-bad-bg: #3d1a1a;
@@ -2863,9 +2862,9 @@ function L(e) {
 		case "charge": return "var(--z-charge)";
 		case "deliver": return "var(--z-deliver)";
 		case "export": return "var(--z-export)";
-		case "hold": return "repeating-linear-gradient(45deg, var(--z-hold-a) 0 3px, var(--z-hold-b) 3px 6px)";
-		case "hold_export": return "repeating-linear-gradient(45deg, var(--z-export) 0 3px, var(--z-hold-b) 3px 6px)";
-		case "empty": return "repeating-linear-gradient(-45deg, var(--z-muted) 0 2px, transparent 2px 6px)";
+		case "hold": return "var(--z-hold)";
+		case "hold_export": return "linear-gradient(var(--z-export) 0 30%, var(--z-hold) 30% 100%)";
+		case "empty": return "var(--z-empty)";
 		default: return "var(--z-muted)";
 	}
 }
@@ -3243,9 +3242,10 @@ var z = class extends w {
       ${n(L("deliver"), "action.deliver")}
       ${n(L("hold"), "action.hold")}
       ${n(L("export"), "action.export")}
+      ${e.some((e) => e.action === "hold_export") ? n(L("hold_export"), "action.hold_export") : C}
       ${e.some((e) => e.empty && !e.past) ? n(L("empty"), "plan.legend_empty") : C}
       ${n("var(--z-solar)", "plan.legend_solar")}
-      ${n("var(--z-solar)", "plan.legend_solar_over", "sw over")}
+      ${n("var(--z-solar-over)", "plan.legend_solar_over")}
       ${t ? n("var(--z-red, #d64545)", "plan.legend_negative") : C}
       <span class="li"
         ><span class="line solid"></span
@@ -3480,12 +3480,8 @@ var z = class extends w {
         opacity: 0.8;
       }
       .bar.ind {
-        background: repeating-linear-gradient(
-          45deg,
-          var(--bar, var(--z-bar)) 0 3px,
-          transparent 3px 6px
-        );
-        opacity: 0.7;
+        /* Forecast quarters: the same colour, fainter (no stripes; the dashed line shows the forecast). */
+        opacity: 0.45;
       }
       .bar.cur {
         background: var(--z-text);
@@ -3593,6 +3589,10 @@ var z = class extends w {
         overflow: hidden;
         background: var(--z-track);
       }
+      .seg + .seg {
+        /* A subtle edge between the blocks instead of patterns. */
+        box-shadow: inset 1px 0 0 var(--z-card);
+      }
       .seg.past {
         opacity: 0.4;
       }
@@ -3650,11 +3650,7 @@ var z = class extends w {
         position: absolute;
         height: 16px;
         border-radius: 5px;
-        background: repeating-linear-gradient(
-          135deg,
-          color-mix(in srgb, var(--z-charge) 30%, transparent) 0 4px,
-          color-mix(in srgb, var(--z-charge) 18%, transparent) 4px 8px
-        );
+        background: color-mix(in srgb, var(--z-charge) 22%, transparent);
         border: 1px solid color-mix(in srgb, var(--z-charge) 60%, transparent);
         color: var(--z-text);
         font-size: 10.5px;
@@ -3689,10 +3685,7 @@ var z = class extends w {
         opacity: 0.55;
       }
       .sq i.over {
-        box-shadow: inset 0 2px 0 var(--z-export);
-      }
-      .sw.over {
-        box-shadow: inset 0 3px 0 var(--z-export);
+        background: var(--z-solar-over);
       }
       .ticks {
         position: relative;
@@ -14454,7 +14447,7 @@ var $ = class extends w {
 			return x`<li class="wb">
         <span
           class="wbar"
-          style="background:${t ? "var(--z-empty, repeating-linear-gradient(135deg, var(--z-muted) 0 2px, transparent 2px 5px))" : L(e.action)}"
+          style="background:${t ? "var(--z-empty)" : L(e.action)}"
         ></span>
         <div>
           <b>${r}</b><span class="muted">${i}</span><br />
