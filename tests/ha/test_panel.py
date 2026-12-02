@@ -17,7 +17,7 @@ from pytest_homeassistant_custom_component.common import async_fire_time_changed
 from pytest_homeassistant_custom_component.typing import WebSocketGenerator
 
 from custom_components.zephyr.const import DOMAIN
-from custom_components.zephyr.panel import FRONTEND_DIR, PANEL_URL, WEBCOMPONENT
+from custom_components.zephyr.panel import FRONTEND_DIR, ICONS_JS, PANEL_URL, WEBCOMPONENT
 
 from .conftest import FakeSets
 from .test_planner import PRICE, _set_prices
@@ -27,7 +27,7 @@ from .test_shadow import P1, _install_with_p1
 @pytest.fixture
 def frontend(hass: HomeAssistant) -> Generator[dict[str, Any]]:
     """A stand-in for HA's frontend: records panel and static-path registrations."""
-    calls: dict[str, Any] = {"register": AsyncMock(), "remove": MagicMock()}
+    calls: dict[str, Any] = {"register": AsyncMock(), "remove": MagicMock(), "extra_js": MagicMock()}
     hass.config.components.add("frontend")
     http = MagicMock()
     http.async_register_static_paths = AsyncMock()
@@ -36,6 +36,7 @@ def frontend(hass: HomeAssistant) -> Generator[dict[str, Any]]:
         patch.object(hass, "http", http),
         patch("homeassistant.components.panel_custom.async_register_panel", calls["register"]),
         patch("homeassistant.components.frontend.async_remove_panel", calls["remove"]),
+        patch("homeassistant.components.frontend.add_extra_js_url", calls["extra_js"]),
     ):
         yield calls
 
@@ -44,6 +45,7 @@ def test_built_panel_is_shipped() -> None:
     """HACS only ships custom_components/: the built module, fonts and logo must be there."""
     assert (FRONTEND_DIR / f"{WEBCOMPONENT}.js").is_file()
     assert (FRONTEND_DIR / "logo.png").is_file()
+    assert (FRONTEND_DIR / ICONS_JS).is_file()
     assert (FRONTEND_DIR / "fonts" / "LICENSE.txt").is_file()
     assert len(list((FRONTEND_DIR / "fonts").glob("*.woff2"))) == 4
 
@@ -64,6 +66,9 @@ async def test_panel_registered_while_loaded(hass: HomeAssistant, fake_sets: Fak
     assert kwargs["sidebar_title"] == "Zephyr"
     assert kwargs["require_admin"] is False
     assert kwargs["module_url"].startswith("/zephyr_static/zephyr-panel.js?v=")
+    assert kwargs["sidebar_icon"] == "zephyr:logo"
+    frontend["extra_js"].assert_called_once()
+    assert frontend["extra_js"].call_args.args[1].startswith("/zephyr_static/zephyr-icons.js?v=")
 
     await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done()
