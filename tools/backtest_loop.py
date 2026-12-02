@@ -164,16 +164,6 @@ def run_loop(
         assert isinstance(action, Action)
         return action
 
-    def value_at(t: float) -> tuple[float, float | None, float] | None:
-        cache = choose.cache  # type: ignore[attr-defined]
-        i = int(state["i"])  # type: ignore[call-overload]
-        k = i - int(cache["start"])
-        slots, actions = cache["slots"], cache["actions"]
-        if not 0 <= k < len(slots):
-            return None
-        later = next((slots[j].buy for j in range(k + 1, len(actions)) if actions[j] in (Action.DELIVER, Action.EXPORT)), None)
-        return slots[k].sell, later, battery.eta_in * battery.eta_out
-
     last: dict[str, object] = {"reason": "", "setpoint": 0}
 
     def tally(now: float, grid: float, bat: float, result: StepResult | None) -> None:
@@ -192,7 +182,7 @@ def run_loop(
                 row.small_unserved_kwh += grid * kwh
         else:
             row.export_kwh += -grid * kwh
-            if reason == ReasonCode.CHARGING_SOLAR_SKIPPED.value:
+            if reason in (ReasonCode.CHARGING_SOLAR_SKIPPED.value, ReasonCode.PLAN_HOLD_EXPORT.value):
                 row.solar_skipped_kwh += -grid * kwh
         if bat > 0:
             row.charged_kwh += bat * kwh
@@ -209,7 +199,6 @@ def run_loop(
         dt=dt,
         p1_interval=1.0,
         plan_action=action_at,
-        solar_value=value_at,
         record=False,
         tally=tally,
     )

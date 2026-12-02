@@ -90,6 +90,7 @@ class ReasonCode(StrEnum):
     PLAN_CHARGE = "plan_charge"
     PLAN_CHARGE_WAIT = "plan_charge_wait"
     PLAN_HOLD = "plan_hold"
+    PLAN_HOLD_EXPORT = "plan_hold_export"
     PLAN_EXPORT = "plan_export"
 
 
@@ -114,8 +115,8 @@ REASON_TEXT: dict[ReasonCode, tuple[str, str]] = {
     ReasonCode.CHARGING_SOLAR: ("Charging {power} W from solar surplus.", "Laadt {power} W uit zonne-overschot."),
     ReasonCode.IDLE_SMALL: ("Demand too small ({power} W): battery idle.", "Vraag te klein ({power} W): accu staat stil."),
     ReasonCode.CHARGING_SOLAR_SKIPPED: (
-        "Not charging from the solar surplus ({surplus} W): too small or not yet lasting, or exporting now is worth more.",
-        "Laadt niet uit het zonne-overschot ({surplus} W): te klein of nog niet lang genoeg, of nu terugleveren levert meer op.",
+        "Not charging from the solar surplus ({surplus} W): too small or not yet lasting.",
+        "Laadt niet uit het zonne-overschot ({surplus} W): te klein of nog niet lang genoeg.",
     ),
     ReasonCode.FULL: ("Battery full ({soc} %): charging stopped.", "Accu vol ({soc} %): laden gestopt."),
     ReasonCode.EMPTY: ("Battery empty ({soc} %): delivering stopped.", "Accu leeg ({soc} %): leveren gestopt."),
@@ -144,15 +145,11 @@ REASON_TEXT: dict[ReasonCode, tuple[str, str]] = {
         "Plan: laden uit het net start na een pauze van 2 minuten.",
     ),
     ReasonCode.PLAN_HOLD: ("Plan: holding, the battery does not deliver now.", "Plan: vasthouden, de accu levert nu niet."),
-    ReasonCode.PLAN_EXPORT: ("Plan: exporting {power} W from the battery.", "Plan: levert {power} W terug uit de accu."),
-}
-
-REASON_TEXT_WITH_PRICES: dict[ReasonCode, tuple[str, str]] = {
-    # Under H with the value check (OPDRACHT-apparaten-relais-naar-paneel §3).
-    ReasonCode.CHARGING_SOLAR_SKIPPED: (
-        "Not charging from the solar surplus ({surplus} W): exporting pays {sell} now, stored it is worth {value_later} later.",
-        "Laadt niet uit het zonne-overschot ({surplus} W): terugleveren levert nu {sell} op, opgeslagen is het later {value_later} waard.",
+    ReasonCode.PLAN_HOLD_EXPORT: (
+        "Plan: holding, the solar surplus goes to the grid (exporting it now pays more than storing it).",
+        "Plan: vasthouden, het zon-overschot gaat naar het net (nu terugleveren levert meer op dan opslaan).",
     ),
+    ReasonCode.PLAN_EXPORT: ("Plan: exporting {power} W from the battery.", "Plan: levert {power} W terug uit de accu."),
 }
 
 
@@ -162,22 +159,9 @@ class Reason:
     params: dict[str, Any] = field(default_factory=dict)
 
     def text(self, language: str = "en") -> str:
-        priced = self.params.get("sell") is not None and self.params.get("value_later") is not None
-        texts = REASON_TEXT_WITH_PRICES.get(self.code) if priced else None
-        en, nl = texts or REASON_TEXT[self.code]
+        en, nl = REASON_TEXT[self.code]
         template = nl if language.startswith("nl") else en
-        params = dict(self.params)
-        if texts is not None:
-            params["sell"] = _euro(params.get("sell"), language)
-            params["value_later"] = _euro(params.get("value_later"), language)
-        return template.format(**params)
-
-
-def _euro(value: Any, language: str) -> str:
-    if value is None:
-        return "–"
-    text = f"€ {float(value):.2f}"
-    return text.replace(".", ",") if language.startswith("nl") else text
+        return template.format(**self.params)
 
 
 @dataclass(frozen=True, slots=True)
@@ -306,7 +290,6 @@ class ZephyrEngine:
         self._p1_history: deque[tuple[float, float]] = deque(maxlen=200)
         self.tally_measured = GridTally()
         self._plan: PlanAction | None = None
-        self._solar_value: tuple[float, float | None, float] | None = None
         self._excluded_load = 0.0
         self._excluded_now = 0.0
         """W of the excluded load taken out of the P1 in the last zero-meter step (B41)."""
@@ -482,7 +465,6 @@ class ZephyrEngine:
         plan_action: PlanAction | None = None,
         excluded_load: float = 0.0,
         export_blocked: bool | None = None,
-        solar_value: tuple[float, float | None, float] | None = None,
         phases: Sequence[PhaseReading] | None = None,
     ) -> StepResult:
         """One control step.
@@ -494,13 +476,11 @@ class ZephyrEngine:
         of a load the battery may not feed (B41, the air conditioner while heating); zero-meter
         control does not deliver for it. ``export_blocked``: block (True) or allow (False) the
         export of the sets' surplus solar (``gridReverse``) at a negative export price; None =
-        ZEPHYR does not manage it. ``solar_value``: (export price now, price of the plan's next
-        delivering quarter or None, η_in × η_out) for the value check of charging from solar under
-        H (OPDRACHT-zonneladen §1.2.4); None = no check. ``phases``: current, power and voltage
+        ZEPHYR does not manage it. Under H0 the solar surplus is not stored (the planner chose to
+        export it, scan #8); the engine no longer judges that itself. ``phases``: current, power and voltage
         per phase for the grid guard while charging from the grid (OPDRACHT-max-vermogen-en-netgrens B).
         """
         s = self.settings
-        self._solar_value = solar_value
         self._export_blocked = export_blocked
         self._price_block = None
         self._plan = plan_action if self.mode is Mode.FORECAST else None
@@ -508,6 +488,8 @@ class ZephyrEngine:
         self._excluded_now = 0.0
         if self._plan is PlanAction.HOLD:
             self._price_block = Reason(ReasonCode.PLAN_HOLD)
+        elif self._plan is PlanAction.HOLD_EXPORT:
+            self._price_block = Reason(ReasonCode.PLAN_HOLD_EXPORT)
         if self._twins is not None:
             sets = self._twin_views(now, sets)
         for view in sets:
@@ -919,29 +901,20 @@ class ZephyrEngine:
                 power = int(deliver) // 10 * 10
                 return -power, Reason(ReasonCode.PLAN_EXPORT, {"power": power})
         if plan is PlanAction.HOLD:
-            return self._zero_meter(now, primary, usable, True, solar_skip=self._solar_not_worth())
+            return self._zero_meter(now, primary, usable, True)
+        if plan is PlanAction.HOLD_EXPORT:
+            return self._zero_meter(now, primary, usable, True, solar_to_grid=True)
         return self._zero_meter(now, primary, usable, blocked)
 
-    def _solar_not_worth(self) -> dict[str, Any] | None:
-        """Under H: storing solar is only worth it when exporting now pays less than the stored kWh
-        later, after losses (§1.2.4). The params for the reason when it is not; None when it is or
-        without prices. Not in plain zero on the meter: storing solar is the point there."""
-        if self._solar_value is None:
-            return None
-        sell, later, eta = self._solar_value
-        if later is not None and sell < later * eta:
-            return None
-        return {"sell": round(sell, 4), "value_later": None if later is None else round(later, 4)}
-
     def _zero_meter(
-        self, now: float, primary: SetView, usable: Sequence[SetView], blocked: bool, solar_skip: dict[str, Any] | None = None
+        self, now: float, primary: SetView, usable: Sequence[SetView], blocked: bool, solar_to_grid: bool = False
     ) -> tuple[int, Reason]:
         s = self.settings
         r = primary.report
         assert r is not None and self._p1_value is not None
         charge, deliver, why = self._group_limits(primary, blocked)
-        if solar_skip is not None:
-            charge = 0.0  # exporting the surplus pays more than storing it (§1.2.4)
+        if solar_to_grid:
+            charge = 0.0  # H0: the plan exports the surplus (scan #8)
 
         # Below the minimum (self-consumption in standby): recharge gently, up to the minimum.
         if r.soc < s.min_soc and charge > 0:
@@ -982,8 +955,8 @@ class ZephyrEngine:
             if self._all_empty(primary):
                 return 0, Reason(ReasonCode.EMPTY, {"soc": round(r.soc)})
             return 0, why or Reason(ReasonCode.BLOCKED)
-        if out.demand > 0 and solar_skip is not None:
-            return 0, Reason(ReasonCode.CHARGING_SOLAR_SKIPPED, {"surplus": round(out.demand), **solar_skip})
+        if out.demand > 0 and solar_to_grid:
+            return 0, Reason(ReasonCode.PLAN_HOLD_EXPORT)
         if out.demand > 0 and charge <= 0:
             if self._all_full(primary):
                 return 0, Reason(ReasonCode.FULL, {"soc": round(r.soc)})

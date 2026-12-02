@@ -236,6 +236,7 @@
         "state": {
           "charge": "Charge from the grid",
           "hold": "Hold",
+          "hold_export": "Holding, solar to the grid",
           "deliver": "Deliver",
           "export": "Export"
         }

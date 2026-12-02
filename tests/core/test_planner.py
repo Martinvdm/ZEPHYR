@@ -225,3 +225,40 @@ def test_solar_into_the_battery_under_hold_is_no_charge_start() -> None:
     dear = plan(slots, BAT, 0.0, PlannerSettings(charge_start_cost=5.0))
     assert Action.CHARGE not in dear.actions
     assert dear.steps[3].energy_after == pytest.approx(cheap.steps[3].energy_after)
+
+
+# --- Scan #8: H0, hold with the solar surplus to the grid ----------------------------------------
+
+
+def test_h0_when_exporting_the_solar_now_pays_more_than_storing_it() -> None:
+    # Saldering: midday export pays as much as buying; the evening is only a little dearer, so
+    # storing (η 0.93 × 0.93) loses money. The planner exports the surplus (H0) at noon.
+    bat = Battery(capacity_kwh=5.0, charge_kw=2.4, deliver_kw=2.4)
+    noon = [Slot(0.25, 0.30, 0.30, 0.1, 0.6)] * 4
+    evening = [Slot(0.25, 0.32, 0.32, 0.4, 0.0)] * 8
+    result = plan(noon + evening, bat, 2.0)
+    assert result.actions[:4] == [Action.HOLD_EXPORT] * 4
+    assert all(s.charged == 0 for s in result.steps[:4])
+
+
+def test_h_stores_the_solar_when_the_evening_is_much_dearer() -> None:
+    bat = Battery(capacity_kwh=5.0, charge_kw=2.4, deliver_kw=2.4)
+    noon = [Slot(0.25, 0.10, 0.10, 0.1, 0.6)] * 4
+    evening = [Slot(0.25, 0.40, 0.10, 0.4, 0.0)] * 8
+    result = plan(noon + evening, bat, 0.0)
+    assert Action.HOLD_EXPORT not in result.actions[:4]
+    assert sum(s.charged for s in result.steps[:4]) > 1.5
+
+
+def test_no_h0_without_surplus_or_at_a_negative_price() -> None:
+    from zephyr_core.planner import options_for
+
+    assert Action.HOLD_EXPORT not in options_for(Slot(0.25, 0.30, 0.30, 0.5, 0.2), False)  # no surplus
+    assert Action.HOLD_EXPORT not in options_for(Slot(0.25, 0.30, -0.05, 0.1, 0.6), False)  # negative price
+    assert Action.HOLD_EXPORT in options_for(Slot(0.25, 0.30, 0.30, 0.1, 0.6), False)
+
+
+def test_h0_step_exports_the_surplus() -> None:
+    bat = Battery(capacity_kwh=5.0, charge_kw=2.4, deliver_kw=2.4)
+    s = step(Slot(0.25, 0.30, 0.30, 0.1, 0.6), bat, 2.0, Action.HOLD_EXPORT)
+    assert s.charged == 0 and s.energy_after == 2.0 and abs(s.grid_export - 0.5) < 1e-9

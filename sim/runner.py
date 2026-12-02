@@ -72,8 +72,6 @@ class Simulation:
     """W of a load the battery may not feed (B41), as ZEPHYR estimates it."""
     plan_action: Callable[[float], PlanAction | None] | None = None
     """The planner's action at time t (mode Dynamic Forecasting; OPDRACHT-backtest-gesloten-lus)."""
-    solar_value: Callable[[float], tuple[float, float | None, float] | None] | None = None
-    """(export price now, price of the next delivering quarter, η_in × η_out) for the value check under H."""
     record: bool = True
     """False: no trace per step (a day per second would be ~170 000 rows); use ``tally``."""
     tally: Callable[[float, float, float, StepResult | None], None] | None = None
@@ -132,7 +130,6 @@ class Simulation:
                     discharge_blocked=self.discharge_blocked(self.now),
                     excluded_load=self.excluded_load(self.now),
                     plan_action=self.plan_action(self.now) if self.plan_action is not None else None,
-                    solar_value=self.solar_value(self.now) if self.solar_value is not None else None,
                 )
                 stepped = result
                 for cmd in result.commands:

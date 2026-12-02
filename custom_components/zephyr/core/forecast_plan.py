@@ -54,6 +54,7 @@ ACTION_KEYS: Final[dict[Action, str]] = {
     Action.HOLD: "hold",
     Action.DELIVER: "deliver",
     Action.EXPORT: "export",
+    Action.HOLD_EXPORT: "hold_export",
 }
 """Entity states for the actions (the letter stays available as attribute ``code``)."""
 
@@ -564,6 +565,10 @@ REASONS: Final[dict[str, tuple[str, str]]] = {
         "Vasthouden: {now} nu is te goedkoop om te leveren; de accu levert vanaf {time} bij gemiddeld {later}.",
     ),
     "hold": ("Holding: {now} now; the battery waits for a better moment.", "Vasthouden: {now} nu; de accu wacht op een beter moment."),
+    "hold_export": (
+        "Holding, solar to the grid: exporting pays {sell} per kWh now, more than storing it for later.",
+        "Vasthouden, zon naar het net: terugleveren levert nu {sell} per kWh op, meer dan opslaan voor later.",
+    ),
     "export": ("Exporting from the battery pays now: {sell} per kWh.", "Terugleveren uit de accu loont nu: {sell} per kWh."),
     "reserve": ("Saved prices (the source has no price for now yet). ", "Bewaarde prijzen (de bron heeft nog geen prijs voor nu). "),
 }
@@ -600,6 +605,8 @@ def _action_reason(outcome: PlanOutcome, language: str, tz: tzinfo, text: Callab
     action = outcome.action
     if action is Action.EXPORT:
         return text("export", sell=_euro(now_slot.sell, language))
+    if action is Action.HOLD_EXPORT:
+        return text("hold_export", sell=_euro(now_slot.sell, language))
     if action in (Action.CHARGE, Action.HOLD):
         nxt = next((b for b in later_blocks if b.action in (Action.DELIVER, Action.EXPORT)), None)
         key = "charge" if action is Action.CHARGE else "hold"

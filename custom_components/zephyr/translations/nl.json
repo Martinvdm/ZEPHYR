@@ -236,6 +236,7 @@
         "state": {
           "charge": "Laden uit het net",
           "hold": "Vasthouden",
+          "hold_export": "Vasthouden, zon naar het net",
           "deliver": "Leveren",
           "export": "Terugleveren"
         }

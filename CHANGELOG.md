@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### 0.8.196 — H0: the planner chooses to export solar, the engine only carries it out
+RAPPORT-scan-kapiteins #8, Bjorn's choice (option 1): one captain.
+- New plan action **H0** (*Vasthouden, zon naar het net*): hold, and the solar surplus goes to the grid instead of into the battery. The planner weighs H and H0 per quarter over the whole horizon; only offered with a solar surplus at a positive export price. Counts as H for the switching costs.
+- The engine's own value check under H is gone (`solar_value`, `_solar_not_worth`, the priced reason text). Under H solar is always stored; under H0 never. Reason `plan_hold_export`.
+- Before, the engine judged under H against the plan's next delivering price only, while the plan counted on the solar being stored: SOC and cost of the plan were off whenever it exported.
+- Plan sensor state `hold_export`; panel: type, swatch (hold stripes in the export colour) and texts. Plan against execution: H0 executed by `plan_hold_export`, `plan_hold`, `idle_small`.
+- Closed-loop backtest, Bjorn 24–30-11 (loop cost per week): 2026 with net metering € 23.95 → € 23.26 (−€ 0.69); 2027 € 24.98 → € 24.91 (−€ 0.07). In 2026 the plan flips between H and H0 on near ties, so model and loop take different paths (max SOC gap 22 %-points on one day, at a lower loop cost that day); fewer charge starts, a few more standby writes (≤ 7 a day).
+
 ### 0.8.195 — Plan against execution per quarter
 RAPPORT-scan-kapiteins #10 (B38).
 - Plan against reality compared energy and cost only; "L asked, but full" or "X asked, but paused" was not visible. The control now adds every step's seconds to the quarter by the plan's action and the engine's reason (new `core/plan_execution.py`).

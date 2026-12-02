@@ -31,14 +31,43 @@ class Action(StrEnum):
     HOLD = "H"
     DELIVER = "N"
     EXPORT = "X"
+    HOLD_EXPORT = "H0"
+    """Hold, and the solar surplus goes to the grid instead of into the battery (scan #8). The
+    planner chooses between storing solar (H) and exporting it (H0) over the whole horizon; the
+    engine only carries it out. Before, the engine judged this itself under H against the next
+    delivering price only: a second captain next to the plan."""
 
 
 GROUPS: Final = (Action.CHARGE, Action.HOLD, Action.DELIVER)
-"""Previous-action states: X counts as N for the switching costs (§3.4)."""
+"""Previous-action states: X counts as N and H0 as H for the switching costs (§3.4)."""
 
 
 def _group(action: Action) -> Action:
-    return Action.DELIVER if action is Action.EXPORT else action
+    if action is Action.EXPORT:
+        return Action.DELIVER
+    if action is Action.HOLD_EXPORT:
+        return Action.HOLD
+    return action
+
+
+def solar_surplus(slot: Slot, load_margin: float = 0.0) -> float:
+    """Solar left after the house in ``slot`` (kWh)."""
+    return max(slot.solar_kwh - slot.load_kwh * (1 + load_margin), 0.0)
+
+
+def options_for(slot: Slot, allow_export: bool, load_margin: float = 0.0) -> list[Action]:
+    """Actions the planner weighs in ``slot``. X only at a positive export price; H0 only with a
+    solar surplus at a positive export price (otherwise it is H, or curtailing pays more)."""
+    out = [Action.CHARGE, Action.HOLD, Action.DELIVER]
+    if allow_export and slot.sell > 0:
+        out.append(Action.EXPORT)
+    if slot.sell > 0 and solar_surplus(slot, load_margin) > MIN_SURPLUS_KWH:
+        out.append(Action.HOLD_EXPORT)
+    return out
+
+
+MIN_SURPLUS_KWH: Final = 0.01
+"""Below this surplus per quarter H0 is not offered: it would be H with another name."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -124,7 +153,7 @@ def step(slot: Slot, battery: Battery, energy: float, action: Action, load_margi
     room = battery.capacity_kwh - energy
     # The set charges at most charge_kw in total, solar and grid together (closed-loop backtest 1-12).
     max_in = battery.charge_kw * slot.hours
-    into = min(surplus, room / battery.eta_in, max_in) if room > 0 else 0.0
+    into = min(surplus, room / battery.eta_in, max_in) if room > 0 and action is not Action.HOLD_EXPORT else 0.0
     s1 = energy + into * battery.eta_in
     spill = surplus - into
     charged, delivered, grid_charged = into, 0.0, 0.0
@@ -194,7 +223,6 @@ def plan(
     cap = battery.capacity_kwh
     if not slots:
         return Plan()
-    actions = [Action.CHARGE, Action.HOLD, Action.DELIVER] + ([Action.EXPORT] if cfg.allow_export else [])
     grid = [cap * i / n for i in range(n + 1)]
     # End value: what is left is worth the cheapest price in the horizon (§3.3).
     end_price = min(s.buy for s in slots) * (1.0 if cfg.allow_export else battery.eta_out)
@@ -228,7 +256,7 @@ def plan(
 
     tables: list[dict[bool, dict[Action, list[float]]]] = [future]
     for slot in reversed(slots):
-        options = [a for a in actions if not (a is Action.EXPORT and slot.sell <= 0)]
+        options = options_for(slot, cfg.allow_export, cfg.load_margin)
         current: dict[bool, dict[Action, list[float]]] = {}
         for done in layers:
             # Per energy step: cost + value after, per action (independent of the previous action).
@@ -249,7 +277,7 @@ def plan(
     energy, prev = energy_now, _group(previous)
     done = reached(False, energy_now)
     for t, slot in enumerate(slots):
-        options = [a for a in actions if not (a is Action.EXPORT and slot.sell <= 0)]
+        options = options_for(slot, cfg.allow_export, cfg.load_margin)
         best: tuple[float, Action, Step] | None = None
         for a in options:
             r = step(slot, battery, energy, a, cfg.load_margin, cfg.curtail)
