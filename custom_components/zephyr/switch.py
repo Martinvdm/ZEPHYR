@@ -81,7 +81,7 @@ class ZephyrControlSwitch(ZephyrControlEntity, SwitchEntity, RestoreEntity):
         if not self._control.shadow or not self._control.wanted_live:
             self._stop_resume()
             return
-        blockers = self._control.live_blockers()
+        blockers = self._control.live_blockers(fresh=True)
         if not blockers:
             try:
                 await self._control.async_set_live(True, reason="resumed")

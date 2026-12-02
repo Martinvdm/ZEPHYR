@@ -112,9 +112,12 @@ class Elsewhere:
     def async_start(self) -> Callable[[], None]:
         self.check()
         stop = async_track_time_interval(self.hass, self.check, CHECK_EVERY)
+        # A device added or removed: look again right away, so the panel is up to date.
+        stop_registry = self.hass.bus.async_listen(dr.EVENT_DEVICE_REGISTRY_UPDATED, self.check)
 
         def unload() -> None:
             stop()
+            stop_registry()
             ir.async_delete_issue(self.hass, DOMAIN, ISSUE_ID)
 
         return unload

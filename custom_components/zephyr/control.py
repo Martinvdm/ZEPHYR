@@ -747,7 +747,9 @@ class ZephyrControl:
             for key, c in self.runtime.coordinators.items()
         ]
 
-    def live_blockers(self) -> list[str]:
+    def live_blockers(self, fresh: bool = False) -> list[str]:
+        """Why live cannot start now. ``fresh`` looks in the device registry again (scan #6);
+        otherwise the last look is used, as the panel and the switch ask for this often."""
         """Why live control cannot start now (empty: it can)."""
         reasons: list[str] = []
         if not (self.p1_pair or self.p1_entity):
@@ -769,15 +771,18 @@ class ZephyrControl:
                 reasons.append(f"set {c.number} reports an error")
         if self._test_task is not None and not self._test_task.done():
             reasons.append("a write test is running")
-        from .elsewhere import sets_elsewhere
-
-        for found in sets_elsewhere(self.hass, self.runtime.coordinators):
+        elsewhere = self.runtime.elsewhere
+        if elsewhere is not None and fresh:
+            elsewhere.check()
+        for found in elsewhere.found if elsewhere is not None else []:
             reasons.append(f"set {found['set']} is also in {found['integration']}")
         now = time.monotonic()
         for key, at in self.foreign_in_shadow.items():
             coordinator = self.runtime.coordinators.get(key)
             if coordinator is not None and now - at <= self.FOREIGN_BEFORE_LIVE:
-                reasons.append(f"set {coordinator.number} was controlled by another system {round(now - at)} s ago")
+                # No seconds in the text: the blockers are a state attribute of the live switch,
+                # and a text that changes every step wrote that state at every P1 reading.
+                reasons.append(f"set {coordinator.number} is controlled by another system")
         return reasons
 
     async def async_set_live(self, live: bool, reason: str = "user") -> None:
@@ -785,7 +790,7 @@ class ZephyrControl:
             return
         now = time.monotonic()
         if live:
-            blockers = self.live_blockers()
+            blockers = self.live_blockers(fresh=True)
             if blockers:
                 raise HomeAssistantError(
                     translation_domain=DOMAIN,

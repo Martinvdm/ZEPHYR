@@ -272,7 +272,7 @@ const BLOCKERS: [RegExp, string][] = [
   [/^set (\d+) reports a different serial number$/, "serial"],
   [/^set (\d+) reports an error$/, "fault"],
   [/^a write test is running$/, "test"],
-  [/^set (\d+) was controlled by another system (\d+) s ago$/, "foreign"],
+  [/^set (\d+) is controlled by another system$/, "foreign"],
   [/^set (\d+) is also in (\S+)$/, "elsewhere"],
 ];
 

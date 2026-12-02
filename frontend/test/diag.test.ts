@@ -95,10 +95,8 @@ describe("diagnose", () => {
     expect(blockerText("live with more than one set comes in M7c", "nl")).toBe(
       "Live met meer dan één set komt later (M7c). Schaduw werkt al met alle sets.",
     );
-    expect(
-      blockerText("set 2 was controlled by another system 42 s ago", "nl"),
-    ).toBe(
-      "Set 2 werd 42 s geleden nog door een ander systeem gestuurd. Zet dat eerst uit; live kan 5 minuten nadat het stopte.",
+    expect(blockerText("set 2 is controlled by another system", "nl")).toBe(
+      "Set 2 wordt nog door een ander systeem gestuurd. Zet dat eerst uit; live kan 5 minuten nadat het stopte.",
     );
     expect(blockerText("set 1 is also in zendure_ha", "nl")).toBe(
       "Set 1 zit ook in zendure_ha. Haal de set daar weg of zet die integratie uit; daarna kan live.",
