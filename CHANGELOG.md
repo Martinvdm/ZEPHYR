@@ -9,6 +9,7 @@ OPDRACHT-eigen-tarieven-apart (UI chat).
 - Existing installations with a supplier and an own amount the table knows: that amount no longer counts. ZEPHYR logs it once per start, and the diagnostics show `own_not_counted`; it does not switch to own tariffs by itself.
 - `settings/get`: `tariffs_own_kept: true` (the panel knows this rule applies) and `own_not_counted`.
 - The repair for a missing value is unchanged (fields the table does not know that are empty).
+
 ### 0.8.211 — Settings: own tariffs apart from the supplier (panel) (M6)
 - With `tariffs_own_kept` from the backend (OPDRACHT-eigen-tarieven-apart): with a supplier the fields the table knows always show the table's amount; own amounts stay kept for Eigen tarieven.
 - Changing such an amount switches the supplier to Eigen tarieven in the form: fields without an own amount get the supplier's amounts, plus the change; a note says so. Final only with Bewaren en herstarten; Annuleren undoes it. Fields the table does not know (e.g. a missing feed-in fee) keep you at the supplier.
