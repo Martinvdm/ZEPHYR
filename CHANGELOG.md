@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### 0.8.213 — Write tests measure what MEET-W9 needs; time idle below the minimum power
+MEET-W9 (smallest sensible power per model), §4, §6 and §7.1.7.
+- Per report during a write test: time since the start, report timestamp, AC to the house and from the grid apart, DC (sum of the packs), SOC, P1, modes and limits. The same report is no longer stored twice.
+- The last 10 tests are kept with a summary (`control.live.tests`): reached AC (mean of the last 40 s), deviation, standard deviation, DC, efficiency (delivering AC ÷ DC, charging DC ÷ AC), time to within ±10 W (or ±10 %), P1 before and during. One diagnostics download after the seven steps is enough.
+- `idle_small_24h` (diagnostics `control`, panel snapshot): how often, how long and with how much grid import the engine stood still in the last 24 h because the demand was below `min_power`. For the UI chat: the line on the Diagnose page.
+
 ### 0.8.210 — The plan may use the buffer when a cheap refill comes soon
 Bjorn 2-12: on an expensive day (3 dec, spread 62 %) the plan stopped at min-SOC + buffer (20 %) while power still cost € 0.65–0.90, and refilled at 03:45 for € 0.38 anyway.
 - New setting *Buffer gebruiken bij goedkoop bijladen binnen* (Planner → Plan, default **8 h**, 0 = never, the old behaviour). In a quarter where the grid within that many hours is cheap enough to refill the buffer with a gain (price now > cheapest refill / (η_in × η_out) + wear + € 0.05), the plan may deliver from the buffer. The buffer is still worth more than any charge at the end of the horizon, so the plan refills it before then; using it costs € 0.05 per kWh in the choice.

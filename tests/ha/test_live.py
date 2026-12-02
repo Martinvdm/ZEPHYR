@@ -189,6 +189,12 @@ async def test_write_test_only_in_standby(hass: HomeAssistant, fake_sets: FakeSe
     diag = await async_get_config_entry_diagnostics(hass, entry)
     assert diag["control"]["live"]["test"]["power"] == -300
     assert diag["control"]["live"]["writes"]["1"]["ok_24h"] == 2
+    # MEET-W9: per report the AC flows, DC, P1 and time; a summary per test (last 10).
+    report = diag["control"]["live"]["test"]["reports"][0]
+    assert {"t", "ts", "home", "grid_in", "dc", "soc", "p1", "smartMode", "acMode"} <= set(report)
+    summary = diag["control"]["live"]["tests"][-1]
+    assert summary["power"] == -300 and "efficiency" in summary and "within_10w_s" in summary
+    assert "idle_small_24h" in diag["control"]
 
 
 PRICE = "sensor.nordpool_test"
