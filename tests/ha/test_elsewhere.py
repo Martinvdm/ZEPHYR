@@ -88,3 +88,24 @@ async def test_disabled_integration_and_own_devices_do_not_count(hass: HomeAssis
     await hass.config_entries.async_set_disabled_by(other.entry_id, ConfigEntryDisabler.USER)
     elsewhere.check()
     assert elsewhere.found == []
+
+
+def test_identifiers_with_three_parts_and_one_config_entry() -> None:
+    """HA 2026.12 allows identifiers (domain, id, entry) and has ``config_entry_id``: setup failed (0.8.198)."""
+    from types import SimpleNamespace
+
+    from custom_components.zephyr.elsewhere import _domains, _entry_ids, _matches
+
+    device = SimpleNamespace(
+        identifiers={("zendure_ha", "EEB4AEXAMPLE001", "entry1"), ("zephyr", "x")},
+        serial_number=None,
+        name="SolarFlow",
+        name_by_user=None,
+        config_entry_id="entry1",
+        config_entries={"entry1"},
+    )
+    assert _domains(device) == {"zendure_ha", "zephyr"}  # type: ignore[arg-type]
+    assert _matches(device, "eeb4aexample001")  # type: ignore[arg-type]
+    assert _entry_ids(device) == ["entry1"]  # type: ignore[arg-type]
+    old = SimpleNamespace(config_entries={"a"})
+    assert _entry_ids(old) == ["a"]  # type: ignore[arg-type]

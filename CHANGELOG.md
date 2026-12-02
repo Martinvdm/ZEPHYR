@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### 0.8.199 — Hotfix: setup failed on newer Home Assistant (same set elsewhere, 0.8.190)
+- Newer HA versions allow device identifiers with three parts (domain, id, config entry). The check for the same set in another integration unpacked them as pairs and stopped the setup with `too many values to unpack`. Identifiers are now read part by part.
+- `DeviceEntry.config_entries` is deprecated (a device belongs to one config entry): `config_entry_id` is used when there.
+- The check can no longer stop the setup: an error is logged and the check is skipped.
+- Test with a three-part identifier and `config_entry_id`.
+
 ### 0.8.198 — Shadow twin: start time per model
 From the 24-hour shadow test of the distributor (OPDRACHT-M7b, REF-zendure-catalogus §1a).
 - The twin took 2.5 s from standby to power for every set. Measured: SolarFlow 800 Plus 2.5–6 s, median ≈ 4.7 s (Qempzor, 30 starts); 2400 Pro 9–11 s from 0 W with the relay open (Bjorn). The device table now has a start time per measured model (800 Plus 5 s, 2400 Pro 10 s); other models keep the setting (2.5 s).
