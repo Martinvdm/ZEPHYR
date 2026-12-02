@@ -171,7 +171,7 @@ async def test_subscribe_without_price_source(hass: HomeAssistant, fake_sets: Fa
     now = (await client.receive_json())["event"]["data"]
     assert now["price_entity"] is False
     assert now["plan"] is None
-    assert now["modes"] == ["standby", "zero_meter", "fast_charge", "fast_discharge"]
+    assert now["modes"] == ["standby", "fast_charge", "fast_discharge", "zero_meter"]
     assert now["previous_mode"] == "zero_meter"
     mode_entity, live_entity = now["entities"]["mode"], now["entities"]["live"]
     assert mode_entity.startswith("select.") and hass.states.get(mode_entity) is not None

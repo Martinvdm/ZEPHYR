@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### 0.8.204 — Order of the modes (M6)
+- The mode list (select entity and panel) is now: Standby, Dynamische Forecasting, Snel opladen, Snel ontladen, Nul op de meter (Bjorn 02-12). Dynamische Forecasting only with a price sensor, as before.
+- `core/engine.py` `mode_options` holds the order for both; tests.
+
 ### 0.8.203 — Stroom and Accu: small points; setting texts reviewed (M6)
 - Stroom: floor boxes with more than two consumers list them from high to low use. The order is kept for 5 minutes (or until the consumers change), so the lines do not jump. Up to two consumers: the order from the settings.
 - Stroom: the Huis box only shows energy flows; the line "waarvan overig" is gone.

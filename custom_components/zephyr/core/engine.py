@@ -42,6 +42,15 @@ class Mode(StrEnum):
     FORECAST = "dynamic_forecasting"
 
 
+MODE_ORDER = (Mode.STANDBY, Mode.FORECAST, Mode.FAST_CHARGE, Mode.FAST_DISCHARGE, Mode.ZERO_METER)
+"""Order of the modes in the mode list (select and panel; Bjorn 02-12)."""
+
+
+def mode_options(has_planner: bool) -> list[Mode]:
+    """The modes to choose from in :data:`MODE_ORDER`; Dynamic Forecasting only with a planner."""
+    return [m for m in MODE_ORDER if has_planner or m is not Mode.FORECAST]
+
+
 ZERO_METER_MODES = (Mode.ZERO_METER, Mode.FORECAST)
 """Modes that follow the P1 meter."""
 PLAN_RESTART_PAUSE = 120.0

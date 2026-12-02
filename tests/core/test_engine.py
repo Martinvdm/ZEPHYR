@@ -548,3 +548,11 @@ def test_total_maximum_is_shared_over_the_sets() -> None:
     assert result is not None and result.setpoint == 1500
     assert sum(result.targets.values()) == 1500
     assert all(0 <= w <= 800 for w in result.targets.values())
+
+
+def test_mode_options_order() -> None:
+    """Standby, Dynamic Forecasting, fast charge, fast discharge, zero meter (Bjorn 02-12)."""
+    from custom_components.zephyr.core.engine import mode_options
+
+    assert [str(m) for m in mode_options(True)] == ["standby", "dynamic_forecasting", "fast_charge", "fast_discharge", "zero_meter"]
+    assert [str(m) for m in mode_options(False)] == ["standby", "fast_charge", "fast_discharge", "zero_meter"]
