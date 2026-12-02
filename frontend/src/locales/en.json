@@ -891,7 +891,8 @@
       "offline": "{set} is offline.",
       "serial": "{set} reports a different serial number.",
       "fault": "{set} reports an error.",
-      "test": "A write test is running."
+      "test": "A write test is running.",
+      "foreign": "{set} was still controlled by another system {ago} s ago. Switch that off first; live is possible 5 minutes after it stopped."
     }
   },
   "diag": {

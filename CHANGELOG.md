@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### 0.8.189 — Live waits while another system still drives a set
+RAPPORT-scan-kapiteins #5 (the Qempzor case).
+- In shadow mode ZEPHYR writes nothing, so limits of a set that change (more than 20 W, new report) belong to another system: Gielz, a proxy, an automation or the Zendure app. Not counted: the set calibrating, in bypass or with a fault, and the first minute after a write of ZEPHYR itself (leaving live, a write test).
+- Live is refused until such a change is 5 minutes old: *Set 1 werd 42 s geleden nog door een ander systeem gestuurd. Zet dat eerst uit; live kan 5 minuten nadat het stopte.* Before, live started and only stopped after two clashes. The resume after a restart waits the same way.
+- Log event `foreign_in_shadow` (set, limits before and after), once per 5 minutes per set.
+- Tests: live refused and possible after 5 quiet minutes; ZEPHYR's own 0 W when leaving live does not count.
+
 ### 0.8.188 — Repair when a set keeps falling back from ZEPHYR's control
 RAPPORT-scan-kapiteins #4, PLAN-M4b §2.7.
 - A set that falls back to `smartMode` 0 while ZEPHYR controls it in RAM was only counted. From 4 fall-backs within an hour: repair *Set n valt steeds terug uit de sturing van ZEPHYR* (cause: restart, the Zendure app or another system). It goes away after an hour without a fall-back. Live stays on: ZEPHYR writes its command again, as before.
