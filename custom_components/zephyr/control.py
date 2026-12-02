@@ -74,6 +74,7 @@ from .core.engine import Mode, SetView, StepResult, ZephyrEngine
 from .core.excluded_load import ExcludedLoad, ExcludedLoads, exclusion_for_controller
 from .core.grid_guard import PhaseReading
 from .core.grid_history import GridHistory
+from .core.plan_execution import QuarterActions
 from .core.self_use import (
     DEFAULT_MINUTES,
     MAX_MINUTES,
@@ -248,6 +249,8 @@ class ZephyrControl:
         self._zero_store: Store[dict[str, Any]] = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}.zero")
         self._watch_reports_until = 0.0
         self._last_logged_ac: list[int] | None = None
+        self.plan_execution = QuarterActions()
+        """Seconds per plan action and reason per quarter, for the cost log (scan #10)."""
         self.handed_over = False
         self.inherited_plan: Any = None
         """The plan of the setup before a reload, until the planner has a new one (scan #11)."""
@@ -1164,6 +1167,7 @@ class ZephyrControl:
             self.engine.set_mode(self._previous_mode, now)
         previous = self.result
         self.result = result
+        self.plan_execution.add(dt_util.utcnow(), None if plan_action is None else plan_action.value, result.reason.code.value)
         for key, target in result.targets.items():
             coordinator = self.runtime.coordinators.get(key)
             if coordinator is not None:

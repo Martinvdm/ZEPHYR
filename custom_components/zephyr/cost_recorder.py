@@ -512,6 +512,8 @@ class CostRecorder:
                 self._airco_totals = by_id
         if self.runtime.planner is not None:
             record.update(self.runtime.planner.quarter_closed(start, record, self.solar_entity is not None))
+        if self.runtime.control is not None:
+            record.update(self.runtime.control.plan_execution.take(start))
         self._open(boundary)
         await self._load_month(_month_key(start))
         self.current.append(record)

@@ -710,3 +710,20 @@ async def test_reload_during_grid_charging_keeps_the_plan(hass: HomeAssistant, f
     entry.runtime_data.planner.outcome = None
     freezer.tick(timedelta(minutes=16))
     assert entry.runtime_data.planner.action_at(dt_util.utcnow()) is None
+
+
+async def test_cost_log_keeps_the_plan_action_and_what_the_engine_did(
+    hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory
+) -> None:
+    """Scan #10: per quarter the plan's action, the engine's reasons and the time it did something else."""
+    _set_prices(hass)
+    entry = await _setup(hass, fake_sets, freezer, (1, 0), price_entity=PRICE)
+    fake_sets.answers["10.0.0.10"]["properties"]["electricLevel"] = 15
+    await hass.services.async_call(
+        "select", "select_option", {"entity_id": "select.zephyr_mode", "option": "dynamic_forecasting"}, blocking=True
+    )
+    await _tick(hass, freezer, 15 * 60, step=10)
+    record = entry.runtime_data.costs.current[-1]
+    assert record["plan_action"] == "L"
+    assert next(iter(record["plan_reasons"])) == "plan_charge"
+    assert record["plan_other_s"] < record["plan_seconds"] / 2

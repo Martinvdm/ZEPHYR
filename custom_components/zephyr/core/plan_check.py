@@ -14,6 +14,7 @@ from collections.abc import Mapping
 from datetime import UTC, date, tzinfo
 from typing import Any, Final
 
+from . import plan_execution
 from .forecast_plan import PlanOutcome, slot_cost, slot_import_kwh
 
 AHEAD_KEYS: Final = ("load", "excluded", "solar", "import", "export", "cost", "soc")
@@ -67,8 +68,10 @@ def add_to_day(day: dict[str, float], record: Mapping[str, Any]) -> None:
     """Add a quarter's expectation and the matching measured values to a day total.
 
     Only quarters with an expectation count; measured load = house without the excluded
-    load (as the planner plans it); solar and cost only when they were measured.
+    load (as the planner plans it); solar and cost only when they were measured. Also what the
+    engine did with the plan's action (scan #10, ``plan_execution``).
     """
+    plan_execution.add_to_day(day, record)
     if record.get("ahead_load_kwh") is None:
         return
     day["ahead_quarters"] = day.get("ahead_quarters", 0) + 1
@@ -102,10 +105,13 @@ def _add(day: dict[str, float], key: str, value: float) -> None:
 
 
 def day_check(day: str, total: Mapping[str, Any]) -> dict[str, Any] | None:
-    """Plan against reality for one day total (None when the day had no expectations)."""
-    if not total.get("ahead_quarters"):
+    """Plan against reality for one day total (None when the day had no expectations nor plan actions)."""
+    actions = plan_execution.day_actions(total)
+    if not total.get("ahead_quarters") and not actions:
         return None
-    out: dict[str, Any] = {"date": day, "quarters": int(total["ahead_quarters"]), "of": int(total.get("quarters", 0))}
+    out: dict[str, Any] = {"date": day, "quarters": int(total.get("ahead_quarters", 0)), "of": int(total.get("quarters", 0))}
+    if actions:
+        out["actions"] = actions
     for expected_key, actual_key in DAY_PAIRS:
         name = expected_key.removeprefix("ahead_").removesuffix("_kwh")
         if expected_key in total:
@@ -144,4 +150,16 @@ def summary(items: list[Mapping[str, Any]]) -> dict[str, Any]:
                 "diff": round(actual - expected, 3),
                 "mean_abs_day": round(sum(abs(r["diff"]) for r in rows) / len(rows), 3),
             }
+    actions: dict[str, Any] = {}
+    for item in items:
+        for action, a in (item.get("actions") or {}).items():
+            total = actions.setdefault(action, {"quarters": 0, "not_executed": 0, "why": {}})
+            total["quarters"] += a["quarters"]
+            total["not_executed"] += a["not_executed"]
+            for reason, seconds in a["why"].items():
+                total["why"][reason] = total["why"].get(reason, 0) + seconds
+    if actions:
+        for a in actions.values():
+            a["why"] = dict(sorted(a["why"].items(), key=lambda kv: -kv[1]))
+        out["actions"] = actions
     return out
