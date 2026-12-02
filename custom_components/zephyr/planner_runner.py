@@ -311,9 +311,22 @@ class PlanRunner:
         self._listeners.append(listener)
         return lambda: self._listeners.remove(listener)
 
+    def _current(self) -> PlanOutcome | None:
+        """The own plan; right after a reload the plan of the setup before, until the first own
+        plan is there (at most 15 min). Otherwise L stopped after 10 s and paused 2 min (scan #11)."""
+        if self.outcome is not None:
+            return self.outcome
+        control = self.runtime.control
+        if control is None or control.inherited_plan is None or control.inherited_until is None:
+            return None
+        if dt_util.utcnow() >= control.inherited_until:
+            return None
+        inherited: PlanOutcome = control.inherited_plan
+        return inherited
+
     def action_at(self, moment: datetime) -> Action | None:
         """The plan's action for ``moment``: N without prices, None without a plan for that quarter."""
-        outcome = self.outcome
+        outcome = self._current()
         if outcome is None:
             return None
         if outcome.state == PlanState.NO_PRICES:
@@ -327,7 +340,7 @@ class PlanRunner:
         """For charging from solar under H (OPDRACHT-zonneladen §1.2.4): the export price now, the
         price of the plan's next delivering quarter (N or X; None without one) and η_in × η_out.
         None without a plan with prices for now."""
-        outcome = self.outcome
+        outcome = self._current()
         if outcome is None or outcome.state in (PlanState.NO_PRICES, PlanState.PRICE_RESERVE):
             return None
         sell: float | None = None

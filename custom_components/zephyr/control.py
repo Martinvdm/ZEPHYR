@@ -131,6 +131,10 @@ _sleep = asyncio.sleep
 """The own-use measurement waits through this (a test replaces it to move the clock)."""
 
 
+INHERITED_PLAN_FOR: Final = timedelta(minutes=15)
+"""How long the plan of before a reload may be used while the new planner calculates (scan #11)."""
+
+
 class ZephyrControl:
     """Owns the engine and feeds it."""
 
@@ -245,6 +249,9 @@ class ZephyrControl:
         self._watch_reports_until = 0.0
         self._last_logged_ac: list[int] | None = None
         self.handed_over = False
+        self.inherited_plan: Any = None
+        """The plan of the setup before a reload, until the planner has a new one (scan #11)."""
+        self.inherited_until: datetime | None = None
         self.reload_reason: list[str] | None = None
         """The options that asked for a reload (names only), for the log at the hand-over."""
         """This setup took the control over from the previous one (reload, handover.py)."""
@@ -275,6 +282,9 @@ class ZephyrControl:
             writer.last_limits, writer.limits_at = old.last_limits, old.limits_at
             writer.recent.extend(old.recent)
         self.live_history.extend(handover.live_history)
+        if handover.plan is not None:
+            self.inherited_plan = handover.plan
+            self.inherited_until = dt_util.utcnow() + INHERITED_PLAN_FOR
         self.handed_over = True
         if handover.live:
             self.shadow = False
@@ -302,6 +312,7 @@ class ZephyrControl:
                 writers=self.writers,
                 live_history=list(self.live_history),
                 zero=self._all_to_zero,
+                plan=self.runtime.planner.outcome if self.runtime.planner is not None else None,
             ),
         )
         self.shadow = True  # this setup writes nothing more

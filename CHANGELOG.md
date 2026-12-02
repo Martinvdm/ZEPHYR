@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### 0.8.194 — The plan goes along with a reload
+RAPPORT-scan-kapiteins #11.
+- A reload (a setting, a set added) handed the engine over but not the plan. Until the new planner had its first plan (5 s and the calculation, sometimes a history fill), the engine had no plan: grid charging (L) stopped after 10 s, then a relay switch and 2 minutes pause, zero on the meter meanwhile.
+- The hand-over now carries the last plan; the new setup uses it until its own plan is there, at most 15 minutes. Also the value check for solar under H uses it.
+- Test: reload during L with a late first plan, L goes on; not longer than 15 minutes on the old plan (fails on the old code).
+
 ### 0.8.193 — Panel slow again: live switch no longer written at every P1 reading
 Regression of 0.8.189 (scan #5), found by Bjorn: every tab of the panel opened slower.
 - The blocker said *… 42 s geleden*. The blockers are a state attribute of `switch.zephyr_control`, so while another system drove a set in shadow mode the switch state changed at every P1 reading: a recorder write and a state event to every open HA screen each second. Now the text has no seconds: *Set 1 wordt nog door een ander systeem gestuurd. Zet dat eerst uit; live kan 5 minuten nadat het stopte.*

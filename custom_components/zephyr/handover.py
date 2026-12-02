@@ -43,6 +43,8 @@ class Handover:
     live_history: list[dict[str, Any]]
     zero: Callable[[], Coroutine[Any, Any, None]]
     """Leaves the sets at 0 W (the old control's writers): when nobody takes over."""
+    plan: Any = None
+    """The planner's last outcome: used until the new setup has its own plan (scan #11)."""
     at: float = field(default_factory=time.monotonic)
     cancel: Callable[[], None] | None = None
 
