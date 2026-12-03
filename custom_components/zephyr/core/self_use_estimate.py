@@ -5,7 +5,7 @@ counters do not see it, and an hour's use is far below the 1 % SOC step. Over da
 the battery's energy ends lower than charged × η_in − delivered ÷ η_out says.
 
 Much of that daily gap is drift of the packs' SOC, which the BMS sets right when the battery is
-full or empty (Bjorn 3-12: 86 → 100 % with ±0.5 kWh; +0.90, +0.73, then −0.87 kWh). So:
+full or empty (3-12: 86 → 100 % with ±0.5 kWh; +0.90, +0.73, then −0.87 kWh). So:
 
 1. **Between anchors** (``method: anchors``): an anchor is a quarter in which the battery became
    full (SOC ≥ max − 1) or empty (SOC ≤ min + 1). Between two anchors of the same kind at least

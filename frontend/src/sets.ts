@@ -265,7 +265,7 @@ export interface Summary {
   offline: SetInfo[];
 }
 
-/** SoC colour bands (kleurspecificatie, Bjorn 02-12): below 20 % red, below 50 % yellow, else green. */
+/** SoC colour bands (kleurspecificatie, 02-12): below 20 % red, below 50 % yellow, else green. */
 export function socBand(soc: number | null): "low" | "mid" | "good" | null {
   if (soc === null || soc === undefined || Number.isNaN(soc)) return null;
   return soc < 20 ? "low" : soc < 50 ? "mid" : "good";
@@ -333,7 +333,7 @@ export function summarize(sets: SetInfo[]): Summary {
   for (const p of packs) {
     const d = p.history[p.history.length - 1];
     // The judged maximum counts too: the label comes from it, so the range must show it
-    // (before low/high were kept, a judged 120 mV next to "0–30 mV"; Bjorn 02-12).
+    // (before low/high were kept, a judged 120 mV next to "0–30 mV"; 02-12).
     for (const v of [d?.low_mv, d?.high_mv, d?.max_mv, p.cell_delta_mv])
       if (v !== null && v !== undefined) seen.push(v);
     if (d?.max_mv !== null && d?.max_mv !== undefined)
@@ -472,7 +472,7 @@ export class ZephyrSets extends LitElement {
   }
 
   private renderSummary(sum: Summary): TemplateResult {
-    // The spread of the cell difference today (Bjorn 02-12); the label only from a judged moment.
+    // The spread of the cell difference today (02-12); the label only from a judged moment.
     const t = sum.today;
     const cells = t
       ? `${t.low === t.high ? this.num(t.high) : `${this.num(t.low)}–${this.num(t.high)}`} mV${
@@ -538,7 +538,7 @@ export class ZephyrSets extends LitElement {
   /** "Laden max 800 W · Leveren max 800 W", the model when lower, a block at 0 W, a recent change. */
   private renderLimits(s: SetInfo): TemplateResult | typeof nothing {
     const pl = s.power_limits;
-    // For now only with more than one set (Bjorn 1-12); a blocked set (0 W) is always shown.
+    // For now only with more than one set (1-12); a blocked set (0 W) is always shown.
     if (!pl || (this.view?.sets.length ?? 0) < 2) return this.renderBlocked(s);
     const open = this.limitTip === s.id;
     const prev = s.limit_previous;

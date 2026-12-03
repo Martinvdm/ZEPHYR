@@ -121,7 +121,7 @@ def undo_grid_fill(records: list[dict[str, Any]]) -> int:
 
 def cap_house(record: dict[str, Any], methods: Mapping[str, str], added: dict[str, float]) -> bool:
     """Keep the house use of a quarter with an estimated battery flow at 0 or more: the estimate
-    may not charge more than came in (Bjorn 29-11: 26-11 01:15 charged 0,791 kWh with 0,692 kWh
+    may not charge more than came in (29-11: 26-11 01:15 charged 0,791 kWh with 0,692 kWh
     import, house −0,099). Lowers an estimated charge (by at most what was added), then raises an
     estimated discharge. Measured and counted energy is left alone. Changes ``record`` and
     ``added`` in place; True when it changed something."""
@@ -205,7 +205,7 @@ def complete_series(
         counted = statistics.get(record["start"])
         if counted is not None and record["status"] != STATUS_MISSING and any(methods.get(f) in ESTIMATING for f in BATTERY_FLOWS):
             # Estimated before (an earlier completion, the history fill), now counted: the
-            # statistics hold the whole quarter (Bjorn 29-11, the night of 25/26-11).
+            # statistics hold the whole quarter (29-11, the night of 25/26-11).
             for position, flow in enumerate(BATTERY_FLOWS):
                 measured = float(record.get(flow) or 0.0) - float(added.get(flow) or 0.0)
                 record[flow] = round(counted[position], 4)

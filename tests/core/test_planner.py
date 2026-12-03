@@ -161,14 +161,14 @@ def test_buffer_is_refilled_in_a_cheap_hour_not_in_an_expensive_one() -> None:
     result = plan([dear, cheap, dear, dear], battery, 0.2, cfg)  # 0.8 kWh short of the buffer
     assert result.actions[0] is not Action.CHARGE and result.actions[1] is Action.CHARGE
     assert result.steps[1].energy_after >= 1.0 - 1e-6
-    # Flat prices: the buffer is still refilled (a safety stock, Bjorn 30-11), not left for solar.
+    # Flat prices: the buffer is still refilled (a safety stock, 30-11), not left for solar.
     flat_q = Slot(hours=0.25, buy=0.40, sell=0.05, load_kwh=0.05, solar_kwh=0.0)
     flat = plan([flat_q] * 16, battery, 0.2, cfg)
     assert flat.steps[-1].energy_after >= 1.0 - 0.2  # within one step of the planner's energy grid
 
 
 def test_the_buffer_is_charged_on_top_of_a_profitable_charge() -> None:
-    """Bjorn 30-11: with a buffer the plan charges more, in the cheapest hours (night cheap, evening dear)."""
+    """30-11: with a buffer the plan charges more, in the cheapest hours (night cheap, evening dear)."""
     from zephyr_core.planner import Action, Battery, PlannerSettings, Slot, plan
 
     def q(buy: float, load: float) -> Slot:
@@ -310,7 +310,7 @@ def test_no_delivering_in_the_calibration_rest() -> None:
     assert rest.cost > free.cost  # the plan's cost now shows what the rest costs
 
 
-# --- Bjorn 2-12: use the buffer when a cheap refill comes soon -----------------------------------
+# --- 2-12: use the buffer when a cheap refill comes soon -----------------------------------
 
 
 def _evening_then_cheap_night() -> list[Slot]:

@@ -62,13 +62,13 @@ export interface AircoLine {
   icon: "heat" | "cool" | null;
   /** With more than one: the ones running, "Woonkamer 1.200 W · Slaapkamer 380 W". */
   detail?: string | null;
-  /** Running without power yet: the label "schatting volgt" (OPDRACHT-meerdere-aircos, Bjorn 30-11). */
+  /** Running without power yet: the label "schatting volgt" (OPDRACHT-meerdere-aircos, 30-11). */
   pending?: boolean;
 }
 
 const IDLE = new Set(["idle", "off"]);
 
-/** Power in whole watts, "1.234 W" (Bjorn 28-11). */
+/** Power in whole watts, "1.234 W" (28-11). */
 function kw(w: number, locale: string): string {
   return watts(w, locale);
 }

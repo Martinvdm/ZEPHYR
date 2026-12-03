@@ -78,7 +78,7 @@ class Appliance:
         self.window_from: str = data.get(CONF_APPLIANCE_FROM) or ""
         self.window_until: str = data.get(CONF_APPLIANCE_UNTIL) or "20:00"
         self.parts: list[str] = [p for p in data.get(CONF_APPLIANCE_PARTS) or [] if p in DAYPARTS]
-        """Parts of the day a run may lie in (Bjorn 29-11); empty: the old window from–until."""
+        """Parts of the day a run may lie in (29-11); empty: the old window from–until."""
         self.after_washer: bool = bool(data.get(CONF_APPLIANCE_AFTER_WASH, False))
         """Dryer: planned along, once after the last wash, whenever the washing machine is planned."""
         self.runs: list[Run] = []

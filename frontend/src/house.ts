@@ -1,4 +1,4 @@
-// Screen Stroom, card "Nu" (Bjorn 27-11): the house picture with live values and flow lines on top.
+// Screen Stroom, card "Nu" (27-11): the house picture with live values and flow lines on top.
 // The picture is a fixed illustration (custom_components/zephyr/frontend/house.webp); the positions
 // below are in its own coordinates (1284 × 1048). A user picture with own positions comes later.
 import { element } from "./define";
@@ -23,7 +23,7 @@ type Box = [number, number, number, number];
 const BUS = 920;
 
 /**
- * Where things are in the default picture (Bjorn's render; the floors moved right so a main line
+ * Where things are in the default picture (the tester's render; the floors moved right so a main line
  * fits between the house and the floors). Every source runs to the main line; from there branches
  * go to the floors with measured consumers, into the house (the rest) and to the charge point.
  * Lines run from the source towards the main line; a flow the other way is drawn reversed.
@@ -148,7 +148,7 @@ export function byFloor(devices: HouseDevice[]): Record<string, HouseDevice[]> {
   return out;
 }
 
-/** How often a floor box ranks its consumers again (Bjorn 02-12: no flicker). */
+/** How often a floor box ranks its consumers again (02-12: no flicker). */
 export const RANK_MS = 5 * 60_000;
 
 /** A floor box's ranking: consumer ids from high to low use, and when it was made. */
@@ -475,7 +475,7 @@ export class ZephyrHouse extends LitElement {
     return watts(v ?? 0, this.locale);
   }
 
-  /** Power of a consumer; an air conditioner that runs without power yet says so (Bjorn 30-11). */
+  /** Power of a consumer; an air conditioner that runs without power yet says so (30-11). */
   private devW(d: HouseDevice): TemplateResult {
     if (d.kind === "airco" && aircoPending(this.now?.excluded, d.id))
       return html`<i class="soon" title=${this.tr("airco.pending_more")}
@@ -668,7 +668,7 @@ export class ZephyrHouse extends LitElement {
       ...stage.querySelectorAll<HTMLElement>(".boxes > .fbox"),
     ].map((el) => ({
       k: el.dataset.k as string,
-      want: (want[el.dataset.k as FloorKey] ?? 0) - 60, // a bit above the floor (Bjorn 29-11)
+      want: (want[el.dataset.k as FloorKey] ?? 0) - 60, // a bit above the floor (29-11)
       h: el.getBoundingClientRect().height * sy,
     }));
     const top = rc
@@ -780,11 +780,11 @@ export class ZephyrHouse extends LitElement {
     const floorW = (k: FloorKey) =>
       onFloor(k).reduce((s, d) => s + (d.power_w ?? 0), 0);
     // Boxes stack in two columns; where they end up (measured after drawing) decides the
-    // branch heights and the pointers (OPDRACHT-ui-huisplaatje-isometrisch, Bjorn 28-11).
+    // branch heights and the pointers (OPDRACHT-ui-huisplaatje-isometrisch, 28-11).
     const m = this.measured;
     const floors = (Object.keys(L.floors) as FloorKey[]).map((k) => ({
       k,
-      // The branch runs into the floor itself in the picture (Bjorn 28-11); the box sits next to it.
+      // The branch runs into the floor itself in the picture (28-11); the box sits next to it.
       y: L.floors[k] as number,
       w: floorW(k),
     }));
@@ -794,7 +794,7 @@ export class ZephyrHouse extends LitElement {
         : L.pointers[k];
     const ev = it.ev.active ? it.ev.power : 0;
     // The ground floor is where the line into the house (*Overig*) already enters: one line for
-    // both, labelled with the rest (Bjorn 29-11). Other floors keep their own branch.
+    // both, labelled with the rest (29-11). Other floors keep their own branch.
     const groundW = floors.find((x) => x.k === "ground")?.w ?? 0;
     const branches = floors.filter((x) => x.k !== "ground");
     const intoHouse = it.home.power + groundW;
@@ -861,7 +861,7 @@ export class ZephyrHouse extends LitElement {
         cls: "fbox",
         style: k === "shed" ? undefined : `top:${(top / NH) * 100}%`,
         // Every consumer on its own line, also at 0 W; with more than two ranked by use, at most
-        // once per 5 minutes (no jumping; Bjorn 29-11, 02-12).
+        // once per 5 minutes (no jumping; 29-11, 02-12).
         lines: devs.length
           ? devs.map(
               (d) =>
@@ -936,7 +936,7 @@ export class ZephyrHouse extends LitElement {
             color: c,
             frame: true,
             big: this.w(f.house),
-            // Only energy flows here; the rest of the house is on its own line (Bjorn 02-12).
+            // Only energy flows here; the rest of the house is on its own line (02-12).
             lines: this.header(f.paths).lines,
           })}
         </div>
@@ -1018,7 +1018,7 @@ export class ZephyrHouse extends LitElement {
   /** The main line with its glow and, per piece, dots in the direction the power goes there. */
   private bus(_y: [number, number], color: string, taps: Tap[]) {
     const x = NBUS;
-    // Only the stretch between the outermost connections that carry power (Bjorn 28-11).
+    // Only the stretch between the outermost connections that carry power (28-11).
     const live = taps.filter((t) => Math.abs(t.w) >= 10).map((t) => t.y);
     const y = [Math.min(...live), Math.max(...live)];
     const d = `M${x} ${y[0]} L${x} ${y[1]}`;
@@ -1206,7 +1206,7 @@ export class ZephyrHouse extends LitElement {
       color: "#23435a",
       icon: "leaf",
       title: html`<b class="big">${this.tr("house.title")}</b>`,
-      // One line per flow, source → destination (Bjorn 02-12): "Accu → huis 652 W", "Accu → net 17 W".
+      // One line per flow, source → destination (02-12): "Accu → huis 652 W", "Accu → net 17 W".
       lines: parts.length
         ? parts.flatMap((p) =>
             p.to.map(
@@ -1284,7 +1284,7 @@ export class ZephyrHouse extends LitElement {
 
   private line(pts: Pt[], color: string, power: number) {
     const d = `M${pts.map((p) => p.join(" ")).join(" L")}`;
-    // No power, no line: a faint line over the picture only looks blurred (Bjorn 27-11).
+    // No power, no line: a faint line over the picture only looks blurred (27-11).
     if (power < 10) return nothing;
     return svg`<path d=${d} class="glow" style=${`stroke:${color}`}></path>
       <path d=${d} class="core" style=${`stroke:${color}`}></path>

@@ -223,7 +223,7 @@ async def _options(hass: HomeAssistant, entry, **extra: object) -> None:  # type
 
 
 async def test_zero_meter_delivers_also_in_a_cheap_hour(hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory) -> None:
-    """0.8.152 (Bjorn 1-12): zero-meter control delivers what the battery has, whatever the prices;
+    """0.8.152 (1-12): zero-meter control delivers what the battery has, whatever the prices;
     a price sensor no longer blocks delivering (before: not_expensive)."""
     from homeassistant.util import dt as dt_util
 

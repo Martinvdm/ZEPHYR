@@ -55,7 +55,7 @@ def _complete(records: list[dict[str, Any]], **kw: Any):  # type: ignore[no-unty
 
 
 def test_old_log_without_inputs_gets_them_and_no_quarter_stays_without_data() -> None:
-    # Like Bjorn's log from 25-11 22:30 up to 27-11: no pools/coverage, some incomplete quarters.
+    # Like the tester's log from 25-11 22:30 up to 27-11: no pools/coverage, some incomplete quarters.
     records = _old_records(dt.datetime(2026, 11, 26, 9, 0, tzinfo=UTC), 12, missing={3, 4, 8})
     assert [quarter_status(r) for r in records].count("missing") == 3
     result = _complete(records)
@@ -191,7 +191,7 @@ def _estimated_night(charge: float, added: float) -> list[dict[str, Any]]:
 
 
 def test_an_earlier_estimate_of_the_battery_is_replaced_by_the_statistics() -> None:
-    # Bjorn 29-11: 26-11 01:15 charge 0,791 interpolated; the counters say 0,560.
+    # 29-11: 26-11 01:15 charge 0,791 interpolated; the counters say 0,560.
     records = _estimated_night(0.7912, 0.40)
     result = _complete(records, statistics={records[1]["start"]: (0.560, 0.0)})
     night = records[1]

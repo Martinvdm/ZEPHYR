@@ -241,7 +241,7 @@ async def test_plan_command_without_price_source(hass: HomeAssistant, fake_sets:
 
 async def test_sets_command(hass: HomeAssistant, fake_sets: FakeSets, hass_ws_client: WebSocketGenerator) -> None:
     """zephyr/sets: one set with its four packs, cell balance and history; the set's own serial and
-    IP to tell sets apart (Bjorn 1-12), no pack serials (UI-4)."""
+    IP to tell sets apart (1-12), no pack serials (UI-4)."""
     entry = await _install_with_p1(hass, fake_sets)
     for coordinator in entry.runtime_data.coordinators.values():
         await coordinator.async_refresh()  # a report after the pack recorder started

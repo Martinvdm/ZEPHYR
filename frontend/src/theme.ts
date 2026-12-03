@@ -48,7 +48,7 @@ export const theme = css`
     --z-muted: #a4aca7;
     --z-track: #2b312e;
     --z-on-text: #0f1211;
-    /* Plan colours (kleurstijl, Bjorn 02-12): muted, solid; the prices stay dominant. */
+    /* Plan colours (kleurstijl, 02-12): muted, solid; the prices stay dominant. */
     --z-charge: #668eb8;
     --z-deliver: #c18d60;
     --z-hold-a: #56607a;
@@ -78,7 +78,7 @@ export const theme = css`
   }
 `;
 
-/** Fill of an action swatch: solid colours, no stripes (kleurstijl, Bjorn 02-12). */
+/** Fill of an action swatch: solid colours, no stripes (kleurstijl, 02-12). */
 export function actionFill(action: string | null | undefined): string {
   switch (action) {
     case "charge":

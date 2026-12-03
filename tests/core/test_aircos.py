@@ -107,7 +107,7 @@ def test_unknown_is_bridged_for_5_minutes_then_the_counter() -> None:
 
 
 def test_power_factor_learned_from_the_counter() -> None:
-    # 28-11 at Bjorn: ∫ I dt × 230 V × 0.95 gave 7.15 kWh, the counter 6.25 kWh → cos φ ≈ 0.83.
+    # 28-11 at ∫ I dt × 230 V × 0.95 gave 7.15 kWh, the counter 6.25 kWh → cos φ ≈ 0.83.
     load = ExcludedLoad()
     load.set_meter("current")
     load.observe_counter(100.0, 0.0)
@@ -157,7 +157,7 @@ def _four() -> list[AircoConfig]:
         AircoConfig("airco", "Woonkamer", "sensor.a_kwh", "sensor.a_w", climate_entity="climate.woon"),
         AircoConfig("airco_2", "Slaapkamer", "sensor.a_kwh", "sensor.a_w", climate_entity="climate.slaap"),
         AircoConfig("airco_3", "Werkkamer", "sensor.b_kwh", "sensor.b_w", climate_entity="climate.werk"),
-        AircoConfig("airco_4", "Lobke", "sensor.b_kwh", "sensor.b_w", climate_entity="climate.lobke"),
+        AircoConfig("airco_4", "Kamer 4", "sensor.b_kwh", "sensor.b_w", climate_entity="climate.kamer_4"),
     ]
 
 

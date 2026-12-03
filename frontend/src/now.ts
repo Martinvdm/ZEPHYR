@@ -99,7 +99,7 @@ export function versionState(
 export const P1_ZERO_W = 50;
 
 /**
- * The P1 value on the card *Nu*: always in W (Bjorn 28-11), with sign (+ import, − export).
+ * The P1 value on the card *Nu*: always in W (28-11), with sign (+ import, − export).
  */
 export function p1Display(
   gridW: number,
@@ -124,7 +124,7 @@ export interface NowRow {
 }
 
 /**
- * The five fixed rows of the card *Nu* (Bjorn 28-11): always the same rows in the same order, at least 0 W,
+ * The five fixed rows of the card *Nu* (28-11): always the same rows in the same order, at least 0 W,
  * so the card does not jump. Rows 4 and 5 name their source: *Net → accu*, *Zon + net → accu*, *Accu → net*;
  * with nothing flowing the usual source (the sun).
  */

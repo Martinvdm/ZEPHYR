@@ -459,7 +459,7 @@ def _virtual_after_step_of_other_controller(stepped: bool) -> tuple[float, dict[
 
 
 def test_virtual_p1_uses_the_battery_at_the_moment_of_the_measurement() -> None:
-    # OPDRACHT-p1-profiel §7.2: seen 15:45:18 at Peter, measured -43 W, real battery 652 -> 569 W,
+    # OPDRACHT-p1-profiel §7.2: seen 15:45:18 at a tester, measured -43 W, real battery 652 -> 569 W,
     # virtual P1 -158 W. The measurement that is used is 10 s old: pair it with the battery then.
     steady, _ = _virtual_after_step_of_other_controller(stepped=False)
     stepped, alignment = _virtual_after_step_of_other_controller(stepped=True)
@@ -551,7 +551,7 @@ def test_total_maximum_is_shared_over_the_sets() -> None:
 
 
 def test_mode_options_order() -> None:
-    """Standby, Dynamic Forecasting, fast charge, fast discharge, zero meter (Bjorn 02-12)."""
+    """Standby, Dynamic Forecasting, fast charge, fast discharge, zero meter (02-12)."""
     from zephyr_core.engine import mode_options
 
     assert [str(m) for m in mode_options(True)] == ["standby", "dynamic_forecasting", "fast_charge", "fast_discharge", "zero_meter"]

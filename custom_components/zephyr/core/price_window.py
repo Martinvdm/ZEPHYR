@@ -1,7 +1,7 @@
 """Price slots from the Nord Pool sensor, for the planner and the cost log.
 
 Until 0.8.151 this module also chose the most expensive hours and a reserve for
-zero-meter control (PLAN-M4b §2.6). That is gone (Bjorn 1-12): zero-meter control
+zero-meter control (PLAN-M4b §2.6). That is gone (1-12): zero-meter control
 delivers what the battery has, whatever the prices; the planner weighs prices.
 """
 

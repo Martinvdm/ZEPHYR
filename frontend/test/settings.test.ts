@@ -57,7 +57,7 @@ describe("tariff fields from the table", () => {
       ...over,
     }) as SettingField;
 
-  it("fills an empty field with the amount in use from the table (Bjorn 1-12)", () => {
+  it("fills an empty field with the amount in use from the table (1-12)", () => {
     expect(controlValue(field({ active: true }), null)).toBe(0.01653);
     expect(controlValue(field({ active: true }), "")).toBe(0.01653);
     expect(
@@ -139,7 +139,7 @@ describe("grid targets (OPDRACHT-ui-doel-net)", () => {
     expect(targetsCrossed(null, 5)).toBe(false);
     expect(targetsCrossed("", 5)).toBe(false);
   });
-  it("shows the targets only for a slow meter or once changed (Bjorn 1-12)", () => {
+  it("shows the targets only for a slow meter or once changed (1-12)", () => {
     expect(SLOW_P1_S).toBe(2.5);
     expect(targetsShown(10, false)).toBe(true);
     expect(targetsShown(1, false)).toBe(false);
@@ -217,7 +217,7 @@ describe("markup within saldering", () => {
   });
 });
 
-describe("grid guard fields (only with more than one set, Bjorn 1-12)", () => {
+describe("grid guard fields (only with more than one set, 1-12)", () => {
   it("are the fuse, the margin, the max import and current/voltage per phase", () => {
     for (const k of [
       "main_fuse",

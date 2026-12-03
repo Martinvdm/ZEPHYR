@@ -153,7 +153,7 @@ describe("sets", () => {
     expect(s.imbalance?.lastDay).toBe("2026-11-24");
   });
 
-  it("spreads the cell difference of today over the packs (Bjorn 02-12)", () => {
+  it("spreads the cell difference of today over the packs (02-12)", () => {
     const today = (
       low: number | null,
       high: number | null,
@@ -266,7 +266,7 @@ describe("set power limits (OPDRACHT-ui-setgrenzen)", () => {
   });
 });
 
-describe("colours (kleurspecificatie, Bjorn 02-12)", () => {
+describe("colours (kleurspecificatie, 02-12)", () => {
   it("bands the SoC: red below 20 %, yellow below 50 %, else green", () => {
     expect([0, 19, 20, 49, 50, 100].map(socBand)).toEqual([
       "low",

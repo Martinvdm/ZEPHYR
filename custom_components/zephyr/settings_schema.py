@@ -187,7 +187,7 @@ FIELDS: Final[tuple[Field, ...]] = (
         for key in CONF_P1_PHASE_EXPORT
     ),
     # OPDRACHT-max-vermogen-en-netgrens B: the grid guard while charging from the grid. Live.
-    # Empty = by the connection: 1 × 35 A on one phase, 3 × 25 A on three (the usual NL connections; Bjorn 1-12).
+    # Empty = by the connection: 1 × 35 A on one phase, 3 × 25 A on three (the usual NL connections; 1-12).
     Field(CONF_MAIN_FUSE, "sources", "number", None, "A", 6, 100, 1, optional=True, section="meter"),
     Field(CONF_FUSE_MARGIN, "sources", "number", _S.fuse_margin, "%", 50, 100, 1, section="meter"),
     Field(CONF_MAX_GRID_IMPORT, "sources", "number", None, "W", 1000, 50000, 10, optional=True, section="meter"),
@@ -222,7 +222,7 @@ FIELDS: Final[tuple[Field, ...]] = (
     Field(CONF_PRICE_FORECAST_VALUE, "sources", "select", "low", options=("low", "mid"), show_if=_HAS_FORECAST, section="prices"),
     Field(CONF_SOLAR_ENERGY, "sources", "entity", device_class="energy", optional=True, reload=True, section="solar"),
     Field(CONF_SOLAR_POWER, "sources", "entities", device_class="power", optional=True, section="solar"),
-    # OPDRACHT-zonneladen-instelbaar: charging from solar starts and stops calmly; 0 = off. Live (Bjorn 1-12: under Sources → Solar).
+    # OPDRACHT-zonneladen-instelbaar: charging from solar starts and stops calmly; 0 = off. Live (1-12: under Sources → Solar).
     Field(CONF_SOLAR_START_POWER, "sources", "number", _S.solar_start_power, "W", 0, 1000, 10, section="solar"),
     Field(CONF_SOLAR_START_WINDOW, "sources", "number", _S.solar_start_window, "s", 0, 300, 5, section="solar"),
     Field(CONF_SOLAR_STOP_DELAY, "sources", "number", _S.solar_stop_delay, "s", 0, 300, 5, section="solar"),

@@ -2987,7 +2987,7 @@ var zt = u`
     --z-muted: #a4aca7;
     --z-track: #2b312e;
     --z-on-text: #0f1211;
-    /* Plan colours (kleurstijl, Bjorn 02-12): muted, solid; the prices stay dominant. */
+    /* Plan colours (kleurstijl, 02-12): muted, solid; the prices stay dominant. */
     --z-charge: #668eb8;
     --z-deliver: #c18d60;
     --z-hold-a: #56607a;
@@ -13881,7 +13881,7 @@ var Mi = [
     .route.dev {
       grid-template-columns: 150px minmax(0, 1fr) 70px;
     }
-    /* Energie per route and Verbruikers vandaag: tight, so they line up with the house (Bjorn 28-11). */
+    /* Energie per route and Verbruikers vandaag: tight, so they line up with the house (28-11). */
     .card.tight {
       gap: 5px;
       padding: 16px 20px;

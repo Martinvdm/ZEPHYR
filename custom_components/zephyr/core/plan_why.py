@@ -218,7 +218,7 @@ def _notes(
         notes.append({"code": "no_grid_charge", "best_gain": _money(_best_gain(slots, settings, eta_in, eta_out))})
     used = [i for i, st in enumerate(steps) if st.buffer_used > 1e-6]
     if used:
-        # Bjorn 2-12: the buffer is used on an expensive stretch and refilled cheaply afterwards.
+        # 2-12: the buffer is used on an expensive stretch and refilled cheaply afterwards.
         refill = next((slots[i].start for i in range(used[-1] + 1, len(steps)) if steps[i].grid_charged > EPS_KWH), None)
         notes.append(
             {

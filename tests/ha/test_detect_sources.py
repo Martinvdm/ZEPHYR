@@ -71,7 +71,7 @@ async def test_diagnostics_show_the_p1_profile_and_dsmr_version(hass: HomeAssist
 
 
 async def test_dsmr_version_via_the_meter_counters_or_by_name(hass: HomeAssistant) -> None:
-    """Peter: the P1 power is a template; the reader's counters show the device. Bjorn: sensor.dsmr_version."""
+    """A tester: the P1 power is a template; the reader's counters show the device. sensor.dsmr_version."""
     from custom_components.zephyr.diagnostics import _dsmr_version
 
     counter = _entity(hass, "homewizard", "p1_import_t1", "p1_meter_energy_import_tariff_1", ENERGY, model="HWE-P1")

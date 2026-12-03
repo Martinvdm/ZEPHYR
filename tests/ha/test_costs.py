@@ -157,7 +157,7 @@ async def test_savings_before_the_cost_log_from_hourly_statistics(
     hass_ws_client: WebSocketGenerator,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Bjorn, 26-11 (choice 2): days before the cost log are worked out again per hour, with the same method."""
+    """26-11 (choice 2): days before the cost log are worked out again per hour, with the same method."""
     from custom_components.zephyr import planner_runner
 
     charge, discharge = "sensor.set_energy_in", "sensor.set_energy_out"
@@ -235,7 +235,7 @@ async def test_backfill_with_energyzero_prices(
     monkeypatch: pytest.MonkeyPatch,
     aioclient_mock: AiohttpClientMocker,
 ) -> None:
-    """A price sensor without statistics (Bjorn's Nord Pool): prices per hour from EnergyZero instead."""
+    """A price sensor without statistics (the tester's Nord Pool): prices per hour from EnergyZero instead."""
     from custom_components.zephyr import planner_runner
 
     charge, discharge = "sensor.set_energy_in", "sensor.set_energy_out"
@@ -728,7 +728,7 @@ async def test_grid_fill_of_old_quarters_taken_back(hass: HomeAssistant, fake_se
 async def test_battery_statistics_from_own_counters_first_and_gone_counters(
     hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory
 ) -> None:
-    # Bjorn 29-11: the Gielz counters are gone from HA but their statistics remain; ZEPHYR's own
+    # 29-11: the Gielz counters are gone from HA but their statistics remain; ZEPHYR's own
     # counters win where both have a quarter.
     entry = await _setup(hass, fake_sets, freezer)
     await _run(hass, freezer, 10)
