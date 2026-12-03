@@ -27,7 +27,11 @@ async def test_dashboard_entities_exist(hass: HomeAssistant, fake_sets: FakeSets
         result["flow_id"], {"p1_entity": "sensor.p1_meter_power", "price_entity": "sensor.nordpool_test"}
     )
     await hass.async_block_till_done()
-    missing = sorted({e for e in ENTITY.findall(text) if hass.states.get(e) is None})
+    from homeassistant.helpers import entity_registry as er
+
+    registry = er.async_get(hass)
+    # An entity that is off by default (grid_power, recorder §3) exists in the registry.
+    missing = sorted({e for e in ENTITY.findall(text) if hass.states.get(e) is None and registry.async_get(e) is None})
     assert not missing, missing
     services = set(re.findall(r"perform_action: (\w+\.\w+)", text))
     for service in services:

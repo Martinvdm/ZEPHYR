@@ -15,6 +15,7 @@ from homeassistant.components.sensor import (
     SensorStateClass,
 )
 from homeassistant.const import (
+    MATCH_ALL,
     PERCENTAGE,
     SIGNAL_STRENGTH_DECIBELS_MILLIWATT,
     EntityCategory,
@@ -29,9 +30,10 @@ from homeassistant.util import dt as dt_util
 from . import ZephyrConfigEntry, ZephyrRuntime
 from .control import ZephyrControl
 from .coordinator import SetCoordinator, SetData
-from .core.engine import Action
+from .core.engine import Action, ReasonCode
 from .core.forecast_plan import ACTION_KEYS, PlanOutcome, PlanState, reason
 from .core.models import SetStatus
+from .core.record_throttle import PowerThrottle, RssiThrottle, SlowThrottle
 from .core.totals import Totals
 from .cost_recorder import CostRecorder
 from .energy_recorder import EnergyRecorder
@@ -82,6 +84,8 @@ SET_SENSORS: tuple[ZephyrSetSensorDescription, ...] = (
         native_unit_of_measurement=UnitOfPower.WATT,
         state_class=SensorStateClass.MEASUREMENT,
         suggested_display_precision=0,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        entity_registry_enabled_default=False,  # recorder: ``power`` (+ charging / − delivering) is enough
         value_fn=_r(lambda d: max(d.report.battery_power_ac, 0.0) if d.report else None),
     ),
     ZephyrSetSensorDescription(
@@ -90,6 +94,8 @@ SET_SENSORS: tuple[ZephyrSetSensorDescription, ...] = (
         native_unit_of_measurement=UnitOfPower.WATT,
         state_class=SensorStateClass.MEASUREMENT,
         suggested_display_precision=0,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        entity_registry_enabled_default=False,  # recorder: ``power`` (+ charging / − delivering) is enough
         value_fn=_r(lambda d: max(-d.report.battery_power_ac, 0.0) if d.report else None),
     ),
     ZephyrSetSensorDescription(
@@ -191,6 +197,8 @@ TOTAL_SENSORS: tuple[ZephyrTotalSensorDescription, ...] = (
         native_unit_of_measurement=UnitOfPower.WATT,
         state_class=SensorStateClass.MEASUREMENT,
         suggested_display_precision=0,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        entity_registry_enabled_default=False,
         value_fn=lambda t: t.charge_power,
     ),
     ZephyrTotalSensorDescription(
@@ -199,6 +207,8 @@ TOTAL_SENSORS: tuple[ZephyrTotalSensorDescription, ...] = (
         native_unit_of_measurement=UnitOfPower.WATT,
         state_class=SensorStateClass.MEASUREMENT,
         suggested_display_precision=0,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        entity_registry_enabled_default=False,
         value_fn=lambda t: t.discharge_power,
     ),
     ZephyrTotalSensorDescription(
@@ -238,6 +248,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ZephyrConfigEntry, async
                 ],
                 config_subentry_id=appliance.id,
             )
+    single = len(runtime.coordinators) == 1
     for subentry_id, coordinator in runtime.coordinators.items():
         if energy is not None:
             report = coordinator.data.report if coordinator.data is not None else None
@@ -251,8 +262,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ZephyrConfigEntry, async
             )
         async_add_entities(
             [
-                *(ZephyrSetSensor(coordinator, entry, d) for d in SET_SENSORS),
-                ZephyrSetSetpointSensor(coordinator, entry, runtime.control),
+                *(ZephyrSetSensor(coordinator, entry, d, single) for d in SET_SENSORS),
+                ZephyrSetSetpointSensor(coordinator, entry, runtime.control, single),
                 ZephyrSetCounterSensor(coordinator, entry, runtime.control, "write_count"),
                 ZephyrSetCounterSensor(coordinator, entry, runtime.control, "switch_count"),
             ],
@@ -260,12 +271,41 @@ async def async_setup_entry(hass: HomeAssistant, entry: ZephyrConfigEntry, async
         )
 
 
+POWER_KEYS = frozenset({"power", "charge_power", "discharge_power", "solar_power", "offgrid_power", "setpoint", "grid_power"})
+"""Recorder §2.3: these write a new state only by the rules of ``PowerThrottle``."""
+PER_SET_SINGLE_OFF = frozenset({"power", "charge_power", "discharge_power", "setpoint"})
+"""Recorder §2.5: with one set these duplicate the total: diagnostic and off by default."""
+
+
 class ZephyrSetSensor(ZephyrSetEntity, SensorEntity):
     entity_description: ZephyrSetSensorDescription
 
-    def __init__(self, coordinator: SetCoordinator, entry: ZephyrConfigEntry, description: ZephyrSetSensorDescription) -> None:
+    def __init__(
+        self, coordinator: SetCoordinator, entry: ZephyrConfigEntry, description: ZephyrSetSensorDescription, single: bool = False
+    ) -> None:
         super().__init__(coordinator, entry, description.key, "sensor")
         self.entity_description = description
+        key = description.key
+        self._throttle = PowerThrottle() if key in POWER_KEYS else None
+        self._rssi = RssiThrottle() if key == "rssi" else None
+        self._rssi_value: float | None = None
+        if single and key in PER_SET_SINGLE_OFF:
+            self._attr_entity_category = EntityCategory.DIAGNOSTIC
+            self._attr_entity_registry_enabled_default = False
+
+    @callback
+    def _handle_coordinator_update(self) -> None:
+        now = time.monotonic()
+        data = self.coordinator.data
+        value = self.entity_description.value_fn(data) if data is not None else None
+        if self._rssi is not None:
+            write, self._rssi_value = self._rssi.value(None if value is None else float(value), now)
+            if write:
+                self.async_write_ha_state()
+            return
+        if self._throttle is not None and not self._throttle.should_write(None if value is None else float(value), now):
+            return
+        super()._handle_coordinator_update()
 
     @property
     def available(self) -> bool:
@@ -275,6 +315,8 @@ class ZephyrSetSensor(ZephyrSetEntity, SensorEntity):
 
     @property
     def native_value(self) -> StateValue:
+        if self._rssi is not None:
+            return None if self._rssi_value is None else round(self._rssi_value)
         data = self.coordinator.data
         return self.entity_description.value_fn(data) if data is not None else None
 
@@ -285,6 +327,15 @@ class ZephyrTotalSensor(ZephyrTotalEntity, SensorEntity):
     def __init__(self, runtime: ZephyrRuntime, entry: ZephyrConfigEntry, description: ZephyrTotalSensorDescription) -> None:
         super().__init__(runtime, entry, description.key, "sensor")
         self.entity_description = description
+        self._throttle = PowerThrottle() if description.key in POWER_KEYS else None
+
+    @callback
+    def _handle_update(self) -> None:
+        if self._throttle is not None:
+            value = self.entity_description.value_fn(self._runtime.totals())
+            if not self._throttle.should_write(None if value is None else float(value), time.monotonic()):
+                return
+        super()._handle_update()
 
     @property
     def native_value(self) -> StateValue:
@@ -319,6 +370,9 @@ CONTROL_SENSORS: tuple[ZephyrControlSensorDescription, ...] = (
         native_unit_of_measurement=UnitOfPower.WATT,
         state_class=SensorStateClass.MEASUREMENT,
         suggested_display_precision=0,
+        # A copy of the user's own P1 sensor, which the recorder keeps already (recorder §2.1).
+        entity_category=EntityCategory.DIAGNOSTIC,
+        entity_registry_enabled_default=False,
         value_fn=lambda c: c.result.grid_power if c.result else None,
     ),
     ZephyrControlSensorDescription(
@@ -329,8 +383,12 @@ CONTROL_SENSORS: tuple[ZephyrControlSensorDescription, ...] = (
     ),
     ZephyrControlSensorDescription(
         key="reason",
-        value_fn=lambda c: c.result.reason.text(_language(c))[:255] if c.result else None,
-        attrs_fn=lambda c: {"code": c.result.reason.code.value} if c.result else None,
+        # Recorder §2.2: the state is the code (a new state only when the decision changes); the
+        # text with its numbers is an attribute that is not recorded.
+        device_class=SensorDeviceClass.ENUM,
+        options=[code.value for code in ReasonCode],
+        value_fn=lambda c: c.result.reason.code.value if c.result else None,
+        attrs_fn=lambda c: {"text": c.result.reason.text(_language(c)), "params": dict(c.result.reason.params)} if c.result else None,
     ),
     ZephyrControlSensorDescription(
         key="control",
@@ -344,10 +402,26 @@ CONTROL_SENSORS: tuple[ZephyrControlSensorDescription, ...] = (
 
 class ZephyrControlSensor(ZephyrControlEntity, SensorEntity):
     entity_description: ZephyrControlSensorDescription
+    _unrecorded_attributes = frozenset({"text", "params"})
 
     def __init__(self, runtime: ZephyrRuntime, entry: ZephyrConfigEntry, description: ZephyrControlSensorDescription) -> None:
         super().__init__(runtime, entry, description.key, "sensor")
         self.entity_description = description
+        self._throttle = PowerThrottle() if description.key in POWER_KEYS else None
+
+    @callback
+    def _handle_update(self) -> None:
+        if self._throttle is not None:
+            value = self.entity_description.value_fn(self._control)
+            if not self._throttle.should_write(None if value is None else float(value), time.monotonic()):
+                return
+        super()._handle_update()
+
+    def _fingerprint(self) -> object:
+        # The reason: a new state only when the code changes, not with every number in its text.
+        if self.entity_description.key == "reason":
+            return self.state
+        return super()._fingerprint()
 
     @property
     def native_value(self) -> StateValue:
@@ -365,17 +439,26 @@ class ZephyrSetSetpointSensor(ZephyrSetEntity, SensorEntity):
     _attr_native_unit_of_measurement = UnitOfPower.WATT
     _attr_state_class = SensorStateClass.MEASUREMENT
 
-    def __init__(self, coordinator: SetCoordinator, entry: ZephyrConfigEntry, control: ZephyrControl) -> None:
+    def __init__(self, coordinator: SetCoordinator, entry: ZephyrConfigEntry, control: ZephyrControl, single: bool = False) -> None:
         super().__init__(coordinator, entry, "setpoint", "sensor")
         self._control = control
+        self._throttle = PowerThrottle()
+        if single:  # recorder §2.5: the same as sensor.zephyr_setpoint
+            self._attr_entity_category = EntityCategory.DIAGNOSTIC
+            self._attr_entity_registry_enabled_default = False
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
         self.async_on_remove(self._control.async_add_listener(self._on_control))
 
     @callback
+    def _handle_coordinator_update(self) -> None:
+        """The control loop decides when to write, not the set's report."""
+
+    @callback
     def _on_control(self) -> None:
-        if self._attr_native_value != self._value():
+        value = self._value()
+        if value != self._attr_native_value and self._throttle.should_write(None if value is None else float(value), time.monotonic()):
             self.async_write_ha_state()
 
     def _value(self) -> int | None:
@@ -397,11 +480,20 @@ class ZephyrSetCounterSensor(ZephyrSetEntity, SensorEntity):
 
     _attr_entity_category = EntityCategory.DIAGNOSTIC
     _attr_state_class = SensorStateClass.MEASUREMENT
+    _unrecorded_attributes = frozenset(
+        {"ram_1h", "ram_24h", "flash_1h", "flash_24h", "skipped_1h", "skipped_24h", "flash_paused", "relay_1h", "relay_24h", "sent"}
+        | {f"flash_{cause}_24h" for cause in ("standby", "soc_limits", "startup", "grid_reverse", "test")}
+    )
 
     def __init__(self, coordinator: SetCoordinator, entry: ZephyrConfigEntry, control: ZephyrControl, key: str) -> None:
         super().__init__(coordinator, entry, key, "sensor")
         self._control = control
         self._key = key
+        self._throttle = SlowThrottle()  # recorder §2.6: at most once per 5 min
+
+    @callback
+    def _handle_coordinator_update(self) -> None:
+        """Only the control loop, through the throttle, writes."""
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
@@ -412,7 +504,8 @@ class ZephyrSetCounterSensor(ZephyrSetEntity, SensorEntity):
 
     @callback
     def _on_control(self) -> None:
-        if self._attr_native_value != self._value(self._counts()):
+        value = self._value(self._counts())
+        if value != self._attr_native_value and self._throttle.should_write(value, time.monotonic()):
             self.async_write_ha_state()
 
     def _value(self, counts: dict[str, int]) -> int | None:
@@ -444,6 +537,8 @@ COST_PERIODS = ("today", "month", "year")
 
 class ZephyrCostSensor(InstallationIds, SensorEntity):
     """Costs or savings of today, this month or this year (B38). € incl. VAT, without fixed costs."""
+
+    _unrecorded_attributes = frozenset({MATCH_ALL})  # recorder §2.8: the summary changes every quarter
 
     _attr_has_entity_name = True
     _attr_should_poll = False
@@ -619,6 +714,7 @@ ENERGY_TOTALS: dict[str, str] = {"charged": "energy_charged", "discharged": "ene
 
 
 class _EnergySensorBase(SensorEntity):
+    _unrecorded_attributes = frozenset({"estimated_kwh", "last_gap"})
     _attr_device_class = SensorDeviceClass.ENERGY
     _attr_state_class = SensorStateClass.TOTAL_INCREASING
     _attr_native_unit_of_measurement = UnitOfEnergy.KILO_WATT_HOUR
@@ -705,6 +801,8 @@ class ZephyrEnergyTotalSensor(InstallationIds, _EnergySensorBase):
 class ZephyrAppliancePlannedSensor(ZephyrApplianceEntity, SensorEntity):
     """Number of planned runs; attributes: windows and expected energy."""
 
+    _unrecorded_attributes = frozenset({MATCH_ALL})
+
     _attr_icon = "mdi:washing-machine"
 
     @property
@@ -725,6 +823,8 @@ class ZephyrAppliancePlannedSensor(ZephyrApplianceEntity, SensorEntity):
 
 class ZephyrApplianceBestStartSensor(ZephyrApplianceEntity, SensorEntity):
     """Advised start of the next planned run."""
+
+    _unrecorded_attributes = frozenset({MATCH_ALL})
 
     _attr_device_class = SensorDeviceClass.TIMESTAMP
     _attr_icon = "mdi:clock-start"

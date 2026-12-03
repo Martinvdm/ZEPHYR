@@ -16,7 +16,7 @@ For users of the Zendure packages by Gielz and/or the Forecasting fork. ZEPHYR r
 | `sensor.zendure_2400_ac_modus` (state of the set) | `sensor.zephyr_set_1_status` |
 | `sensor.zendure_2400_ac_vermogen_aansturing` | `sensor.zephyr_power` (same sign) |
 | `sensor.zendure_2400_ac_ingesteld_oplaadvermogen`, `…_ingesteld_ontlaadvermogen` | `sensor.zephyr_set_1_setpoint` (+ charge, − deliver); total `sensor.zephyr_setpoint` |
-| `sensor.p1_aansturing_vermogen` | `sensor.zephyr_grid_power` |
+| `sensor.p1_aansturing_vermogen` | `sensor.zephyr_grid_power` (off by default; enable it) |
 | — | `switch.zephyr_control`: live control on/off (off = shadow mode, only computes) |
 
 ## Battery

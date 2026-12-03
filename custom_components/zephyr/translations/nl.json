@@ -198,7 +198,45 @@
         }
       },
       "reason": {
-        "name": "Reden"
+        "name": "Reden",
+        "state": {
+          "standby_mode": "Stand-by-modus",
+          "p1_missing": "Nog geen P1-meting",
+          "p1_lost": "P1 weg",
+          "p1_stale": "P1 niet vers",
+          "p1_probe": "P1 stil: proefstap",
+          "p1_too_slow": "P1 te traag",
+          "no_set": "Geen bruikbare set",
+          "delivering": "Levert",
+          "charging_solar": "Laadt met zon",
+          "idle_small": "Stil (kleine vraag)",
+          "charging_solar_skipped": "Te weinig zon om op te slaan",
+          "full": "Vol",
+          "empty": "Leeg",
+          "blocked": "Leveren geblokkeerd",
+          "switching": "Wisselt van richting",
+          "fast_charge": "Snel laden",
+          "fast_discharge": "Snel ontladen",
+          "recharge_min": "Bijladen tot minimum",
+          "temperature": "Temperatuurgrens",
+          "calibrating": "Kalibreert",
+          "not_expensive": "Prijs niet hoog genoeg",
+          "no_prices": "Geen prijzen",
+          "reserve_charge": "Laadt de reserve",
+          "plan_charge": "Plan: laden uit het net",
+          "plan_charge_wait": "Plan: laadt zo",
+          "plan_hold": "Plan: vasthouden",
+          "plan_hold_export": "Plan: vasthouden, zon naar het net",
+          "plan_export": "Plan: leveren aan het net"
+        },
+        "state_attributes": {
+          "text": {
+            "name": "Tekst"
+          },
+          "code": {
+            "name": "Code"
+          }
+        }
       },
       "control": {
         "name": "Aansturing",

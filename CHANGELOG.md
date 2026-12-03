@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### 0.8.229 — Less load on the recorder
+Bjorn 03-12: over 10 days ZEPHYR wrote ±1.3 M recorder rows for the installation and ±0.4 M for set 1; half of it was `sensor.zephyr_grid_power`, a copy of his own P1 sensor (OPDRACHT-recorder-belasting). The control itself still works on every reading; this only changes what is written to Home Assistant.
+- **Power sensors** (total and per set: power, charge, discharge, solar, off-grid, setpoint, grid) write a new state only on a change of ≥ 10 W and ≥ 2 %, a change of sign or 0, or after 10 s with another value; never twice within 1 s.
+- **Reason:** the state is now the code (`delivering`, `plan_hold` …, translated), written only when the decision changes. The text with its numbers is the attribute `text` (and `params`), not recorded. Automations on the reason text must use the code or `state_attr(…, 'text')`.
+- **Off by default** (new installations; existing choices stay): `grid_power`, charge and discharge power (total and per set), and with one set the power and setpoint per set (the same as the totals). With more sets the power and setpoint per set are on.
+- **24-hour counters** (writes, relay switches): at most once per 5 min, and the first change after a pause. Their details per hour are attributes that are not recorded.
+- **Wi-Fi signal** (off by default): a new state at ≥ 3 dB, else the mean over 5 min.
+- Attributes that change often are not recorded: costs and savings, energy counters (`estimated_kwh`, `last_gap`), appliances, the plan (`blocks`, `timeline`, as before).
+- README: section *Recorder* with what to keep and a `recorder: exclude:` example. Test dashboard: the reason's text; a note on `grid_power`.
+
 ### 0.8.227 — Own use between anchors: SOC drift and its correction at full or empty
 Bjorn 03-12: after +0.90 and +0.73 kWh, the day of a full charge came out −0.87 kWh. Near the top the BMS sets its SOC right (86 → 100 % with ±0.5 kWh): much of the daily gap was drift of the SOC, not energy lost (OPDRACHT-herstart-standby §3.4).
 - The own use is measured between anchors: from the battery becoming full (SOC ≥ max − 1) or empty (SOC ≤ min + 1) to the next anchor of the same kind, at least 24 h later: energy in − energy out − SOC change. The median over the last 5 such periods, from 3 on (`method: anchors`).

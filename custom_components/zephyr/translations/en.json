@@ -198,7 +198,45 @@
         }
       },
       "reason": {
-        "name": "Reason"
+        "name": "Reason",
+        "state": {
+          "standby_mode": "Standby mode",
+          "p1_missing": "No P1 reading yet",
+          "p1_lost": "P1 lost",
+          "p1_stale": "P1 not fresh",
+          "p1_probe": "P1 silent: probing",
+          "p1_too_slow": "P1 too slow",
+          "no_set": "No usable set",
+          "delivering": "Delivering",
+          "charging_solar": "Charging from solar",
+          "idle_small": "Idle (small demand)",
+          "charging_solar_skipped": "Solar too little to store",
+          "full": "Full",
+          "empty": "Empty",
+          "blocked": "Delivering blocked",
+          "switching": "Changing direction",
+          "fast_charge": "Fast charging",
+          "fast_discharge": "Fast discharging",
+          "recharge_min": "Recharging to minimum",
+          "temperature": "Temperature limit",
+          "calibrating": "Calibrating",
+          "not_expensive": "Price not high enough",
+          "no_prices": "No prices",
+          "reserve_charge": "Charging the reserve",
+          "plan_charge": "Plan: charging from the grid",
+          "plan_charge_wait": "Plan: charging soon",
+          "plan_hold": "Plan: holding",
+          "plan_hold_export": "Plan: holding, solar to the grid",
+          "plan_export": "Plan: delivering to the grid"
+        },
+        "state_attributes": {
+          "text": {
+            "name": "Text"
+          },
+          "code": {
+            "name": "Code"
+          }
+        }
       },
       "control": {
         "name": "Control",

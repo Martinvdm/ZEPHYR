@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 from datetime import timedelta
+from typing import Any
 from unittest.mock import patch
 
 import pytest
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
 from pytest_homeassistant_custom_component.typing import WebSocketGenerator
@@ -233,7 +234,7 @@ async def test_zero_meter_delivers_also_in_a_cheap_hour(hass: HomeAssistant, fak
     for _ in range(15):
         await _p1(hass, freezer, 300)
     assert float(hass.states.get("sensor.zephyr_setpoint").state) < 0
-    assert hass.states.get("sensor.zephyr_reason").attributes["code"] == "delivering"
+    assert hass.states.get("sensor.zephyr_reason").state == "delivering"
     assert hass.states.get("binary_sensor.zephyr_expensive_hour") is None
     diag = await async_get_config_entry_diagnostics(hass, hass.config_entries.async_entries(DOMAIN)[0])
     assert "decision" not in diag["control"]["price"]
@@ -758,3 +759,32 @@ async def test_distributor_switching_a_set_off_is_not_foreign(
     assert hass.states.get("switch.zephyr_control").state == "on"
     control = hass.config_entries.async_entries(DOMAIN)[0].runtime_data.control
     assert not [e for e in control.log if e.get("event") == "foreign_report"]
+
+
+async def test_recorder_load(hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory) -> None:
+    """OPDRACHT-recorder-belasting: the reason is a code that changes only with the decision; with two
+    sets the power and setpoint per set are on; the reason's text is not recorded."""
+    from homeassistant.helpers import entity_registry as er
+
+    from custom_components.zephyr.sensor import ZephyrControlSensor
+
+    await _install_with_p1(hass, fake_sets)
+    for _ in range(10):
+        await _p1(hass, freezer, 300)
+    states: list[str] = []
+
+    @callback
+    def seen(event: Any) -> None:
+        if event.data["entity_id"] == "sensor.zephyr_reason":
+            states.append(event.data["new_state"].state)
+
+    hass.bus.async_listen("state_changed", seen)
+    for watts in (300, 305, 300, 295, 302, 298, 304, 300):  # the same decision, other numbers
+        await _p1(hass, freezer, watts)
+    assert states == []
+    assert {"text", "params"} <= ZephyrControlSensor._unrecorded_attributes
+    await _add_second_set(hass, fake_sets)
+    registry = er.async_get(hass)
+    for key in ("power", "setpoint"):
+        item = registry.async_get(f"sensor.zephyr_set_2_{key}")
+        assert item is not None and item.disabled_by is None, key
