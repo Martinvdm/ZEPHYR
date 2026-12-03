@@ -1,8 +1,10 @@
 name: Release
 
-# After every merge to main: if the version in manifest.json has no release yet,
-# create release v<version> with its CHANGELOG section as notes. HACS then shows
-# "0.6.2" instead of a commit hash.
+# After every merge to main:
+# 1. the change notes in changes/ become versions (tools/apply_changes.py): next patch
+#    version per note, CHANGELOG and manifest.json updated, one commit pushed to main;
+# 2. if the version in manifest.json has no release yet, create release v<version> with
+#    its CHANGELOG section as notes. HACS then shows "0.6.2" instead of a commit hash.
 
 on:
   push:
@@ -21,6 +23,22 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main  # the newest main: an earlier run may have pushed a version commit
+          fetch-depth: 0
+      - name: Change notes to versions
+        run: |
+          version=$(python3 tools/apply_changes.py .)
+          if [ -n "$version" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add -A changes CHANGELOG.md custom_components/zephyr/manifest.json
+            git commit -m "Version $version"
+            git push origin HEAD:main
+            echo "SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+          else
+            echo "SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+          fi
       - name: Create the release if the version is new
         env:
           GH_TOKEN: ${{ github.token }}
@@ -40,4 +58,4 @@ jobs:
           print(m.group(1).strip() if m else f"Version {version}.")
           EOF
           title=$(grep -m1 -E "^### ${version//./\\.}\b" CHANGELOG.md | sed 's/^### //')
-          gh release create "$tag" --target "$GITHUB_SHA" --title "${title:-$tag}" --notes-file notes.md
+          gh release create "$tag" --target "$SHA" --title "${title:-$tag}" --notes-file notes.md
