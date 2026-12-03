@@ -54,3 +54,37 @@ def test_charging_in_balance_is_probed_with_less_charging() -> None:
     probes = [r for _, r in tr.results if r.reason.code is ReasonCode.P1_PROBE]
     assert probes and all(r.setpoint > 0 for r in probes)
     assert ReasonCode.P1_STALE not in [r.reason.code for _, r in tr.results]
+
+
+def test_empty_battery_with_a_silent_meter_is_no_probe() -> None:
+    """§2.5: setpoint 0 (the battery is empty), the meter silent at 0: nothing to probe with."""
+    from sim.device import SimSet
+
+    sim = Simulation(load=constant(5.0), solar=constant(0.0), sets=[SimSet(soc=10.0)], p1_change_only_band=12.0, step_interval=1.0)
+    tr = sim.run(300)
+    assert ReasonCode.P1_PROBE not in [r.reason.code for _, r in tr.results]
+    assert sim.engine.p1_profile_view(300.0)["p1_probe_24h"] == {"alive": 0, "stale": 0}
+
+
+def test_meter_back_after_missing_at_the_start_is_no_probe() -> None:
+    """§2.5: P1 missing for the first seconds, then back: no probe, the counter stays 0."""
+    sim = Simulation(load=constant(290.0), solar=constant(0.0), p1_outages=[(0.0, 3.0)], step_interval=1.0)
+    tr = sim.run(120)
+    assert ReasonCode.P1_PROBE not in [r.reason.code for _, r in tr.results]
+    assert sim.engine.probe_seq == 0
+
+
+def test_restored_probes_count_but_are_not_new() -> None:
+    """§2.5: probes restored after a restart count in p1_probe_24h, but the log sees no new probe;
+    a probe running at a reload is dropped without a result."""
+    sim = Simulation(load=constant(290.0), solar=constant(0.0), p1_change_only_band=12.0, step_interval=1.0)
+    sim.run(600)
+    stored = sim.engine.probes_export(600.0, 10_000.0)
+    assert stored
+    fresh = Simulation(load=constant(290.0), solar=constant(0.0)).engine
+    fresh.probes_restore(stored, 50.0, 10_050.0)
+    assert fresh.probe_seq == 0
+    assert fresh.p1_profile_view(50.0)["p1_probe_24h"]["alive"] == len(stored)
+    fresh._probe = {"at": 49.0, "p1_at": 1.0, "setpoint": -260, "result": None}
+    fresh.abort_probe()
+    assert fresh._probe is None and fresh.p1_profile_view(50.0)["p1_probe_24h"]["alive"] == len(stored)
