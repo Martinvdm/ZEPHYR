@@ -135,3 +135,79 @@ async def test_hourly_means_hold_a_value_until_the_next(hass: HomeAssistant) -> 
     out = hourly_means(samples, start, start + timedelta(hours=5))
     row = out[dt_util.as_local(start).date().isoformat()]
     assert row[0] == 5.0 and row[1] == 6.0 and row[2] == 6.0 and row[3] == 2.0 and row[4] == 2.0 and row[5] is None
+
+
+async def test_heat_pump_may_run_from_the_battery_and_keeps_its_fields(
+    hass: HomeAssistant, fake_sets: FakeSets, hass_ws_client: WebSocketGenerator
+) -> None:
+    """§1: a heat pump with two counters, no climate entity, not excluded (the battery may feed it);
+    its correction goes all to the house. A panel that does not send the new fields keeps them."""
+    from custom_components.zephyr.planner_runner import PlanRunner
+
+    for entity in (ENERGY, "sensor.wp_out_kwh", "sensor.wp_in_kwh"):
+        hass.states.async_set(entity, "10.0", {"device_class": "energy", "unit_of_measurement": "kWh", "state_class": "total_increasing"})
+    hass.states.async_set(CLIMATE, "heat", {"hvac_action": "heating"})
+    hass.states.async_set(WEATHER, "cloudy", {"temperature": 4.0, "temperature_unit": "°C"})
+    entry = await _install_with_p1(hass, fake_sets)
+    client = await hass_ws_client(hass)
+    airco = {"energy_entity": ENERGY, "climate_entity": CLIMATE}
+    heat_pump = {
+        "name": "Warmtepomp",
+        "kind": "heat_pump",
+        "energy_entity": "sensor.wp_out_kwh",
+        "energy_entities": ["sensor.wp_out_kwh", "sensor.wp_missing"],
+        "climate_entity": CLIMATE,
+        "temperature": True,
+    }
+    await client.send_json_auto_id({"type": "zephyr/aircos/update", "aircos": [airco, heat_pump]})
+    reply = (await client.receive_json())["result"]
+    assert reply["ok"] is False and reply["errors"] == {"1.energy_entities.1": "not_found"}
+    heat_pump["energy_entities"] = ["sensor.wp_out_kwh", "sensor.wp_in_kwh"]
+    await client.send_json_auto_id({"type": "zephyr/aircos/update", "aircos": [airco, heat_pump]})
+    assert (await client.receive_json())["result"]["ok"]
+    await hass.async_block_till_done()
+    stored = entry.options["excluded_aircos"][1]
+    assert stored["kind"] == "heat_pump" and stored["not_from_battery"] is False and stored["climate_entity"] is None
+
+    control = entry.runtime_data.control
+    assert [c.id for c in control.consumers] == ["airco", "airco_2"]
+    assert [a.id for a in control.aircos] == ["airco"]  # only the air conditioner is excluded (B41)
+    assert "airco_2" not in control.excluded.loads
+
+    # The panel of before 0.8.246 sends only the old fields: the heat pump stays a heat pump.
+    old_panel = [
+        {"id": "airco", "energy_entity": ENERGY, "climate_entity": CLIMATE},
+        {"id": "airco_2", "name": "Warmtepomp", "energy_entity": "sensor.wp_out_kwh"},
+    ]
+    await client.send_json_auto_id({"type": "zephyr/aircos/update", "aircos": old_panel})
+    assert (await client.receive_json())["result"]["ok"]
+    await hass.async_block_till_done()
+    kept = entry.options["excluded_aircos"][1]
+    assert (
+        kept["kind"] == "heat_pump" and kept["temperature"] is True and kept["energy_entities"] == ["sensor.wp_out_kwh", "sensor.wp_in_kwh"]
+    )
+
+    use = entry.runtime_data.temperature_use
+    assert use is not None and [c.id for c in use.consumers] == ["airco_2"]
+    calls: list[str] = []
+
+    async def energy(hass: HomeAssistant, entity: str, start: datetime, end: datetime) -> dict[datetime, float]:
+        calls.append(entity)
+        return {k: v / 2 for k, v in (await _energy(hass, entity, start, end)).items()}  # two counters, half each
+
+    with (
+        patch("custom_components.zephyr.temperature_use.async_energy_per_hour", energy),
+        patch("custom_components.zephyr.temperature_use.async_temperature_per_hour", _temps),
+        patch("custom_components.zephyr.temperature_use.async_hourly_forecast", _forecast),
+    ):
+        await use.async_run(learn=True)
+    assert sorted(calls) == ["sensor.wp_in_kwh", "sensor.wp_out_kwh"]
+    assert abs(use.learned["airco_2"]["fit"]["kwh_per_degree_day"] - A) < 0.05  # the counters added up
+    tomorrow = dt_util.now().date() + timedelta(days=1)
+    corr = use.corrections(tomorrow.isoformat())
+    assert corr is not None and sum(corr["hours"]) == 0 and sum(corr["house_hours"]) > 5
+    planner = entry.runtime_data.planner or PlanRunner(hass, entry.entry_id, dict(entry.options), entry.runtime_data)
+    planner.excluded_profile.mean, planner.excluded_profile.mean_count = 1.0, 1  # the air conditioner's profile
+    noon = dt_util.as_local(dt_util.start_of_local_day(tomorrow) + timedelta(hours=12))
+    house, excluded = planner._temperature_part(noon)
+    assert house > 0 and excluded == 0.0

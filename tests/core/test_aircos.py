@@ -235,3 +235,34 @@ def test_own_meter_works_as_before() -> None:
     load = loads.loads["airco"]
     load.observe_climate("heat", "heating", 0.0)  # the old call without a source still works
     assert load.active() and shared_with(one) == {"airco": []}
+
+
+def test_kinds_and_not_from_battery_with_their_defaults() -> None:
+    """OPDRACHT-verbruikers-temperatuur §1: old entries stay air conditioners not fed from the battery;
+    a heat pump may run from the battery by default, has no climate entity and can have more counters."""
+    from zephyr_core.aircos import HEAT_PUMP, OTHER, not_from_battery
+
+    options = {
+        "excluded_energy_entity": "sensor.a_kwh",
+        "excluded_climate_entity": "climate.a",
+        "excluded_aircos": [
+            {"id": "airco", "energy_entity": "sensor.a_kwh"},
+            {
+                "id": "airco_2",
+                "kind": "heat_pump",
+                "energy_entity": "sensor.wp_out_kwh",
+                "energy_entities": ["sensor.wp_out_kwh", "sensor.wp_in_kwh", "sensor.wp_in_kwh"],
+                "climate_entity": "climate.wp",
+            },
+            {"id": "airco_3", "kind": "other", "energy_entity": "sensor.boiler_kwh", "not_from_battery": True},
+            {"id": "airco_4", "kind": "bogus", "energy_entity": "sensor.x_kwh"},
+        ],
+    }
+    a, wp, boiler, bogus = aircos_from_options(options, **KEYS)
+    assert (a.kind, a.not_from_battery, a.climate_entity) == ("airco", True, "climate.a")
+    assert (wp.kind, wp.not_from_battery, wp.climate_entity) == (HEAT_PUMP, False, None)
+    assert wp.energy_entities == ["sensor.wp_out_kwh", "sensor.wp_in_kwh"]
+    assert (boiler.kind, boiler.not_from_battery) == (OTHER, True)
+    assert bogus.kind == "airco" and bogus.not_from_battery
+    assert [c.id for c in not_from_battery([a, wp, boiler, bogus])] == ["airco", "airco_3", "airco_4"]
+    assert wp.as_dict()["energy_entities"] == ["sensor.wp_out_kwh", "sensor.wp_in_kwh"]

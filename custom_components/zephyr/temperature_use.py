@@ -125,7 +125,10 @@ class TemperatureUse:
         start = dt_util.start_of_local_day(today - timedelta(days=LEARN_DAYS))
         end = dt_util.start_of_local_day(today)
         for consumer in self.consumers:
-            kwh_hours = await async_energy_per_hour(self.hass, consumer.energy_entity, start, end)
+            kwh_hours: dict[datetime, float] = {}
+            for counter in consumer.energy_entities:  # a heat pump may have more counters: added up
+                for at, kwh in (await async_energy_per_hour(self.hass, counter, start, end)).items():
+                    kwh_hours[at] = kwh_hours.get(at, 0.0) + kwh
             temps = await async_temperature_per_hour(self.hass, consumer.outdoor_entity or self._weather(), start, end)
             per_day = _per_day(kwh_hours)
             dd = daily_degree_days(temps, consumer.heating_limit_c)
@@ -167,10 +170,12 @@ class TemperatureUse:
 
     def corrections(self, day: str) -> dict[str, Any] | None:
         """For one local day: the correction per hour (kWh, 24 values) summed over the consumers
-        with an active line and a forecast for that day, and their baseline (mean kWh per day of
-        the last 14 days, to split the correction between the house and the excluded part).
-        None without any."""
+        with an active line and a forecast for that day. ``hours``: of the consumers the battery
+        may not feed (B41), split by the planner between the house and the excluded profile with
+        their ``baseline_kwh`` (mean kWh per day of the last 14 days); ``house_hours``: of the
+        consumers that may run from the battery, all in the house profile. None without any."""
         hours = [0.0] * 24
+        house_hours = [0.0] * 24
         baseline = 0.0
         delta_day = 0.0
         used = False
@@ -184,12 +189,14 @@ class TemperatureUse:
                 continue
             used = True
             delta_day += delta
-            baseline += baseline_kwh(learned.get("days") or {})
+            target = hours if consumer.not_from_battery else house_hours
+            if consumer.not_from_battery:
+                baseline += baseline_kwh(learned.get("days") or {})
             for h, kwh in enumerate(spread_over_hours(delta, learned.get("shape") or [])):
-                hours[h] += kwh
+                target[h] += kwh
         if not used:
             return None
-        return {"hours": hours, "delta_kwh": round(delta_day, 3), "baseline_kwh": round(baseline, 3)}
+        return {"hours": hours, "house_hours": house_hours, "delta_kwh": round(delta_day, 3), "baseline_kwh": round(baseline, 3)}
 
     # --- views ---------------------------------------------------------------------------
 
@@ -219,11 +226,14 @@ class TemperatureUse:
             "last_learn": self.last_learn,
             "error": self.error,
             "corrections": {
-                d: {k: v for k, v in (self.corrections(d) or {}).items() if k != "hours"}
+                d: {k: v for k, v in (self.corrections(d) or {}).items() if k not in ("hours", "house_hours")}
                 for d in (dt_util.now().date().isoformat(), (dt_util.now().date() + timedelta(days=1)).isoformat())
             },
             "consumers": {
                 c.id: {
+                    "kind": c.kind,
+                    "not_from_battery": c.not_from_battery,
+                    "counters": len(c.energy_entities),
                     "heating_limit_c": c.heating_limit_c,
                     "outdoor": "sensor" if c.outdoor_entity else "weather",
                     "learned": self.learned.get(c.id),

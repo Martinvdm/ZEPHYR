@@ -69,7 +69,7 @@ from .const import (
     SCAN_INTERVAL_ACTIVE,
     SCAN_INTERVAL_IDLE,
 )
-from .core.aircos import AircoConfig, MeterGroup, aircos_from_options, meter_groups, meter_kind, meter_value
+from .core.aircos import AircoConfig, MeterGroup, aircos_from_options, meter_groups, meter_kind, meter_value, not_from_battery
 from .core.engine import DEFAULT_GROUP_FUSE, Mode, SetView, StepResult, ZephyrEngine
 from .core.excluded_load import ExcludedLoad, ExcludedLoads, exclusion_for_controller
 from .core.grid_guard import NOMINAL_V, PhaseReading
@@ -236,9 +236,12 @@ class ZephyrControl:
         """Hiccups of the P1 entity: (monotonic end, length in s); kept over a reload."""
         self._test_task: asyncio.Task[None] | None = None
         # B41: loads the battery may not feed (the air conditioners while heating; OPDRACHT-meerdere-aircos).
-        self.aircos: list[AircoConfig] = aircos_from_options(
+        self.consumers: list[AircoConfig] = aircos_from_options(
             options, energy_key=CONF_EXCLUDED_ENERGY, climate_key=CONF_EXCLUDED_CLIMATE, list_key=CONF_EXCLUDED_AIRCOS
         )
+        """All large consumers in the list (OPDRACHT-verbruikers-temperatuur)."""
+        self.aircos: list[AircoConfig] = not_from_battery(self.consumers)
+        """Those the battery may not feed (B41); a heat pump that may run from the battery is not here."""
         modes = options.get(CONF_EXCLUDED_MODES, DEFAULT_EXCLUDED_MODES)
         # OPDRACHT-airco-gedeelde-meter: air conditioners with the same counter (a multi-split) share
         # one load; the meter, the stored factor and the sums count it once.

@@ -57,7 +57,7 @@ from .const import (
     DOMAIN,
     LOGGER,
 )
-from .core.aircos import aircos_from_options, meter_groups
+from .core.aircos import aircos_from_options, meter_groups, not_from_battery
 from .core.calibration import DEFAULT_INTERVAL_DAYS, REST_MAX, Calibration
 from .core.engine import Mode
 from .core.forecast_plan import (
@@ -174,8 +174,8 @@ class PlanRunner:
         self.price_forecast = PriceForecastSource(hass, entry_id, options)
         """Optional jeroen.nl forecast after the known prices (OPDRACHT-prijsvoorspelling-jeroen)."""
         self.profile = LoadProfile()
-        self.aircos = aircos_from_options(
-            options, energy_key=CONF_EXCLUDED_ENERGY, climate_key=CONF_EXCLUDED_CLIMATE, list_key=CONF_EXCLUDED_AIRCOS
+        self.aircos = not_from_battery(
+            aircos_from_options(options, energy_key=CONF_EXCLUDED_ENERGY, climate_key=CONF_EXCLUDED_CLIMATE, list_key=CONF_EXCLUDED_AIRCOS)
         )
         """B41: the air conditioners the battery may not feed (OPDRACHT-meerdere-aircos)."""
         # Each counter once (a multi-split shares one, OPDRACHT-airco-gedeelde-meter §4). Order kept,
@@ -541,13 +541,15 @@ class PlanRunner:
         corr = use.corrections(local.date().isoformat())
         if corr is None:
             return 0.0, 0.0
-        quarter = corr["hours"][local.hour] * QUARTER.total_seconds() / 3600
+        q = QUARTER.total_seconds() / 3600
+        quarter = corr["hours"][local.hour] * q
+        free = corr.get("house_hours", [0.0] * 24)[local.hour] * q  # may run from the battery: all in the house
         share = 0.0
         if self.excluded_profile.mean_count and corr["baseline_kwh"] > 0:
             kind = day_type(local, self.workdays)
             excluded_day = sum(self.excluded_profile.expected(kind, h) for h in range(24))
             share = min(max(excluded_day / corr["baseline_kwh"], 0.0), 1.0)
-        return quarter * (1 - share), quarter * share
+        return quarter * (1 - share) + free, quarter * share
 
     def _buy(self, start: datetime, market: float) -> float:
         tariffs = self.runtime.tariffs
