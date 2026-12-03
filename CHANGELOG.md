@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### 0.8.222 — Appliances: overlapping runs become one
+Bjorn 02-12: the dishwasher had runs that started inside an earlier run, the washer seven runs within seven minutes for one wash. Reading the history again from another start found the same run again with a later start.
+- A run that overlaps a stored run of the same appliance is merged into it: earliest start, latest end, per minute the higher power, energy at least that of each. Also when a run closes live.
+- At startup the stored runs are merged once by the same rule, and saved.
+- Reading the recorder history: a run that was already running when the window began is not stored (only a part of it).
+- Diagnostics and panel: `merged: n` on a run that took in others.
+
 ### 0.8.221 — Restart: the set's standby is taken over, no solar charging on import
 Bjorn 02-12: ten of twelve standby flash writes came exactly 5 min after a HA restart; after a restart while charging from the grid ZEPHYR logged `charging_solar` for 30 s while the meter imported.
 - Going live (also `resumed` after a restart), ZEPHYR takes each set's reported state over. In standby (smartMode 0, limits 0, no power) and a plan that holds: nothing is sent, no wake-up and no new standby. Standing still in smartMode 1: no command now, standby after the normal 5 min. Running: the controller continues from its power, as before. Without a report yet it waits for the first one instead of sending 0 W.

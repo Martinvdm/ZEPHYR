@@ -18,7 +18,7 @@
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/cardinal808/ZEPHYR/issues",
   "requirements": [],
-  "version": "0.8.221",
+  "version": "0.8.222",
   "zeroconf": [
     "_zendure._tcp.local."
   ]
