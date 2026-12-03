@@ -344,6 +344,23 @@
       "failed": "The set did not take it and is still {state}. Try again or check the Zendure app.",
       "shadow": "Shadow mode: ZEPHYR does not switch the socket.",
       "awake": "Delivering power: the set does not go into standby."
+    },
+    "sf": {
+      "now_deliver": "Delivering {w} kW of {limit} kW, since {since}",
+      "now_charge": "Charging {w} kW of {limit} kW, since {since}",
+      "cause_heat": "Probably too warm: {temps}.",
+      "cause_low_soc": "Battery nearly empty; the set limits itself.",
+      "cause_unknown": "The set gives no reason.",
+      "inv": "inverter {c} °C",
+      "pack": "battery {c} °C",
+      "holds": "ZEPHYR asks no more than the set reaches.",
+      "past_1": "Last 24 h once less than asked:",
+      "past_n": "Last 24 h {n} times less than asked, last:",
+      "last": "{from}–{until}, avg {mean} of {limit} kW ({cause}).",
+      "short_heat": "heat",
+      "short_low_soc": "nearly empty",
+      "short_unknown": "reason unknown",
+      "holds_heat": "ZEPHYR asks no more than the set reaches and goes back up as it cools down."
     }
   },
   "settings": {

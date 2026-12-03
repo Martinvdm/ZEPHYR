@@ -89,6 +89,8 @@ export interface SetInfo {
   last_full: string | null;
   relays_24h: number | null;
   packs: Pack[];
+  /** Set delivers or charges less than asked (OPDRACHT-set-vermogen-temperatuur §2.2). */
+  shortfall?: ShortfallView | null;
   /** Off-grid socket (``gridOffMode``); absent when the set does not report it (OPDRACHT-offgrid-stopcontact). */
   offgrid?: OffGrid | null;
 }
@@ -104,6 +106,28 @@ export interface OffGrid {
   failed_at?: string | null;
   /** Shadow mode: ZEPHYR writes nothing. */
   shadow?: boolean;
+}
+
+export interface ShortfallPeriod {
+  direction: "charge" | "deliver";
+  start: string;
+  end: string | null;
+  limit_w: number;
+  low_w: number;
+  mean_w: number | null;
+  soc_start: number;
+  soc_end: number | null;
+  inv_temp_start_c: number | null;
+  pack_temp_start_c: number | null;
+  inv_temp_max_c: number | null;
+  pack_temp_max_c: number | null;
+  cause: "heat" | "low_soc" | "unknown";
+}
+
+export interface ShortfallView {
+  shortfall_24h: number;
+  active: ShortfallPeriod | null;
+  periods: ShortfallPeriod[];
 }
 
 export interface PowerLimit {
@@ -862,7 +886,8 @@ export class ZephyrSets extends LitElement {
             : nothing
         }
       </dl>
-      ${this.renderOffgrid(s)} ${this.renderDistBlocked(s)}
+      ${this.renderShortfall(s)} ${this.renderOffgrid(s)}
+      ${this.renderDistBlocked(s)}
       <div class="foot">
         <span>${count >= 6 ? this.tr("sets.max_sets") : ""}</span>
         ${count < 6 ? html`<a class="button" href="/config/integrations/integration/zephyr">${this.tr("sets.add")}</a>` : nothing}
@@ -938,6 +963,68 @@ export class ZephyrSets extends LitElement {
             : nothing
       }
     </div>`;
+  }
+
+  private renderShortfall(s: SetInfo): TemplateResult | typeof nothing {
+    const sf = s.shortfall;
+    if (!sf) return nothing;
+    const kw = (w: number | null): string =>
+      w === null
+        ? "–"
+        : (w / 1000).toLocaleString(this.locale, {
+            minimumFractionDigits: 1,
+            maximumFractionDigits: 1,
+          });
+    const temps = (p: ShortfallPeriod): string =>
+      [
+        p.inv_temp_max_c !== null
+          ? this.tr("sets.sf.inv", {
+              c: this.num(Math.round(p.inv_temp_max_c)),
+            })
+          : "",
+        p.pack_temp_max_c !== null
+          ? this.tr("sets.sf.pack", {
+              c: this.num(Math.round(p.pack_temp_max_c)),
+            })
+          : "",
+      ]
+        .filter(Boolean)
+        .join(", ");
+    const cause = (p: ShortfallPeriod): string =>
+      p.cause === "heat"
+        ? this.tr("sets.sf.cause_heat", { temps: temps(p) })
+        : this.tr(`sets.sf.cause_${p.cause}`);
+    const a = sf.active;
+    if (a) {
+      const now = s.power_w === null ? a.mean_w : Math.abs(s.power_w);
+      return html`<div class="sf">
+        <div class="sf-title">
+          ${this.tr(`sets.sf.now_${a.direction}`, {
+            w: kw(now),
+            limit: kw(a.limit_w),
+            since: clock(a.start, this.locale, this.timeZone),
+          })}
+        </div>
+        <div>${cause(a)}</div>
+        <div class="muted">
+          ${this.tr(a.cause === "heat" ? "sets.sf.holds_heat" : "sets.sf.holds")}
+        </div>
+      </div>`;
+    }
+    const last = sf.periods.at(-1);
+    if (!sf.shortfall_24h || !last) return nothing;
+    return html`<p class="sf-past muted">
+      ${this.tr(sf.shortfall_24h === 1 ? "sets.sf.past_1" : "sets.sf.past_n", {
+        n: sf.shortfall_24h,
+      })}
+      ${this.tr("sets.sf.last", {
+        from: clock(last.start, this.locale, this.timeZone),
+        until: last.end ? clock(last.end, this.locale, this.timeZone) : "…",
+        mean: kw(last.mean_w),
+        limit: kw(last.limit_w),
+        cause: this.tr(`sets.sf.short_${last.cause}`),
+      })}
+    </p>`;
   }
 
   private renderPacks(s: SetInfo): TemplateResult {
@@ -1610,6 +1697,28 @@ export class ZephyrSets extends LitElement {
     .seg button:disabled {
       cursor: default;
       opacity: 0.6;
+    }
+    .sf {
+      margin-top: 14px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: var(--z-warn-bg);
+      color: var(--z-warn-text);
+      font-size: 13px;
+      display: grid;
+      gap: 3px;
+    }
+    .sf .muted {
+      color: inherit;
+      opacity: 0.8;
+    }
+    .sf-title {
+      font-weight: 600;
+      font-size: 14px;
+    }
+    .sf-past {
+      margin: 12px 0 0;
+      font-size: 13px;
     }
     .foot {
       margin-top: auto;
