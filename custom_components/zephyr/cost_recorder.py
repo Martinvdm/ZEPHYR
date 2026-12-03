@@ -1681,7 +1681,8 @@ class CostRecorder:
             recent = [r for r in records if r["start"] >= (today - timedelta(days=14)).isoformat()]
             balance = energy_balance(recent, capacity, eta_in, eta_out, dt_util.get_default_time_zone(), 0.0, min_soc, max_soc)
             window_start = (today - timedelta(days=28)).isoformat()
-            first = records[0]["start"][:10] if records else None
+            # the first day with data, as a local day (the balance days are local)
+            first = dt_util.as_local(datetime.fromisoformat(records[0]["start"])).date().isoformat() if records else None
             first_day = first if first is not None and first > window_start else None
             previous = self._self_use_previous
             self.self_use = estimate(
