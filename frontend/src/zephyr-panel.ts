@@ -386,6 +386,15 @@ export class ZephyrPanel extends LitElement {
     await this.hass.callWS({ type: "zephyr/sets/update", sets });
   };
 
+  private setOffgrid = async (
+    id: string,
+    mode: "on" | "off",
+  ): Promise<void> => {
+    if (!this.hass) return;
+    await this.hass.callWS({ type: "zephyr/sets/offgrid", id, mode });
+    await this.refreshSets();
+  };
+
   /** With more sets, their own names are needed outside Accu too (Plan, Diagnose): load them once. */
   private namesLoading = false;
   private async loadSetNames(): Promise<void> {
@@ -1060,6 +1069,7 @@ export class ZephyrPanel extends LitElement {
         .timeZone=${this.timeZone}
         ?admin=${this.admin}
         .save=${this.saveSets}
+        .setOffgrid=${this.setOffgrid}
         .reload=${() => this.refreshSets()}
       ></zephyr-sets>`;
     }

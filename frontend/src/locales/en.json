@@ -332,7 +332,19 @@
     "dist_rest": "resting",
     "dist_blocked": "Start failed, skipped for a while ({min} min).",
     "start_time": "Start time",
-    "start_time_v": "cold {cold} s, awake {awake} s"
+    "start_time_v": "cold {cold} s, awake {awake} s",
+    "og": {
+      "title": "Off-grid socket",
+      "on": "On",
+      "off": "Off",
+      "eco": "Economic",
+      "power_now": "{w} now",
+      "off_now": "Switched off",
+      "waiting": "Waiting for the set…",
+      "failed": "The set did not take it and is still {state}. Try again or check the Zendure app.",
+      "shadow": "Shadow mode: ZEPHYR does not switch the socket.",
+      "awake": "Delivering power: the set does not go into standby."
+    }
   },
   "settings": {
     "title": "Settings",
