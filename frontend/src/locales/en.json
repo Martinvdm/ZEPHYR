@@ -890,7 +890,8 @@
     "fixed_note": "Fixed or variable contract: fill in the amounts per kWh from your tariff sheet, incl. VAT. Energy tax, VAT and net metering come from the tariff table; the market price does not count.",
     "appl_base_load": "This appliance is always on; it is already part of the base use.",
     "switched_own": "Switched to own tariffs: the amounts of {supplier} are filled in, with your change. Adjust what you like; Cancel undoes it.",
-    "supplier_note_kept": "With a supplier the amounts from the tariff table apply ({source}). Fill in an amount yourself and you switch to own tariffs; your own amounts are kept there."
+    "supplier_note_kept": "With a supplier the amounts from the tariff table apply ({source}). Fill in an amount yourself and you switch to own tariffs; your own amounts are kept there.",
+    "p1_on_change": "Your P1 sensor only reports when the value changes. ZEPHYR works around it, but a sensor that reports every telegram is better. With the DSMR integration these are often the power sensors for import and export (Power consumption and Power production)."
   },
   "airco": {
     "blocked": "Air conditioner {kw} · not from the battery",
@@ -1261,7 +1262,10 @@
     "kind_other": "Appliance",
     "devices_all": "Show all {n} consumers",
     "devices_less": "Show fewer",
-    "airco_not_battery_many": "Air conditioners not from the battery"
+    "airco_not_battery_many": "Air conditioners not from the battery",
+    "incomplete": "incomplete",
+    "incomplete_tip": "Today has quarters from before the air conditioner use was measured; this number is too low.",
+    "airco_blocked_at": "blocked at: {modes}"
   },
   "appl": {
     "title": "Plan appliances",
@@ -1322,7 +1326,9 @@
     "export_t2": "Export",
     "grid_zero": "At zero",
     "roof_box": "Solar panels roof",
-    "shed_box": "Solar panels shed"
+    "shed_box": "Solar panels shed",
+    "not_from_battery": "not from the battery",
+    "shared_meter": "shared meter"
   },
   "picture": {
     "title": "Picture on Power",
@@ -1405,7 +1411,20 @@
       "user": "stopped",
       "restart": "restart",
       "other": "unknown reason"
-    }
+    },
+    "used": "Used in the plan: {w}",
+    "how_measured": "measured",
+    "how_anchors": "estimated between full batteries, {n} periods",
+    "how_days": "estimated from {n} whole days",
+    "used_none": "No estimate yet: it needs at least 3 periods between full batteries or 3 whole days.",
+    "show_periods": "Periods",
+    "show_days": "Days",
+    "period_row": "{h} h · {w} W",
+    "period_full": "between full batteries",
+    "period_empty": "between empty batteries",
+    "day_row": "{kwh} kWh in {h} h",
+    "recalibrated": "after calibration",
+    "no_data": "The measurement gave only zeros; the set does not report its own use. ZEPHYR estimates it from the energy balance."
   },
   "aircos": {
     "title": "Large consumers",

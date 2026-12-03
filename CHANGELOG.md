@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### 0.8.231 — Airco measured use, own use of the set, P1 notice (M6)
+OPDRACHT-ui-verzameld-3-12 §1, §2, §9.
+- **Verbruikers vandaag:** air conditioners on a shared meter as one row ("Woonkamer + Werkkamer"), counted once; an incomplete kWh (quarters from before 0.8.219) grey with "onvolledig". The line "Airco's niet uit de accu" starts with the excluded kWh and says in which modes ("geblokkeerd bij: verwarmen").
+- **Stroom, floors:** a running air conditioner in a blocked mode gets "niet uit de accu"; on a shared meter only the first shows the power, the others "gedeelde meter".
+- **Diagnose, Meting eigenverbruik:** always shown when the backend gives `source`: "Gebruikt in het plan: 12 W (geschat tussen volle accu's, 3 periodes)" with the periods or days to unfold, or why there is no estimate yet; a note when the measurement gave only zeros. Measuring stays in shadow mode only.
+- **Instellingen, P1-meting:** a notice when the P1 sensor only reports a change (`p1_reports_on_change_only`). Nothing is switched.
+- Tests for `perMeter`, `aircoExcludedToday`, `selfUseShown`.
+
 ### 0.8.230 — Second controller: also during a fight, and by acMode
 - A set held by another system while ZEPHYR keeps rewriting it was checked only after ZEPHYR's writes had settled, so in a fight the check could wait forever. A reported value ZEPHYR did not send (not the new one, not the one before, none of its recent ones) is now checked at once.
 - A set blocked after a failed start counts as "not a second controller" only when it does (almost) nothing; a set that runs on another system's command does count.

@@ -166,7 +166,7 @@ export class ZephyrDiagnostics extends LitElement {
       <div class="g2">
         ${view?.energy ? this.renderEnergy(view.energy) : nothing}
         <div class="col">
-          ${this.selfUse?.shadow ? this.renderSelfUse(this.selfUse) : nothing}
+          ${this.selfUse?.shadow || this.selfUse?.source ? this.renderSelfUse(this.selfUse) : nothing}
           ${view?.peaks ? this.renderPeaks(view.peaks) : nothing}
           <section class="card" aria-labelledby="wr-title">
             ${view ? this.renderCounters(view) : html`<div class="skeleton"></div>`}
@@ -209,7 +209,13 @@ export class ZephyrDiagnostics extends LitElement {
     const { result, attempt } = shownResult(v.last);
     return html`<section class="card selfuse" aria-labelledby="su-title">
       <h2 id="su-title">${this.tr("selfuse.title")}</h2>
-      ${run ? nothing : html`<p class="muted">${this.tr("selfuse.intro")}</p>`}
+      ${this.renderSelfUseUsed(v)}
+      ${
+        v.last?.reason === "no_data"
+          ? html`<p class="note">${this.tr("selfuse.no_data")}</p>`
+          : nothing
+      }
+      ${run || !v.shadow ? nothing : html`<p class="muted">${this.tr("selfuse.intro")}</p>`}
       ${run ? this.renderSelfUseRunning(run) : nothing}
       ${result ? this.renderSelfUseResult(result) : nothing}
       ${
@@ -223,9 +229,55 @@ export class ZephyrDiagnostics extends LitElement {
             </p>`
           : nothing
       }
-      ${!run && this.admin ? this.renderSelfUseStart(v, Boolean(result)) : nothing}
+      ${!run && this.admin && v.shadow ? this.renderSelfUseStart(v, Boolean(result)) : nothing}
       ${this.selfError ? html`<p class="note error" role="status">${this.tr("diag.failed", { error: this.selfError })}</p>` : nothing}
     </section>`;
+  }
+
+  /** What the planner uses, and where it comes from (OPDRACHT-herstart-standby-eigenverbruik-runs §3). */
+  private renderSelfUseUsed(v: SelfUseView): TemplateResult | typeof nothing {
+    if (!v.source) return nothing;
+    if (v.source === "none")
+      return html`<p class="suused none">${this.tr("selfuse.used_none")}</p>`;
+    const w = `${Math.round(v.used_w ?? 0)} W`;
+    const how =
+      v.source === "measured"
+        ? this.tr("selfuse.how_measured")
+        : v.method === "days"
+          ? this.tr("selfuse.how_days", { n: v.estimate_days?.length ?? 0 })
+          : this.tr("selfuse.how_anchors", { n: v.periods?.length ?? 0 });
+    const rows =
+      v.method === "days"
+        ? (v.estimate_days ?? []).map(
+            (d) =>
+              html`<li>
+                ${day(`${d.day}T12:00:00Z`, this.locale, this.timeZone)} ·
+                ${this.tr("selfuse.day_row", { kwh: d.drain_kwh.toLocaleString(this.locale, { maximumFractionDigits: 2 }), h: d.hours.toLocaleString(this.locale) })}${d.recalibrated ? html` <small>${this.tr("selfuse.recalibrated")}</small>` : nothing}
+              </li>`,
+          )
+        : (v.periods ?? []).map(
+            (p) =>
+              html`<li>
+                ${this.when(p.start)} – ${this.when(p.end)} ·
+                ${this.tr("selfuse.period_row", { h: Math.round(p.hours).toLocaleString(this.locale), w: Math.round(p.w) })}
+                <small>${this.tr(`selfuse.period_${p.kind}`)}</small>
+              </li>`,
+          );
+    return html`<p class="suused">
+        ${this.tr("selfuse.used", { w })} <span class="muted">(${how})</span>
+      </p>
+      ${
+        rows.length && v.source === "estimated"
+          ? html`<details class="suparts">
+              <summary>
+                ${this.tr(v.method === "days" ? "selfuse.show_days" : "selfuse.show_periods")}
+              </summary>
+              <ul>
+                ${rows}
+              </ul>
+            </details>`
+          : nothing
+      }`;
   }
 
   private when(iso: string): string {
@@ -1204,6 +1256,28 @@ export class ZephyrDiagnostics extends LitElement {
     .lab {
       font-size: 12px;
       color: var(--z-muted);
+    }
+    .suused {
+      margin: 0 0 8px;
+      font-weight: 600;
+    }
+    .suused.none {
+      font-weight: 400;
+    }
+    .suused .muted {
+      font-weight: 400;
+    }
+    .suparts {
+      margin: 0 0 10px;
+      font-size: 13px;
+      color: var(--z-muted);
+    }
+    .suparts summary {
+      cursor: pointer;
+    }
+    .suparts ul {
+      margin: 6px 0 0;
+      padding-left: 18px;
     }
     .phases {
       display: flex;

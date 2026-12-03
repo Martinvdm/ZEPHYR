@@ -20,6 +20,25 @@ export interface SelfUseResult {
   complete: boolean;
   sets: Record<string, SelfUseSet>;
   last_attempt?: SelfUseResult | null;
+  /** "no_data": only zeros came back; the measurement does not count (0.8.227). */
+  reason?: string | null;
+}
+
+/** A period between two full (or two empty) batteries, used for the estimate. */
+export interface SelfUsePeriod {
+  kind: "full" | "empty";
+  start: string;
+  end: string;
+  hours: number;
+  drain_kwh: number;
+  w: number;
+}
+
+export interface SelfUseDay {
+  day: string;
+  drain_kwh: number;
+  hours: number;
+  recalibrated: boolean;
 }
 
 export interface SelfUseRunning {
@@ -34,6 +53,15 @@ export interface SelfUseView {
   blocked: SelfUseBlocked | string | null;
   running: SelfUseRunning | null;
   last: SelfUseResult | null;
+  /** The estimate from the energy balance (0.8.223/0.8.227); missing with an older backend. */
+  estimated_w?: number | null;
+  method?: "anchors" | "days" | "none";
+  periods?: SelfUsePeriod[];
+  estimate_days?: SelfUseDay[];
+  estimate_reason?: string | null;
+  /** What the planner and the balance use, and where it comes from. */
+  used_w?: number;
+  source?: "measured" | "estimated" | "none";
 }
 
 export const SELF_USE_MINUTES = [30, 60, 120] as const;
@@ -113,7 +141,8 @@ export function selfUseShown(
   v: SelfUseView | undefined,
   live: boolean | undefined,
 ): v is SelfUseView {
-  return Boolean(v?.shadow) && live !== true;
+  // The estimate (what the plan uses) is always worth showing; the measurement only in shadow mode.
+  return Boolean(v?.source) || (Boolean(v?.shadow) && live !== true);
 }
 
 /** Locale key of the line that says what must happen first (``live`` hides the card). */

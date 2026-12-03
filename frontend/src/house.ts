@@ -481,7 +481,19 @@ export class ZephyrHouse extends LitElement {
       return html`<i class="soon" title=${this.tr("airco.pending_more")}
         >${this.tr("airco.on_pending")}</i
       >`;
-    return html`${this.w(d.power_w)}`;
+    // A shared meter: its power once, at the first air conditioner of the meter (no double count).
+    const all = this.view?.devices ?? [];
+    const first = all.find(
+      (x) => x.id === d.id || (d.shared_with ?? []).includes(x.id),
+    );
+    if (first && first.id !== d.id)
+      return html`<i class="nobat">${this.tr("house.shared_meter")}</i>`;
+    // A running air conditioner in a blocked mode: its power is not fed from the battery (0.8.219).
+    return html`${this.w(d.power_w)}${
+      d.kind === "airco" && (d.excluded_w ?? 0) > 0
+        ? html` <i class="nobat">${this.tr("house.not_from_battery")}</i>`
+        : nothing
+    }`;
   }
 
   protected override render(): TemplateResult {
@@ -1753,6 +1765,13 @@ export class ZephyrHouse extends LitElement {
     .lcol .nbox,
     .rcol .nbox {
       position: relative;
+    }
+    .nobat {
+      color: var(--z-muted);
+      font-style: normal;
+      font-weight: 500;
+      font-size: 0.85em;
+      white-space: nowrap;
     }
     .soon {
       color: var(--z-muted);

@@ -303,6 +303,8 @@ export interface SettingsView {
   aircos?: AircoSetting[];
   supplier: string;
   tariffs_source: string | null;
+  /** The P1 sensor reports a change only (OPDRACHT-p1-stil-in-balans §2.3, 0.8.228). */
+  p1_reports_on_change_only?: boolean;
   /** With a supplier only the table counts; own amounts are kept for Eigen tarieven (OPDRACHT-eigen-tarieven-apart). */
   tariffs_own_kept?: boolean;
   can_edit: boolean;
@@ -1762,7 +1764,7 @@ export class ZephyrSettings extends LitElement {
             : nothing
         }
         ${this.meta(f)} ${this.tariffSource(f)} ${this.autoLine(f)}
-        ${this.gridImportTip(f)}
+        ${this.gridImportTip(f)} ${this.p1Notice(f)}
         ${this.errors[f.key] ? html`<span class="error" role="alert">${this.errorText(f, this.errors[f.key])}</span>` : nothing}
         ${this.curtailWarning(f) ? html`<span class="warnline" role="note">${this.tr("settings.curtail_rated_missing")}</span>` : nothing}
       </div>
@@ -1770,6 +1772,15 @@ export class ZephyrSettings extends LitElement {
         ${this.control(f, id)}${this.targetDirection(f)}
       </div>
     </li>`;
+  }
+
+  /** Under *P1-meting*: the sensor only reports a change (nothing is switched automatically). */
+  private p1Notice(f: SettingField): TemplateResult | typeof nothing {
+    if (f.key !== "p1_source" || !this.view?.p1_reports_on_change_only)
+      return nothing;
+    return html`<span class="warnline" role="note"
+      >${this.tr("settings.p1_on_change")}</span
+    >`;
   }
 
   /** Under *Maximale netafname*: recommended with a charge point (blue when ZEPHYR knows one). */

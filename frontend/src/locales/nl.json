@@ -890,7 +890,8 @@
     "fixed_note": "Vast of variabel contract: vul de bedragen per kWh van je tarievenblad in, inclusief btw. Energiebelasting, btw en saldering komen uit de tarieventabel; de marktprijs telt niet mee.",
     "appl_base_load": "Dit apparaat draait altijd; het zit al in het basisverbruik.",
     "switched_own": "Overgezet naar Eigen tarieven: de bedragen van {supplier} staan erin, met jouw aanpassing. Pas aan wat je wilt; Annuleren zet het terug.",
-    "supplier_note_kept": "Met een leverancier gelden de bedragen uit de tarieventabel ({source}). Vul je zelf een bedrag in, dan ga je over naar Eigen tarieven; je eigen bedragen blijven daar bewaard."
+    "supplier_note_kept": "Met een leverancier gelden de bedragen uit de tarieventabel ({source}). Vul je zelf een bedrag in, dan ga je over naar Eigen tarieven; je eigen bedragen blijven daar bewaard.",
+    "p1_on_change": "Je P1-sensor meldt alleen als de waarde verandert. ZEPHYR werkt daar omheen, maar een sensor die elk telegram meldt, is beter. Bij de DSMR-integratie zijn dat vaak de vermogenssensoren voor afname en teruglevering (Power consumption en Power production)."
   },
   "airco": {
     "blocked": "Airco {kw} · niet uit de accu",
@@ -1261,7 +1262,10 @@
     "kind_other": "Apparaat",
     "devices_all": "Toon alle {n} verbruikers",
     "devices_less": "Minder tonen",
-    "airco_not_battery_many": "Airco's niet uit de accu"
+    "airco_not_battery_many": "Airco's niet uit de accu",
+    "incomplete": "onvolledig",
+    "incomplete_tip": "Vandaag heeft kwartieren van vóór de meting van het airco-verbruik; dit getal is te laag.",
+    "airco_blocked_at": "geblokkeerd bij: {modes}"
   },
   "appl": {
     "title": "Apparaten plannen",
@@ -1322,7 +1326,9 @@
     "export_t2": "Teruglevering",
     "grid_zero": "Op nul",
     "roof_box": "Zonnepanelen dak",
-    "shed_box": "Zonnepanelen schuur"
+    "shed_box": "Zonnepanelen schuur",
+    "not_from_battery": "niet uit de accu",
+    "shared_meter": "gedeelde meter"
   },
   "picture": {
     "title": "Plaatje op Stroom",
@@ -1405,7 +1411,20 @@
       "user": "gestopt",
       "restart": "herstart",
       "other": "onbekende reden"
-    }
+    },
+    "used": "Gebruikt in het plan: {w}",
+    "how_measured": "gemeten",
+    "how_anchors": "geschat tussen volle accu's, {n} periodes",
+    "how_days": "geschat uit {n} hele dagen",
+    "used_none": "Nog geen schatting: er zijn minstens 3 periodes tussen volle accu's of 3 hele dagen nodig.",
+    "show_periods": "Periodes",
+    "show_days": "Dagen",
+    "period_row": "{h} u · {w} W",
+    "period_full": "tussen volle accu's",
+    "period_empty": "tussen lege accu's",
+    "day_row": "{kwh} kWh in {h} u",
+    "recalibrated": "na kalibratie",
+    "no_data": "De meting gaf alleen nullen; de set meldt zijn eigen verbruik niet. ZEPHYR schat het uit de energiebalans."
   },
   "aircos": {
     "title": "Grote verbruikers",
