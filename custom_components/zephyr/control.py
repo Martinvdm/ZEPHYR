@@ -1389,6 +1389,11 @@ class ZephyrControl:
             still_old = before is not None and abs(report.input_limit - before[0]) <= 20 and abs(report.output_limit - before[1]) <= 20
             if mismatch and still_old and now - limits_at < self.NOT_APPLIED_AFTER:
                 continue  # the set has not applied the command yet (starting): check the next report
+            if mismatch and still_old and self.engine.distributor.blocked(key, now):
+                # M7c §8: a failed start (a cold battery in the garage that does not start): the
+                # distributor blocked the set and moved on. Not a second controller.
+                self._checked_report[key] = report.timestamp
+                continue
             if mismatch and _matches_earlier(report.input_limit, report.output_limit, writer.recent, now, self.EARLIER_COMMAND_FOR):
                 # 28-11: ZEPHYR sent A and soon B; the set still shows A. That is ZEPHYR's own
                 # command, a set catching up, not a second controller: check the next report.
