@@ -485,6 +485,8 @@ def sets_view(hass: HomeAssistant, entry: ZephyrConfigEntry) -> dict[str, Any]:
                     "active": key in dist["active"],
                     **{k: v for k, v in dist["sets"].get(key, {}).items() if k in DIST_FIELDS},
                 },
+                # OPDRACHT-tekort-paneel-data: the set does less than its limit (heat); as in the diagnosis.
+                "shortfall": entry.runtime_data.control.shortfall_view(key) if entry.runtime_data.control is not None else None,
             }
         )
     return {"now": dt_util.utcnow().isoformat(), "sets": sets, "activity_24h": _activity(entry)}

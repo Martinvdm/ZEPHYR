@@ -892,3 +892,49 @@ async def test_set_doing_less_than_its_limit_is_a_shortfall_not_a_second_control
     shortfall = diag["sets"][0]["shortfall"]
     assert shortfall["shortfall_24h"] == 1 and shortfall["active"]["inv_temp_max_c"] == 50.0
     assert diag["sets"][0]["history"]["columns"][-2:] == ["inv_temp_c", "pack_temp_max_c"]
+
+
+async def test_sets_view_shows_a_running_shortfall(
+    hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory, hass_ws_client: Any
+) -> None:
+    """OPDRACHT-tekort-paneel-data: zephyr/sets passes the set's shortfall on (null without a watch)."""
+    await _install_with_p1(hass, fake_sets)
+    entry = hass.config_entries.async_entries(DOMAIN)[0]
+    control = entry.runtime_data.control
+    client = await hass_ws_client(hass)
+    key = next(iter(control.writers))
+    control.shortfalls.pop(key, None)
+    await client.send_json_auto_id({"type": "zephyr/sets"})
+    assert (await client.receive_json())["result"]["sets"][0]["shortfall"] is None
+
+    await _p1(hass, freezer, 300)
+    await _switch(hass, True)
+    for _ in range(3):
+        await _p1(hass, freezer, 300)
+    writer = control.writers[key]
+    for i in range(16):
+        sent = writer.last_limits or {"inputLimit": 0, "outputLimit": 0}
+        fake_sets.answers["10.0.0.10"]["properties"].update(
+            {
+                "inputLimit": sent["inputLimit"],
+                "outputLimit": sent["outputLimit"],
+                "acMode": writer.last_ac_mode or 2,
+                "gridInputPower": 0,
+                "packInputPower": 110,
+                "outputPackPower": 0,
+                "outputHomePower": 100,
+                "hyperTmp": 3231,  # 50.0 °C
+            }
+        )
+        fake_sets.answers["10.0.0.10"]["timestamp"] = 1795900000 + i
+        freezer.tick(timedelta(seconds=10))
+        async_fire_time_changed(hass)
+        await hass.async_block_till_done()
+        await _p1(hass, freezer, 300)
+    client = await hass_ws_client(hass)  # the first connection timed out while the clock moved
+    await client.send_json_auto_id({"type": "zephyr/sets"})
+    shortfall = (await client.receive_json())["result"]["sets"][0]["shortfall"]
+    assert shortfall["shortfall_24h"] == 1
+    active = shortfall["active"]
+    assert active["cause"] == "heat" and active["direction"] == "deliver" and active["end"] is None
+    assert active["start"].endswith("+00:00")  # ISO with a time zone
