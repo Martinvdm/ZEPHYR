@@ -54,3 +54,30 @@ def test_day_totals_count_quarters_not_executed_and_why() -> None:
     items = checks({"2026-12-02": day}, datetime(2026, 12, 2).date(), datetime(2026, 12, 2).date())
     assert items[0]["actions"]["L"]["not_executed"] == 1  # also without a day-ahead plan
     assert summary(items)["actions"]["X"]["why"] == {"empty": 900}
+
+
+def test_n_on_an_empty_battery_that_the_plan_expected_is_not_a_miss() -> None:
+    """3-12: a new plan emptied the battery by 20:00 on purpose and said N there (it costs the same
+    as H). The engine reports ``empty``: that is what the plan expected, not a deviation."""
+    q = QuarterActions()
+    q.add(T0, "N", "empty", True)
+    t = T0
+    for _ in range(89):
+        t += timedelta(seconds=10)
+        q.add(t, "N", "empty", True)
+    record = q.take(T0)
+    assert record["plan_other_s"] == 0 and record["plan_idle_s"] == 890
+    day: dict[str, float] = {}
+    add_to_day(day, record)
+    assert day_actions(day)["N"] == {"quarters": 1, "not_executed": 0, "why": {}}
+
+
+def test_a_later_plan_that_changed_the_quarter_is_counted() -> None:
+    """The day-ahead plan said N at 20:00, the plan at 20:00 said H: one quarter changed."""
+    day: dict[str, float] = {}
+    add_to_day(day, {"ahead_action": "N", "plan_start_action": "H", "plan_action": "H", "plan_seconds": 900, "plan_other_s": 0})
+    add_to_day(day, {"ahead_action": "N", "plan_start_action": "N", "plan_action": "N", "plan_seconds": 900, "plan_other_s": 0})
+    add_to_day(day, {"ahead_action": "X", "plan_start_action": "H", "plan_action": "H", "plan_seconds": 900, "plan_other_s": 0})
+    items = checks({"2026-12-03": day}, datetime(2026, 12, 3).date(), datetime(2026, 12, 3).date())
+    assert items[0]["plan_changed"] == {"quarters": 2, "how": {"N→H": 1, "X→H": 1}}
+    assert summary(items)["plan_changed"] == 2

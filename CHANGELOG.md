@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### 0.8.241 — Plan against reality: what the valid plan expected
+OPDRACHT-herstart-standby-eigenverbruik-runs, small point *plan against reality after a new plan*. On 3-12 a new plan emptied the battery by 20:00 on purpose and said N there; plan_check counted 7 quarters N *not executed* (`empty`).
+- **Expected nothing:** N or X on an empty battery and L on a full one move no energy in the plan (the planner may pick them when they cost the same as H). The engine's other reason is then no deviation: the seconds count as `plan_idle_s`, not in `plan_other_s`, and the quarter is not *not executed*.
+- **Plan changed:** each quarter keeps the action of the plan valid at its start (`plan_start_action`) and its expected SOC at the end (`plan_soc`); the day-ahead plan keeps its action (`ahead_action`). plan_check shows per day `plan_changed` (quarters a later plan changed, and how, e.g. `N→H`), the summary the total. Why it changed (settings, prices) is not known yet.
+- UI: `plan_changed` next to *actions* in Plan tegen werkelijkheid.
+
 ### 0.8.240 — Own use of the set: no strange first day, anchors first, step by step
 OPDRACHT-herstart-standby-eigenverbruik-runs §3.5. The estimate stood at 38.8 W because of one day: the first day with data (4.8 kWh). Without it ≈ 12 W.
 - **Days that do not count:** the first day with data (`why: first_day`) and a day above 60 W (`why: outlier`). Per day `used`; such a day breaks the run of consecutive days.

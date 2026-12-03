@@ -85,6 +85,7 @@ from .core.forecast_plan import (
 )
 from .core.load_profile import WEEKEND, WORKDAY, HourEnergy, LoadProfile, blocked_share, day_type_of, profile_from_history
 from .core.plan_check import expectations, record_fields
+from .core.plan_execution import IDLE_KWH
 from .core.plan_view import local_midnight, plan_view
 from .core.plan_why import explain
 from .core.planner import Action, PlannerSettings
@@ -200,7 +201,8 @@ class PlanRunner:
         self.snapshots: deque[dict[str, Any]] = deque(maxlen=SNAPSHOTS)
         self.known_at: dict[date, datetime] = {}
         """Day → when its prices were first seen (the panel shows "known since hh:mm")."""
-        self.by_quarter: dict[str, tuple[str, float]] = {}
+        self.by_quarter: dict[str, tuple[str, float, float | None]] = {}
+        """Per quarter the plan at its start: action, cost and expected SOC at its end (%)."""
         self.ahead: dict[str, dict[str, dict[str, float]]] = {}
         """Plan against reality: per local day (ISO date) the day-ahead plan's expectations per quarter (UTC ISO)."""
         """Quarter start (ISO UTC) → (action, expected cost) of the first plan in that quarter."""
@@ -390,6 +392,21 @@ class PlanRunner:
             return None
         inherited: PlanOutcome = control.inherited_plan
         return inherited
+
+    def idle_at(self, moment: datetime) -> bool:
+        """The plan's step for ``moment`` expects no energy from its action: N or X with an empty
+        battery, L with a full one (the planner may pick them when they cost the same as H)."""
+        outcome = self._current()
+        if outcome is None or outcome.state == PlanState.NO_PRICES:
+            return False
+        for slot, action, step in zip(outcome.slots, outcome.plan.actions, outcome.plan.steps, strict=False):
+            if slot.start <= moment < slot.start + QUARTER:
+                if action in (Action.DELIVER, Action.EXPORT):
+                    return step.delivered < IDLE_KWH
+                if action is Action.CHARGE:
+                    return step.grid_charged < IDLE_KWH
+                return False
+        return False
 
     def action_at(self, moment: datetime) -> Action | None:
         """The plan's action for ``moment``: N without prices, None without a plan for that quarter."""
@@ -769,7 +786,9 @@ class PlanRunner:
         if outcome.slots:
             first = outcome.slots[0].start.isoformat()
             if first not in self.by_quarter:
-                self.by_quarter[first] = (outcome.action.value, round(slot_cost(outcome.slots[0], outcome.plan.steps[0]), 5))
+                bat, step = outcome.battery, outcome.plan.steps[0]
+                soc = round(bat.floor + step.energy_after / bat.capacity_kwh * 100, 1) if bat is not None and bat.capacity_kwh > 0 else None
+                self.by_quarter[first] = (outcome.action.value, round(slot_cost(outcome.slots[0], step), 5), soc)
                 for key in sorted(self.by_quarter)[:-8]:
                     del self.by_quarter[key]
         if self._last_snapshot is None or outcome.calculated_at - self._last_snapshot >= SNAPSHOT_EVERY:
@@ -813,7 +832,9 @@ class PlanRunner:
         fields = record_fields(self.ahead.get(dt_util.as_local(start).date().isoformat(), {}).get(key))
         planned = self.by_quarter.get(key)
         if planned is not None:
-            fields.update({"plan_action": planned[0], "plan_cost": planned[1]})
+            fields.update({"plan_action": planned[0], "plan_start_action": planned[0], "plan_cost": planned[1]})
+            if len(planned) > 2 and planned[2] is not None:
+                fields["plan_soc"] = planned[2]  # what the plan valid at the start expected at the end
         return fields
 
     def _plugs(self) -> list[str]:
