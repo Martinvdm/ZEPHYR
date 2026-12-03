@@ -1282,6 +1282,12 @@ export class ZephyrPanel extends LitElement {
             soc: pct(w.soc_end),
           }),
         );
+      else if (w.limit === "solar")
+        out.push(
+          this.tr("why.b.limit_solar", {
+            kwh: kwh(w.solar_kwh_later ?? 0, this.locale, 1),
+          }),
+        );
       else if (w.limit === "enough" && w.soc_end !== undefined)
         out.push(this.tr("why.b.limit_enough", { soc: pct(w.soc_end) }));
     };
@@ -1406,6 +1412,44 @@ export class ZephyrPanel extends LitElement {
         </div>
       </li>`;
     });
+    // Where the sun of each shown day goes (OPDRACHT-waarom-zon).
+    for (const n of notes) {
+      if (n.code !== "solar_day" || !shownDays.has(n.day) || n.kwh < 0.05)
+        continue;
+      const k = (v: number) => kwh(v, this.locale, 1);
+      const parts = [
+        n.to_battery_kwh >= 0.05
+          ? this.tr("why.b.sun_to_battery", { kwh: k(n.to_battery_kwh) })
+          : null,
+        n.to_house_kwh >= 0.05
+          ? this.tr("why.b.sun_to_house", { kwh: k(n.to_house_kwh) })
+          : null,
+        n.to_grid_kwh >= 0.05
+          ? this.tr("why.b.sun_to_grid", { kwh: k(n.to_grid_kwh) })
+          : null,
+      ].filter((x): x is string => x !== null);
+      const text =
+        n.to_battery_kwh < 0.05
+          ? this.tr("why.b.sun_no_battery", { parts: parts.join(", ") })
+          : `${parts.join(", ")}.`;
+      items.push(
+        html`<li class="wb">
+          <span class="wbar" style="background:var(--z-solar)"></span>
+          <div>
+            <b
+              >${this.tr(
+                n.day === today ? "why.b.sun_today" : "why.b.sun_day",
+                {
+                  day: day(`${n.day}T12:00:00Z`, this.locale, this.timeZone),
+                  kwh: k(n.kwh),
+                },
+              )}</b
+            ><br />
+            <span class="muted">${text}</span>
+          </div>
+        </li>`,
+      );
+    }
     const noCharge = notes.find((n) => n.code === "no_grid_charge");
     if (noCharge && !blocks.some((b) => b.action === "charge"))
       items.push(
