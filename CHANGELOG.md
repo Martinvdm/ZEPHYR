@@ -8,6 +8,11 @@ OPDRACHT-herstart-standby-eigenverbruik-runs §3.5. The estimate stood at 38.8 W
 - **Anchors first**, also with 1 or 2 periods between anchors: within 10 W of the days' estimate the mean of both, else the lower (`method: both`; from 3 periods `anchors` as before). The diagnosis shows `anchors_w` and `days_w`.
 - **Step by step:** the first estimate starts from 0 too (halfway above 15 W), and rises at most 15 W a day. The last estimate and its day are kept over a restart.
 - UI: `method` can now be `both` (show the periods and the days).
+### 0.8.239 — P1 probe: no false probes after a restart
+OPDRACHT-p1-stil-in-balans §2.5.
+- The log wrote the last stored probe again after every restart or reload (as `p1_probe alive`, also with an empty battery). The counter `p1_probe_24h` was right; the log was not. Now only probes this engine resolved are logged, each once.
+- A probe running at a reload is dropped without a result; the new setup starts without one.
+- Tests: an empty battery with a silent meter gets no probe; a P1 missing at the start and then back gives no probe; restored probes count but are not new.
 ### 0.8.238 — Instellingen: prijsbron kiezen; HACS heet Marketplace (M6)
 - Bij Prijssensor toont ZEPHYR de gevonden prijsbronnen als lijst: label (kale prijs, met btw, met opslag, in centen, wijkt af, onbekend), kwartier of uur, en "Aanbevolen". Bronnen met btw, opslag of centen zijn niet te kiezen; een gekozen bron die niet kaal is krijgt een waarschuwing met "Gebruik …". Na een keuze klapt de lijst in tot de gekozen bron met "Andere bron kiezen". "Andere sensor…" laat elke sensor toe.
 - In teksten voor de gebruiker heet HACS nu Marketplace.
