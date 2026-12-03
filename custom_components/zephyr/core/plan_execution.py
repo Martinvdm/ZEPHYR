@@ -30,6 +30,8 @@ EXECUTING: Final[dict[str, frozenset[str]]] = {
 }
 """Reasons that carry out the plan's action; any other reason is the engine doing something else."""
 
+IDLE_KWH: Final = 0.01
+"""A plan step that moves less than this (N or X with an empty battery, L with a full one) expects nothing."""
 NOT_EXECUTED_SHARE: Final = 0.5
 """A quarter counts as not executed when the engine did something else this share of the time or more."""
 
@@ -43,18 +45,21 @@ class QuarterActions:
     """Seconds per (plan action, reason) per quarter, until the cost log takes them."""
 
     def __init__(self) -> None:
-        self._quarters: dict[datetime, defaultdict[tuple[str, str], float]] = {}
+        self._quarters: dict[datetime, defaultdict[tuple[str, str, bool], float]] = {}
         self._last: datetime | None = None
 
-    def add(self, moment: datetime, action: str | None, reason: str) -> None:
-        """A step at ``moment``; it counts from the step before (at most ``MAX_STEP_S``)."""
+    def add(self, moment: datetime, action: str | None, reason: str, idle: bool = False) -> None:
+        """A step at ``moment``; it counts from the step before (at most ``MAX_STEP_S``).
+
+        ``idle``: the plan valid now expects no energy from this action (N or X with an empty
+        battery, L with a full one). Another reason is then no deviation from the plan."""
         last, self._last = self._last, moment
         if action is None or last is None:
             return
         seconds = min(max((moment - last).total_seconds(), 0.0), MAX_STEP_S)
         if seconds <= 0:
             return
-        self._quarters.setdefault(quarter_start(moment), defaultdict(float))[(action, reason)] += seconds
+        self._quarters.setdefault(quarter_start(moment), defaultdict(float))[(action, reason, idle)] += seconds
         while len(self._quarters) > KEEP:
             del self._quarters[min(self._quarters)]
 
@@ -64,28 +69,42 @@ class QuarterActions:
         return fields(counts) if counts else {}
 
 
-def fields(counts: Mapping[tuple[str, str], float]) -> dict[str, Any]:
+def fields(counts: Mapping[tuple[str, str, bool], float]) -> dict[str, Any]:
     by_action: defaultdict[str, float] = defaultdict(float)
-    for (action, _), seconds in counts.items():
+    for (action, _, _), seconds in counts.items():
         by_action[action] += seconds
     action = max(by_action, key=lambda a: by_action[a])
     reasons: defaultdict[str, float] = defaultdict(float)
-    for (a, reason), seconds in counts.items():
-        if a == action:
-            reasons[reason] += seconds
     executing = EXECUTING.get(action, frozenset())
-    seconds = sum(reasons.values())
-    other = sum(s for r, s in reasons.items() if r not in executing)
-    return {
+    other = idle_s = 0.0
+    for (a, reason, idle), seconds in counts.items():
+        if a != action:
+            continue
+        reasons[reason] += seconds
+        if idle:
+            idle_s += seconds
+        elif reason not in executing:
+            other += seconds
+    out = {
         "plan_action": action,
-        "plan_seconds": round(seconds),
+        "plan_seconds": round(sum(reasons.values())),
         "plan_reasons": {r: round(s) for r, s in sorted(reasons.items(), key=lambda kv: -kv[1])[:3]},
         "plan_other_s": round(other),
     }
+    if idle_s:
+        out["plan_idle_s"] = round(idle_s)  # the plan expected nothing then: no deviation
+    return out
 
 
 def add_to_day(day: dict[str, float], record: Mapping[str, Any]) -> None:
-    """Per action: quarters, quarters not executed and, for those, the seconds per other reason."""
+    """Per action: quarters, quarters not executed and, for those, the seconds per other reason.
+
+    Also ``plan_changed``: quarters whose action at the start of the quarter differs from the
+    day-ahead plan (a new plan changed it: settings, prices, a replan)."""
+    ahead, start = record.get("ahead_action"), record.get("plan_start_action")
+    if ahead and start and ahead != start:
+        _add(day, "plan_changed", 1)
+        _add(day, f"plan_changed_{ahead}_{start}", 1)
     action = record.get("plan_action")
     if not action or not record.get("plan_seconds"):
         return
@@ -98,6 +117,16 @@ def add_to_day(day: dict[str, float], record: Mapping[str, Any]) -> None:
     for reason, s in (record.get("plan_reasons") or {}).items():
         if reason not in executing:
             _add(day, f"exec_{action}_why_{reason}", float(s))
+
+
+def day_changes(total: Mapping[str, Any]) -> dict[str, Any] | None:
+    """For plan_check: how many quarters a later plan changed against the day-ahead plan, and how."""
+    changed = int(total.get("plan_changed", 0))
+    if not changed:
+        return None
+    prefix = "plan_changed_"
+    how = {k.removeprefix(prefix).replace("_", "→"): int(v) for k, v in total.items() if k.startswith(prefix)}
+    return {"quarters": changed, "how": dict(sorted(how.items(), key=lambda kv: -kv[1]))}
 
 
 def day_actions(total: Mapping[str, Any]) -> dict[str, Any]:

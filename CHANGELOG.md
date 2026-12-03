@@ -2,13 +2,11 @@
 
 ## Unreleased
 
-### 0.8.242 — A set that delivers less than asked (heat): temperatures, shortfall, cap
-OPDRACHT-set-vermogen-temperatuur §2.1–§2.3. On 3-12 the set went down from 2.4 to 1.7 kW in steps during a long export block while it reported `outputLimit` 2 400; most likely heat, which the set does not report.
-- **Temperatures kept:** the set history (`sets[n].history`) has two more columns, `inv_temp_c` (inverter, `hyperTmp`) and `pack_temp_max_c` (warmest pack). Per day the highest of both in `sets[n].temp_days` (7 days).
-- **Shortfall:** new `core/shortfall.py`. Measured power more than max(100 W, 5 %) below the limit the set reports for 60 s starts a period. Not while starting (30 s after a limit change), within 3 % of the min or max SOC, charging above 90 %, calibrating, bypass or fault. Per period start, end, limit, lowest and mean W, SOC, temperatures and a cause (`heat`: ≥ 40 °C or ≥ 10 °C warmer than at the start of the block; `low_soc`: began below 20 %; else `unknown`). Log event `shortfall` (start and end); diagnosis `sets[n].shortfall` (`shortfall_24h`, the active period, the last 10).
-- **Controller and distributor:** during a period the set counts for what it measures + 150 W (in steps of 100 W, so few writes). One set: the setpoint stops rising; more sets: the distributor gives the rest to another set. When the set cools down it reaches the cap and the cap moves up; the period ends after 30 s of doing what it is asked.
-- **No second controller:** that check compares limits, not power; a test confirms a shortfall with ZEPHYR's own limit never stops live.
-- Not yet: §2.4 (the planner learns the sustainable power) after three `heat` periods. UI: a shortfall on the set card ("levert 1,9 kW van 2,4 kW — set te warm?").
+### 0.8.241 — Plan against reality: what the valid plan expected
+OPDRACHT-herstart-standby-eigenverbruik-runs, small point *plan against reality after a new plan*. On 3-12 a new plan emptied the battery by 20:00 on purpose and said N there; plan_check counted 7 quarters N *not executed* (`empty`).
+- **Expected nothing:** N or X on an empty battery and L on a full one move no energy in the plan (the planner may pick them when they cost the same as H). The engine's other reason is then no deviation: the seconds count as `plan_idle_s`, not in `plan_other_s`, and the quarter is not *not executed*.
+- **Plan changed:** each quarter keeps the action of the plan valid at its start (`plan_start_action`) and its expected SOC at the end (`plan_soc`); the day-ahead plan keeps its action (`ahead_action`). plan_check shows per day `plan_changed` (quarters a later plan changed, and how, e.g. `N→H`), the summary the total. Why it changed (settings, prices) is not known yet.
+- UI: `plan_changed` next to *actions* in Plan tegen werkelijkheid.
 
 ### 0.8.240 — Own use of the set: no strange first day, anchors first, step by step
 OPDRACHT-herstart-standby-eigenverbruik-runs §3.5. The estimate stood at 38.8 W because of one day: the first day with data (4.8 kWh). Without it ≈ 12 W.
