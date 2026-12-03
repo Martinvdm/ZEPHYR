@@ -34,6 +34,7 @@ from .const import (
     DOMAIN,
     GRID_PHASES_ONE,
     GRID_PHASES_THREE,
+    LOGGER,
     REMOVED_PRICE_WINDOW_KEYS,
     SUBENTRY_SET,
     TARIFF_OWN,
@@ -98,6 +99,8 @@ class ZephyrRuntime:
     """The options in use; a change of only live fields is applied without a reload (UI-7)."""
     quiet_updates: int = 0
     """Subentry updates that only change how a set is shown (name, phase): no reload for those."""
+    setup: dict[str, float] = field(default_factory=dict)
+    """Seconds per setup step (OPDRACHT-snelle-opstart §6), for the diagnostics."""
 
     def totals(self) -> Totals:
         return compute_totals((c.snapshot() for c in self.coordinators.values()), time.monotonic())
@@ -287,12 +290,22 @@ async def async_setup_entry(hass: HomeAssistant, entry: ZephyrConfigEntry) -> bo
     )
     runtime = ZephyrRuntime(options=dict(entry.options))
     runtime.installation_device_id = installation.id
+    began = mark = time.monotonic()
+
+    def lap(step: str) -> None:
+        """OPDRACHT-snelle-opstart §6: how long each setup step took."""
+        nonlocal mark
+        now = time.monotonic()
+        runtime.setup[step] = round(runtime.setup.get(step, 0.0) + now - mark, 2)
+        mark = now
+
     for subentry in entry.subentries.values():
         if subentry.subentry_type != SUBENTRY_SET:
             continue
         coordinator = SetCoordinator(hass, entry, subentry)
         await coordinator.async_refresh()  # never raises; an unreachable set starts offline
         runtime.coordinators[subentry.subentry_id] = coordinator
+    lap("sets")
     from .control import ZephyrControl
 
     runtime.control = ZephyrControl(hass, entry, runtime)
@@ -306,6 +319,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ZephyrConfigEntry) -> bo
         lambda: runtime.planner.async_request() if runtime.planner is not None else None,
     )
     entry.async_on_unload(await runtime.prices.async_start())
+    lap("prices")
     runtime.tariffs = TariffProvider(hass, entry.entry_id, dict(entry.options))
     runtime.costs = CostRecorder(hass, entry.entry_id, dict(entry.options), runtime, runtime.tariffs)
     from .planner_runner import PlanRunner
@@ -318,12 +332,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: ZephyrConfigEntry) -> bo
     entry.async_on_unload(await runtime.vacation.async_start())
     if runtime.planner is not None:
         entry.async_on_unload(runtime.vacation.async_add_listener(runtime.planner.async_request))
+    lap("vacation")
     from .appliances import ApplianceManager
 
     runtime.appliances = ApplianceManager(hass, entry)
     entry.async_on_unload(
         await runtime.appliances.async_start(runtime.planner.async_request if runtime.planner is not None else lambda: None)
     )
+    lap("appliances")
     from .stroom_devices import StroomDevices
 
     runtime.house = StroomDevices(hass, entry.entry_id, runtime)
@@ -332,6 +348,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ZephyrConfigEntry) -> bo
 
     runtime.energy = EnergyRecorder(hass, entry.entry_id, runtime)
     entry.async_on_unload(await runtime.energy.async_start())
+    lap("house")
     entry.runtime_data = runtime
     entry.async_on_unload(entry.add_update_listener(_async_options_updated))
     from . import foreign
@@ -342,7 +359,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ZephyrConfigEntry) -> bo
 
     runtime.elsewhere = Elsewhere(hass, runtime)
     entry.async_on_unload(runtime.elsewhere.async_start())
+    lap("elsewhere")
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    lap("platforms")
     entry.async_on_unload(runtime.control.async_start())
     from .shadow_store import ShadowStore
 
@@ -350,8 +369,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ZephyrConfigEntry) -> bo
     # A handed-over engine (reload) keeps its own distributor; after a restart it comes from storage.
     await runtime.shadow_store.async_restore(distributor_too=not runtime.control.handed_over)
     entry.async_on_unload(runtime.shadow_store.async_start())
+    lap("shadow")
     entry.async_on_unload(await runtime.tariffs.async_start())
     entry.async_on_unload(await runtime.costs.async_start())
+    lap("costs")
     from .price_sources import async_schedule as price_source_checks
 
     for unsub in price_source_checks(hass, entry):
@@ -370,11 +391,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: ZephyrConfigEntry) -> bo
     runtime.solar = SolarRecorder(hass, entry.entry_id, dict(entry.options))
     if runtime.solar.enabled:
         entry.async_on_unload(await runtime.solar.async_start())
+    lap("recorders")
     if runtime.planner is not None:
         entry.async_on_unload(await runtime.planner.async_start())
+    lap("planner")
     from .panel import async_register_panel
 
     await async_register_panel(hass, entry.entry_id)
+    lap("panel")
+    runtime.setup["total"] = round(time.monotonic() - began, 2)
+    LOGGER.debug("Setup took %.1f s: %s", runtime.setup["total"], runtime.setup)
     return True
 
 
@@ -386,6 +412,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: ZephyrConfigEntry) -> b
         await entry.runtime_data.shadow_store.async_save()
     if entry.runtime_data.costs is not None:
         await entry.runtime_data.costs.async_save()
+    if entry.runtime_data.appliances is not None:
+        await entry.runtime_data.appliances.async_flush()  # the scanned plugs (OPDRACHT-snelle-opstart §3)
     if entry.runtime_data.planner is not None:
         await entry.runtime_data.planner.async_flush()  # not on a delayed timer (release test)
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
