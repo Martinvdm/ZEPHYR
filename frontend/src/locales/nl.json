@@ -1140,7 +1140,6 @@
     "saved": "bespaard",
     "lost": "verloren",
     "without": "Zonder accu",
-    "paid": "Betaald",
     "no_data": "Nog geen gegevens voor deze periode.",
     "incomplete": "{n} van {total} kwartieren zonder gegevens; de bedragen zijn dan te laag.",
     "solar_partial": "Zon over {n} van {total} kwartieren.",
@@ -1218,7 +1217,11 @@
     "leg_sun": "Zon",
     "leg_estimated": "Deels geschat",
     "bf_soc": "Laadtoestand accu (%)",
-    "bf_warn_pv": "Let op: deze tellers zijn van een andere Zendure-integratie en bevatten de zonnepanelen op de set; in de zomer telt die zon dan als accu."
+    "bf_warn_pv": "Let op: deze tellers zijn van een andere Zendure-integratie en bevatten de zonnepanelen op de set; in de zomer telt die zon dan als accu.",
+    "cost_today": "Kosten vandaag",
+    "cost_week": "Kosten deze week",
+    "cost_month": "Kosten deze maand",
+    "cost_year": "Kosten dit jaar"
   },
   "flow": {
     "title": "Nu",

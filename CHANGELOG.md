@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### 0.8.234 — Savings: "Kosten vandaag" instead of "Betaald" (M6)
+- The bar with what you actually paid is called after the period: "Kosten vandaag", "Kosten deze week", "Kosten deze maand", "Kosten dit jaar" (Bjorn 03-12).
+
 ### 0.8.233 — Plan execution per day, quiet by small demand, curtailing in shadow (M6)
 OPDRACHT-ui-verzameld-3-12 §6, §7, §10.
 - **Diagnose, Plan tegen werkelijkheid:** "Uitvoering per dag" (last 7 days): per action the quarters, those not carried out and why ("Laden: 12 kwartieren, 3 niet uitgevoerd (vol 10 min, schakelen 2 min)"); days compared with the twin get "tegen de schaduw".

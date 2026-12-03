@@ -1140,7 +1140,6 @@
     "saved": "saved",
     "lost": "lost",
     "without": "Without battery",
-    "paid": "Paid",
     "no_data": "No data for this period yet.",
     "incomplete": "{n} of {total} quarters without data; the amounts are then too low.",
     "solar_partial": "Solar over {n} of {total} quarters.",
@@ -1218,7 +1217,11 @@
     "leg_sun": "Solar",
     "leg_estimated": "Partly estimated",
     "bf_soc": "Battery state of charge (%)",
-    "bf_warn_pv": "Note: these counters belong to another Zendure integration and include the panels on the set; in summer that solar then counts as battery."
+    "bf_warn_pv": "Note: these counters belong to another Zendure integration and include the panels on the set; in summer that solar then counts as battery.",
+    "cost_today": "Cost today",
+    "cost_week": "Cost this week",
+    "cost_month": "Cost this month",
+    "cost_year": "Cost this year"
   },
   "flow": {
     "title": "Now",

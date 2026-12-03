@@ -1241,7 +1241,6 @@ var rt = {
 			saved: "bespaard",
 			lost: "verloren",
 			without: "Zonder accu",
-			paid: "Betaald",
 			no_data: "Nog geen gegevens voor deze periode.",
 			incomplete: "{n} van {total} kwartieren zonder gegevens; de bedragen zijn dan te laag.",
 			solar_partial: "Zon over {n} van {total} kwartieren.",
@@ -1319,7 +1318,11 @@ var rt = {
 			leg_sun: "Zon",
 			leg_estimated: "Deels geschat",
 			bf_soc: "Laadtoestand accu (%)",
-			bf_warn_pv: "Let op: deze tellers zijn van een andere Zendure-integratie en bevatten de zonnepanelen op de set; in de zomer telt die zon dan als accu."
+			bf_warn_pv: "Let op: deze tellers zijn van een andere Zendure-integratie en bevatten de zonnepanelen op de set; in de zomer telt die zon dan als accu.",
+			cost_today: "Kosten vandaag",
+			cost_week: "Kosten deze week",
+			cost_month: "Kosten deze maand",
+			cost_year: "Kosten dit jaar"
 		},
 		flow: {
 			title: "Nu",
@@ -2214,7 +2217,6 @@ var rt = {
 			saved: "saved",
 			lost: "lost",
 			without: "Without battery",
-			paid: "Paid",
 			no_data: "No data for this period yet.",
 			incomplete: "{n} of {total} quarters without data; the amounts are then too low.",
 			solar_partial: "Solar over {n} of {total} quarters.",
@@ -2292,7 +2294,11 @@ var rt = {
 			leg_sun: "Solar",
 			leg_estimated: "Partly estimated",
 			bf_soc: "Battery state of charge (%)",
-			bf_warn_pv: "Note: these counters belong to another Zendure integration and include the panels on the set; in summer that solar then counts as battery."
+			bf_warn_pv: "Note: these counters belong to another Zendure integration and include the panels on the set; in summer that solar then counts as battery.",
+			cost_today: "Cost today",
+			cost_week: "Cost this week",
+			cost_month: "Cost this month",
+			cost_year: "Cost this year"
 		},
 		flow: {
 			title: "Now",
@@ -12496,7 +12502,7 @@ var Z = class extends w {
           <span class="val">${O(e.cost_no_battery, this.locale)}</span>
         </div>
         <div class="row">
-          <span class="name">${this.tr("savings.paid")}</span>
+          <span class="name">${this.tr(`savings.cost_${this.period}`)}</span>
           <span class="bar"
             ><i
               class="paid"
