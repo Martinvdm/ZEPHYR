@@ -12,21 +12,33 @@ from zephyr_core.self_use import Measurement, phase_watts, snapshot
 from zephyr_core.self_use_estimate import estimate
 
 
-def _day(day: str, raw: float, quarters: int = 96) -> dict:  # type: ignore[type-arg]
-    return {"day": day, "difference_raw_kwh": raw, "quarters": quarters}
+def _day(day: str, raw: float, quarters: int = 96, full: bool = False) -> dict:  # type: ignore[type-arg]
+    return {"day": day, "difference_raw_kwh": raw, "quarters": quarters, "full": full}
 
 
-def test_seven_days_of_0_8_kwh_give_about_33_w() -> None:
-    days = [_day(f"2026-11-{20 + i}", 0.8) for i in range(7)]
-    days.insert(3, _day("2026-11-22b", 3.0))  # outside the band: does not count
-    out = estimate(days, 7.68)
-    assert out["estimated_w"] == pytest.approx(33.3, abs=0.1)
-    assert out["days_used"] == 7
-    assert [d["valid"] for d in out["days"]].count(False) == 1
+def test_drift_and_its_correction_at_full_cancel_out() -> None:
+    """Bjorn 1–3-12: +0.90, +0.73 and −0.87 at the full charge: the mean, not 33 W."""
+    days = [_day("2026-11-30", 0.3), _day("2026-12-01", 0.9), _day("2026-12-02", 0.73), _day("2026-12-03", -0.87, full=True)]
+    out = estimate(days, 11.04)
+    assert out["estimated_w"] == pytest.approx((0.3 + 0.9 + 0.73 - 0.87) * 1000 / 96, abs=0.1)
+    assert 5 <= out["estimated_w"] <= 15
+
+
+def test_no_full_charge_no_estimate() -> None:
+    """Only drift days: the BMS has not set its SOC right yet; no estimate."""
+    out = estimate([_day(f"2026-11-2{i}", 0.8) for i in range(5)], 11.04)
+    assert out["estimated_w"] is None and out["reason"] == "no_full_charge"
+
+
+def test_a_day_outside_the_band_does_not_count() -> None:
+    days = [_day("a", 0.4), _day("b", 3.0), _day("c", 0.2, full=True), _day("d", 0.3)]
+    out = estimate(days, 11.04)
+    assert out["days_used"] == 3 and out["estimated_w"] == pytest.approx(0.9 * 1000 / 72, abs=0.1)
 
 
 def test_fewer_than_three_valid_days_no_estimate() -> None:
-    assert estimate([_day("a", 0.8), _day("b", 0.8), _day("c", 0.8, quarters=60)], 7.68)["estimated_w"] is None
+    out = estimate([_day("a", 0.8, full=True), _day("b", 0.8), _day("c", 0.8, quarters=60)], 7.68)
+    assert out["estimated_w"] is None and out["reason"] == "too_few_days"
 
 
 def test_hold_for_10_hours_with_33_w_drops_0_33_kwh() -> None:
@@ -59,6 +71,7 @@ def test_balance_of_2_12_with_33_w_is_not_suspect() -> None:
     after = energy_balance(rec, capacity, 0.93, 0.93, UTC, self_use_w=33.0)[0]
     assert before["difference_kwh"] == pytest.approx(0.729, abs=0.01)
     assert abs(after["difference_kwh"]) < 0.2 and not after["suspect"]
+    assert after["full"] is False
     assert after["difference_raw_kwh"] == before["difference_kwh"]
 
 
@@ -70,3 +83,10 @@ def test_measurement_of_only_zeros_is_not_valid() -> None:
     m.finished = "2026-11-29T12:00:00"
     summary = m.summary()
     assert summary["complete"] is False and summary["reason"] == "no_data"
+
+
+def test_full_charge_day_is_not_suspect() -> None:
+    capacity = 11.04
+    rec = _records(datetime(2026, 12, 3, tzinfo=UTC), 4.5, 0.8, 60.0, 100.0)
+    day = energy_balance(rec, capacity, 0.93, 0.93, UTC)[0]
+    assert day["full"] is True and day["suspect"] is False

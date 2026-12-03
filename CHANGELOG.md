@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### 0.8.227 — Own use: drift of the SOC and its correction at a full charge
+Bjorn 03-12: after +0.90 and +0.73 kWh, the day of a full charge came out −0.87 kWh. Near the top the BMS sets its SOC right (86 → 100 % with ±0.5 kWh): much of the daily gap was drift of the SOC, undone at full, not energy lost.
+- The estimate of the own use is the mean over the last 7 complete days, negative days included (within ±60 W), and only when a full charge falls in those days. Without one: no estimate (`reason: no_full_charge`). At Bjorn's this gives ±10–15 W instead of ±33 W.
+- Energy balance: a day with a full charge is marked `full` and is not `suspect`.
+- Diagnostics `self_use.estimate_reason`.
+
 ### 0.8.226 — Loose ends: P1 counts over a restart, learned start time, plan check in shadow mode, scan #16/#18
 - The P1 quality counts (`stale_24h`, `invalid_24h`) are kept over a restart, with the write counters.
 - M7c §9: live with several sets the controller waits as long as the slowest set takes to start: its learned time from standby or awake, else its model's.

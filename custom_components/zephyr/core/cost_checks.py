@@ -28,6 +28,10 @@ QUARTER_WARN_SHARE: Final = 0.50
 """... or one quarter by more than both (quarters vary within an hour, a wrong slot more)."""
 
 
+FULL_SOC = 99.0
+"""% from which a day counts as a full charge (the BMS corrects its SOC at the top)."""
+
+
 def energy_balance(
     records: Iterable[Mapping[str, Any]],
     capacity_kwh: float | None,
@@ -45,7 +49,9 @@ def energy_balance(
     last_soc: float | None = None
     for record in records:
         day = datetime.fromisoformat(record["start"]).astimezone(tz).date().isoformat()
-        box = days.setdefault(day, {"day": day, "charged": 0.0, "delivered": 0.0, "soc_start": last_soc, "soc_end": None, "quarters": 0})
+        box = days.setdefault(
+            day, {"day": day, "charged": 0.0, "delivered": 0.0, "soc_start": last_soc, "soc_end": None, "quarters": 0, "full": False}
+        )
         box["quarters"] += 1
         box["charged"] += float(record.get("charge_kwh") or 0.0)
         box["delivered"] += float(record.get("discharge_kwh") or 0.0)
@@ -55,6 +61,8 @@ def energy_balance(
                 box["soc_start"] = float(soc)  # first known value of the day (no previous day)
             box["soc_end"] = float(soc)
             last_soc = float(soc)
+            if float(soc) >= FULL_SOC:
+                box["full"] = True
     out = []
     for box in days.values():
         raw = box["charged"] * eta_in - box["delivered"] / eta_out
@@ -76,7 +84,10 @@ def energy_balance(
                 "difference_raw_kwh": None if measured is None else round(raw - measured, 3),
                 "self_use_kwh": round(raw - expected, 3),
                 "quarters": box["quarters"],
-                "suspect": flag,
+                # A full charge: the BMS sets its SOC right at the top (3-12: 86 → 100 % with
+                # ±0.5 kWh), undoing the drift of the days before. Not a suspect day.
+                "full": box["full"],
+                "suspect": flag and not box["full"],
             }
         )
     return out
