@@ -9,6 +9,28 @@ permissions:
   contents: read
 
 jobs:
+  notes:
+    name: Change note (no version or CHANGELOG in a pull request)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: The version and the CHANGELOG are left to the release workflow
+        run: |
+          base="origin/${{ github.base_ref }}"
+          if ! git diff --quiet "$base"...HEAD -- CHANGELOG.md; then
+            echo "::error::Do not edit CHANGELOG.md in a pull request; add changes/<branch>.md (see changes/README.md)."
+            exit 1
+          fi
+          old=$(git show "$base":custom_components/zephyr/manifest.json | python3 -c "import json,sys; print(json.load(sys.stdin)['version'])")
+          new=$(python3 -c "import json; print(json.load(open('custom_components/zephyr/manifest.json'))['version'])")
+          if [ "$old" != "$new" ]; then
+            echo "::error::Do not change the version in manifest.json ($old → $new); the release workflow sets it."
+            exit 1
+          fi
+
   core:
     name: Core and simulator (without Home Assistant)
     runs-on: ubuntu-latest
