@@ -75,6 +75,7 @@ class ReasonCode(StrEnum):
     P1_MISSING = "p1_missing"
     P1_LOST = "p1_lost"
     P1_STALE = "p1_stale"
+    P1_PROBE = "p1_probe"
     P1_TOO_SLOW = "p1_too_slow"
     NO_SET = "no_set"
     DELIVERING = "delivering"
@@ -115,6 +116,10 @@ REASON_TEXT: dict[ReasonCode, tuple[str, str]] = {
     ),
     ReasonCode.P1_LOST: ("No P1 reading for {age} s: sets in standby.", "Geen P1-meting sinds {age} s: sets in standby."),
     ReasonCode.P1_STALE: ("No fresh P1 reading ({age} s): battery at 0 W.", "Geen verse P1-meting ({age} s): accu op 0 W."),
+    ReasonCode.P1_PROBE: (
+        "P1 silent in balance ({age} s): a step of {step} W to see if the meter answers.",
+        "P1 stil in balans ({age} s): een stap van {step} W om te zien of de meter reageert.",
+    ),
     ReasonCode.P1_TOO_SLOW: (
         "The P1 meter reports too slowly ({interval} s); zero-meter control is paused.",
         "De P1-meter meldt te traag ({interval} s); Nul op de meter staat stil.",
@@ -246,6 +251,10 @@ class _SetState:
     counters: SetCounters = field(default_factory=SetCounters)
 
 
+PROBE_FOLLOW_W = 50
+"""W: the sets do about their setpoint (a condition for a P1 probe)."""
+PROBES_FOR_NOTICE = 5
+"""Probes the meter answered in 24 h before the diagnostics say it reports a change only."""
 DEFAULT_GROUP_FUSE = 16.0
 """A (M7c §6): the sets' group when *Groep van de sets* is empty and there is more than one set."""
 ADOPT_IDLE_W = 50
@@ -282,6 +291,11 @@ class ZephyrEngine:
         self.p1_profile = P1Profile()
         self._stale = False
         self._stale_events: deque[float] = deque(maxlen=10_000)
+        self._probe: dict[str, Any] | None = None
+        """OPDRACHT-p1-stil-in-balans: the running probe (at, the P1 time it started from, setpoint, result)."""
+        self._probe_done_for: float | None = None
+        self._probes: deque[tuple[float, str]] = deque(maxlen=2000)
+        """(time, ``alive`` or ``stale``) of the probes, for ``p1_probe_24h``."""
         self.limits_cause: str | None = None
         """Cause for the next SOC-limit writes when not the first sight (e.g. "calibration")."""
         self.count_commands = True
@@ -512,6 +526,7 @@ class ZephyrEngine:
         excluded_load: float = 0.0,
         export_blocked: bool | None = None,
         phases: Sequence[PhaseReading] | None = None,
+        report_age: float | None = None,
     ) -> StepResult:
         """One control step.
 
@@ -597,6 +612,8 @@ class ZephyrEngine:
             all_standby = True
             reason = Reason(ReasonCode.P1_LOST, {"age": round(p1_age)})
             self.controller.reset(now)
+        elif not p1_ok and (probe := self._p1_probe(now, p1_age, report_age, usable)) is not None:
+            total, reason = probe
         elif not p1_ok:
             reason = Reason(ReasonCode.P1_STALE, {"age": round(p1_age)})
             self.controller.reset(now)
@@ -613,6 +630,11 @@ class ZephyrEngine:
         total, reason = self._guard_grid(now, total, reason, usable, phases or ())
         if reason.code is not ReasonCode.P1_STALE:
             self._stale = False
+        if self._probe is not None and reason.code is not ReasonCode.P1_PROBE:
+            if self._probe.get("result") is None and p1_ok:
+                self._probe["result"] = "alive"
+                self._probes.append((now, "alive"))
+            self._probe = None
         if self.mode is not Mode.FORECAST or total <= 0 or reason.code is not ReasonCode.PLAN_CHARGE:
             self._stop_grid_charge(now)
         if self.mode is not Mode.FORECAST or reason.code is not ReasonCode.PLAN_EXPORT:
@@ -899,6 +921,45 @@ class ZephyrEngine:
             # M7c §6: empty with more than one set = 16 A.
             charge, deliver = min(charge, group), min(deliver, group)
         return charge, deliver, why
+
+    def _p1_probe(self, now: float, p1_age: float, report_age: float | None, usable: Sequence[SetView]) -> tuple[int, Reason] | None:
+        """OPDRACHT-p1-stil-in-balans: a meter that only reports a change stays silent when the
+        grid is balanced. Before 0 W (which wakes it, and costs a stop and a start), a small
+        step: if the meter answers, it works. None: no probe (``p1_stale`` as before).
+
+        Only when the last P1 was within the dead zone around the target, the sets' report is
+        fresh and they do about their setpoint. One probe per silence."""
+        s = self.settings
+        probe = self._probe
+        if probe is not None:
+            if probe["p1_at"] != self._p1_at:
+                return None  # cannot happen here: a new P1 makes p1_ok
+            if now - probe["at"] < s.p1_probe_timeout:
+                return probe["setpoint"], Reason(ReasonCode.P1_PROBE, {"age": round(p1_age), "step": s.p1_probe_step})
+            if probe.get("result") is None:
+                probe["result"] = "stale"
+                self._probes.append((now, "stale"))
+            return None
+        if self._probe_done_for == self._p1_at:
+            return None  # this silence was tried already
+        sp = self.controller.setpoint
+        if sp == 0 or self._p1_measured is None or report_age is None or report_age >= s.p1_stale_after:
+            return None
+        target = s.target_grid_deliver if sp < 0 else s.target_grid_charge
+        if abs(self._p1_measured - target) > s.deadband and abs(self._p1_measured) > s.deadband:
+            return None  # the last value was not balanced: a real silence
+        battery = sum(v.report.battery_power_ac for v in usable if v.report is not None)
+        if abs(battery - sp) >= PROBE_FOLLOW_W:
+            return None
+        # Less delivering (or less charging): the meter goes towards import and must answer.
+        step = s.p1_probe_step
+        new = sp + step if sp < 0 else sp - step
+        if (new < 0) != (sp < 0) and new != 0:
+            new = 0
+        self._probe = {"at": now, "p1_at": self._p1_at, "setpoint": new, "result": None}
+        self._probe_done_for = self._p1_at
+        self.controller.setpoint = new  # the controller goes on from the probe when the meter answers
+        return new, Reason(ReasonCode.P1_PROBE, {"age": round(p1_age), "step": step})
 
     def _learned_startup(self, usable: Sequence[SetView]) -> float | None:
         """M7c §9: live, the controller waits as long as the slowest set takes to start: its learned
@@ -1364,7 +1425,28 @@ class ZephyrEngine:
             "deviation_time_s": round(max(s.deviation_time, 2 * meter), 1),
             "slow_control": meter > s.slow_p1_interval,
             "stale_24h": len(self._stale_events),
+            **self._probe_counts(now),
         }
+
+    def _probe_counts(self, now: float) -> dict[str, Any]:
+        while self._probes and now - self._probes[0][0] > 86_400:
+            self._probes.popleft()
+        alive = sum(1 for _, r in self._probes if r == "alive")
+        return {
+            "p1_probe_24h": {"alive": alive, "stale": sum(1 for _, r in self._probes if r == "stale")},
+            # §2.3: the sensor reports a change only (the meter answered a probe often).
+            "reports_on_change_only": alive >= PROBES_FOR_NOTICE,
+        }
+
+    def probes_export(self, now: float, wall: float) -> list[list[Any]]:
+        return [[round(wall - (now - t), 1), r] for t, r in self._probes if now - t <= 86_400]
+
+    def probes_restore(self, stored: Iterable[Any], now: float, wall: float) -> None:
+        for item in stored:
+            if isinstance(item, list | tuple) and len(item) == 2 and item[1] in ("alive", "stale"):
+                t = now - (wall - float(item[0]))
+                if now - t <= 86_400:
+                    self._probes.append((t, str(item[1])))
 
     def counters_record(self, key: str, kind: str, now: float) -> None:
         """Count a write made outside the engine (live writes, the write test)."""

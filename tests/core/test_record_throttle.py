@@ -44,3 +44,11 @@ def test_rssi_between_61_and_63_at_most_once_per_5_min() -> None:
     t = RssiThrottle()
     writes = sum(t.value(-61.0 - (i % 3), float(i * 5))[0] for i in range(120))  # 10 min
     assert writes <= 3
+
+
+def test_written_elsewhere_counts_from_then() -> None:
+    t = PowerThrottle()
+    assert t.should_write(800, 0.0)
+    t.written(None, 5.0)  # offline written at once
+    assert t.should_write(790, 6.5)  # back: a value after None
+    assert not t.should_write(795, 7.0)

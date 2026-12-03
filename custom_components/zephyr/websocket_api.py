@@ -658,6 +658,10 @@ def settings_view(hass: HomeAssistant, entry: ZephyrConfigEntry) -> dict[str, An
         # OPDRACHT-eigen-tarieven-apart: with a supplier from the table only the table's margins
         # count; own amounts are kept and count again with own tariffs.
         "tariffs_own_kept": True,
+        # OPDRACHT-p1-stil-in-balans §2.3: the P1 sensor reports a change only (notice in Instellingen).
+        "p1_reports_on_change_only": bool(
+            runtime.control is not None and runtime.control.engine.p1_profile_view(time.monotonic()).get("reports_on_change_only")
+        ),
         "own_not_counted": [] if provider is None else list(provider.ignored_own),
         "tariffs_source": in_use.get("source"),
         "vacation": _vacation(hass, entry),

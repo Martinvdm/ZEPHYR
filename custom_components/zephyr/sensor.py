@@ -289,6 +289,7 @@ class ZephyrSetSensor(ZephyrSetEntity, SensorEntity):
         self._throttle = PowerThrottle() if key in POWER_KEYS else None
         self._rssi = RssiThrottle() if key == "rssi" else None
         self._rssi_value: float | None = None
+        self._was_available: bool | None = None
         if single and key in PER_SET_SINGLE_OFF:
             self._attr_entity_category = EntityCategory.DIAGNOSTIC
             self._attr_entity_registry_enabled_default = False
@@ -298,6 +299,13 @@ class ZephyrSetSensor(ZephyrSetEntity, SensorEntity):
         now = time.monotonic()
         data = self.coordinator.data
         value = self.entity_description.value_fn(data) if data is not None else None
+        if self.available != self._was_available:
+            # Online/offline always shows at once, whatever the throttle says.
+            self._was_available = self.available
+            if self._throttle is not None:
+                self._throttle.written(None if value is None else float(value), now)
+            super()._handle_coordinator_update()
+            return
         if self._rssi is not None:
             write, self._rssi_value = self._rssi.value(None if value is None else float(value), now)
             if write:
@@ -443,6 +451,7 @@ class ZephyrSetSetpointSensor(ZephyrSetEntity, SensorEntity):
         super().__init__(coordinator, entry, "setpoint", "sensor")
         self._control = control
         self._throttle = PowerThrottle()
+        self._was_available: bool | None = None
         if single:  # recorder §2.5: the same as sensor.zephyr_setpoint
             self._attr_entity_category = EntityCategory.DIAGNOSTIC
             self._attr_entity_registry_enabled_default = False
@@ -453,7 +462,10 @@ class ZephyrSetSetpointSensor(ZephyrSetEntity, SensorEntity):
 
     @callback
     def _handle_coordinator_update(self) -> None:
-        """The control loop decides when to write, not the set's report."""
+        """The control loop decides when to write, not the set's report; only online/offline is written at once."""
+        if self.available != self._was_available:
+            self._was_available = self.available
+            self.async_write_ha_state()
 
     @callback
     def _on_control(self) -> None:
@@ -490,10 +502,14 @@ class ZephyrSetCounterSensor(ZephyrSetEntity, SensorEntity):
         self._control = control
         self._key = key
         self._throttle = SlowThrottle()  # recorder §2.6: at most once per 5 min
+        self._was_available: bool | None = None
 
     @callback
     def _handle_coordinator_update(self) -> None:
-        """Only the control loop, through the throttle, writes."""
+        """Only the control loop, through the throttle, writes; online/offline at once."""
+        if self.available != self._was_available:
+            self._was_available = self.available
+            self.async_write_ha_state()
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()

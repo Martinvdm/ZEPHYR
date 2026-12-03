@@ -202,6 +202,7 @@ class ZephyrControl:
         self.engine.clock = lambda: dt_util.utcnow().isoformat(timespec="seconds")
         self._writes_store: Store[dict[str, Any]] = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}.writes")
         self._last_own: dict[str, dict[str, int]] = {}
+        self._last_probe: tuple[float, str] | None = None
         """Per set the last limits ZEPHYR wrote before the restart (scan #17)."""
         self.live_since: float | None = None
         self.price_entity: str | None = options.get(CONF_PRICE_ENTITY)
@@ -939,6 +940,7 @@ class ZephyrControl:
             return
         now, wall = time.monotonic(), time.time()
         self.engine.stale_restore([t for t in stored.get("stale") or [] if isinstance(t, int | float)], now, wall)
+        self.engine.probes_restore(stored.get("probes") or [], now, wall)
         for item in stored.get("gaps") or []:
             if isinstance(item, list | tuple) and len(item) == 2:
                 at = now - (wall - float(item[0]))
@@ -951,6 +953,7 @@ class ZephyrControl:
         now, wall = time.monotonic(), time.time()
         p1 = {
             "stale": self.engine.stale_export(now, wall),
+            "probes": self.engine.probes_export(now, wall),
             "gaps": [[round(wall - (now - at), 1), length] for at, length in self.p1_gaps if now - at <= 86400],
         }
         data = {**self.engine.counters_export(now, wall), LAST_LIMITS_KEY: {**self._last_own, **last}, P1_QUALITY_KEY: p1}
@@ -1247,7 +1250,9 @@ class ZephyrControl:
             excluded_load=excluded,
             export_blocked=curtail.export_blocked if curtail is not None else None,
             phases=self._phases(),
+            report_age=self._report_age(now),
         )
+        self._log_probe()
         if not self.shadow:
             self._check_reports(now)
         if not self.shadow:
@@ -1303,6 +1308,18 @@ class ZephyrControl:
             )
         for listener in list(self._listeners):
             listener()
+
+    def _report_age(self, now: float) -> float | None:
+        """s since the oldest last good read of the sets (for the P1 probe: the sets' side is fresh)."""
+        ages = [now - c.health.last_success for c in self.runtime.coordinators.values() if c.health.last_success is not None]
+        return max(ages) if ages else None
+
+    def _log_probe(self) -> None:
+        """OPDRACHT-p1-stil-in-balans: a resolved probe in the log, with its result."""
+        probes = self.engine._probes
+        if probes and probes[-1] is not self._last_probe:
+            self._last_probe = probes[-1]
+            self._log_event("p1_probe", result=probes[-1][1], step=self.engine.settings.p1_probe_step)
 
     def _report_info(self, now: float) -> dict[str, Any]:
         """Per decision: what the sets report on the AC side and how old that is.

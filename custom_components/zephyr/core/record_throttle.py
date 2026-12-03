@@ -45,6 +45,10 @@ class PowerThrottle:
             self._last, self._at = value, now
         return changed
 
+    def written(self, value: float | None, now: float) -> None:
+        """A state was written for another reason (e.g. the set went offline): count from it."""
+        self._last, self._at = value, now
+
 
 class SlowThrottle:
     """A 24-hour counter: at most once per 5 min, and the first change after a pause of ≥ 5 min."""

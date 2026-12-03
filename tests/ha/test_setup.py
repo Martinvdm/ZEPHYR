@@ -189,6 +189,7 @@ async def test_offline_after_three_failed_reads(hass: HomeAssistant, fake_sets: 
     assert hass.states.get("binary_sensor.zephyr_set_1_online").state == "off"
     assert hass.states.get("sensor.zephyr_set_1_status").state == "offline"
     assert hass.states.get("sensor.zephyr_set_1_state_of_charge").state == "unavailable"
+    assert hass.states.get("sensor.zephyr_set_1_solar_power").state == "unavailable"  # throttled, but offline at once
     # Energy totals keep the last known values for five minutes.
     assert float(hass.states.get("sensor.zephyr_capacity").state) == pytest.approx(11.04)
     assert hass.states.get("sensor.zephyr_sets_online").state == "0"

@@ -68,15 +68,17 @@ def test_b5_stops_at_minimum_without_flapping() -> None:
 def test_b6_p1_outage() -> None:
     # Balanced grid: a short silence holds the setpoint (sensors that only report changes),
     # a longer one gives 0 W.
-    sim = Simulation(load=constant(800), p1_outages=[(100, 115), (200, 240)])
-    tr = sim.run(320)
+    # In between (OPDRACHT-p1-stil-in-balans) a probe: a step of 30 W, 10 s for the meter to answer.
+    sim = Simulation(load=constant(800), p1_outages=[(100, 115), (200, 250)])
+    tr = sim.run(330)
     at = {round(t): r for t, r in tr.results}
     assert at[99].setpoint < 0
     assert at[111].setpoint == at[99].setpoint
-    assert at[235].setpoint == 0
-    assert at[235].reason.code is ReasonCode.P1_STALE
-    assert at[280].setpoint < 0
-    assert share_within(tr, TARGET, 50, start=280) > 0.95
+    assert at[235].reason.code is ReasonCode.P1_PROBE and at[235].setpoint == at[199].setpoint + 30
+    assert at[245].setpoint == 0
+    assert at[245].reason.code is ReasonCode.P1_STALE
+    assert at[290].setpoint < 0
+    assert share_within(tr, TARGET, 50, start=290) > 0.95
 
 
 def test_b7_slow_meter() -> None:

@@ -63,6 +63,9 @@ class Simulation:
     """A real meter's value moves a little between reports (± this many W, alternating). A perfectly
     steady value looks like a meter that reports every 30 s and more: ZEPHYR would call it too slow."""
     p1_outages: list[tuple[float, float]] = field(default_factory=list)
+    p1_change_only_band: float | None = None
+    """A P1 sensor that reports only a change (OPDRACHT-p1-stil-in-balans): a grid within ± this
+    many W reads as exactly 0 W (import and export both 0.000 kW) and stays silent while it stays 0."""
     """(start, end) periods without P1 reports."""
     poll_interval: float = 2.0
     write_delay: float = 0.2
@@ -95,6 +98,8 @@ class Simulation:
         next_poll = start
         rng = random.Random(1)
         p1_count = 0
+        last_p1: float | None = None
+        last_poll = start
         reports = {i: s.report(start) for i, s in enumerate(self.sets)}
         pending: list[tuple[float, int, dict[str, int]]] = []
         steps_total = round(duration / self.dt)
@@ -108,6 +113,7 @@ class Simulation:
                 for i, s in enumerate(self.sets):
                     if s.online:
                         reports[i] = s.report(self.now)
+                last_poll = self.now
                 next_poll += self.poll_interval
             due_step = False
             if self.now >= next_p1:
@@ -115,9 +121,17 @@ class Simulation:
                 if not any(a <= self.now < b for a, b in self.p1_outages):
                     p1_count += 1
                     measured = self.grid() + (self.p1_noise if p1_count % 2 else -self.p1_noise)
-                    self.engine.p1_reported(self.now, measured)
-                    if self.observer is not None:
-                        self.observer.p1_reported(self.now, measured)
+                    band = self.p1_change_only_band
+                    silent = False
+                    if band is not None:
+                        if abs(self.grid()) <= band:
+                            measured = 0.0  # import and export both 0.000 kW: no change, no report
+                        silent = measured == 0.0 and last_p1 == 0.0
+                        last_p1 = measured
+                    if not silent:
+                        self.engine.p1_reported(self.now, measured)
+                        if self.observer is not None:
+                            self.observer.p1_reported(self.now, measured)
                 due_step = self.step_interval is None
             if self.step_interval is not None and self.now >= next_step:
                 next_step += self.step_interval
@@ -130,6 +144,7 @@ class Simulation:
                     discharge_blocked=self.discharge_blocked(self.now),
                     excluded_load=self.excluded_load(self.now),
                     plan_action=self.plan_action(self.now) if self.plan_action is not None else None,
+                    report_age=self.now - last_poll,
                 )
                 stepped = result
                 for cmd in result.commands:
