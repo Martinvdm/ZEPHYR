@@ -145,6 +145,8 @@ class ApplianceManager:
         self.revision = 0
         self._energy_kwh = 0.0
         self._history: asyncio.Task[None] | None = None
+        self._scanned: dict[str, str] = {}
+        """Per appliance the plug whose recorder history was read (OPDRACHT-snelle-opstart §3)."""
         """Goes up with every change, so the panel knows when to fetch again."""
 
     # --- start, store ------------------------------------------------------------------
@@ -165,6 +167,15 @@ class ApplianceManager:
                 self.appliances[appliance_id].since = datetime.fromisoformat(since)
         for appliance in self.appliances.values():
             appliance.since = appliance.since or now
+        # OPDRACHT-snelle-opstart §3: a plug whose history was read before (same entity) is not
+        # read again at every reload; its base power is kept with it.
+        scanned = stored.get("scanned") or {}
+        for appliance_id, base in (stored.get("base") or {}).items():
+            known_one = self.appliances.get(appliance_id)
+            if known_one is not None and scanned.get(appliance_id) == known_one.power_entity and base is not None:
+                known_one.base_w = float(base)
+                known_one.meter.on_w = max(RUNNING_W, known_one.base_w + RUNNING_W)
+        self._scanned = {k: v for k, v in scanned.items() if k in self.appliances}
         unsubs: list[Callable[[], None]] = []
         plugs = [a.power_entity for a in self.appliances.values() if a.power_entity]
         for appliance in self.appliances.values():
@@ -173,14 +184,23 @@ class ApplianceManager:
                 appliance.power_w, appliance.power_since = watts, dt_util.utcnow()
         if plugs:
             unsubs.append(async_track_state_change_event(self.hass, plugs, self._plug_changed))
-            self._history = self.hass.async_create_background_task(self._learn_history(), "zephyr: appliance history")
+            new = [a for a in self.appliances.values() if a.power_entity and self._scanned.get(a.id) != a.power_entity]
+            if new:
+                self._history = self.hass.async_create_background_task(self._learn_history(new), "zephyr: appliance history")
         unsubs.append(async_track_time_interval(self.hass, self._tidy, timedelta(minutes=1)))
 
         def stop() -> None:
             for unsub in unsubs:
                 unsub()
+            if self._history is not None and not self._history.done():
+                self._history.cancel()
 
         return stop
+
+    async def async_flush(self) -> None:
+        """Write now (unload, reload): a save waiting on its delay would be lost, and the next
+        start would read the plugs' history again."""
+        await self._store.async_save(self._data())
 
     def _save(self) -> None:
         self._store.async_delay_save(self._data, 5)
@@ -190,6 +210,8 @@ class ApplianceManager:
             "planned": [p.as_dict() for p in self.planned],
             "runs": {a.id: [r.as_dict() for r in a.runs[-RUNS_KEPT:]] for a in self.appliances.values()},
             "since": {a.id: a.since.isoformat() for a in self.appliances.values() if a.since is not None},
+            "scanned": dict(self._scanned),
+            "base": {a.id: a.base_w for a in self.appliances.values() if a.id in self._scanned},
         }
 
     def _changed(self, replan: bool = True) -> None:
@@ -209,35 +231,52 @@ class ApplianceManager:
 
     # --- learning ----------------------------------------------------------------------
 
-    async def _learn_history(self) -> None:
-        """Runs from the recorder (raw history of the last days), once at start."""
+    async def _learn_history(self, appliances: list[Appliance]) -> None:
+        """Runs from the recorder (raw history of the last days), for plugs not read before.
+
+        OPDRACHT-snelle-opstart §3: one recorder job for all plugs, without attributes (plugs that
+        report every few seconds give hundreds of thousands of states over 10 days)."""
         try:
-            from homeassistant.components.recorder.history import state_changes_during_period
+            from homeassistant.components.recorder.history import get_significant_states
             from homeassistant.helpers.recorder import get_instance
         except ImportError:  # pragma: no cover - recorder not available
             return
         start = dt_util.utcnow() - timedelta(days=HISTORY_DAYS)
-        for appliance in self.appliances.values():
-            if not appliance.power_entity:
-                continue
+        entities = sorted({a.power_entity for a in appliances if a.power_entity})
+        try:
+            history = await get_instance(self.hass).async_add_executor_job(
+                lambda: get_significant_states(
+                    self.hass, start, None, entities, significant_changes_only=False, minimal_response=True, no_attributes=True
+                )
+            )
+        except Exception as err:
+            LOGGER.debug("Appliances: no history (%s)", err)
+            return
+        for appliance in appliances:
             entity = appliance.power_entity
-            try:
-                states = await get_instance(self.hass).async_add_executor_job(state_changes_during_period, self.hass, start, None, entity)
-            except Exception as err:
-                LOGGER.debug("Appliance %s: no history (%s)", appliance.name, err)
+            if not entity:
                 continue
-            samples = [(s.last_changed, w) for s in states.get(entity, []) if (w := _watts(s.state)) is not None]
+            samples: list[tuple[datetime, float]] = []
+            for state in history.get(entity, []):
+                at, w = _changed_at(state), _watts(_state_of(state))
+                if at is not None and w is not None:
+                    samples.append((at, w))
             if samples:
                 samples.append((dt_util.utcnow(), samples[-1][1]))  # the last state holds until now
-            known = {r.start for r in appliance.runs}
-            if samples:
                 appliance.set_base(samples)
+            known = {r.start for r in appliance.runs}
             new = [r for r in detect_runs(samples, kind=appliance.kind) if r.start not in known]
             if new:
                 appliance.runs = sorted(appliance.runs + new, key=lambda r: r.start)[-RUNS_KEPT:]
                 LOGGER.debug("Appliance %s: %d runs from the recorder", appliance.name, len(new))
+            self._scanned[appliance.id] = entity
         self._save()
         self._changed()
+
+    @property
+    def history_pending(self) -> bool:
+        """The recorder history of a new plug is still being read."""
+        return self._history is not None and not self._history.done()
 
     @callback
     def _plug_changed(self, event: Event[EventStateChangedData]) -> None:
@@ -513,3 +552,18 @@ def _watts(value: str) -> float | None:
         return float(value)
     except ValueError:
         return None
+
+
+def _state_of(state: Any) -> str:
+    """A state from ``minimal_response``: a State, or a dict with ``state``."""
+    return str(state.get("state")) if isinstance(state, dict) else str(state.state)
+
+
+def _changed_at(state: Any) -> datetime | None:
+    if isinstance(state, dict):
+        value = state.get("last_changed")
+        if isinstance(value, str):
+            return dt_util.parse_datetime(value)
+        return value if isinstance(value, datetime) else None
+    changed = getattr(state, "last_changed", None)
+    return changed if isinstance(changed, datetime) else None

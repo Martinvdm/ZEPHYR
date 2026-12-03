@@ -16,6 +16,7 @@ from .conftest import FakeSets
 from .test_planner import PRICE, _set_prices, _setup, _test_day, _tick  # noqa: F401 (_test_day: autouse)
 
 PLUG = "sensor.washer_power"
+PLUG_2 = "sensor.dryer_power"
 
 
 async def _add(hass: HomeAssistant, entry: Any, name: str, kind: str, **details: Any) -> None:
@@ -107,21 +108,40 @@ async def test_profile_learned_from_the_recorder_at_once(hass: HomeAssistant, fa
         async def async_add_executor_job(self, fn: Any, *args: Any) -> Any:
             return fn(*args)
 
-    def history(_hass: Any, _start: Any, _end: Any, entity: str) -> dict[str, list[State]]:
-        return {entity: states}
+    asked: list[tuple[list[str], dict[str, Any]]] = []
+
+    def history(_hass: Any, _start: Any, _end: Any, entities: list[str], **kwargs: Any) -> dict[str, list[State]]:
+        asked.append((list(entities), kwargs))
+        return {PLUG: states} if PLUG in entities else {}
 
     _set_prices(hass)
     hass.states.async_set(PLUG, "0", {"unit_of_measurement": "W", "device_class": "power"})
+    hass.states.async_set(PLUG_2, "0", {"unit_of_measurement": "W", "device_class": "power"})
     with (
         patch("homeassistant.helpers.recorder.get_instance", return_value=Recorder()),
-        patch("homeassistant.components.recorder.history.state_changes_during_period", history),
+        patch("homeassistant.components.recorder.history.get_significant_states", history),
     ):
         entry = await _setup(hass, fake_sets, freezer, (9, 0), price_entity=PRICE)
         await _add(hass, entry, "Wasmachine", "washer", power_entity=PLUG)
         await hass.async_block_till_done()
-    washer = next(iter(entry.runtime_data.appliances.appliances.values()))
-    assert len(washer.runs) == 3 and washer.profile_source == "learned"
-    assert len(washer.profile()) == 70
+        # OPDRACHT-snelle-opstart §3: one job, without attributes, every state.
+        assert asked == [([PLUG], {"significant_changes_only": False, "minimal_response": True, "no_attributes": True})]
+        washer = next(iter(entry.runtime_data.appliances.appliances.values()))
+        assert len(washer.runs) == 3 and washer.profile_source == "learned"
+        assert len(washer.profile()) == 70
+        base = washer.base_w
+
+        # A reload reads no history again: the plug was scanned, its base power kept.
+        await hass.config_entries.async_reload(entry.entry_id)
+        await hass.async_block_till_done()
+        assert len(asked) == 1
+        washer = next(iter(entry.runtime_data.appliances.appliances.values()))
+        assert washer.base_w == base and len(washer.runs) == 3
+
+        # A new plug: only that plug's history.
+        await _add(hass, entry, "Droger", "dryer_condenser", power_entity=PLUG_2)
+        await hass.async_block_till_done()
+        assert [e for e, _ in asked] == [[PLUG], [PLUG_2]]
     assert SimpleNamespace(**hass.states.get("sensor.zephyr_wasmachine_planned").attributes).profile == "learned"
 
 

@@ -251,6 +251,108 @@ async def test_profile_first_fill_from_the_recorder(
     assert diag["planner"]["inputs"]["profile_source"].startswith("recorder")
 
 
+def _fake_stats_factory(asked: list[list[str]], battery: bool = True, gate: Any = None) -> Any:
+    imp, exp, solar = "sensor.meter_import", "sensor.meter_export", "sensor.solar_energy"
+
+    async def fake_stats(hass: HomeAssistant, start: datetime, end: datetime, ids: list[str]) -> dict[str, list[dict[str, Any]]]:
+        asked.append(ids)
+        if gate is not None:
+            await gate.wait()
+        rows: dict[str, list[dict[str, Any]]] = {i: [] for i in ids}
+        t = start
+        while t < end:
+            ts = dt_util.as_utc(t).timestamp()
+            rows[imp].append({"start": ts, "change": 0.3})
+            rows[exp].append({"start": ts, "change": 0.0})
+            rows[solar].append({"start": ts, "change": 0.0})
+            if battery:
+                rows["sensor.zephyr_power"].append({"start": ts, "mean": 0.0})
+            t += timedelta(hours=1)
+        return rows
+
+    return fake_stats
+
+
+COUNTERS = {
+    "cost_import_counters": ["sensor.meter_import"],
+    "cost_export_counters": ["sensor.meter_export"],
+    "solar_energy_entity": "sensor.solar_energy",
+}
+
+
+async def test_setup_does_not_wait_for_a_slow_recorder(
+    hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """OPDRACHT-snelle-opstart §1: the fill runs in the background; the setup is done before it."""
+    import asyncio
+
+    from custom_components.zephyr import planner_runner
+
+    asked: list[list[str]] = []
+    gate = asyncio.Event()
+    monkeypatch.setattr(planner_runner, "hourly_statistics", _fake_stats_factory(asked, gate=gate))
+    hass.config.components.add("recorder")
+    _set_prices(hass)
+    entry = await _setup(hass, fake_sets, freezer, (7, 30), price_entity=PRICE, **COUNTERS)
+    planner = entry.runtime_data.planner
+    assert asked and planner.profile_source == "none"  # asked, still waiting: the setup did not
+    assert "planner" in entry.runtime_data.setup and "total" in entry.runtime_data.setup
+    gate.set()
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert planner.profile_source.startswith("recorder")
+    assert planner.profile_fill["hours"] >= 24 and planner.profile_fill["reason"] is None
+    diag = await async_get_config_entry_diagnostics(hass, entry)
+    assert set(diag["setup"]) >= {"sets", "prices", "planner", "costs", "appliances", "total"}
+    assert "inputs" not in diag["planner"]["profile_fill"]  # B18: no entities
+
+
+async def test_no_battery_history_is_not_tried_again_at_every_reload(
+    hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """§2, §5: without the battery's statistics the fill says why, and the same inputs wait 24 h."""
+    from custom_components.zephyr import planner_runner
+
+    asked: list[list[str]] = []
+    monkeypatch.setattr(planner_runner, "hourly_statistics", _fake_stats_factory(asked, battery=False))
+    hass.config.components.add("recorder")
+    _set_prices(hass)
+    entry = await _setup(hass, fake_sets, freezer, (7, 30), price_entity=PRICE, **COUNTERS)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    planner = entry.runtime_data.planner
+    assert len(asked) == 1
+    assert planner.profile_fill["hours"] == 0 and planner.profile_fill["reason"] == "no_battery_history"
+    diag = await async_get_config_entry_diagnostics(hass, entry)
+    assert diag["planner"]["profile_fill"]["reason"] == "no_battery_history"
+
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert len(asked) == 1  # same inputs, less than 24 h ago: no query
+
+    freezer.tick(timedelta(hours=25))
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert len(asked) == 2
+
+
+async def test_full_profile_is_not_filled_at_a_reload(
+    hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Regression: a stored profile of ≥ 48 hours is kept; a reload does not ask the recorder."""
+    from custom_components.zephyr import planner_runner
+
+    asked: list[list[str]] = []
+    monkeypatch.setattr(planner_runner, "hourly_statistics", _fake_stats_factory(asked))
+    hass.config.components.add("recorder")
+    _set_prices(hass)
+    entry = await _setup(hass, fake_sets, freezer, (7, 30), price_entity=PRICE, **COUNTERS)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert len(asked) == 1 and entry.runtime_data.planner.profile.mean_count >= planner_runner.FILL_BELOW_HOURS
+    freezer.tick(timedelta(hours=25))
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert len(asked) == 1
+
+
 async def test_pt2_pt6_pt12_night_with_price_reserve(
     hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory, caplog: pytest.LogCaptureFixture
 ) -> None:

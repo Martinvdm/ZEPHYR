@@ -206,6 +206,7 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ZephyrC
 
     return {
         "options": async_redact_data(dict(entry.options), TO_REDACT),
+        "setup": dict(runtime.setup),
         "foreign_entities": foreign_entities(hass, entry.options),
         # Scan #6: set number and the other integration's domain only (B18).
         "sets_elsewhere": runtime.elsewhere.found if runtime.elsewhere is not None else [],

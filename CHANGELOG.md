@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### 0.8.218 — Faster setup: the consumption profile fills in the background
+Bjorn 03-12: a setup or reload took about 45 s; the planner waited for 28 days of recorder statistics and for every plug's raw history.
+- The first fill of the consumption profile runs in the background. The planner starts on the stored (or standard) profile and plans again once the fill is in.
+- A fill that found too little (for example no history of the battery power) is not tried again at every reload: with the same counters, battery, aircos, plugs and excluded load it waits 24 h. Diagnostics `planner.profile_fill`: when, how many hours, and why none (`no_battery_history`, `too_few_hours`, `no_counters`, `no_recorder`).
+- Appliance plugs: their history is read in one recorder job without attributes, and only for a plug not read before; the base power is kept over a reload. The profile fill no longer waits for it; it fills once more when a new plug's runs are in.
+- Diagnostics `setup`: seconds per setup step (sets, prices, appliances, platforms, costs, planner …) and the total.
+
 ### 0.8.217 — Settings: the supplier list shows Eigen tarieven after switching by typing
 Bjorn 03-12: at Zonneplan, typing an own amount switched to *Eigen tarieven* (the note said so, and it was saved), but the list kept showing Zonneplan, also after saving.
 - The list's value is now also set as a property (`live`), not only with the `selected` attribute: once an option was picked by hand, the browser no longer follows that attribute, so a choice the panel made itself did not show.

@@ -112,6 +112,10 @@ MIN_VACATION_COUNT = 1
 """Fill from the recorder while fewer hours than this have been learned."""
 MIN_FILL_HOURS = 24
 """A fill from the recorder replaces the profile only with at least this many hours."""
+FILL_RETRY = timedelta(hours=24)
+"""OPDRACHT-snelle-opstart §2: with the same inputs a fill is tried again only after this long."""
+PLUG_HISTORY_WAIT = 900.0
+"""s the background fill waits for the plugs' recorder history before it fills once more (§4)."""
 ISSUE_PRICE_FORMAT = "price_format"
 ISSUE_BUFFER = "buffer_not_refilled"
 BUFFER_ALERT_AFTER = timedelta(minutes=30)
@@ -206,6 +210,11 @@ class PlanRunner:
         self._store: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry_id}.planner")
         self._loaded = False
         self._save_after_load = False
+        self._fill_task: asyncio.Task[None] | None = None
+        self._fill_reason: str | None = None
+        self._fill_waits_for_plugs = False
+        self.profile_fill: dict[str, Any] = {}
+        """The last fill attempt (OPDRACHT-snelle-opstart §2, §5): when, hours, why none, inputs."""
 
     @property
     def enabled(self) -> bool:
@@ -249,8 +258,11 @@ class PlanRunner:
                 "Excluded load changed (%s → %s): consumption profile filled again", stored.get("excluded_entity"), self.excluded_entity
             )
             self.excluded_profile = LoadProfile()
-        if self.profile.mean_count < FILL_BELOW_HOURS or changed or plugs_changed:
-            await self._fill_profile()
+        self.profile_fill = dict(stored.get("profile_fill") or {})
+        if (self.profile.mean_count < FILL_BELOW_HOURS or changed or plugs_changed) and not self._fill_tried_lately():
+            # OPDRACHT-snelle-opstart §1: in the background; the planner runs on the stored (or
+            # standard) profile until the fill is in, then plans again.
+            self._fill_task = self.hass.async_create_background_task(self._fill_in_background(), "zephyr: consumption profile")
         assert self.price_entity is not None
         unsubs: list[Callable[[], None]] = [
             async_track_time_change(self.hass, self._on_minute, second=10),
@@ -268,21 +280,70 @@ class PlanRunner:
                 unsub()
             if self._task is not None and not self._task.done():
                 self._task.cancel()
+            if self._fill_task is not None and not self._fill_task.done():
+                self._fill_task.cancel()
             ir.async_delete_issue(self.hass, DOMAIN, ISSUE_PRICE_FORMAT)
 
         return stop
 
+    def _fill_inputs(self) -> dict[str, Any]:
+        """What a fill from the recorder depends on: with the same inputs a failed fill fails again."""
+        costs = self.runtime.costs
+        return {
+            "import": sorted(costs.import_counters) if costs is not None else [],
+            "export": sorted(costs.export_counters) if costs is not None else [],
+            "solar": costs.solar_entity if costs is not None else None,
+            "battery": self._battery_entity(),
+            "aircos": sorted({a.energy_entity for a in self.aircos if a.energy_entity}),
+            "plugs": self._plugs(),
+            "excluded": self.excluded_entity,
+        }
+
+    def _fill_tried_lately(self) -> bool:
+        """OPDRACHT-snelle-opstart §2: the same inputs were tried less than ``FILL_RETRY`` ago."""
+        last = dt_util.parse_datetime(str(self.profile_fill.get("last") or ""))
+        if last is None or self.profile_fill.get("inputs") != self._fill_inputs():
+            return False
+        if dt_util.utcnow() - last >= FILL_RETRY:
+            return False
+        LOGGER.debug("Consumption profile: tried at %s with the same inputs, next try after %s", last, last + FILL_RETRY)
+        return True
+
+    async def _fill_in_background(self) -> None:
+        """The fill at startup, without holding up the setup (OPDRACHT-snelle-opstart §1, §4)."""
+        try:
+            await self._fill_profile()
+            self.async_request()
+            appliances = self.runtime.appliances
+            if self._fill_waits_for_plugs and appliances is not None:
+                # The runs of a new plug came in later: once more, so they leave the house profile.
+                await appliances.async_history_ready(timeout=PLUG_HISTORY_WAIT)
+                if not appliances.history_pending:
+                    await self._fill_profile()
+                    self.async_request()
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            LOGGER.exception("Consumption profile fill failed")
+
     async def _fill_profile(self) -> None:
         """First fill (§2.3): the recorder, else the cost log if the profile is still empty."""
+        self._fill_reason = None
         try:
             filled = await self._learn_from_recorder()
         except Exception:  # the recorder is a nice-to-have: never block the planner
             LOGGER.exception("Consumption profile from the recorder failed")
-            filled = 0
+            filled, self._fill_reason = 0, "error"
         # The cost log before B41 has no use of the excluded load: with a changed load the
         # old profile stays until the recorder (or the live hours) give a better one.
         if filled < MIN_FILL_HOURS and self.profile.mean_count == 0:
             await self._learn_from_history()
+        self.profile_fill = {
+            "last": dt_util.utcnow().isoformat(),
+            "hours": filled,
+            "reason": self._fill_reason,
+            "inputs": self._fill_inputs(),
+        }
         self._save(10)
 
     async def async_reset_profile(self, refill: bool = True) -> dict[str, Any]:
@@ -816,14 +877,18 @@ class PlanRunner:
         number of hours learned; the profile is replaced only from ``MIN_FILL_HOURS`` on.
         """
         costs = self.runtime.costs
-        if costs is None or not costs.import_counters or "recorder" not in self.hass.config.components:
+        if costs is None or not costs.import_counters:
+            self._fill_reason = "no_counters"
+            return 0
+        if "recorder" not in self.hass.config.components:
+            self._fill_reason = "no_recorder"
             return 0
         battery = self._battery_entity()
         solar = costs.solar_entity
         excluded = self.excluded_entity
         appliances = self.runtime.appliances
-        if appliances is not None:
-            await appliances.async_history_ready()
+        # §4: not waiting for the plugs' history; the background fill runs once more after it.
+        self._fill_waits_for_plugs = appliances is not None and appliances.history_pending
         runs = appliances.run_energy_per_hour() if appliances is not None else {}
         ids = [
             *costs.import_counters,
@@ -855,6 +920,11 @@ class PlanRunner:
         exports = [by_hour(e, "change") for e in costs.export_counters]
         solar_rows = by_hour(solar, "change") if solar else None
         battery_rows = by_hour(battery, "mean")
+        if not battery_rows:
+            # §5: without the battery's history no hour is complete; say so instead of nothing.
+            self._fill_reason = "no_battery_history"
+            LOGGER.debug("Recorder has no hourly statistics of the battery power: no consumption profile from it")
+            return 0
         groups = meter_groups(self.aircos)
         excluded_rows = {g.key: by_hour(g.energy_entity, "change") for g in groups}
         hours: list[HourEnergy] = []
@@ -895,6 +965,7 @@ class PlanRunner:
                 )
             )
         if len(hours) < MIN_FILL_HOURS:
+            self._fill_reason = "too_few_hours"
             LOGGER.debug("Recorder gave %s complete hours for the consumption profile: too few", len(hours))
             return len(hours)
         self.profile = profile_from_history(hours, workdays=self.workdays)
@@ -980,6 +1051,7 @@ class PlanRunner:
             "vacation_profile": self.vacation_profile.as_dict(),
             "ahead": self.ahead,
             "reserve": [[s.start.isoformat(), s.end.isoformat(), s.price] for s in self.reserve],
+            "profile_fill": self.profile_fill,
         }
 
     def diagnostics(self) -> dict[str, Any]:
@@ -996,6 +1068,9 @@ class PlanRunner:
                 "steps": self.settings.steps,
             },
             "inputs": self.inputs,
+            # OPDRACHT-snelle-opstart §5; without the entities of the inputs (B18).
+            "profile_fill": {k: v for k, v in self.profile_fill.items() if k != "inputs"}
+            | {"running": self._fill_task is not None and not self._fill_task.done()},
             "outcome": None if outcome is None else outcome.summary(),
             "blocks": [] if outcome is None else [b.as_dict() for b in outcome.blocks],
             "why_notes": [] if outcome is None else outcome.why_notes,
