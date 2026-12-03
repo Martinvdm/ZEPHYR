@@ -9,24 +9,57 @@ import pytest
 from zephyr_core.cost_checks import energy_balance
 from zephyr_core.planner import Action, Battery, Slot, step
 from zephyr_core.self_use import Measurement, phase_watts, snapshot
-from zephyr_core.self_use_estimate import estimate
+from zephyr_core.self_use_estimate import anchor_periods, estimate
 
 
 def _day(day: str, raw: float, quarters: int = 96) -> dict:  # type: ignore[type-arg]
     return {"day": day, "difference_raw_kwh": raw, "quarters": quarters}
 
 
-def test_seven_days_of_0_8_kwh_give_about_33_w() -> None:
-    days = [_day(f"2026-11-{20 + i}", 0.8) for i in range(7)]
-    days.insert(3, _day("2026-11-22b", 3.0))  # outside the band: does not count
-    out = estimate(days, 7.68)
-    assert out["estimated_w"] == pytest.approx(33.3, abs=0.1)
-    assert out["days_used"] == 7
-    assert [d["valid"] for d in out["days"]].count(False) == 1
+def test_drift_and_its_correction_over_days_not_30_w() -> None:
+    """§3.4: +0.90, +0.73 and −0.87 (the full charge on day 3): summed over the days, ≈ 10–13 W."""
+    out = estimate([_day("2026-12-01", 0.897), _day("2026-12-02", 0.729), _day("2026-12-03", -0.868)])
+    assert out["method"] == "days"
+    assert 8 <= out["estimated_w"] <= 14
 
 
-def test_fewer_than_three_valid_days_no_estimate() -> None:
-    assert estimate([_day("a", 0.8), _day("b", 0.8), _day("c", 0.8, quarters=60)], 7.68)["estimated_w"] is None
+def _cycle_records(start: datetime, hours: int, net_kwh: float, cycles: int) -> list[dict]:  # type: ignore[type-arg]
+    """``cycles`` periods of ``hours`` between full charges, each with ``net_kwh`` more in than out."""
+    out = []
+    quarters = hours * 4
+    for c in range(cycles):
+        for q in range(quarters):
+            t = start + timedelta(minutes=15 * (c * quarters + q))
+            soc = 100.0 if q == 0 else 60.0
+            # charged in the last quarters, delivered in the first: net ``net_kwh`` per period
+            charge = 4.0 / 8 if q >= quarters - 8 else 0.0
+            discharge = (4.0 - net_kwh) / 8 if 1 <= q <= 8 else 0.0
+            out.append({"start": t.isoformat(), "charge_kwh": charge, "discharge_kwh": discharge, "soc": soc})
+    end = start + timedelta(minutes=15 * cycles * quarters)
+    out.append({"start": end.isoformat(), "charge_kwh": 0.0, "discharge_kwh": 0.0, "soc": 100.0})
+    return out
+
+
+def test_between_full_anchors_48_h_apart() -> None:
+    """Net +0.6 kWh in (DC +4.0, SOC +3.4) in 48 h between two full charges → 12.5 W."""
+    records = _cycle_records(datetime(2026, 11, 20, tzinfo=UTC), 48, 0.6, 3)
+    periods = anchor_periods(records, 11.04, 1.0, 1.0, 10.0, 100.0)
+    assert len(periods) == 3 and all(p["kind"] == "full" for p in periods)
+    assert periods[0]["w"] == pytest.approx(12.5, abs=0.3)
+    out = estimate([], periods)
+    assert out["method"] == "anchors" and out["estimated_w"] == pytest.approx(12.5, abs=0.3)
+
+
+def test_a_jump_moves_only_halfway() -> None:
+    """After periods around 12 W a new value of 40 W goes to 26 W, not 40."""
+    days = [_day(f"2026-12-0{i}", 0.96) for i in range(1, 4)]
+    out = estimate(days, (), previous_w=12.0)
+    assert out["raw_w"] == pytest.approx(40.0) and out["estimated_w"] == pytest.approx(26.0)
+
+
+def test_fewer_than_three_days_no_estimate() -> None:
+    out = estimate([_day("2026-12-01", 0.8), _day("2026-12-02", 0.8), _day("2026-12-03", 0.8, quarters=60)])
+    assert out["estimated_w"] is None and out["method"] == "none"
 
 
 def test_hold_for_10_hours_with_33_w_drops_0_33_kwh() -> None:
@@ -59,6 +92,7 @@ def test_balance_of_2_12_with_33_w_is_not_suspect() -> None:
     after = energy_balance(rec, capacity, 0.93, 0.93, UTC, self_use_w=33.0)[0]
     assert before["difference_kwh"] == pytest.approx(0.729, abs=0.01)
     assert abs(after["difference_kwh"]) < 0.2 and not after["suspect"]
+    assert after["recalibrated"] is False
     assert after["difference_raw_kwh"] == before["difference_kwh"]
 
 
@@ -70,3 +104,11 @@ def test_measurement_of_only_zeros_is_not_valid() -> None:
     m.finished = "2026-11-29T12:00:00"
     summary = m.summary()
     assert summary["complete"] is False and summary["reason"] == "no_data"
+
+
+def test_day_with_an_anchor_is_not_suspect_but_recalibrated() -> None:
+    """3-12: −0.87 kWh on the day the battery became full: explained, not suspect."""
+    capacity = 11.04
+    rec = _records(datetime(2026, 12, 3, tzinfo=UTC), 4.5, 0.8, 60.0, 100.0)
+    day = energy_balance(rec, capacity, 0.93, 0.93, UTC)[0]
+    assert day["recalibrated"] is True and day["suspect"] is False and day["soc_jump"][1] >= 99

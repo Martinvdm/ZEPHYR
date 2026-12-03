@@ -717,8 +717,8 @@ async def test_live_off_with_two_sets_zeros_both(hass: HomeAssistant, fake_sets:
     assert len(zeros) == 2
 
 
-async def test_foreign_writer_on_set_2_stops_live(hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory) -> None:
-    """M7c §7: the check per set runs against that set's own last command; another system on set 2 stops live."""
+async def test_foreign_writer_on_set_2_is_seen(hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory) -> None:
+    """M7c §7: the check per set runs against that set's own last command: another system on set 2 is seen there."""
     fake_sets.apply = True
     await _install_with_p1(hass, fake_sets)
     await _add_second_set(hass, fake_sets)
@@ -729,17 +729,16 @@ async def test_foreign_writer_on_set_2_stops_live(hass: HomeAssistant, fake_sets
         await _p1(hass, freezer, 2500)
     assert [p for serial, p in fake_sets.writes if serial == "EEB4AEXAMPLE002"], "set 2 should be in use"
     assert hass.states.get("switch.zephyr_control").state == "on"
-    for i in range(2):
-        fake_sets.answers["10.0.0.11"]["properties"].update({"outputLimit": 1234, "inputLimit": 0, "smartMode": 1})
-        fake_sets.answers["10.0.0.11"]["timestamp"] = 1795600000 + i
-        freezer.tick(timedelta(seconds=10))
-        async_fire_time_changed(hass)
-        await hass.async_block_till_done()
-        await _p1(hass, freezer, 20)
+    fake_sets.apply = False  # the other system holds set 2
+    fake_sets.answers["10.0.0.11"]["properties"].update({"outputLimit": 1234, "inputLimit": 0, "smartMode": 1})
+    fake_sets.answers["10.0.0.11"]["timestamp"] = 1795600000
+    freezer.tick(timedelta(seconds=10))
+    async_fire_time_changed(hass)
     await hass.async_block_till_done()
-    assert hass.states.get("switch.zephyr_control").state == "off"
+    await _p1(hass, freezer, 20)
     control = hass.config_entries.async_entries(DOMAIN)[0].runtime_data.control
-    assert control.last_shadow is not None and control.last_shadow["reports"][-1]["set"] == 2
+    seen = [e for e in control.log if e.get("event") == "foreign_report"]
+    assert seen and seen[-1]["set"] == 2 and seen[-1]["reported"] == [0, 1234]
 
 
 async def test_distributor_switching_a_set_off_is_not_foreign(

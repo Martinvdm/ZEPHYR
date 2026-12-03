@@ -1651,21 +1651,32 @@ class CostRecorder:
         records = [r for r in self.current if dt_util.as_local(datetime.fromisoformat(r["start"])).date().isoformat() >= first]
         totals = self.runtime.totals()
         eta_in, eta_out = self._etas()
-        return energy_balance(records, totals.capacity_kwh, eta_in, eta_out, tz, self.self_use_w()[0])
+        min_soc, max_soc = self._soc_bounds()
+        return energy_balance(records, totals.capacity_kwh, eta_in, eta_out, tz, self.self_use_w()[0], min_soc, max_soc)
+
+    def _soc_bounds(self) -> tuple[float, float]:
+        control = self.runtime.control
+        if control is None:
+            return 10.0, 100.0
+        return control.engine.settings.min_soc, control.engine.settings.max_soc
 
     async def async_estimate_self_use(self) -> None:
-        """§3.2.2: the own use from the last complete days (also from last month), once a day."""
+        """§3.4: the own use between anchors (full or empty), else over days; once a day."""
         from .core.cost_checks import energy_balance
-        from .core.self_use_estimate import estimate
+        from .core.self_use_estimate import anchor_periods, estimate
 
         today = dt_util.now().date()
         self._self_use_day = today
         try:
-            records = await self.async_records(today - timedelta(days=14), today - timedelta(days=1))
+            records = await self.async_records(today - timedelta(days=28), today - timedelta(days=1))
+            records = sorted(records, key=lambda r: r["start"])
             capacity = self.runtime.totals().capacity_kwh
             eta_in, eta_out = self._etas()
-            balance = energy_balance(records, capacity, eta_in, eta_out, dt_util.get_default_time_zone())
-            self.self_use = estimate(balance, capacity)
+            min_soc, max_soc = self._soc_bounds()
+            periods = anchor_periods(records, capacity, eta_in, eta_out, min_soc, max_soc)
+            recent = [r for r in records if r["start"] >= (today - timedelta(days=14)).isoformat()]
+            balance = energy_balance(recent, capacity, eta_in, eta_out, dt_util.get_default_time_zone(), 0.0, min_soc, max_soc)
+            self.self_use = estimate(balance, periods, self.self_use.get("estimated_w"))
         except Exception:
             LOGGER.debug("Own use from the energy balance failed", exc_info=True)
 

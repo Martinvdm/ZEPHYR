@@ -1070,6 +1070,9 @@ class ZephyrControl:
         return {
             "estimated_w": costs.self_use.get("estimated_w"),
             "estimate_days": costs.self_use.get("days", []),
+            "estimate_reason": costs.self_use.get("reason"),
+            "method": costs.self_use.get("method", "none"),
+            "periods": costs.self_use.get("periods", []),
             "used_w": used,
             "source": source,
         }

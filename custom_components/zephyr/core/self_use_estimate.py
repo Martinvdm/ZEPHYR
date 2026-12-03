@@ -1,14 +1,19 @@
-"""The set's own constant use, estimated from the daily energy balance (OPDRACHT-herstart-standby §3).
+"""The set's own constant use (OPDRACHT-herstart-standby §3, correction §3.4).
 
 The set itself, its packs and the BMS use energy all day, also in standby. The set's power
-counters do not see it (they count what flows in and out, not what the set uses itself), and a
-measurement of an hour is far below the 1 % SOC step. Over a day it shows: the battery's energy
-ends lower than charged × η_in − delivered ÷ η_out says, by the same amount on a day of charging
-and on a day of delivering.
+counters do not see it, and an hour's use is far below the 1 % SOC step. Over days it shows:
+the battery's energy ends lower than charged × η_in − delivered ÷ η_out says.
 
-Per complete day: ``drain`` = expected change − measured change (kWh). The median over the last
-valid days, as W, bounded to 0–60 W. Valid: a complete day (no quarters missing), a known SOC at
-both ends, and a drain within 0–``MAX_W`` × 24 h (a day outside that has a cause of its own).
+Much of that daily gap is drift of the packs' SOC, which the BMS sets right when the battery is
+full or empty (Bjorn 3-12: 86 → 100 % with ±0.5 kWh; +0.90, +0.73, then −0.87 kWh). So:
+
+1. **Between anchors** (``method: anchors``): an anchor is a quarter in which the battery became
+   full (SOC ≥ max − 1) or empty (SOC ≤ min + 1). Between two anchors of the same kind at least
+   24 h apart: drain = energy in − energy out − SOC change. The median over the last 5 such
+   periods, from 3 on.
+2. **Else over days** (``method: days``): the sum over at least 3 consecutive complete days, so
+   most of the drift falls away.
+3. Bounded to 0–``MAX_W``; a new value more than ``DAMP_W`` from the previous one moves halfway.
 
 Pure Python.
 """
@@ -16,36 +21,118 @@ Pure Python.
 from __future__ import annotations
 
 import statistics
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
+from datetime import datetime, timedelta
 from typing import Any, Final
 
 MAX_W: Final = 60.0
-"""Upper bound of the estimate: a strange day must not drive the plan."""
+"""Bound of the estimate: a strange period must not drive the plan."""
+MIN_PERIODS: Final = 3
+PERIODS: Final = 5
+MIN_PERIOD_H: Final = 24.0
 MIN_DAYS: Final = 3
-"""Valid days needed before the estimate is used (else 0 W)."""
 DAYS: Final = 7
-"""The estimate is the median over at most this many most recent valid days."""
 MIN_QUARTERS: Final = 92
 """A day with fewer stored quarters has gaps (a DST day has 92 or 100)."""
-SOC_STEP_KWH_SHARE: Final = 0.01
-"""The SOC is known in steps of 1 %: each end of the day can be off by up to one step."""
+MAX_GAP: Final = timedelta(minutes=30)
+"""A period or day with a longer hole in the cost log does not count."""
+DAMP_W: Final = 15.0
+"""A new estimate this far from the previous one moves only halfway (§3.4.4)."""
 
 
-def estimate(balance: Iterable[Mapping[str, Any]], capacity_kwh: float | None) -> dict[str, Any]:
-    """``estimated_w`` (None below ``MIN_DAYS`` valid days) and the days behind it."""
-    days: list[dict[str, Any]] = []
-    for day in balance:
-        raw = day.get("difference_raw_kwh")
-        quarters = int(day.get("quarters") or 0)
-        if raw is None or quarters < MIN_QUARTERS:
+def anchor_periods(
+    records: Sequence[Mapping[str, Any]], capacity_kwh: float | None, eta_in: float, eta_out: float, min_soc: float, max_soc: float
+) -> list[dict[str, Any]]:
+    """Periods between two anchors of the same kind (full or empty), at least ``MIN_PERIOD_H`` long."""
+    if not capacity_kwh:
+        return []
+    out: list[dict[str, Any]] = []
+    last: dict[str, dict[str, Any]] = {}
+    state: str | None = None
+    energy = 0.0  # Σ (charged × η_in − delivered ÷ η_out) since the start
+    previous_at: datetime | None = None
+    gap_since: dict[str, bool] = {}
+    for record in records:
+        at = datetime.fromisoformat(record["start"])
+        if previous_at is not None and at - previous_at > MAX_GAP:
+            gap_since = {kind: True for kind in last}
+        previous_at = at
+        energy += float(record.get("charge_kwh") or 0.0) * eta_in - float(record.get("discharge_kwh") or 0.0) / eta_out
+        soc = record.get("soc")
+        if soc is None:
             continue
-        hours = quarters / 4
-        drain = float(raw)
-        valid = 0.0 <= drain <= MAX_W * hours / 1000
-        days.append({"day": day["day"], "drain_kwh": round(drain, 3), "w": round(drain * 1000 / hours, 1), "valid": valid})
-    used = [d for d in days if d["valid"]][-DAYS:]
+        soc = float(soc)
+        kind = "full" if soc >= max_soc - 1 else "empty" if soc <= min_soc + 1 else None
+        if kind is not None and kind != state:
+            anchor: dict[str, Any] = {"at": at + timedelta(minutes=15), "soc": soc, "energy": energy}
+            before = last.get(kind)
+            if before is not None and not gap_since.get(kind):
+                hours = (anchor["at"] - before["at"]).total_seconds() / 3600
+                if hours >= MIN_PERIOD_H:
+                    drain = (anchor["energy"] - before["energy"]) - (anchor["soc"] - before["soc"]) / 100 * capacity_kwh
+                    out.append(
+                        {
+                            "kind": kind,
+                            "start": before["at"].isoformat(),
+                            "end": anchor["at"].isoformat(),
+                            "hours": round(hours, 1),
+                            "drain_kwh": round(drain, 3),
+                            "w": round(drain * 1000 / hours, 1),
+                        }
+                    )
+            last[kind] = anchor
+            gap_since[kind] = False
+        state = kind
+    return out
+
+
+def estimate(
+    balance: Iterable[Mapping[str, Any]],
+    periods: Sequence[Mapping[str, Any]] = (),
+    previous_w: float | None = None,
+) -> dict[str, Any]:
+    """``estimated_w`` and how (``method``: anchors, days or none), with what is behind it."""
+    days = [
+        {
+            "day": d["day"],
+            "drain_kwh": round(float(d["difference_raw_kwh"]), 3),
+            "hours": int(d["quarters"]) / 4,
+            "recalibrated": bool(d.get("recalibrated")),
+        }
+        for d in balance
+        if d.get("difference_raw_kwh") is not None and int(d.get("quarters") or 0) >= MIN_QUARTERS
+    ]
+    used_periods = list(periods)[-PERIODS:]
+    raw: float | None = None
+    method = "none"
+    if len(used_periods) >= MIN_PERIODS:
+        raw, method = statistics.median(float(p["w"]) for p in used_periods), "anchors"
+    else:
+        run = _consecutive_tail(days)[-DAYS:]
+        if len(run) >= MIN_DAYS:
+            raw = sum(d["drain_kwh"] for d in run) * 1000 / sum(d["hours"] for d in run)
+            method = "days"
     estimated = None
-    if len(used) >= MIN_DAYS:
-        estimated = round(min(max(statistics.median(d["w"] for d in used), 0.0), MAX_W), 1)
-    step = None if not capacity_kwh else round(2 * SOC_STEP_KWH_SHARE * capacity_kwh, 3)
-    return {"estimated_w": estimated, "days_used": len(used), "soc_step_kwh": step, "days": days[-14:]}
+    if raw is not None:
+        estimated = min(max(raw, 0.0), MAX_W)
+        if previous_w is not None and abs(estimated - previous_w) > DAMP_W:
+            estimated = (estimated + previous_w) / 2
+        estimated = round(estimated, 1)
+    return {
+        "estimated_w": estimated,
+        "method": method,
+        "raw_w": None if raw is None else round(raw, 1),
+        "periods": [dict(p) for p in used_periods],
+        "days": days[-14:],
+        "reason": None if estimated is not None else ("too_few_periods_and_days"),
+    }
+
+
+def _consecutive_tail(days: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The last run of calendar days without a missing day."""
+    run: list[dict[str, Any]] = []
+    for day in days:
+        if run and datetime.fromisoformat(day["day"]) - datetime.fromisoformat(run[-1]["day"]) != timedelta(days=1):
+            run = []
+        run.append(day)
+    return run
