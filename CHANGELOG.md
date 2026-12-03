@@ -3,7 +3,7 @@
 ## Unreleased
 
 ### 0.8.234 — Savings: "Kosten vandaag" instead of "Betaald" (M6)
-- The bar with what you actually paid is called after the period: "Kosten vandaag", "Kosten deze week", "Kosten deze maand", "Kosten dit jaar" (Bjorn 03-12).
+- The bar with what you actually paid is called after the period: "Kosten vandaag", "Kosten deze week", "Kosten deze maand", "Kosten dit jaar".
 
 ### 0.8.233 — Plan execution per day, quiet by small demand, curtailing in shadow (M6)
 OPDRACHT-ui-verzameld-3-12 §6, §7, §10.
