@@ -28,10 +28,6 @@ QUARTER_WARN_SHARE: Final = 0.50
 """... or one quarter by more than both (quarters vary within an hour, a wrong slot more)."""
 
 
-FULL_SOC = 99.0
-"""% from which a day counts as a full charge (the BMS corrects its SOC at the top)."""
-
-
 def energy_balance(
     records: Iterable[Mapping[str, Any]],
     capacity_kwh: float | None,
@@ -39,6 +35,8 @@ def energy_balance(
     eta_out: float,
     tz: tzinfo,
     self_use_w: float = 0.0,
+    min_soc: float = 10.0,
+    max_soc: float = 100.0,
 ) -> list[dict[str, Any]]:
     """Per local day: expected and measured change of the battery's energy, and a flag.
 
@@ -50,7 +48,8 @@ def energy_balance(
     for record in records:
         day = datetime.fromisoformat(record["start"]).astimezone(tz).date().isoformat()
         box = days.setdefault(
-            day, {"day": day, "charged": 0.0, "delivered": 0.0, "soc_start": last_soc, "soc_end": None, "quarters": 0, "full": False}
+            day,
+            {"day": day, "charged": 0.0, "delivered": 0.0, "soc_start": last_soc, "soc_end": None, "quarters": 0, "anchor": None},
         )
         box["quarters"] += 1
         box["charged"] += float(record.get("charge_kwh") or 0.0)
@@ -60,9 +59,11 @@ def energy_balance(
             if box["soc_start"] is None:
                 box["soc_start"] = float(soc)  # first known value of the day (no previous day)
             box["soc_end"] = float(soc)
+            # §3.4.5: an anchor, full or empty; the BMS sets its SOC right there. The SOC a quarter
+            # before and at the anchor shows the jump.
+            if box["anchor"] is None and last_soc is not None and (float(soc) >= max_soc - 1 or float(soc) <= min_soc + 1):
+                box["anchor"] = [round(last_soc, 1), round(float(soc), 1)]
             last_soc = float(soc)
-            if float(soc) >= FULL_SOC:
-                box["full"] = True
     out = []
     for box in days.values():
         raw = box["charged"] * eta_in - box["delivered"] / eta_out
@@ -84,10 +85,11 @@ def energy_balance(
                 "difference_raw_kwh": None if measured is None else round(raw - measured, 3),
                 "self_use_kwh": round(raw - expected, 3),
                 "quarters": box["quarters"],
-                # A full charge: the BMS sets its SOC right at the top (3-12: 86 → 100 % with
+                # A full or empty battery: the BMS sets its SOC right (3-12: 86 → 100 % with
                 # ±0.5 kWh), undoing the drift of the days before. Not a suspect day.
-                "full": box["full"],
-                "suspect": flag and not box["full"],
+                "recalibrated": box["anchor"] is not None,
+                **({"soc_jump": box["anchor"]} if box["anchor"] is not None else {}),
+                "suspect": flag and box["anchor"] is None,
             }
         )
     return out

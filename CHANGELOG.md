@@ -2,11 +2,14 @@
 
 ## Unreleased
 
-### 0.8.227 — Own use: drift of the SOC and its correction at a full charge
-Bjorn 03-12: after +0.90 and +0.73 kWh, the day of a full charge came out −0.87 kWh. Near the top the BMS sets its SOC right (86 → 100 % with ±0.5 kWh): much of the daily gap was drift of the SOC, undone at full, not energy lost.
-- The estimate of the own use is the mean over the last 7 complete days, negative days included (within ±60 W), and only when a full charge falls in those days. Without one: no estimate (`reason: no_full_charge`). At Bjorn's this gives ±10–15 W instead of ±33 W.
-- Energy balance: a day with a full charge is marked `full` and is not `suspect`.
-- Diagnostics `self_use.estimate_reason`.
+### 0.8.227 — Own use between anchors: SOC drift and its correction at full or empty
+Bjorn 03-12: after +0.90 and +0.73 kWh, the day of a full charge came out −0.87 kWh. Near the top the BMS sets its SOC right (86 → 100 % with ±0.5 kWh): much of the daily gap was drift of the SOC, not energy lost (OPDRACHT-herstart-standby §3.4).
+- The own use is measured between anchors: from the battery becoming full (SOC ≥ max − 1) or empty (SOC ≤ min + 1) to the next anchor of the same kind, at least 24 h later: energy in − energy out − SOC change. The median over the last 5 such periods, from 3 on (`method: anchors`).
+- Without enough anchors: the sum over at least 3 consecutive complete days (`method: days`), so most of the drift falls away. Else no estimate (0 W).
+- Bounded to 0–60 W; a new value more than 15 W from the previous one moves halfway.
+- Energy balance: a day with an anchor is `recalibrated` with the SOC jump (`soc_jump`, before and at the anchor) and is not `suspect`.
+- Diagnostics `control.self_use`: `method`, `periods` (start, end, hours, W), `estimate_reason`.
+- Test: another system on set 2 is seen on set 2 (the earlier test with live stopping was flaky: ZEPHYR's own rewrites of set 2 kept postponing the second check).
 
 ### 0.8.226 — Loose ends: P1 counts over a restart, learned start time, plan check in shadow mode, scan #16/#18
 - The P1 quality counts (`stale_24h`, `invalid_24h`) are kept over a restart, with the write counters.
