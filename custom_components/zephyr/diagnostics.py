@@ -59,7 +59,7 @@ def _dsmr_version(hass: HomeAssistant, control: Any, counters: Sequence[str] = (
 async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ZephyrConfigEntry) -> dict[str, Any]:
     runtime = entry.runtime_data
     sets: list[dict[str, Any]] = []
-    for coordinator in runtime.coordinators.values():
+    for key, coordinator in runtime.coordinators.items():
         data = coordinator.data
         health = coordinator.health
         sets.append(
@@ -79,6 +79,8 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ZephyrC
                 },
                 # M7a: how the sets are driven now (another controller in shadow mode).
                 "history": {"columns": list(HISTORY_COLUMNS), "rows": list(coordinator.history)},
+                "temp_days": {"columns": ["inv_temp_max_c", "pack_temp_max_c"], "days": dict(coordinator.temp_days)},
+                "shortfall": runtime.control.shortfall_view(key) if runtime.control is not None else None,
                 # Limits, start times (reached after_s), standby; as [ago_s, kind, details].
                 "events": _events(coordinator.events),
                 "power_limits": coordinator.power_limits(),
@@ -214,6 +216,9 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ZephyrC
         "prices": runtime.prices.diagnostics() if runtime.prices is not None else None,
         "totals": dataclasses.asdict(runtime.totals()),
         "sets": sets,
+        "temperature_use": runtime.temperature_use.diagnostics()
+        if runtime.temperature_use is not None and runtime.temperature_use.enabled
+        else None,
         "history_grid": runtime.control.grid_history.view() if runtime.control is not None else None,
         "control": control_info,
         "solar": solar,

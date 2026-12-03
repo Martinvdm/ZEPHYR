@@ -67,6 +67,7 @@ if TYPE_CHECKING:
     from .solar_recorder import SolarRecorder
     from .stroom_devices import StroomDevices
     from .tariff_provider import TariffProvider
+    from .temperature_use import TemperatureUse
     from .vacation import VacationManager
 
 
@@ -92,6 +93,8 @@ class ZephyrRuntime:
     house: StroomDevices | None = None
     elsewhere: Elsewhere | None = None
     """The same set as a device of another integration (scan #6)."""
+    temperature_use: TemperatureUse | None = None
+    """OPDRACHT-verbruikers-temperatuur: consumers whose use follows the outdoor temperature."""
     shadow_store: ShadowStore | None = None
     """Per-set history, events, grid rows and distributor numbers over a reload or restart (M7b)."""
     """Consumers in view on the screen Stroom (plugs of the appliances, airco)."""
@@ -391,6 +394,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ZephyrConfigEntry) -> bo
     runtime.solar = SolarRecorder(hass, entry.entry_id, dict(entry.options))
     if runtime.solar.enabled:
         entry.async_on_unload(await runtime.solar.async_start())
+    from .temperature_use import TemperatureUse
+
+    runtime.temperature_use = TemperatureUse(hass, entry.entry_id, dict(entry.options), runtime)
+    if runtime.temperature_use.enabled:
+        entry.async_on_unload(await runtime.temperature_use.async_start())
     lap("recorders")
     if runtime.planner is not None:
         entry.async_on_unload(await runtime.planner.async_start())

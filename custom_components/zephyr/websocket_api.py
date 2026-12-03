@@ -209,6 +209,7 @@ def _aircos_view(hass: HomeAssistant, entry: ZephyrConfigEntry) -> list[dict[str
     warnings = meter_warnings(aircos)
     kinds = control.airco_meter_kinds() if control is not None else {}
     house = entry.runtime_data.house
+    temperature = entry.runtime_data.temperature_use
     now = time.monotonic()
     out = []
     for airco in aircos:
@@ -218,6 +219,7 @@ def _aircos_view(hass: HomeAssistant, entry: ZephyrConfigEntry) -> list[dict[str
             airco.as_dict()
             | {
                 "floor": airco.floor or (house.floor_of(airco.id, "airco") if house is not None else None),
+                "learned": temperature.learned_view(airco.id) if temperature is not None and airco.temperature else None,
                 "meter_kind": kinds.get(airco.id),
                 "power_factor": diag.get("power_factor"),
                 "meter_measures_more": bool(diag.get("meter_measures_more")),
@@ -1345,8 +1347,12 @@ def ws_appliances_update(hass: HomeAssistant, connection: ActiveConnection, msg:
                 vol.Optional("voltage_entity"): vol.Any(None, str),
                 vol.Optional("climate_entity"): vol.Any(None, str),
                 vol.Optional("floor"): vol.Any(None, vol.In(["attic", "first", "ground", "shed", "outside"])),
+                vol.Optional("temperature", default=False): bool,
+                vol.Optional("heating_limit_c", default=16.0): vol.All(vol.Coerce(float), vol.Range(min=10, max=22)),
+                vol.Optional("outdoor_entity"): vol.Any(None, str),
             }
         ],
+        vol.Optional("weather_entity"): vol.Any(None, str),
     }
 )
 @require_admin
@@ -1354,7 +1360,7 @@ def ws_appliances_update(hass: HomeAssistant, connection: ActiveConnection, msg:
 def ws_aircos_update(hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]) -> None:
     """The list of air conditioners from the panel (Instellingen → Correcties); one reload.
     Airco 1 also goes into the two loose options, so the HA options window shows it."""
-    from .const import CONF_EXCLUDED_AIRCOS, CONF_EXCLUDED_CLIMATE, CONF_EXCLUDED_ENERGY
+    from .const import CONF_EXCLUDED_AIRCOS, CONF_EXCLUDED_CLIMATE, CONF_EXCLUDED_ENERGY, CONF_WEATHER_ENTITY
     from .core.aircos import FIRST_ID, meter_kind
 
     entry = _entry(hass)
@@ -1373,10 +1379,11 @@ def ws_aircos_update(hass: HomeAssistant, connection: ActiveConnection, msg: dic
                 if f"airco_{n}" not in used and f"airco_{n}" not in {str(r.get("id")) for r in msg["aircos"][index + 1 :]}
             )
         used.add(ident)
-        item = {"id": ident, "name": raw.get("name", "")} | {
-            key: raw.get(key) or None for key in ("energy_entity", "power_entity", "voltage_entity", "climate_entity", "floor")
-        }
-        for key in ("energy_entity", "power_entity", "voltage_entity", "climate_entity"):
+        entity_keys = ("energy_entity", "power_entity", "voltage_entity", "climate_entity", "floor", "outdoor_entity")
+        item = {"id": ident, "name": raw.get("name", "")} | {key: raw.get(key) or None for key in entity_keys}
+        item["temperature"] = bool(raw.get("temperature"))
+        item["heating_limit_c"] = float(raw.get("heating_limit_c", 16.0))
+        for key in ("energy_entity", "power_entity", "voltage_entity", "climate_entity", "outdoor_entity"):
             if item[key] and hass.states.get(item[key]) is None:
                 errors[f"{index}.{key}"] = "not_found"
         if item["climate_entity"] and not item["climate_entity"].startswith("climate."):
@@ -1392,8 +1399,19 @@ def ws_aircos_update(hass: HomeAssistant, connection: ActiveConnection, msg: dic
     if errors:
         connection.send_result(msg["id"], {"ok": False, "errors": errors})
         return
+    weather = msg.get("weather_entity")
+    if weather and (not weather.startswith("weather.") or hass.states.get(weather) is None):
+        errors["weather_entity"] = "not_weather"
+    if errors:
+        connection.send_result(msg["id"], {"ok": False, "errors": errors})
+        return
     options = dict(entry.options)
     options[CONF_EXCLUDED_AIRCOS] = items
+    if "weather_entity" in msg:
+        if weather:
+            options[CONF_WEATHER_ENTITY] = weather
+        else:
+            options.pop(CONF_WEATHER_ENTITY, None)
     if items:
         options[CONF_EXCLUDED_ENERGY] = items[0]["energy_entity"]
         if items[0]["climate_entity"]:

@@ -187,6 +187,8 @@ class CostRecorder:
         self.backfill_entities: dict[str, str] = {}
         self.price_check: dict[str, Any] = {}
         self.self_use: dict[str, Any] = {"estimated_w": None, "days_used": 0, "days": []}
+        self._self_use_previous: dict[str, Any] = {}
+        """§3.5.3: the last estimate and its day, kept over a restart (a step at most a day)."""
         """OPDRACHT-herstart-standby §3.2.2: the set's own use estimated from the energy balance."""
         self._self_use_day: date | None = None
         self._twin_wh: tuple[float, float] | None = None
@@ -229,6 +231,7 @@ class CostRecorder:
         self.months = list(data.get("months") or [])
         self.backfill_entities = dict(data.get("backfill_entities") or {})
         self.price_check = dict(data.get("price_check") or {})
+        self._self_use_previous = dict(data.get("self_use_previous") or {})
         self.hass.async_create_task(self.async_estimate_self_use(), "zephyr: own use from the energy balance")
         now = dt_util.utcnow()
         await self._load_month(_month_key(now))
@@ -1404,6 +1407,7 @@ class CostRecorder:
             "fill_version": self.fill_version,
             "backfill_entities": self.backfill_entities,
             "price_check": self.price_check,
+            "self_use_previous": self._self_use_previous,
         }
 
     def _find_last_closed(self, stored: Any) -> datetime | None:
@@ -1676,7 +1680,22 @@ class CostRecorder:
             periods = anchor_periods(records, capacity, eta_in, eta_out, min_soc, max_soc)
             recent = [r for r in records if r["start"] >= (today - timedelta(days=14)).isoformat()]
             balance = energy_balance(recent, capacity, eta_in, eta_out, dt_util.get_default_time_zone(), 0.0, min_soc, max_soc)
-            self.self_use = estimate(balance, periods, self.self_use.get("estimated_w"))
+            window_start = (today - timedelta(days=28)).isoformat()
+            # the first day with data, as a local day (the balance days are local)
+            first = dt_util.as_local(datetime.fromisoformat(records[0]["start"])).date().isoformat() if records else None
+            first_day = first if first is not None and first > window_start else None
+            previous = self._self_use_previous
+            self.self_use = estimate(
+                balance,
+                periods,
+                previous.get("w"),
+                first_day=first_day,
+                previous_day=previous.get("day"),
+                today=today.isoformat(),
+            )
+            if self.self_use.get("estimated_w") is not None and previous.get("day") != today.isoformat():
+                self._self_use_previous = {"w": self.self_use["estimated_w"], "day": today.isoformat()}
+                self._main.async_delay_save(self._main_data, 30)
         except Exception:
             LOGGER.debug("Own use from the energy balance failed", exc_info=True)
 

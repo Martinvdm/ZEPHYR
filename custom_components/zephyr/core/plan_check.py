@@ -32,14 +32,16 @@ DAY_PAIRS: Final = (
 ABS_FIELDS: Final = ("ahead_load_abs_err", "ahead_solar_abs_err")
 
 
-def expectations(outcome: PlanOutcome, day: date, tz: tzinfo) -> dict[str, dict[str, float]]:
+def expectations(outcome: PlanOutcome, day: date, tz: tzinfo) -> dict[str, dict[str, Any]]:
     """Expected values per quarter (UTC ISO start) of local ``day``; indicative slots left out."""
     bat = outcome.battery
-    out: dict[str, dict[str, float]] = {}
-    for slot, step in zip(outcome.slots, outcome.plan.steps, strict=False):
+    out: dict[str, dict[str, Any]] = {}
+    actions = list(outcome.plan.actions)
+    for i, (slot, step) in enumerate(zip(outcome.slots, outcome.plan.steps, strict=False)):
+        action = actions[i] if i < len(actions) else None
         if slot.indicative or slot.start.astimezone(tz).date() != day:
             continue
-        item = {
+        item: dict[str, Any] = {
             "load": round(slot.load_kwh, 3),
             "excluded": round(slot.excluded_kwh, 3),
             "solar": round(slot.solar_kwh, 3),
@@ -47,17 +49,19 @@ def expectations(outcome: PlanOutcome, day: date, tz: tzinfo) -> dict[str, dict[
             "export": round(slot_export_kwh(slot, step), 3),
             "cost": round(slot_cost(slot, step), 5),
         }
+        if action is not None:
+            item["action"] = action.value
         if bat is not None and bat.capacity_kwh > 0:
             item["soc"] = round(bat.floor + step.energy_after / bat.capacity_kwh * 100, 1)
         out[slot.start.astimezone(UTC).isoformat()] = item
     return out
 
 
-def record_fields(expected: Mapping[str, float] | None) -> dict[str, Any]:
+def record_fields(expected: Mapping[str, Any] | None) -> dict[str, Any]:
     """Fields for a cost-log quarter from its expectation (empty without one)."""
     if not expected:
         return {}
-    fields: dict[str, Any] = {f"ahead_{key}": expected[key] for key in ("cost", "soc") if key in expected}
+    fields: dict[str, Any] = {f"ahead_{key}": expected[key] for key in ("cost", "soc", "action") if key in expected}
     for key in ("load", "excluded", "solar", "import", "export"):
         if key in expected:
             fields[f"ahead_{key}_kwh"] = expected[key]
@@ -120,13 +124,16 @@ def _add(day: dict[str, float], key: str, value: float) -> None:
 def day_check(day: str, total: Mapping[str, Any]) -> dict[str, Any] | None:
     """Plan against reality for one day total (None when the day had no expectations nor plan actions)."""
     actions = plan_execution.day_actions(total)
-    if not total.get("ahead_quarters") and not actions:
+    if not total.get("ahead_quarters") and not actions and not total.get("plan_changed"):
         return None
     out: dict[str, Any] = {"date": day, "quarters": int(total.get("ahead_quarters", 0)), "of": int(total.get("quarters", 0))}
     if total.get("ahead_twin_quarters"):
         out["against_twin"] = int(total["ahead_twin_quarters"])  # quarters compared with ZEPHYR's twin (shadow)
     if actions:
         out["actions"] = actions
+    changes = plan_execution.day_changes(total)
+    if changes is not None:
+        out["plan_changed"] = changes  # quarters a later plan changed against the day-ahead plan
     for expected_key, actual_key in DAY_PAIRS:
         name = expected_key.removeprefix("ahead_").removesuffix("_kwh")
         if expected_key in total:
@@ -165,6 +172,9 @@ def summary(items: list[Mapping[str, Any]]) -> dict[str, Any]:
                 "diff": round(actual - expected, 3),
                 "mean_abs_day": round(sum(abs(r["diff"]) for r in rows) / len(rows), 3),
             }
+    changed = sum(int((i.get("plan_changed") or {}).get("quarters", 0)) for i in items)
+    if changed:
+        out["plan_changed"] = changed
     actions: dict[str, Any] = {}
     for item in items:
         for action, a in (item.get("actions") or {}).items():
