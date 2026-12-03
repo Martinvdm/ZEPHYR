@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### 0.8.247 — Tarieven: bronregel onder de opslagen weer op één regel
+- De regel "uit de tabel · bron · gecontroleerd · gepubliceerd" onder de tariefvelden stond sinds de prijsbronkeuze met één woord per regel in een groot kader: de prijsbronlijst gebruikte dezelfde CSS-klasse. Die lijst heeft nu een eigen klasse.
+
 ### 0.8.246 — Large consumers against the outdoor temperature: the planner uses the forecast; heat pump and other consumers (step 2)
 OPDRACHT-verbruikers-temperatuur, step 2. Only for a consumer with *Op buitentemperatuur* on and an active line (from 10 cold days); otherwise nothing changes.
 - The house profile and the profile of the excluded part (B41) hold the mean of the last ±2 weeks. The planner now adds per day a × (expected degree days − the mean degree days of the last 14 days): more on a cold day, less on a mild one. Bounded: never below no use at all, at most twice the consumer's mean day.
