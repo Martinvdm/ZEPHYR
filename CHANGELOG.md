@@ -9,6 +9,12 @@ OPDRACHT-verbruikers-temperatuur, first step: learn and show; the planner does n
 - **New `temperature_use.py`:** at night (00:20, and 2 min after a start) the use per hour from the recorder's long-term statistics of the energy counter and the outdoor temperature per hour (an outdoor sensor, or the weather entity's `temperature` in the recorder), so it does not have to wait 10 days. Every hour a forecast for today and tomorrow from `weather.get_forecasts` (hourly; else a day curve from the daily min/max). The forecast per day is kept, for *yesterday expected against measured*. Also the consumer's own hourly profile (`shape`), for the next step.
 - Diagnosis `temperature_use` (weather entity, per consumer the fit, the days, the forecast and the expected values).
 
+### 0.8.240 — Own use of the set: no strange first day, anchors first, step by step
+OPDRACHT-herstart-standby-eigenverbruik-runs §3.5. The estimate stood at 38.8 W because of one day: the first day with data (4.8 kWh). Without it ≈ 12 W.
+- **Days that do not count:** the first day with data (`why: first_day`) and a day above 60 W (`why: outlier`). Per day `used`; such a day breaks the run of consecutive days.
+- **Anchors first**, also with 1 or 2 periods between anchors: within 10 W of the days' estimate the mean of both, else the lower (`method: both`; from 3 periods `anchors` as before). The diagnosis shows `anchors_w` and `days_w`.
+- **Step by step:** the first estimate starts from 0 too (halfway above 15 W), and rises at most 15 W a day. The last estimate and its day are kept over a restart.
+- UI: `method` can now be `both` (show the periods and the days).
 ### 0.8.239 — P1 probe: no false probes after a restart
 OPDRACHT-p1-stil-in-balans §2.5.
 - The log wrote the last stored probe again after every restart or reload (as `p1_probe alive`, also with an empty battery). The counter `p1_probe_24h` was right; the log was not. Now only probes this engine resolved are logged, each once.
