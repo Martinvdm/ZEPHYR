@@ -53,6 +53,18 @@ describe("selfUseShown", () => {
     expect(selfUseShown(view(), true)).toBe(false);
     expect(selfUseShown(undefined, false)).toBe(false);
   });
+
+  it("always shows the card when the backend gives what the plan uses (0.8.223)", () => {
+    expect(
+      selfUseShown(
+        view({ shadow: false, source: "estimated", used_w: 12 }),
+        true,
+      ),
+    ).toBe(true);
+    expect(selfUseShown(view({ shadow: false, source: "none" }), true)).toBe(
+      true,
+    );
+  });
 });
 
 describe("blockedKey", () => {

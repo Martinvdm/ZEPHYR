@@ -97,6 +97,57 @@ export interface HouseDevice {
   shown: boolean;
   power_w: number | null;
   today_kwh: number | null;
+  /** Air conditioner (0.8.219): the part the battery may not feed, now and today. */
+  excluded_w?: number;
+  today_excluded_kwh?: number | null;
+  /** False when today has quarters from before the measured use was logged. */
+  today_complete?: boolean;
+  blocked_modes?: string[];
+  /** Air conditioners on the same meter: power and kWh are of the whole meter. */
+  shared_with?: string[];
+}
+
+/**
+ * The consumers once per meter: air conditioners on a shared meter become one entry named
+ * "A + B" (their power and kWh are of the whole meter; OPDRACHT-ui-airco-gedeelde-meter).
+ */
+export function perMeter(
+  devices: HouseDevice[],
+  tr: (key: string) => string,
+): HouseDevice[] {
+  const out: HouseDevice[] = [];
+  const done = new Set<string>();
+  for (const d of devices) {
+    if (done.has(d.id)) continue;
+    const mates = (d.shared_with ?? []).filter((id) => !done.has(id));
+    if (!mates.length) {
+      out.push(d);
+      continue;
+    }
+    const group = [d, ...devices.filter((x) => mates.includes(x.id))];
+    group.forEach((x) => done.add(x.id));
+    out.push({
+      ...d,
+      name: group.map((x) => deviceName(x, tr)).join(" + "),
+      shown: group.some((x) => x.shown),
+    });
+  }
+  return out;
+}
+
+/** The excluded kWh of the air conditioners today, a shared meter once; null without data. */
+export function aircoExcludedToday(devices: HouseDevice[]): number | null {
+  const seen = new Set<string>();
+  let total: number | null = null;
+  for (const d of devices) {
+    if (d.kind !== "airco" || d.today_excluded_kwh === undefined) continue;
+    const key = [d.id, ...(d.shared_with ?? [])].sort().join("|");
+    if (seen.has(key)) continue;
+    seen.add(key);
+    if (d.today_excluded_kwh !== null)
+      total = (total ?? 0) + d.today_excluded_kwh;
+  }
+  return total;
 }
 
 /** Name of a consumer: its own name, or the kind's text. */
@@ -558,7 +609,10 @@ export class ZephyrStroom extends LitElement {
 
   private renderDevices(v: StroomView): TemplateResult {
     const tr = (k: string): string => this.tr(k);
-    const all = deviceRows(v.devices ?? [], v.rest_today_kwh ?? null);
+    const all = deviceRows(
+      perMeter(v.devices ?? [], tr),
+      v.rest_today_kwh ?? null,
+    );
     // Many consumers: the 6 largest and the rest of the house, the others behind a button.
     const long = all.length > DEVICE_ROWS + 2;
     const rows =
@@ -570,6 +624,14 @@ export class ZephyrStroom extends LitElement {
         : all;
     const max = Math.max(0.5, ...all.map((r) => r.kwh ?? 0));
     const a = v.today.airco;
+    const excluded = aircoExcludedToday(v.devices ?? []);
+    const blocked = [
+      ...new Set(
+        (v.devices ?? [])
+          .filter((d) => d.kind === "airco")
+          .flatMap((d) => d.blocked_modes ?? []),
+      ),
+    ];
     return html`<section class="card tight" aria-labelledby="dv-title">
       <div>
         <h2 id="dv-title">${this.tr("stroom.devices_title")}</h2>
@@ -600,8 +662,14 @@ export class ZephyrStroom extends LitElement {
                 style=${`width:${Math.min(100, ((r.kwh ?? 0) / max) * 100)}%`}
               ></div>
             </div>
-            <span class="num"
-              >${r.kwh === null ? "–" : kwh(r.kwh, this.locale)}</span
+            <span
+              class=${r.device?.today_complete === false ? "num dim" : "num"}
+              title=${r.device?.today_complete === false ? this.tr("stroom.incomplete_tip") : nothing}
+              >${r.kwh === null ? "–" : kwh(r.kwh, this.locale)}${
+                r.device?.today_complete === false
+                  ? html`<small> ${this.tr("stroom.incomplete")}</small>`
+                  : nothing
+              }</span
             >
           </div>`,
       )}
@@ -626,12 +694,18 @@ export class ZephyrStroom extends LitElement {
                 ><span class="k-l"
                   >${this.tr((v.devices ?? []).filter((d) => d.kind === "airco").length > 1 ? "stroom.airco_not_battery_many" : "stroom.airco_not_battery")}</span
                 ><b
-                  >${this.tr("stroom.airco_fed_line", { solar: kwh(a.solar_kwh, this.locale), grid: kwh(a.grid_kwh, this.locale) })}${
+                  >${excluded !== null ? `${kwh(excluded, this.locale)} · ` : ""}${this.tr("stroom.airco_fed_line", { solar: kwh(a.solar_kwh, this.locale), grid: kwh(a.grid_kwh, this.locale) })}${
                     a.grid_cost !== null
                       ? ` · ${euro(a.grid_cost, this.locale)}`
                       : ""
                   }</b
-                ></span
+                >${
+                  blocked.length
+                    ? html`<small class="k-l"
+                        >${this.tr("stroom.airco_blocked_at", { modes: blocked.map((m) => this.tr(`settings.options.${m}`).toLowerCase()).join(", ") })}</small
+                      >`
+                    : nothing
+                }</span
               >`
             : nothing
         }
@@ -921,6 +995,15 @@ export class ZephyrStroom extends LitElement {
     .num {
       text-align: right;
       font-variant-numeric: tabular-nums;
+    }
+    .num.dim {
+      color: var(--z-muted);
+    }
+    .num small,
+    .facts small {
+      font-size: 11px;
+      color: var(--z-muted);
+      margin-left: 4px;
     }
     @container (min-width: 1200px) {
       /* Wide panel: picture on the left (as high as the screen allows), today's cards next to it. */
