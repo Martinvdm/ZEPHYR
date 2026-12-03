@@ -204,7 +204,7 @@ class ZephyrControl:
         self.engine.clock = lambda: dt_util.utcnow().isoformat(timespec="seconds")
         self._writes_store: Store[dict[str, Any]] = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}.writes")
         self._last_own: dict[str, dict[str, int]] = {}
-        self._last_probe: tuple[float, str] | None = None
+        self._logged_probe_seq = 0
         """Per set the last limits ZEPHYR wrote before the restart (scan #17)."""
         self.live_since: float | None = None
         self.price_entity: str | None = options.get(CONF_PRICE_ENTITY)
@@ -291,6 +291,8 @@ class ZephyrControl:
                 self.hass.async_create_background_task(handover.zero(), "zephyr: sets changed at reload, sets to 0 W")
             return
         engine = handover.engine
+        engine.abort_probe()  # §2.5: no probe runs on into the new setup
+        self._logged_probe_seq = engine.probe_seq  # those are in the log already
         engine.update_settings(self.engine.settings)
         self.engine = engine
         self.user_max_soc = engine.settings.max_soc
@@ -1318,11 +1320,13 @@ class ZephyrControl:
         return max(ages) if ages else None
 
     def _log_probe(self) -> None:
-        """OPDRACHT-p1-stil-in-balans: a resolved probe in the log, with its result."""
-        probes = self.engine._probes
-        if probes and probes[-1] is not self._last_probe:
-            self._last_probe = probes[-1]
-            self._log_event("p1_probe", result=probes[-1][1], step=self.engine.settings.p1_probe_step)
+        """OPDRACHT-p1-stil-in-balans: a probe resolved by this engine in the log, with its result.
+
+        §2.5: probes restored after a restart are counted but not logged again."""
+        seq = self.engine.probe_seq
+        if seq != self._logged_probe_seq and self.engine._probes:
+            self._logged_probe_seq = seq
+            self._log_event("p1_probe", result=self.engine._probes[-1][1], step=self.engine.settings.p1_probe_step)
 
     def _report_info(self, now: float) -> dict[str, Any]:
         """Per decision: what the sets report on the AC side and how old that is.

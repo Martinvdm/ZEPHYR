@@ -296,6 +296,8 @@ class ZephyrEngine:
         self._probe_done_for: float | None = None
         self._probes: deque[tuple[float, str]] = deque(maxlen=2000)
         """(time, ``alive`` or ``stale``) of the probes, for ``p1_probe_24h``."""
+        self.probe_seq = 0
+        """Count of probes resolved by this engine (not the restored ones): the log writes each once."""
         self.limits_cause: str | None = None
         """Cause for the next SOC-limit writes when not the first sight (e.g. "calibration")."""
         self.count_commands = True
@@ -634,6 +636,7 @@ class ZephyrEngine:
             if self._probe.get("result") is None and p1_ok:
                 self._probe["result"] = "alive"
                 self._probes.append((now, "alive"))
+                self.probe_seq += 1
             self._probe = None
         if self.mode is not Mode.FORECAST or total <= 0 or reason.code is not ReasonCode.PLAN_CHARGE:
             self._stop_grid_charge(now)
@@ -939,6 +942,7 @@ class ZephyrEngine:
             if probe.get("result") is None:
                 probe["result"] = "stale"
                 self._probes.append((now, "stale"))
+                self.probe_seq += 1
             return None
         if self._probe_done_for == self._p1_at:
             return None  # this silence was tried already
@@ -1437,6 +1441,10 @@ class ZephyrEngine:
             # §2.3: the sensor reports a change only (the meter answered a probe often).
             "reports_on_change_only": alive >= PROBES_FOR_NOTICE,
         }
+
+    def abort_probe(self) -> None:
+        """§2.5: a probe running at a reload or restart is dropped, without a result."""
+        self._probe = None
 
     def probes_export(self, now: float, wall: float) -> list[list[Any]]:
         return [[round(wall - (now - t), 1), r] for t, r in self._probes if now - t <= 86_400]
