@@ -181,6 +181,9 @@ async def test_command_left_running_in_shadow_mode_is_stopped(
     entry = await _install_with_p1(hass, fake_sets)
     hass.config_entries.async_update_entry(entry, options={**entry.options, "live_off_after_restart": True})
     await hass.async_block_till_done()
+    control = entry.runtime_data.control
+    # Scan #17: 760 W was ZEPHYR's own last command of this set (kept in the writes store).
+    next(iter(control.writers.values())).last_limits = {"inputLimit": 0, "outputLimit": 760}
     await _restart(hass, entry)
     fake_sets.writes.clear()
     await _run(hass, freezer, 30)
@@ -192,6 +195,21 @@ async def test_command_left_running_in_shadow_mode_is_stopped(
     assert entry.runtime_data.control.leftover_stopped[0]["deliver"] == 760
     await _run(hass, freezer, 60)
     assert len(fake_sets.writes) == 1  # once
+
+
+async def test_fixed_value_that_was_not_zephyrs_own_is_left_alone(
+    hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory
+) -> None:
+    """Scan #17: another system holds 760 W; ZEPHYR's own last command was something else → left alone."""
+    entry = await _install_with_p1(hass, fake_sets)
+    hass.config_entries.async_update_entry(entry, options={**entry.options, "live_off_after_restart": True})
+    await hass.async_block_till_done()
+    control = entry.runtime_data.control
+    next(iter(control.writers.values())).last_limits = {"inputLimit": 0, "outputLimit": 300}
+    await _restart(hass, entry)
+    fake_sets.writes.clear()
+    await _run(hass, freezer, 120)
+    assert fake_sets.writes == []
 
 
 async def test_command_of_another_system_is_left_alone(hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory) -> None:

@@ -29,14 +29,24 @@ QUARTER_WARN_SHARE: Final = 0.50
 
 
 def energy_balance(
-    records: Iterable[Mapping[str, Any]], capacity_kwh: float | None, eta_in: float, eta_out: float, tz: tzinfo
+    records: Iterable[Mapping[str, Any]],
+    capacity_kwh: float | None,
+    eta_in: float,
+    eta_out: float,
+    tz: tzinfo,
+    self_use_w: float = 0.0,
 ) -> list[dict[str, Any]]:
-    """Per local day: expected and measured change of the battery's energy, and a flag."""
+    """Per local day: expected and measured change of the battery's energy, and a flag.
+
+    ``self_use_w``: the set's own constant use (OPDRACHT-herstart-standby §3.2.4), taken off the
+    expected change, so ``suspect`` only fires on a real gap. ``difference_raw_kwh`` is the
+    difference without it (what the estimate of the own use learns from)."""
     days: dict[str, dict[str, Any]] = {}
     last_soc: float | None = None
     for record in records:
         day = datetime.fromisoformat(record["start"]).astimezone(tz).date().isoformat()
-        box = days.setdefault(day, {"day": day, "charged": 0.0, "delivered": 0.0, "soc_start": last_soc, "soc_end": None})
+        box = days.setdefault(day, {"day": day, "charged": 0.0, "delivered": 0.0, "soc_start": last_soc, "soc_end": None, "quarters": 0})
+        box["quarters"] += 1
         box["charged"] += float(record.get("charge_kwh") or 0.0)
         box["delivered"] += float(record.get("discharge_kwh") or 0.0)
         soc = record.get("soc")
@@ -47,7 +57,8 @@ def energy_balance(
             last_soc = float(soc)
     out = []
     for box in days.values():
-        expected = box["charged"] * eta_in - box["delivered"] / eta_out
+        raw = box["charged"] * eta_in - box["delivered"] / eta_out
+        expected = raw - self_use_w * box["quarters"] * 0.25 / 1000
         measured = None
         if capacity_kwh and box["soc_start"] is not None and box["soc_end"] is not None:
             measured = (box["soc_end"] - box["soc_start"]) / 100 * capacity_kwh
@@ -62,6 +73,9 @@ def energy_balance(
                 "expected_change_kwh": round(expected, 3),
                 "soc_change_kwh": None if measured is None else round(measured, 3),
                 "difference_kwh": None if diff is None else round(diff, 3),
+                "difference_raw_kwh": None if measured is None else round(raw - measured, 3),
+                "self_use_kwh": round(raw - expected, 3),
+                "quarters": box["quarters"],
                 "suspect": flag,
             }
         )

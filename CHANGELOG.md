@@ -2,6 +2,55 @@
 
 ## Unreleased
 
+### 0.8.225 — M7c: safety with more than one set live
+- A set that does not start live (a cold battery): the distributor counts a failed start, blocks the set for 5 min and another set takes over. That set is not seen as a second controller when it never applied the command.
+- Start time per set, learned live: from ZEPHYR's command to half the new power, apart from standby (cold) and awake; the model's time until learned. In the distributor diagnostics (`learned_start_s`).
+- Scan #12: the controller's limits with several sets leave out a set blocked after a failed start, and for charging the room its own solar takes.
+- Scan #14: below the minimum SOC only the sets below it recharge, each with the recharge power.
+- Scan #15: charging from the grid (L) straight after export (X) waits the restart pause too: no direct reversal of all sets.
+- Diagnostics `control.distributor` also live, per set: `setpoint`, `measured_w`, `flash_24h`, starts and failed starts; `live`.
+
+### 0.8.224 — M7c: live control over more than one set
+- Live with 2–6 sets: the distributor of shadow mode shares the total over the sets, now on their measured power. The blocker "live with more than one set comes in M7c" is gone. With one set nothing changes.
+- Going live (also after a restart or a reload) the sets that run are taken over as they run: no 0 W to a set that already works.
+- *Groep van de sets* empty with more than one set = 16 A (`auto_value` 16 in the settings): the sets together within 16 × 230 V × margin, both ways. Also the planner. While a new set starts, the others cover only what it does not do yet, and never above the group.
+- A command left running after a restart (shadow mode) is stopped only when it is ZEPHYR's own last command of that set (scan #17): the last limits per set are kept with the write counters.
+- Live off: every set to 0 W (test with two sets).
+
+### 0.8.223 — The set's own use: estimated from the energy balance, in the plan
+Bjorn 02-12: the energy balance was 0.7–0.9 kWh off every day, in the same direction on a day of charging and a day of delivering: a constant use of ±30–37 W (the set, the packs, the BMS). The own-use measurement of 29-11 gave exactly 0 everywhere.
+- The measurement: a result in which every counter and the packs stayed at 0 is no measurement (`complete: false`, `reason: no_data`) and is not used. Also for the stored one of before. Why 0: the set's power counters count what flows in and out, not what it uses itself, and an hour's use is below the packs' 1 % step.
+- Estimate from the energy balance, once a day: per complete day (≥ 92 quarters, also from last month) expected minus measured change; the median over the last 7 valid days as W, bounded to 0–60 W, from 3 days on. A day outside 0–60 W does not count.
+- Planner: the own use (a valid measurement, else the estimate, else 0) comes off the battery's energy in every quarter, also while holding.
+- Energy balance: `expected_change_kwh` includes the own use, so `suspect` only fires on a real gap; `difference_raw_kwh` and `self_use_kwh` per day.
+- Diagnostics `costs.self_use` and `control.self_use` (`estimated_w`, `estimate_days`, `used_w`, `source`); `planner.inputs.battery.self_use_w`.
+
+### 0.8.222 — Appliances: overlapping runs become one
+Bjorn 02-12: the dishwasher had runs that started inside an earlier run, the washer seven runs within seven minutes for one wash. Reading the history again from another start found the same run again with a later start.
+- A run that overlaps a stored run of the same appliance is merged into it: earliest start, latest end, per minute the higher power, energy at least that of each. Also when a run closes live.
+- At startup the stored runs are merged once by the same rule, and saved.
+- Reading the recorder history: a run that was already running when the window began is not stored (only a part of it).
+- Diagnostics and panel: `merged: n` on a run that took in others.
+
+### 0.8.221 — Restart: the set's standby is taken over, no solar charging on import
+Bjorn 02-12: ten of twelve standby flash writes came exactly 5 min after a HA restart; after a restart while charging from the grid ZEPHYR logged `charging_solar` for 30 s while the meter imported.
+- Going live (also `resumed` after a restart), ZEPHYR takes each set's reported state over. In standby (smartMode 0, limits 0, no power) and a plan that holds: nothing is sent, no wake-up and no new standby. Standing still in smartMode 1: no command now, standby after the normal 5 min. Running: the controller continues from its power, as before. Without a report yet it waits for the first one instead of sending 0 W.
+- Charging that was running when live began is no own solar session: with import on the meter it goes straight to 0 (no minimum on-time, no stop delay). With a surplus it continues as solar charging, counted from then.
+- Diagnostics `control.live_start` (per set number `adopted`: standby, idle or active, and `first_command`); the `live` entry in the live history carries `adopted` too.
+
+### 0.8.220 — Planner: grid charging only in the room under the grid limit (netgrens B.6)
+- When it plans L, the planner now charges per quarter at most what the expected house use leaves under the grid limit: main fuse × margin per phase (one phase: the whole house; three phases: a third of the house on the sets' phase), and the maximum grid import in W when set. The excluded air conditioner's import counts too.
+- So it no longer plans charging the grid guard would cut; it moves the charge to a quieter quarter. Solar charging is not limited.
+- The planner's charge and deliver power also follow the fuse group (`group_fuse`), as the controller already did.
+- Diagnostics `planner.inputs.battery.grid_limits`: per limit kW and the house share.
+
+### 0.8.219 — Air conditioners: measured use apart from the part the battery may not feed
+Qempzor 01-12: with `auto` as the blocked mode, air conditioners on `heat` showed 0 W and 0 kWh, and their use landed in *Overig huis*.
+- Per meter group ZEPHYR now keeps two quantities: the **measured** use (meter W, counter kWh, in any mode) and the **excluded** part (as before).
+- Cost log per quarter: `aircos_kwh` is now the measured use per air conditioner (also with a single one), `aircos_excluded_kwh` the excluded part. Quarters from before this version only have the excluded part: today is marked `today_complete: false`, no estimate afterwards.
+- `zephyr/stroom` per air conditioner: `power_w` and `today_kwh` measured, `excluded_w` and `today_excluded_kwh` excluded, `blocked_modes`; a shared meter gives its members the same values with `shared_with`.
+- *Overig huis* subtracts the measured consumers, each meter once (a shared meter was counted twice before).
+
 ### 0.8.218 — Faster setup: the consumption profile fills in the background
 Bjorn 03-12: a setup or reload took about 45 s; the planner waited for 28 days of recorder statistics and for every plug's raw history.
 - The first fill of the consumption profile runs in the background. The planner starts on the stored (or standard) profile and plans again once the fill is in.

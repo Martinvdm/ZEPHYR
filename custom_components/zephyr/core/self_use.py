@@ -86,11 +86,22 @@ class Measurement:
                 "awake_packs_w": awake.get("packs_w"),
                 "phases": phases,
             }
+        # OPDRACHT-herstart-standby §3.2.1: a measurement in which nothing moved (every counter and
+        # the packs 0) is no measurement: the set's power counters do not see its own use, and an
+        # hour's use is below the packs' 1 % step. Not complete, not used.
+        no_data = bool(self.results) and all(_all_zero(phase) for phases in self.results.values() for phase in phases.values())
+        complete = self.stopped is None and self.finished is not None and len(self.results) > 0 and not no_data
         return {
             "minutes": self.minutes,
             "started": self.started,
             "finished": self.finished,
             "stopped": self.stopped,
-            "complete": self.stopped is None and self.finished is not None and len(self.results) > 0,
+            "complete": complete,
+            "reason": "no_data" if no_data else None,
             "sets": sets,
         }
+
+
+def _all_zero(phase: Mapping[str, float | None]) -> bool:
+    values = [v for k, v in phase.items() if k != "hours"]
+    return all(v is None or v == 0 for v in values)

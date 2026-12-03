@@ -170,6 +170,7 @@ class CostRecorder:
         """Quarters filled by the own counters only over short gaps of the set (not estimated)."""
         self._excluded_total: float | None = None
         self._airco_totals: dict[str, float] = {}
+        self._airco_measured: dict[str, float] = {}
         """B41: the excluded load's energy total at the last quarter close (None until the first close)."""
         self.months: list[str] = []
         self.current: list[dict[str, Any]] = []
@@ -185,6 +186,9 @@ class CostRecorder:
         self.repaired: dict[str, Any] | None = None
         self.backfill_entities: dict[str, str] = {}
         self.price_check: dict[str, Any] = {}
+        self.self_use: dict[str, Any] = {"estimated_w": None, "days_used": 0, "days": []}
+        """OPDRACHT-herstart-standby §3.2.2: the set's own use estimated from the energy balance."""
+        self._self_use_day: date | None = None
         """Last check of the stored prices against EnergyZero (OPDRACHT-voorlopige-prijzen)."""
         self.prices_replaced: deque[dict[str, Any]] = deque(maxlen=50)
         """The battery counters of the last *Eerdere dagen terugrekenen*: their statistics fill
@@ -224,6 +228,7 @@ class CostRecorder:
         self.months = list(data.get("months") or [])
         self.backfill_entities = dict(data.get("backfill_entities") or {})
         self.price_check = dict(data.get("price_check") or {})
+        self.hass.async_create_task(self.async_estimate_self_use(), "zephyr: own use from the energy balance")
         now = dt_util.utcnow()
         await self._load_month(_month_key(now))
         self.last_closed = self._find_last_closed(data.get("last_closed"))
@@ -505,11 +510,19 @@ class CostRecorder:
             previous = self._excluded_total if self._excluded_total is not None else total
             record["excluded_kwh"] = round(max(total - previous, 0.0), 3)
             self._excluded_total = total
-            if len(excluded.loads) > 1:
-                # OPDRACHT-meerdere-aircos §4: per air conditioner too (Verbruikers vandaag).
-                by_id = excluded.energy_by_id()
-                record["aircos_kwh"] = {key: round(max(value - self._airco_totals.get(key, value), 0.0), 3) for key, value in by_id.items()}
-                self._airco_totals = by_id
+            # OPDRACHT-airco-gemeten-verbruik §2: per air conditioner the measured use (``aircos_kwh``,
+            # its counter in any mode) and the excluded part (``aircos_excluded_kwh``). A shared meter
+            # gives its members the same value: count it once. Records before 0.8.219 have
+            # ``aircos_kwh`` as the excluded part and no ``aircos_excluded_kwh``.
+            by_id = excluded.energy_by_id()
+            measured_by_id = excluded.measured_by_id()
+            record["aircos_excluded_kwh"] = {
+                key: round(max(value - self._airco_totals.get(key, value), 0.0), 3) for key, value in by_id.items()
+            }
+            record["aircos_kwh"] = {
+                key: round(max(value - self._airco_measured.get(key, value), 0.0), 3) for key, value in measured_by_id.items()
+            }
+            self._airco_totals, self._airco_measured = by_id, measured_by_id
         if self.runtime.planner is not None:
             record.update(self.runtime.planner.quarter_closed(start, record, self.solar_entity is not None))
         if self.runtime.control is not None:
@@ -527,6 +540,8 @@ class CostRecorder:
         if corrections:
             self._correct(corrections, updates)
         self._summaries.clear()
+        if self._self_use_day != local_start.date():
+            self.hass.async_create_task(self.async_estimate_self_use(), "zephyr: own use from the energy balance")
         assert self.current_month is not None
         month_store, quarters = self._month_store(self.current_month), self.current
         month_store.async_delay_save(lambda: {"quarters": quarters}, 30)
@@ -1598,20 +1613,57 @@ class CostRecorder:
             }
         return out
 
+    def _etas(self) -> tuple[float, float]:
+        eta_in = eta_out = 0.93
+        planner = self.runtime.planner
+        battery = (planner.inputs or {}).get("battery") if planner is not None else None
+        if isinstance(battery, Mapping):
+            eta_in, eta_out = float(battery.get("eta_in", eta_in)), float(battery.get("eta_out", eta_out))
+        return eta_in, eta_out
+
     def energy_balance(self, days: int = 7) -> list[dict[str, Any]]:
-        """Per day: charged × η − delivered against the change of the battery's energy (diagnostics)."""
+        """Per day: charged × η − delivered − the own use against the change of the battery's energy (diagnostics)."""
         from .core.cost_checks import energy_balance
 
         tz = dt_util.get_default_time_zone()
         first = (dt_util.now().date() - timedelta(days=days - 1)).isoformat()
         records = [r for r in self.current if dt_util.as_local(datetime.fromisoformat(r["start"])).date().isoformat() >= first]
         totals = self.runtime.totals()
-        eta_in = eta_out = 0.93
-        planner = self.runtime.planner
-        battery = (planner.inputs or {}).get("battery") if planner is not None else None
-        if isinstance(battery, Mapping):
-            eta_in, eta_out = float(battery.get("eta_in", eta_in)), float(battery.get("eta_out", eta_out))
-        return energy_balance(records, totals.capacity_kwh, eta_in, eta_out, tz)
+        eta_in, eta_out = self._etas()
+        return energy_balance(records, totals.capacity_kwh, eta_in, eta_out, tz, self.self_use_w()[0])
+
+    async def async_estimate_self_use(self) -> None:
+        """§3.2.2: the own use from the last complete days (also from last month), once a day."""
+        from .core.cost_checks import energy_balance
+        from .core.self_use_estimate import estimate
+
+        today = dt_util.now().date()
+        self._self_use_day = today
+        try:
+            records = await self.async_records(today - timedelta(days=14), today - timedelta(days=1))
+            capacity = self.runtime.totals().capacity_kwh
+            eta_in, eta_out = self._etas()
+            balance = energy_balance(records, capacity, eta_in, eta_out, dt_util.get_default_time_zone())
+            self.self_use = estimate(balance, capacity)
+        except Exception:
+            LOGGER.debug("Own use from the energy balance failed", exc_info=True)
+
+    def self_use_w(self) -> tuple[float, str]:
+        """The set's constant own use (W) for the planner and the balance, and where it comes from:
+        a valid measurement, else the estimate, else 0 (§3.2.3)."""
+        from .core.self_use_estimate import MAX_W
+
+        control = self.runtime.control
+        last = control.self_use_last if control is not None else None
+        if isinstance(last, Mapping) and last.get("complete"):
+            measured = [s.get("standby_w") for s in (last.get("sets") or {}).values()]
+            total = sum(float(w) for w in measured if w is not None)
+            if total > 0:
+                return min(total, MAX_W), "measured"
+        estimated = self.self_use.get("estimated_w")
+        if estimated is not None:
+            return float(estimated), "estimated"
+        return 0.0, "none"
 
     async def async_price_check(self, days: int = 2) -> dict[str, Any]:
         """Quarter prices of the last days against EnergyZero's hour prices (diagnostics)."""
@@ -1646,6 +1698,7 @@ class CostRecorder:
             "gap_corrections": self._corrections_log[-10:],
             "fill_by_day": self._fill_by_day(7),
             "energy_balance": self.energy_balance(7),
+            "self_use": {**self.self_use, "used_w": self.self_use_w()[0], "source": self.self_use_w()[1]},
             "missed_quarters": self._gap_log[-10:],
             "counter_glitches": list(self.counter_glitches),
             "price_check": self.price_check,

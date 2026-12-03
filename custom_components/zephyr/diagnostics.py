@@ -113,6 +113,7 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ZephyrC
                 "crossed": settings_now.target_grid_charge > settings_now.target_grid_deliver,
             },
             "idle_small_24h": control.idle_small.view(time.monotonic()),
+            "live_start": control.adopted_view(),
             "live": {
                 "since_s": None if control.live_since is None else round(time.monotonic() - control.live_since),
                 "blockers": control.live_blockers() if control.shadow else [],
@@ -230,6 +231,17 @@ def _distributor(control: Any) -> dict[str, Any] | None:
     if view is None:
         return None
     number = {key: str(c.number) for key, c in control.runtime.coordinators.items()}
+    now = time.monotonic()
+    counters = control.engine.counters(now)
+    targets = control.result.targets if control.result is not None else {}
+    for key, item in view["sets"].items():
+        # M7c §11: per set live what it was asked, what it does, and its flash writes.
+        data = control.runtime.coordinators[key].data if key in control.runtime.coordinators else None
+        report = data.report if data is not None else None
+        item["setpoint"] = targets.get(key)
+        item["measured_w"] = None if report is None else round(report.battery_power_ac)
+        item["flash_24h"] = counters.get(key, {}).get("flash_24h")
+    view["live"] = not control.shadow
     view["active"] = [number.get(k, "?") for k in view["active"]]
     view["sets"] = {number.get(k, "?"): v for k, v in view["sets"].items()}
     return view

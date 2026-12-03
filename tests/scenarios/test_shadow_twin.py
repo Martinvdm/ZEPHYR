@@ -98,7 +98,10 @@ def test_shadow_with_three_sets_shares_over_their_twins() -> None:
     assert at[290] == 1 and at[1150] == 3 and at[1790] == 1
     view = observer.distributor_view(1800.0)
     assert view is not None and view["counts"]["violations"] == 0
-    assert view["counts"]["added"] + view["counts"]["added_fast"] >= 2 and view["counts"]["removed"] >= 2
+    # M7c: the simulated live controller shares over the sets too, so the observer follows its
+    # removals (``followed``) instead of removing on its own.
+    assert view["counts"]["added"] + view["counts"]["added_fast"] >= 2
+    assert view["counts"]["removed"] + view["counts"]["followed"] >= 2
     summary = observer.twin_summary()
     assert summary is not None
     # Grid import while the twins follow: only the start-ups (≈ 10 s per added set) and the minimum on-time.

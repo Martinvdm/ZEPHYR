@@ -241,7 +241,24 @@ class _SetState:
     grid_reverse_sent: tuple[GridReverse, float] | None = None
     relay_state: int | None = None
     """Sign of the last own command: 1 charging, -1 delivering, 0 idle or standby (relay count)."""
+    adopt: bool = False
+    """Going live: take the set's reported state over at its first report (OPDRACHT-herstart-standby §1)."""
     counters: SetCounters = field(default_factory=SetCounters)
+
+
+DEFAULT_GROUP_FUSE = 16.0
+"""A (M7c §6): the sets' group when *Groep van de sets* is empty and there is more than one set."""
+ADOPT_IDLE_W = 50
+"""|W| below which a set going live counts as standing still."""
+
+
+def adopted_state(r: SetReport) -> str:
+    """What a set does when ZEPHYR goes live: ``standby`` (smartMode 0, limits 0, no power),
+    ``idle`` (limits 0, no power) or ``active``."""
+    still = (r.input_limit or 0) == 0 and (r.output_limit or 0) == 0 and abs(r.battery_power_ac) < ADOPT_IDLE_W
+    if not still:
+        return "active"
+    return "standby" if r.smart_mode == 0 else "idle"
 
 
 class ZephyrEngine:
@@ -279,6 +296,12 @@ class ZephyrEngine:
         self._align_p1 = False
         self._grid_history: deque[tuple[float, float]] = deque(maxlen=100)
         self._started: float | None = None
+        self.adopted: dict[str, str] = {}
+        """Per set what it did when ZEPHYR went live: standby, idle or active (OPDRACHT-herstart-standby §1.2.4)."""
+        self.first_commands: dict[str, str] = {}
+        """Per adopted set the kind of its first command after going live; absent: nothing sent yet."""
+        self._adopt_new = False
+        """Live: a set seen for the first time is taken over at its first report too."""
         self._p1_changed_at: float | None = None
         self._p1_gaps: deque[float] = deque(maxlen=30)
         self._p1_seq = 0
@@ -305,7 +328,11 @@ class ZephyrEngine:
         self._plan_l_seen = -1e9
         self._grid_charging = False
         self._grid_charge_stopped = -1e9
+        self._export_stopped = -1e9
+        self._now = 0.0
         self._exporting = False
+        self._recharge: dict[str, int] = {}
+        """Scan #14: per set below the minimum SOC its recharge power (only those sets charge)."""
         self.tally_virtual = GridTally()
         self._twin_reset()
 
@@ -335,9 +362,18 @@ class ZephyrEngine:
         last hour and 24 hours whatever the mode, and the flash safety net needs them.
         """
         measured = sum(v.report.battery_power_ac for v in sets if v.report is not None and v.online)
-        self._sets = {key: _SetState(counters=state.counters) for key, state in self._sets.items()}
+        self._sets = {key: _SetState(counters=state.counters, adopt=live) for key, state in self._sets.items()}
+        self.adopted = {}
+        self.first_commands = {}
+        self._adopt_new = live
+        if live:
+            for view in sets:
+                self._sets.setdefault(view.key, _SetState(adopt=True))
+                if view.report is not None and view.online:
+                    self._adopt(self._sets[view.key], view, now)
         self.tally_virtual = GridTally()
         self._twin_reset()
+        self.distributor.reset()  # M7c: the first step takes over the sets that really run (B35)
         if live:
             self._twins = None
             self.controller.startup_time = None  # live waits for the set to reach (wait_for_reach)
@@ -491,6 +527,7 @@ class ZephyrEngine:
         per phase for the grid guard while charging from the grid (OPDRACHT-max-vermogen-en-netgrens B).
         """
         s = self.settings
+        self._now = now
         self._export_blocked = export_blocked
         self._price_block = None
         self._plan = plan_action if self.mode is Mode.FORECAST else None
@@ -503,7 +540,7 @@ class ZephyrEngine:
         if self._twins is not None:
             sets = self._twin_views(now, sets)
         for view in sets:
-            state = self._sets.setdefault(view.key, _SetState())
+            state = self._sets.setdefault(view.key, _SetState(adopt=self._adopt_new))
             self._update_flags(state, view)
             if view.report is not None and view.online:
                 day = self.day_of(now)
@@ -512,7 +549,8 @@ class ZephyrEngine:
                 state.counters.observe_pack_state(None if pack_state is None else int(pack_state), now, day)
         usable = [v for v in sorted(sets, key=lambda v: v.number) if self._usable(v)]
         primary = usable[0] if usable else None
-        self._group = usable if self._twins is not None and len(usable) > 1 else None
+        # M7c: the distributor shares over the sets, in shadow mode (the twins) and live (measured).
+        self._group = usable if len(usable) > 1 else None
 
         blocked = self._blocked(now, discharge_blocked or self._price_block is not None)
         if self._started is None:
@@ -575,11 +613,16 @@ class ZephyrEngine:
         if self.mode is not Mode.FORECAST or total <= 0 or reason.code is not ReasonCode.PLAN_CHARGE:
             self._stop_grid_charge(now)
         if self.mode is not Mode.FORECAST or reason.code is not ReasonCode.PLAN_EXPORT:
+            if self._exporting:
+                self._export_stopped = now  # scan #15: L waits after X too
             self._exporting = False
 
         targets = {v.key: 0 for v in sets}
         group = self._group
-        if group is not None and not all_standby and not waiting_for_p1:
+        if group is not None and reason.code is ReasonCode.RECHARGE_MIN and self._recharge:
+            self.distributor.reset()
+            targets.update(self._recharge)
+        elif group is not None and not all_standby and not waiting_for_p1:
             targets.update(self._distribute(now, total, group, reason, blocked))
         else:
             self.distributor.reset()
@@ -588,7 +631,7 @@ class ZephyrEngine:
         if self.controller.followed_battery and primary is not None:
             # Shadow mode: the set already runs at this power, so nothing would be written.
             for view in group or [primary]:
-                self._sets.setdefault(view.key, _SetState()).last_power = targets[view.key]
+                self._sets.setdefault(view.key, _SetState(adopt=self._adopt_new)).last_power = targets[view.key]
             self.controller.followed_battery = False
         # While waiting for the first P1 report, leave the sets as they are.
         commands = [] if waiting_for_p1 else self._commands(now, sets, targets, all_standby)
@@ -836,19 +879,29 @@ class ZephyrEngine:
         if self._group is None:
             charge, deliver, why = self._limits(primary, blocked)
         else:
-            parts = [self._limits(v, blocked) for v in self._group]
-            charge = sum(p[0] for p in parts)
-            deliver = sum(p[1] for p in parts)
-            why = next((p[2] for p in parts if p[2] is not None), None) if charge <= 0 or deliver <= 0 else None
+            # Scan #12: what the distributor can use: without sets it blocked after a failed start,
+            # and for charging without the room the set's own solar takes.
+            parts = [(v, self._limits(v, blocked)) for v in self._group]
+            usable_parts = [(v, p) for v, p in parts if not self.distributor.blocked(v.key, self._now)]
+            charge = sum(max(0.0, p[0] - (v.report.solar_power if v.report is not None else 0.0)) for v, p in usable_parts)
+            deliver = sum(p[1] for _, p in usable_parts)
+            why = next((p[2] for _, p in parts if p[2] is not None), None) if charge <= 0 or deliver <= 0 else None
         if s.max_charge_power is not None:
             charge = min(charge, float(s.max_charge_power))
         if s.max_deliver_power is not None:
             deliver = min(deliver, float(s.max_deliver_power))
-        if s.group_fuse is not None:
+        group = self._group_cap()
+        if group is not None:
             # The sets share one circuit (B16): together within group × 230 V × margin, both ways.
-            group = s.group_fuse * NOMINAL_V * s.fuse_margin / 100
+            # M7c §6: empty with more than one set = 16 A.
             charge, deliver = min(charge, group), min(deliver, group)
         return charge, deliver, why
+
+    def _group_cap(self) -> float | None:
+        """W the sets may do together on their group (``group_fuse``, 16 A with several sets)."""
+        s = self.settings
+        fuse = s.group_fuse if s.group_fuse is not None else (DEFAULT_GROUP_FUSE if self._group is not None else None)
+        return None if fuse is None else fuse * NOMINAL_V * s.fuse_margin / 100
 
     def _all_full(self, primary: SetView) -> bool:
         return all(self._sets[v.key].full for v in self._group or [primary])
@@ -897,10 +950,13 @@ class ZephyrEngine:
             self._stop_grid_charge(now)
         charge, deliver, _ = self._group_limits(primary, blocked)
         if plan is PlanAction.CHARGE:
+            if self._exporting:
+                self._export_stopped, self._exporting = now, False  # scan #15: straight from X
             if self._all_full(primary) or charge <= 0:
                 self._price_block = Reason(ReasonCode.PLAN_HOLD)  # full: as H
                 return self._zero_meter(now, primary, usable, True)
-            if not self._grid_charging and now - self._grid_charge_stopped < PLAN_RESTART_PAUSE:
+            last_stop = max(self._grid_charge_stopped, self._export_stopped)
+            if not self._grid_charging and now - last_stop < PLAN_RESTART_PAUSE:
                 self._price_block = Reason(ReasonCode.PLAN_CHARGE_WAIT)
                 return self._zero_meter(now, primary, usable, True)
             self._grid_charging = True
@@ -931,8 +987,14 @@ class ZephyrEngine:
             charge = 0.0  # H0: the plan exports the surplus (scan #8)
 
         # Below the minimum (self-consumption in standby): recharge gently, up to the minimum.
-        if r.soc < s.min_soc and charge > 0:
-            power = min(s.recharge_below_min_power, int(charge)) // 10 * 10
+        # Scan #14: with several sets only the sets below the minimum, each with the recharge power.
+        self._recharge = {}
+        low = [v for v in (self._group or [primary]) if v.report is not None and v.report.soc < s.min_soc]
+        if low and charge > 0:
+            for v in low:
+                own, _, _ = self._limits(v, blocked)
+                self._recharge[v.key] = int(min(s.recharge_below_min_power, own)) // 10 * 10
+            power = int(min(sum(self._recharge.values()), charge)) // 10 * 10
             self.controller.reset(now)
             return power, Reason(ReasonCode.RECHARGE_MIN, {"power": power})
 
@@ -987,7 +1049,8 @@ class ZephyrEngine:
         return 0, Reason(ReasonCode.IDLE_SMALL, {"power": round(abs(out.demand))})
 
     def _distribute(self, now: float, total: int, group: Sequence[SetView], reason: Reason, blocked: bool) -> dict[str, int]:
-        """M7b: share ``total`` over the sets (shadow mode); the twins follow their own setpoint."""
+        """Share ``total`` over the sets: in shadow mode the twins follow their own setpoint (M7b),
+        live the sets get it with their measured power as input (M7c)."""
         views: list[DistSet] = []
         for v in group:
             r = v.report
@@ -1003,6 +1066,8 @@ class ZephyrEngine:
                     max_deliver=deliver,
                     power=r.battery_power_ac,
                     pv=r.solar_power,
+                    standby=self._sets.get(v.key, _SetState()).standby,
+                    startup_s=startup_time(r.product),
                 )
             )
         if self.mode in (Mode.FAST_CHARGE, Mode.FAST_DISCHARGE):
@@ -1012,11 +1077,13 @@ class ZephyrEngine:
         else:
             how = NORMAL
         shadow = self._twins is not None
-        result = self.distributor.step(now, total, views, how, real=self._real_power if shadow else None, follow=shadow)
+        result = self.distributor.step(
+            now, total, views, how, real=self._real_power if shadow else None, follow=shadow, cap=self._group_cap()
+        )
         reports = {v.key: self._real_reports.get(v.key, v.report) for v in group} if shadow else {v.key: v.report for v in group}
         for key in result.adopted:
             # Taken over as it runs: no start, no command for what it already does (SPEC §7.2).
-            state = self._sets.setdefault(key, _SetState())
+            state = self._sets.setdefault(key, _SetState(adopt=self._adopt_new))
             state.last_power = result.setpoints.get(key, 0)
             state.last_sent_at = now
             state.standby = False
@@ -1028,94 +1095,130 @@ class ZephyrEngine:
             if self._twins is not None and key in self._twins:
                 # The twin runs at ZEPHYR's own share at once (no start-up), not at the other system's power.
                 self._twins[key].adopt(now, float(result.setpoints.get(key, 0)))
-        if result.adopted or (self.distributor.takeover is not None and self.distributor.takeover["at"] == now):
+        if shadow and (result.adopted or (self.distributor.takeover is not None and self.distributor.takeover["at"] == now)):
             for v in group:
                 r = v.report  # in shadow mode the twin: what ZEPHYR's own picture of the set is
                 if v.key in result.adopted or r is None:
                     continue
                 if r.input_limit == 0 and r.output_limit == 0 and abs(r.battery_power_ac) < 50:
                     # Already idle: no standby command for a set that is standing still.
-                    state = self._sets.setdefault(v.key, _SetState())
+                    state = self._sets.setdefault(v.key, _SetState(adopt=self._adopt_new))
                     state.standby, state.last_power, state.zero_since = True, 0, now
                     state.relay_state = 0
         return result.setpoints
 
+    def _adopt(self, state: _SetState, view: SetView, now: float) -> None:
+        """OPDRACHT-herstart-standby §1: going live, continue from what the set reports.
+
+        In standby: ZEPHYR is in standby too, the standby time already past, so a plan that holds
+        sends nothing (before: a 0 W command woke the set, 5 min later standby again: one flash per
+        restart). Standing still in smartMode 1: no command now, the normal standby timer runs.
+        Running: the controller takes the power over (``take_over``)."""
+        r = view.report
+        assert r is not None
+        state.adopt = False
+        kind = adopted_state(r)
+        self.adopted[view.key] = kind
+        if kind == "active":
+            return
+        state.last_power, state.last_sent_at, state.relay_state = 0, now, 0
+        if kind == "standby":
+            state.standby = True
+            state.zero_since = now - self.settings.standby_after
+        else:
+            state.zero_since = now
+
     def distributor_view(self, now: float) -> dict[str, Any] | None:
-        """Diagnostics of the distributor (shadow mode with more than one set)."""
-        if self._twins is None:
+        """Diagnostics of the distributor (more than one set: shadow mode or live, M7c §11)."""
+        if self._twins is None and self._group is None:
             return None
         return self.distributor.diagnostics(now)
 
     def _commands(self, now: float, sets: Sequence[SetView], targets: dict[str, int], all_standby: bool) -> list[Command]:
-        s = self.settings
         commands: list[Command] = []
         for view in sets:
-            state = self._sets.setdefault(view.key, _SetState())
+            state = self._sets.setdefault(view.key, _SetState(adopt=self._adopt_new))
             r = view.report
             if r is None or not view.online:
                 continue
-            if r.calibrating or r.bypass:
-                # The set calibrates itself or passes solar straight to the house: write nothing,
-                # no 0 W and no standby (SPEC-basis §8). The idle timer starts again afterwards.
-                state.zero_since = None
-                continue
-            # First time we see the set (or settings changed): its SOC limits must match ours.
-            flash_ok = (
-                state.counters.flash_count(now, 3600) < s.flash_limit_hour and state.counters.flash_count(now, 86400) < s.flash_limit_day
-            )
-            state.flash_paused = not flash_ok
-            if not state.limits_checked and flash_ok:
-                state.limits_checked = True
-                cause = (self.limits_cause or "soc_limits") if state.seen else "startup"
-                state.seen = True
-                if r.min_soc != s.min_soc or r.max_soc != s.max_soc:
-                    commands.append(Command(view.key, soc_limits_command(s.min_soc, s.max_soc), "soc_limits", cause))
-                    self._record(state, cause, now)
-            target = targets.get(view.key, 0)
-            offgrid = r.offgrid_power > 0
-            if target == 0:
-                state.zero_since = state.zero_since if state.zero_since is not None else now
-            else:
-                state.zero_since = None
-            go_standby = (all_standby or (state.zero_since is not None and now - state.zero_since >= s.standby_after)) and not offgrid
-            if go_standby and not flash_ok:
-                # Flash safety net (PLAN-M4b §2.7): 0 W in RAM instead of standby in flash.
-                go_standby = False
-                target = 0
-            if go_standby:
-                if not state.standby:
-                    commands.append(Command(view.key, standby_command(), "standby"))
-                    self._record(state, "standby", now)
-                    self._relay(state, r, 0, now, "standby")
-                    state.standby = True
-                    state.last_power = 0
-                    state.last_sent_at = now
-                continue
-            if not self._should_send(state, target, now):
-                continue
-            if target == state.last_power and _report_matches(r, target):
-                # Refresh due, but the set already reports exactly this command: nothing to send.
-                state.last_sent_at = now
-                state.counters.record("skipped", now, self.day_of(now))
-                continue
-            direction = AcMode.CHARGE if target > 0 else AcMode.DELIVER if target < 0 else None
-            include_ac = direction is not None and (direction is not state.last_ac_mode or state.standby or r.ac_mode is not direction)
-            commands.append(
-                Command(
-                    view.key,
-                    power_command(target, include_ac_mode=include_ac, charge_max=r.charge_max_limit, deliver_max=r.inverse_max_power),
-                    "power",
-                )
-            )
-            self._record(state, "power", now)
-            self._relay(state, r, (target > 0) - (target < 0), now, "stop")
-            if direction is not None:
-                state.last_ac_mode = direction
-            state.last_power = target
-            state.last_sent_at = now
-            state.standby = False
+            if state.adopt:
+                self._adopt(state, view, now)  # §1.2.3: the first report after going live
+            sent = len(commands)
+            self._commands_for(now, view, state, r, targets, all_standby, commands)
+            if view.key in self.adopted and view.key not in self.first_commands and len(commands) > sent:
+                self.first_commands[view.key] = commands[-1].kind
         self._grid_reverse(now, sets, commands)
         return commands
+
+    def _commands_for(
+        self,
+        now: float,
+        view: SetView,
+        state: _SetState,
+        r: SetReport,
+        targets: dict[str, int],
+        all_standby: bool,
+        commands: list[Command],
+    ) -> None:
+        s = self.settings
+        if r.calibrating or r.bypass:
+            # The set calibrates itself or passes solar straight to the house: write nothing,
+            # no 0 W and no standby (SPEC-basis §8). The idle timer starts again afterwards.
+            state.zero_since = None
+            return
+        # First time we see the set (or settings changed): its SOC limits must match ours.
+        flash_ok = state.counters.flash_count(now, 3600) < s.flash_limit_hour and state.counters.flash_count(now, 86400) < s.flash_limit_day
+        state.flash_paused = not flash_ok
+        if not state.limits_checked and flash_ok:
+            state.limits_checked = True
+            cause = (self.limits_cause or "soc_limits") if state.seen else "startup"
+            state.seen = True
+            if r.min_soc != s.min_soc or r.max_soc != s.max_soc:
+                commands.append(Command(view.key, soc_limits_command(s.min_soc, s.max_soc), "soc_limits", cause))
+                self._record(state, cause, now)
+        target = targets.get(view.key, 0)
+        offgrid = r.offgrid_power > 0
+        if target == 0:
+            state.zero_since = state.zero_since if state.zero_since is not None else now
+        else:
+            state.zero_since = None
+        go_standby = (all_standby or (state.zero_since is not None and now - state.zero_since >= s.standby_after)) and not offgrid
+        if go_standby and not flash_ok:
+            # Flash safety net (PLAN-M4b §2.7): 0 W in RAM instead of standby in flash.
+            go_standby = False
+            target = 0
+        if go_standby:
+            if not state.standby:
+                commands.append(Command(view.key, standby_command(), "standby"))
+                self._record(state, "standby", now)
+                self._relay(state, r, 0, now, "standby")
+                state.standby = True
+                state.last_power = 0
+                state.last_sent_at = now
+            return
+        if not self._should_send(state, target, now):
+            return
+        if target == state.last_power and _report_matches(r, target):
+            # Refresh due, but the set already reports exactly this command: nothing to send.
+            state.last_sent_at = now
+            state.counters.record("skipped", now, self.day_of(now))
+            return
+        direction = AcMode.CHARGE if target > 0 else AcMode.DELIVER if target < 0 else None
+        include_ac = direction is not None and (direction is not state.last_ac_mode or state.standby or r.ac_mode is not direction)
+        commands.append(
+            Command(
+                view.key,
+                power_command(target, include_ac_mode=include_ac, charge_max=r.charge_max_limit, deliver_max=r.inverse_max_power),
+                "power",
+            )
+        )
+        self._record(state, "power", now)
+        self._relay(state, r, (target > 0) - (target < 0), now, "stop")
+        if direction is not None:
+            state.last_ac_mode = direction
+        state.last_power = target
+        state.last_sent_at = now
+        state.standby = False
 
     def _relay(self, state: _SetState, r: SetReport, new: int, now: float, to_idle: str) -> None:
         """Count an own relay switch (OPDRACHT-zonneladen §3): every command that takes the set
@@ -1248,7 +1351,7 @@ class ZephyrEngine:
 
     def counters_record(self, key: str, kind: str, now: float) -> None:
         """Count a write made outside the engine (live writes, the write test)."""
-        self._sets.setdefault(key, _SetState()).counters.record(kind, now, self.day_of(now))
+        self._sets.setdefault(key, _SetState(adopt=self._adopt_new)).counters.record(kind, now, self.day_of(now))
 
     def counters_export(self, now: float, wall: float) -> dict[str, Any]:
         """The counters of every set, to keep over a restart (wall-clock seconds)."""
@@ -1256,8 +1359,8 @@ class ZephyrEngine:
 
     def counters_restore(self, data: Mapping[str, Any] | None, now: float, wall: float) -> None:
         for key, stored in (data or {}).items():
-            if isinstance(stored, Mapping):
-                self._sets.setdefault(key, _SetState()).counters.restore(stored, now, wall)
+            if isinstance(stored, Mapping) and not str(key).startswith("_"):
+                self._sets.setdefault(key, _SetState(adopt=self._adopt_new)).counters.restore(stored, now, wall)
 
     def counters(self, now: float) -> dict[str, dict[str, int]]:
         """Writes and relay switches per set over the last hour and 24 hours (B33)."""

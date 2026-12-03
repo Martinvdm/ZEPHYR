@@ -638,6 +638,11 @@ def settings_view(hass: HomeAssistant, entry: ZephyrConfigEntry) -> dict[str, An
                 parts = runtime.control.auto_power_parts()["charge" if field.key == "max_charge_power" else "deliver"]
                 item["auto_value"] = sum(parts)
                 item["auto_parts"] = parts
+            if field.key == "group_fuse":
+                # M7c §6: empty with more than one set = 16 A.
+                from .core.engine import DEFAULT_GROUP_FUSE
+
+                item["auto_value"] = DEFAULT_GROUP_FUSE if len(runtime.coordinators) > 1 else None
             if field.key == "main_fuse":
                 # Empty = by the connection (1 × 35 A, 3 × 25 A): the panel shows it as the automatic value.
                 from .control import main_fuse
@@ -656,7 +661,7 @@ def settings_view(hass: HomeAssistant, entry: ZephyrConfigEntry) -> dict[str, An
         "own_not_counted": [] if provider is None else list(provider.ignored_own),
         "tariffs_source": in_use.get("source"),
         "vacation": _vacation(hass, entry),
-        "house": runtime.house.view(None) if runtime.house is not None else [],
+        "house": runtime.house.view() if runtime.house is not None else [],
         "house_picture": runtime.house.picture_view() if runtime.house is not None else None,
         "aircos": _aircos_view(hass, entry),
         # OPDRACHT-zonneladen-instelbaar: for the hint below the solar thresholds.
@@ -1045,13 +1050,28 @@ def stroom_view(entry: ZephyrConfigEntry) -> dict[str, Any]:
     records = list(runtime.costs.records_since(start).values()) if runtime.costs is not None else []
     control = runtime.control
     today = stroom.routes(records)
-    airco = today.get("airco")
-    per_airco: dict[str, float] = {}
+    from .stroom_devices import known_today_kwh
+
+    # OPDRACHT-airco-gemeten-verbruik: measured use and excluded part per air conditioner. Quarters
+    # from before 0.8.219 have no measured use (their ``aircos_kwh`` was the excluded part): they
+    # add to the excluded part only, and today is marked incomplete. No estimate afterwards.
+    used: dict[str, float] = {}
+    aside: dict[str, float] = {}
+    complete = True
+    single = runtime.control.aircos[0].id if runtime.control is not None and len(runtime.control.aircos) == 1 else None
     for record in records:
+        new_style = "aircos_excluded_kwh" in record
+        if not new_style and record.get("excluded_kwh") is not None:
+            complete = False
+            if single is not None and not record.get("aircos_kwh"):
+                aside[single] = aside.get(single, 0.0) + float(record["excluded_kwh"] or 0.0)
         for key, kwh in (record.get("aircos_kwh") or {}).items():
-            per_airco[key] = per_airco.get(key, 0.0) + float(kwh or 0.0)
-    devices = runtime.house.view(None if airco is None else airco["kwh"], per_airco) if runtime.house is not None else []
-    known = sum(d["today_kwh"] or 0.0 for d in devices)
+            target = used if new_style else aside
+            target[key] = target.get(key, 0.0) + float(kwh or 0.0)
+        for key, kwh in (record.get("aircos_excluded_kwh") or {}).items():
+            aside[key] = aside.get(key, 0.0) + float(kwh or 0.0)
+    devices = runtime.house.view(used if records else None, aside if records else None, complete) if runtime.house is not None else []
+    known = known_today_kwh(devices)
     return {
         "today": today,
         "devices": devices,

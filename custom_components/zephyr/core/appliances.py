@@ -86,6 +86,12 @@ class Run:
     """False: seen on the plug, but not a run of this kind (``reason``); left out of the profile."""
     reason: str | None = None
     """Why not counted: ``too_small`` (energy below the kind's minimum) or ``no_heating``."""
+    merged: int = 0
+    """Overlapping runs merged into this one (OPDRACHT-herstart-standby §4)."""
+
+    @property
+    def end(self) -> datetime:
+        return self.start + timedelta(minutes=self.minutes)
 
     @property
     def peak_w(self) -> float:
@@ -99,6 +105,7 @@ class Run:
             "profile": [round(w) for w in self.profile],
             "counted": self.counted,
             "reason": self.reason,
+            **({"merged": self.merged} if self.merged else {}),
         }
 
     def summary(self) -> dict[str, Any]:
@@ -110,6 +117,7 @@ class Run:
             "peak_w": round(self.peak_w),
             "counted": self.counted,
             "reason": self.reason,
+            **({"merged": self.merged} if self.merged else {}),
         }
 
     @classmethod
@@ -121,7 +129,35 @@ class Run:
             tuple(float(w) for w in data["profile"]),
             bool(data.get("counted", True)),
             data.get("reason"),
+            int(data.get("merged") or 0),
         )
+
+
+def merge_runs(runs: Iterable[Run], kind: str | None = None) -> list[Run]:
+    """One run per period: runs of the same appliance that overlap in time become one.
+
+    OPDRACHT-herstart-standby §4: reading the history again from another start found a run again
+    with a later start (a dishwasher run inside an earlier one, seven washer runs for one wash).
+    The merged run takes the earliest start and the latest end; per minute the higher power of
+    the two (they measured the same plug), and the energy at least that of each."""
+    out: list[Run] = []
+    for run in sorted(runs, key=lambda r: r.start):
+        if not out or run.start >= out[-1].end:
+            out.append(run)
+            continue
+        first = out[-1]
+        start, end = first.start, max(first.end, run.end)
+        minutes = round((end - start).total_seconds() / 60)
+        profile = [0.0] * minutes
+        for part in (first, run):
+            offset = round((part.start - start).total_seconds() / 60)
+            for i, watts in enumerate(part.profile):
+                if 0 <= offset + i < minutes:
+                    profile[offset + i] = max(profile[offset + i], watts)
+        kwh = max(first.kwh, run.kwh, sum(profile) / 60_000)
+        merged = Run(start, minutes, kwh, tuple(profile), first.counted, first.reason, first.merged + run.merged + 1)
+        out[-1] = judge_run(merged, kind) if kind is not None else merged
+    return out
 
 
 def judge_run(run: Run, kind: str) -> Run:
@@ -169,6 +205,7 @@ def detect_runs(
     min_minutes: float = 10.0,
     off_minutes: float = 5.0,
     kind: str | None = None,
+    window_start: datetime | None = None,
 ) -> list[Run]:
     """Runs in a power series (W, held until the next state change): above ``on_w`` for at
     least ``min_minutes``; a run ends once it stays below for ``off_minutes``. Short pulses (a
@@ -189,6 +226,8 @@ def detect_runs(
 
     def close(end: datetime) -> None:
         assert start is not None
+        if window_start is not None and start <= window_start:
+            return  # §4.2.3: already running when the window began: only a part of it
         if (end - start).total_seconds() / 60 >= min_minutes:
             runs.append(_run([p for p in points if p[0] < end], start, end))
 

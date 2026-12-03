@@ -47,6 +47,7 @@ from .core.appliances import (
     hourly_energy,
     judge_run,
     learned_profile,
+    merge_runs,
     parts_from_window,
     standard_window,
 )
@@ -155,18 +156,25 @@ class ApplianceManager:
         """Load the store, learn from the recorder, listen to the plugs."""
         self._on_change = on_change
         stored = await self._store.async_load() or {}
+        tidied = False
         self.planned = [PlannedRun.from_dict(p) for p in stored.get("planned") or [] if p.get("appliance") in self.appliances]
         for appliance_id, runs in (stored.get("runs") or {}).items():
             if appliance_id in self.appliances:
                 appliance = self.appliances[appliance_id]
-                # Judged again: runs stored before 0.8.171 were all counted (§4.2.2).
-                appliance.runs = [judge_run(Run.from_dict(r), appliance.kind) for r in runs][-RUNS_KEPT:]
+                # Judged again: runs stored before 0.8.171 were all counted (§4.2.2). Overlapping
+                # runs from earlier readings of the history become one (OPDRACHT-herstart-standby §4.2.2).
+                loaded = [judge_run(Run.from_dict(r), appliance.kind) for r in runs]
+                appliance.runs = merge_runs(loaded, appliance.kind)[-RUNS_KEPT:]
+                if len(appliance.runs) < len(loaded[-RUNS_KEPT:]):
+                    tidied = True
         now = dt_util.utcnow()
         for appliance_id, since in (stored.get("since") or {}).items():
             if appliance_id in self.appliances:
                 self.appliances[appliance_id].since = datetime.fromisoformat(since)
         for appliance in self.appliances.values():
             appliance.since = appliance.since or now
+        if tidied:
+            self._save()
         # OPDRACHT-snelle-opstart §3: a plug whose history was read before (same entity) is not
         # read again at every reload; its base power is kept with it.
         scanned = stored.get("scanned") or {}
@@ -265,9 +273,10 @@ class ApplianceManager:
                 samples.append((dt_util.utcnow(), samples[-1][1]))  # the last state holds until now
                 appliance.set_base(samples)
             known = {r.start for r in appliance.runs}
-            new = [r for r in detect_runs(samples, kind=appliance.kind) if r.start not in known]
+            found = detect_runs(samples, kind=appliance.kind, window_start=start)
+            new = [r for r in found if r.start not in known]
             if new:
-                appliance.runs = sorted(appliance.runs + new, key=lambda r: r.start)[-RUNS_KEPT:]
+                appliance.runs = merge_runs(appliance.runs + new, appliance.kind)[-RUNS_KEPT:]
                 LOGGER.debug("Appliance %s: %d runs from the recorder", appliance.name, len(new))
             self._scanned[appliance.id] = entity
         self._save()
@@ -350,7 +359,7 @@ class ApplianceManager:
             # Only runs that ended (the series continues after them).
             for run in finished:
                 if run.start + timedelta(minutes=run.minutes) < now - timedelta(minutes=5):
-                    appliance.runs = [*appliance.runs, run][-RUNS_KEPT:]
+                    appliance.runs = merge_runs([*appliance.runs, run], appliance.kind)[-RUNS_KEPT:]
                     self._consume(appliance.id, run.start)
                     changed = True
         before = len(self.planned)

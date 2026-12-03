@@ -70,9 +70,9 @@ from .const import (
     SCAN_INTERVAL_IDLE,
 )
 from .core.aircos import AircoConfig, MeterGroup, aircos_from_options, meter_groups, meter_kind, meter_value
-from .core.engine import Mode, SetView, StepResult, ZephyrEngine
+from .core.engine import DEFAULT_GROUP_FUSE, Mode, SetView, StepResult, ZephyrEngine
 from .core.excluded_load import ExcludedLoad, ExcludedLoads, exclusion_for_controller
-from .core.grid_guard import PhaseReading
+from .core.grid_guard import NOMINAL_V, PhaseReading
 from .core.grid_history import GridHistory
 from .core.plan_execution import QuarterActions
 from .core.self_use import (
@@ -137,6 +137,10 @@ INHERITED_PLAN_FOR: Final = timedelta(minutes=15)
 """How long the plan of before a reload may be used while the new planner calculates (scan #11)."""
 
 
+LAST_LIMITS_KEY: Final = "_last_limits"
+"""Key in the writes store with the last own limits per set (scan #17)."""
+
+
 class ZephyrControl:
     """Owns the engine and feeds it."""
 
@@ -195,6 +199,8 @@ class ZephyrControl:
         self.engine.day_of = lambda _now: dt_util.now().date().isoformat()
         self.engine.clock = lambda: dt_util.utcnow().isoformat(timespec="seconds")
         self._writes_store: Store[dict[str, Any]] = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}.writes")
+        self._last_own: dict[str, dict[str, int]] = {}
+        """Per set the last limits ZEPHYR wrote before the restart (scan #17)."""
         self.live_since: float | None = None
         self.price_entity: str | None = options.get(CONF_PRICE_ENTITY)
         self._foreign: deque[float] = deque(maxlen=20)
@@ -705,8 +711,12 @@ class ZephyrControl:
             running = report.smart_mode == 1 and (report.input_limit > 0 or report.output_limit > 0)
             limits = (report.input_limit, report.output_limit, report.ac_mode)
             first = watch["seen"].setdefault(key, limits)
-            if not running or first != limits:
-                watch["stopped"][key] = None  # idle, or another system writes: leave it
+            own = self.writers[key].last_limits or self._last_own.get(key)  # handed over, or from the store
+            mine = own is not None and (own.get("inputLimit"), own.get("outputLimit")) == (report.input_limit, report.output_limit)
+            if not running or first != limits or not mine:
+                # Idle, another system writes, or not the last command of ZEPHYR itself (scan #17:
+                # a fixed value another system holds is not ZEPHYR's leftover): leave it.
+                watch["stopped"][key] = None
                 continue
             if now - watch["since"] < LEFTOVER_AFTER_S:
                 continue
@@ -779,9 +789,6 @@ class ZephyrControl:
             reasons.append("P1 is not reporting")
         if not self.runtime.coordinators:
             reasons.append("no sets")
-        elif len(self.runtime.coordinators) > 1:
-            # Live sends the whole setpoint to set 1; spreading over the sets comes in M7c (scan #1).
-            reasons.append("live with more than one set comes in M7c")
         for c in self.runtime.coordinators.values():
             data = c.data
             if data is None or not data.online or data.report is None:
@@ -839,8 +846,21 @@ class ZephyrControl:
             await self._all_to_zero()
             LOGGER.info("ZEPHYR back in shadow mode")
         self._log_event("live" if live else "shadow")
-        self.note_live("live" if live else "shadow", reason)
+        if live:
+            # OPDRACHT-herstart-standby §1.2.4: what each set did when live began (by set number).
+            self.note_live("live", reason, adopted=self.adopted_view()["adopted"])
+        else:
+            self.note_live("shadow", reason)
         self.async_step()
+
+    def adopted_view(self) -> dict[str, dict[str, str | None]]:
+        """Per set number: the state taken over when live began, and its first command (None: none)."""
+        number = {key: str(c.number) for key, c in self.runtime.coordinators.items()}
+        engine = self.engine
+        return {
+            "adopted": {number.get(k, "?"): v for k, v in engine.adopted.items()},
+            "first_command": {number.get(k, "?"): engine.first_commands.get(k) for k in engine.adopted},
+        }
 
     # --- why live started or stopped, kept over restarts -----------------------------
 
@@ -904,10 +924,17 @@ class ZephyrControl:
         self.engine.counters_record(key, "superseded", time.monotonic())
 
     async def _restore_writes(self) -> None:
-        self.engine.counters_restore(await self._writes_store.async_load(), time.monotonic(), time.time())
+        data = dict(await self._writes_store.async_load() or {})
+        last = data.pop(LAST_LIMITS_KEY, None)
+        if isinstance(last, Mapping):
+            self._last_own = {str(k): dict(v) for k, v in last.items() if isinstance(v, Mapping)}
+        self.engine.counters_restore(data, time.monotonic(), time.time())
 
     async def _save_writes(self, _now: datetime | None = None) -> None:
-        await self._writes_store.async_save(self.engine.counters_export(time.monotonic(), time.time()))
+        last = {key: dict(w.last_limits) for key, w in self.writers.items() if w.last_limits is not None}
+        # Scan #17: the last own limits per set, so after a restart only ZEPHYR's own command is stopped.
+        data = {**self.engine.counters_export(time.monotonic(), time.time()), LAST_LIMITS_KEY: {**self._last_own, **last}}
+        await self._writes_store.async_save(data)
 
     async def _restore_zero(self) -> None:
         data = await self._zero_store.async_load()
@@ -1010,6 +1037,21 @@ class ZephyrControl:
                 "phase_left_s": max(0, round(running.minutes * 60 - (now - running.phase_start))),
             },
             "last": self.self_use_last,
+            # OPDRACHT-herstart-standby §3.2.2: the estimate from the energy balance, and what the
+            # planner and the balance use (``source``: measured, estimated or none).
+            **self._self_use_estimate(),
+        }
+
+    def _self_use_estimate(self) -> dict[str, Any]:
+        costs = self.runtime.costs
+        if costs is None:
+            return {"estimated_w": None, "estimate_days": [], "used_w": 0.0, "source": "none"}
+        used, source = costs.self_use_w()
+        return {
+            "estimated_w": costs.self_use.get("estimated_w"),
+            "estimate_days": costs.self_use.get("days", []),
+            "used_w": used,
+            "source": source,
         }
 
     async def async_self_use_start(self, minutes: int = DEFAULT_MINUTES) -> str | None:
@@ -1115,6 +1157,9 @@ class ZephyrControl:
     async def _restore_self_use(self) -> None:
         data = await self._self_use_store.async_load()
         if isinstance(data, dict) and self.self_use_last is None:
+            if data.get("complete") and all(_measured_nothing(s) for s in (data.get("sets") or {}).values()):
+                # Stored before 0.8.223: a measurement of only zeros counted as complete (§3.2.1).
+                data = {**data, "complete": False, "reason": "no_data"}
             self.self_use_last = data
 
     def _record_test_reports(self) -> None:
@@ -1300,7 +1345,14 @@ class ZephyrControl:
     def power_limits_kw(self) -> tuple[float, float]:
         """(charge, deliver) kW of the online sets within the settings, for the planner."""
         views = self._views()
-        return self._charge_kw(views), self._deliver_kw(views)
+        charge, deliver = self._charge_kw(views), self._deliver_kw(views)
+        s = self.engine.settings
+        fuse = s.group_fuse if s.group_fuse is not None else (DEFAULT_GROUP_FUSE if len(views) > 1 else None)
+        if fuse is not None:
+            # The sets' fuse group, both directions, as the engine limits them (netgrens B.4, M7c §6).
+            group = fuse * NOMINAL_V * s.fuse_margin / 100 / 1000
+            charge, deliver = min(charge, group), min(deliver, group)
+        return charge, deliver
 
     # --- checks while live: a second controller, smartMode (PLAN-M4b §2.2, §2.7) ---------
 
@@ -1337,6 +1389,11 @@ class ZephyrControl:
             still_old = before is not None and abs(report.input_limit - before[0]) <= 20 and abs(report.output_limit - before[1]) <= 20
             if mismatch and still_old and now - limits_at < self.NOT_APPLIED_AFTER:
                 continue  # the set has not applied the command yet (starting): check the next report
+            if mismatch and still_old and self.engine.distributor.blocked(key, now):
+                # M7c §8: a failed start (a cold battery in the garage that does not start): the
+                # distributor blocked the set and moved on. Not a second controller.
+                self._checked_report[key] = report.timestamp
+                continue
             if mismatch and _matches_earlier(report.input_limit, report.output_limit, writer.recent, now, self.EARLIER_COMMAND_FOR):
                 # 28-11: ZEPHYR sent A and soon B; the set still shows A. That is ZEPHYR's own
                 # command, a set catching up, not a second controller: check the next report.
@@ -1560,3 +1617,9 @@ def settings_from_options(options: Mapping[str, Any]) -> Settings:
         {k: v for k, v in _limits(options).items() if k in (CONF_MAIN_FUSE, CONF_FUSE_MARGIN, CONF_MAX_GRID_IMPORT, CONF_GROUP_FUSE)}
     )
     return Settings().with_changes(**changes)
+
+
+def _measured_nothing(result: Mapping[str, Any]) -> bool:
+    """A set's own-use result in which every figure is 0 or missing."""
+    keys = ("standby_w", "awake_w", "standby_packs_w", "awake_packs_w")
+    return all(result.get(k) in (None, 0, 0.0) for k in keys)
