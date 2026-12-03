@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### 0.8.219 — Air conditioners: measured use apart from the part the battery may not feed
+Qempzor 01-12: with `auto` as the blocked mode, air conditioners on `heat` showed 0 W and 0 kWh, and their use landed in *Overig huis*.
+- Per meter group ZEPHYR now keeps two quantities: the **measured** use (meter W, counter kWh, in any mode) and the **excluded** part (as before).
+- Cost log per quarter: `aircos_kwh` is now the measured use per air conditioner (also with a single one), `aircos_excluded_kwh` the excluded part. Quarters from before this version only have the excluded part: today is marked `today_complete: false`, no estimate afterwards.
+- `zephyr/stroom` per air conditioner: `power_w` and `today_kwh` measured, `excluded_w` and `today_excluded_kwh` excluded, `blocked_modes`; a shared meter gives its members the same values with `shared_with`.
+- *Overig huis* subtracts the measured consumers, each meter once (a shared meter was counted twice before).
+
 ### 0.8.218 — Faster setup: the consumption profile fills in the background
 Bjorn 03-12: a setup or reload took about 45 s; the planner waited for 28 days of recorder statistics and for every plug's raw history.
 - The first fill of the consumption profile runs in the background. The planner starts on the stored (or standard) profile and plans again once the fill is in.

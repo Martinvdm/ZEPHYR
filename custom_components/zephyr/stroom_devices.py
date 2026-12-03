@@ -230,9 +230,19 @@ class StroomDevices:
 
     # --- view -------------------------------------------------------------------------
 
-    def view(self, airco_today_kwh: float | None, aircos_today_kwh: dict[str, float] | None = None) -> list[dict[str, Any]]:
-        """Consumers for the panel, plugs first, then the air conditioners (their kWh from the cost
-        log: the total for a single one, per air conditioner when there are more)."""
+    def view(
+        self,
+        aircos_today_kwh: dict[str, float] | None = None,
+        aircos_excluded_kwh: dict[str, float] | None = None,
+        complete: bool = True,
+    ) -> list[dict[str, Any]]:
+        """Consumers for the panel, plugs first, then the air conditioners.
+
+        OPDRACHT-airco-gemeten-verbruik §3: per air conditioner the measured use (``power_w``,
+        ``today_kwh``) and the part the battery may not feed (``excluded_w``, ``today_excluded_kwh``).
+        A shared meter gives all its members the same values, with ``shared_with``. The kWh come
+        from the cost log; ``None`` without it. ``today_complete`` is false when today has quarters
+        from before the measured use was logged."""
         now = dt_util.now()
         epoch, midnight = time.time(), dt_util.start_of_local_day().timestamp()
         out: list[dict[str, Any]] = []
@@ -252,10 +262,11 @@ class StroomDevices:
         control = self.runtime.control
         if control is not None and control.excluded is not None:
             now_m = time.monotonic()
-            single = len(control.aircos) == 1
             shared = shared_with(control.aircos)
             for airco in control.aircos:
-                today = airco_today_kwh if single else (aircos_today_kwh or {}).get(airco.id, 0.0 if airco_today_kwh is not None else None)
+                load = control.excluded.loads[airco.id]
+                used = None if aircos_today_kwh is None else aircos_today_kwh.get(airco.id, 0.0)
+                aside = None if aircos_excluded_kwh is None else aircos_excluded_kwh.get(airco.id, 0.0)
                 out.append(
                     {
                         "id": airco.id,
@@ -263,10 +274,26 @@ class StroomDevices:
                         "kind": AIRCO,
                         "floor": self.floors.get(airco.id) or airco.floor or DEFAULT_FLOOR[AIRCO],
                         "shown": airco.id not in self.hidden,
-                        "power_w": round(control.excluded.loads[airco.id].power(now_m)),
-                        "today_kwh": None if today is None else round(today, 3),
+                        "power_w": round(load.used_power(now_m)),
+                        "excluded_w": round(load.power(now_m)),
+                        "today_kwh": None if used is None else round(used, 3),
+                        "today_excluded_kwh": None if aside is None else round(aside, 3),
+                        "today_complete": complete,
+                        "blocked_modes": sorted(load.blocked_modes),
                         # A shared meter (multi-split): power and kWh are of the whole meter, once.
                         "shared_with": shared.get(airco.id, []),
                     }
                 )
         return out
+
+
+def known_today_kwh(devices: list[dict[str, Any]]) -> float:
+    """kWh of the measured consumers today, a shared meter once (for *Overig huis*)."""
+    total, seen = 0.0, set()
+    for device in devices:
+        group = frozenset([device["id"], *device.get("shared_with", [])])
+        if group in seen:
+            continue
+        seen.add(group)
+        total += device.get("today_kwh") or 0.0
+    return total

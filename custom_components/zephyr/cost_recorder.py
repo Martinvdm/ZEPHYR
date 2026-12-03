@@ -170,6 +170,7 @@ class CostRecorder:
         """Quarters filled by the own counters only over short gaps of the set (not estimated)."""
         self._excluded_total: float | None = None
         self._airco_totals: dict[str, float] = {}
+        self._airco_measured: dict[str, float] = {}
         """B41: the excluded load's energy total at the last quarter close (None until the first close)."""
         self.months: list[str] = []
         self.current: list[dict[str, Any]] = []
@@ -505,11 +506,19 @@ class CostRecorder:
             previous = self._excluded_total if self._excluded_total is not None else total
             record["excluded_kwh"] = round(max(total - previous, 0.0), 3)
             self._excluded_total = total
-            if len(excluded.loads) > 1:
-                # OPDRACHT-meerdere-aircos §4: per air conditioner too (Verbruikers vandaag).
-                by_id = excluded.energy_by_id()
-                record["aircos_kwh"] = {key: round(max(value - self._airco_totals.get(key, value), 0.0), 3) for key, value in by_id.items()}
-                self._airco_totals = by_id
+            # OPDRACHT-airco-gemeten-verbruik §2: per air conditioner the measured use (``aircos_kwh``,
+            # its counter in any mode) and the excluded part (``aircos_excluded_kwh``). A shared meter
+            # gives its members the same value: count it once. Records before 0.8.219 have
+            # ``aircos_kwh`` as the excluded part and no ``aircos_excluded_kwh``.
+            by_id = excluded.energy_by_id()
+            measured_by_id = excluded.measured_by_id()
+            record["aircos_excluded_kwh"] = {
+                key: round(max(value - self._airco_totals.get(key, value), 0.0), 3) for key, value in by_id.items()
+            }
+            record["aircos_kwh"] = {
+                key: round(max(value - self._airco_measured.get(key, value), 0.0), 3) for key, value in measured_by_id.items()
+            }
+            self._airco_totals, self._airco_measured = by_id, measured_by_id
         if self.runtime.planner is not None:
             record.update(self.runtime.planner.quarter_closed(start, record, self.solar_entity is not None))
         if self.runtime.control is not None:

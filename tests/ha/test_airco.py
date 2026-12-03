@@ -223,6 +223,7 @@ async def test_more_air_conditioners_from_the_panel(
     await hass.async_block_till_done()
     record = await costs.async_close(boundary + timedelta(minutes=15))
     assert record["excluded_kwh"] == pytest.approx(0.35) and record["aircos_kwh"] == {"airco": 0.25, "airco_2": 0.1}
+    assert record["aircos_excluded_kwh"] == {"airco": 0.25, "airco_2": 0.1}  # both run excluded: the same
 
     diag = await async_get_config_entry_diagnostics(hass, entry)
     listed = diag["control"]["excluded_load"]["aircos"]
@@ -277,7 +278,62 @@ async def test_air_conditioners_on_one_meter_count_once(
     await hass.async_block_till_done()
     record = await costs.async_close(boundary + timedelta(minutes=15))
     assert record["excluded_kwh"] == pytest.approx(0.3)
+    assert record["aircos_kwh"] == {"airco": 0.3, "airco_2": 0.3}  # the same meter for both members
+    view = stroom_view(entry)
+    split = [d for d in view["devices"] if d["kind"] == "airco"]
+    assert [d["power_w"] for d in split] == [1000, 1000] and [d["today_kwh"] for d in split] == [0.3, 0.3]
+    from custom_components.zephyr.stroom_devices import known_today_kwh
+
+    assert known_today_kwh(view["devices"]) == pytest.approx(0.3)  # once in the house total
 
     diag = await async_get_config_entry_diagnostics(hass, entry)
     listed = diag["control"]["excluded_load"]["aircos"]
     assert listed[0]["shares_meter_with"] == ["2"] and listed[1]["shares_meter_with"] == ["1"]
+
+
+@pytest.mark.parametrize(("blocked", "excluded_w"), [(["auto"], 0), (["heat"], 800)])
+async def test_measured_use_apart_from_the_excluded_part(
+    hass: HomeAssistant,
+    fake_sets: FakeSets,
+    freezer: FrozenDateTimeFactory,
+    hass_ws_client: WebSocketGenerator,
+    blocked: list[str],
+    excluded_w: int,
+) -> None:
+    """OPDRACHT-airco-gemeten-verbruik: an air conditioner heating while only ``auto`` is blocked
+    still shows its use; the part the battery may not feed is 0."""
+    from custom_components.zephyr.stroom_devices import known_today_kwh
+    from custom_components.zephyr.websocket_api import stroom_view
+
+    _energy(hass, 115.0)
+    _climate(hass, "heat", "heating")
+    hass.states.async_set("sensor.airco_w", "800", {"device_class": "power", "unit_of_measurement": "W"})
+    entry = await _install_with_p1(hass, fake_sets)
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        {"p1_entity": P1, "excluded_energy_entity": ENERGY, "excluded_climate_entity": CLIMATE, "excluded_hvac_modes": blocked},
+    )
+    await hass.async_block_till_done()
+    client = await hass_ws_client(hass)
+    first = {"energy_entity": ENERGY, "climate_entity": CLIMATE, "power_entity": "sensor.airco_w"}
+    await client.send_json_auto_id({"type": "zephyr/aircos/update", "aircos": [first]})
+    assert (await client.receive_json())["result"]["ok"]
+    await hass.async_block_till_done()
+    costs = entry.runtime_data.costs
+    boundary = dt_util.now().replace(second=0, microsecond=0)
+    await costs.async_close(boundary)
+    freezer.tick(timedelta(seconds=500))
+    _energy(hass, 115.2)
+    await hass.async_block_till_done()
+    record = await costs.async_close(boundary + timedelta(minutes=15))
+    assert record["aircos_kwh"] == {"airco": pytest.approx(0.2)}
+    assert record["aircos_excluded_kwh"] == {"airco": pytest.approx(0.2 if excluded_w else 0.0)}
+
+    view = stroom_view(entry)
+    airco = next(d for d in view["devices"] if d["kind"] == "airco")
+    assert airco["power_w"] == 800 and airco["excluded_w"] == excluded_w
+    assert airco["today_kwh"] == pytest.approx(0.2) and airco["today_complete"] is True
+    assert airco["today_excluded_kwh"] == pytest.approx(0.2 if excluded_w else 0.0)
+    assert airco["blocked_modes"] == blocked
+    assert known_today_kwh(view["devices"]) == pytest.approx(0.2)  # in the airco, not in Overig huis

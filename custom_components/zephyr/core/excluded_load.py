@@ -50,6 +50,7 @@ class ExcludedLoad:
         "_interval_sum",
         "_kwh",
         "_last_run_power",
+        "_measured_total",
         "_meter",
         "_meter_kind",
         "_meter_lost",
@@ -83,6 +84,7 @@ class ExcludedLoad:
         self._steps = 0
         self._interval_sum = 0.0
         self._energy_total = 0.0
+        self._measured_total = 0.0
         self._meter_kind: str | None = None
         self._meter: float | None = None
         self._meter_lost: float | None = None
@@ -105,6 +107,7 @@ class ExcludedLoad:
         delta = kwh - self._kwh
         if delta <= 0:
             return
+        self._measured_total += delta  # everything the meter counted, in any mode (OPDRACHT-airco-gemeten-verbruik)
         if self.active():
             self._energy_total += delta  # kWh the battery did not feed (for the cost log)
         assert self._step_at is not None
@@ -206,6 +209,12 @@ class ExcludedLoad:
         """Estimated power (W) the battery must not deliver for; 0 when not active."""
         if not self.active():
             return 0.0
+        return self.used_power(now)
+
+    def used_power(self, now: float) -> float:
+        """What the air conditioner uses now (W), in any mode: the meter, else the counter's steps.
+
+        OPDRACHT-airco-gemeten-verbruik: the use is not the same as the part the battery may not feed."""
         measured = self.measured_power(now)
         if measured is not None:
             return min(measured, MAX_POWER)
@@ -222,6 +231,11 @@ class ExcludedLoad:
         """kWh counted while the load was excluded, since the start (the cost log takes differences)."""
         return self._energy_total
 
+    @property
+    def measured_total(self) -> float:
+        """kWh the counter counted since the start, in any mode."""
+        return self._measured_total
+
     def diagnostics(self, now: float) -> dict[str, object]:
         return {
             "blocked_modes": sorted(self.blocked_modes),
@@ -231,6 +245,8 @@ class ExcludedLoad:
             "active": self.active(),
             "power_w": round(self.power(now)),
             "energy_total_kwh": round(self._energy_total, 3),
+            "measured_total_kwh": round(self._measured_total, 3),
+            "used_w": round(self.used_power(now)),
             "last_step_kwh": self._step_kwh,
             "last_run_power_w": round(self._last_run_power),
             "mean_step_interval_s": round(self._interval_sum / self._steps) if self._steps else None,
@@ -286,6 +302,14 @@ class ExcludedLoads:
     def energy_by_id(self) -> dict[str, float]:
         """Per air conditioner; those that share a meter get the same value (do not add them up)."""
         return {key: load.energy_total for key, load in self.loads.items()}
+
+    def measured_by_id(self) -> dict[str, float]:
+        """Counted kWh per air conditioner in any mode; a shared meter gives its members the same value."""
+        return {key: load.measured_total for key, load in self.loads.items()}
+
+    def used_power(self, now: float) -> float:
+        """Measured use of all air conditioners (W), each meter once."""
+        return sum(load.used_power(now) for load in self.unique())
 
     @property
     def first(self) -> ExcludedLoad:
