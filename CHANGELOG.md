@@ -2,12 +2,11 @@
 
 ## Unreleased
 
-### 0.8.243 — Large consumers against the outdoor temperature: learn and forecast (step 1)
-OPDRACHT-verbruikers-temperatuur, first step: learn and show; the planner does not use it yet (next step).
-- **Per air conditioner** new fields: `temperature` (*Op buitentemperatuur*, default off: nothing changes), `heating_limit_c` (default 16 °C, 10–22) and `outdoor_entity` (optional; empty = the weather entity). One general option `weather_entity` (empty = the first `weather.*`). `zephyr/aircos/update` accepts them; `settings/get` shows them with `learned` (`kwh_per_degree_day`, `standby_w`, `days`, `needed_days`, `active`, `reason`, `yesterday_expected`, `yesterday_measured`, `today_kwh`).
-- **New `core/degree_days.py`:** T_eff per hour = 0.7 × the hour + 0.3 × the mean of the 24 hours before; degree days per day = Σ max(0, heating limit − T_eff) / 24; a straight line kWh/day = a × degree days + b over the last 30 days (least squares, points > 3σ off removed, b ≥ 0); active from 10 days with more than 1 degree day and at least 2 degree days of spread.
-- **New `temperature_use.py`:** at night (00:20, and 2 min after a start) the use per hour from the recorder's long-term statistics of the energy counter and the outdoor temperature per hour (an outdoor sensor, or the weather entity's `temperature` in the recorder), so it does not have to wait 10 days. Every hour a forecast for today and tomorrow from `weather.get_forecasts` (hourly; else a day curve from the daily min/max). The forecast per day is kept, for *yesterday expected against measured*. Also the consumer's own hourly profile (`shape`), for the next step.
-- Diagnosis `temperature_use` (weather entity, per consumer the fit, the days, the forecast and the expected values).
+### 0.8.241 — Plan against reality: what the valid plan expected
+OPDRACHT-herstart-standby-eigenverbruik-runs, small point *plan against reality after a new plan*. On 3-12 a new plan emptied the battery by 20:00 on purpose and said N there; plan_check counted 7 quarters N *not executed* (`empty`).
+- **Expected nothing:** N or X on an empty battery and L on a full one move no energy in the plan (the planner may pick them when they cost the same as H). The engine's other reason is then no deviation: the seconds count as `plan_idle_s`, not in `plan_other_s`, and the quarter is not *not executed*.
+- **Plan changed:** each quarter keeps the action of the plan valid at its start (`plan_start_action`) and its expected SOC at the end (`plan_soc`); the day-ahead plan keeps its action (`ahead_action`). plan_check shows per day `plan_changed` (quarters a later plan changed, and how, e.g. `N→H`), the summary the total. Why it changed (settings, prices) is not known yet.
+- UI: `plan_changed` next to *actions* in Plan tegen werkelijkheid.
 
 ### 0.8.240 — Own use of the set: no strange first day, anchors first, step by step
 OPDRACHT-herstart-standby-eigenverbruik-runs §3.5. The estimate stood at 38.8 W because of one day: the first day with data (4.8 kWh). Without it ≈ 12 W.
