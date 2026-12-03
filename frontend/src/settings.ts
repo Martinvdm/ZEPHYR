@@ -290,6 +290,48 @@ export function draftToSave(
   return Object.fromEntries(Object.entries(draft).filter(([k]) => visible(k)));
 }
 
+/** One price source found in HA (``zephyr/price_sources``, 0.8.135). */
+export interface PriceSource {
+  entity: string;
+  name: string;
+  integration?: string;
+  kind?: string;
+  readable: boolean;
+  /** Only when readable: bare | vat | cents | markup | different | unknown. */
+  status?: string;
+  /** Only when not readable: not_supported_yet | supplier_all_in | currency. */
+  reason?: string;
+  resolution_minutes?: number | null;
+}
+
+export interface PriceSourcesView {
+  current: string | null;
+  recommended: string | null;
+  candidates: PriceSource[];
+}
+
+/** The label of a source: text key and tone; can it be chosen? */
+export function sourceLabel(c: PriceSource): {
+  key: string;
+  tone: "good" | "bad" | "warn" | "muted";
+  pick: boolean;
+} {
+  if (!c.readable)
+    return { key: c.reason ?? "not_supported_yet", tone: "muted", pick: false };
+  switch (c.status) {
+    case "bare":
+      return { key: "bare", tone: "good", pick: true };
+    case "vat":
+    case "markup":
+    case "cents":
+      return { key: c.status, tone: "bad", pick: false };
+    case "different":
+      return { key: "different", tone: "warn", pick: true };
+    default:
+      return { key: "unknown", tone: "muted", pick: true };
+  }
+}
+
 export interface SettingsView {
   /** The sets' minimum power (W), for the hint under Laden uit zon (0.8.170). */
   min_power?: number | null;
@@ -374,6 +416,15 @@ export class ZephyrSettings extends LitElement {
     sets: { id: string; name: string | null; phase: Phase | null }[],
   ) => Promise<void>;
   @property({ attribute: false }) reloadSets?: () => Promise<void>;
+  /** Finds the price sources in HA (can take a few seconds). */
+  @property({ attribute: false })
+  loadPriceSources?: () => Promise<PriceSourcesView>;
+  @state() private sources: PriceSourcesView | null | "loading" | "error" =
+    null;
+  @state() private otherSource = false;
+  /** The list is open: no choice yet, the choice is not bare, or the user wants to change it. */
+  @state() private sourcesOpen = false;
+  @state() private sourcePicked = false;
   @state() private editingSet: string | null = null;
   private openedFor: string | null = null;
 
@@ -1734,43 +1785,176 @@ export class ZephyrSettings extends LitElement {
     const id = `f-${f.key}`;
     if (!this.visible(f)) return html``;
     return html`<li class=${f.active === false ? "inactive" : ""}>
-      <div class="text">
-        <div class="labelrow">
-          <label for=${id}>${this.label(f.key)}</label>
-          <button
-            type="button"
-            class=${open ? "info on" : "info"}
-            aria-expanded=${open ? "true" : "false"}
-            aria-label=${this.tr("settings.more", { label: this.label(f.key) })}
-            @click=${() => (this.tip = open ? null : f.key)}
-          >
-            i
-          </button>
-          ${this.isModified(f) ? html`<span class="dot" title=${this.defaultText(f)}></span>` : nothing}
-          ${f.key in this.draft ? html`<span class="pending">${this.tr("settings.not_saved")}</span>` : nothing}
-          ${this.saved === f.key ? html`<span class="saved" role="status">${this.tr("settings.saved")}</span>` : nothing}
+        <div class="text">
+          <div class="labelrow">
+            <label for=${id}>${this.label(f.key)}</label>
+            <button
+              type="button"
+              class=${open ? "info on" : "info"}
+              aria-expanded=${open ? "true" : "false"}
+              aria-label=${this.tr("settings.more", { label: this.label(f.key) })}
+              @click=${() => (this.tip = open ? null : f.key)}
+            >
+              i
+            </button>
+            ${this.isModified(f) ? html`<span class="dot" title=${this.defaultText(f)}></span>` : nothing}
+            ${f.key in this.draft ? html`<span class="pending">${this.tr("settings.not_saved")}</span>` : nothing}
+            ${this.saved === f.key ? html`<span class="saved" role="status">${this.tr("settings.saved")}</span>` : nothing}
+          </div>
+          <span class="help">${this.tr(`settings.fields.${f.key}.help`)}</span>
+          ${
+            open
+              ? html`<div class="more" role="note">
+                  ${this.tr(`settings.fields.${f.key}.more`, {
+                    in_use:
+                      f.in_use === undefined || f.in_use === null
+                        ? "–"
+                        : this.display(f, f.in_use),
+                  })}
+                </div>`
+              : nothing
+          }
+          ${this.meta(f)} ${this.tariffSource(f)} ${this.autoLine(f)}
+          ${this.gridImportTip(f)} ${this.p1Notice(f)}
+          ${this.errors[f.key] ? html`<span class="error" role="alert">${this.errorText(f, this.errors[f.key])}</span>` : nothing}
+          ${this.curtailWarning(f) ? html`<span class="warnline" role="note">${this.tr("settings.curtail_rated_missing")}</span>` : nothing}
         </div>
-        <span class="help">${this.tr(`settings.fields.${f.key}.help`)}</span>
+        <div class="control">
+          ${f.key === "price_entity" && this.sourceList() && !this.otherSource ? nothing : this.control(f, id)}${this.targetDirection(f)}
+        </div>
+      </li>
+      ${f.key === "price_entity" ? this.renderSources(f) : nothing}`;
+  }
+
+  private sourceList(): PriceSourcesView | null {
+    return typeof this.sources === "object" && this.sources?.candidates.length
+      ? this.sources
+      : null;
+  }
+
+  private async fetchSources(): Promise<void> {
+    if (!this.loadPriceSources || this.sources !== null) return;
+    this.sources = "loading";
+    try {
+      const v = await this.loadPriceSources();
+      this.sources = v;
+      const f = this.fieldByKey("price_entity");
+      // Nothing chosen yet: the recommended source is pre-selected; it is saved only by the user.
+      if (f && !v.current && v.recommended && !(f.key in this.draft))
+        this.draft = { ...this.draft, [f.key]: v.recommended };
+    } catch {
+      this.sources = "error";
+    }
+  }
+
+  /** Instellingen → Bronnen → Prijzen: the price sources found in HA as a choice (OPDRACHT-ui-prijsbron). */
+  private renderSources(f: SettingField): TemplateResult | typeof nothing {
+    if (!this.loadPriceSources) return nothing;
+    if (this.sources === null) void this.fetchSources();
+    if (this.sources === "loading")
+      return html`<li class="srcwide">
+        <span class="muted">${this.tr("settings.src_loading")}</span>
+      </li>`;
+    const v = this.sourceList();
+    if (!v) return nothing;
+    const chosen = String(this.shown(f) ?? "");
+    const current = v.candidates.find((c) => c.entity === v.current);
+    const notBare =
+      current &&
+      current.readable &&
+      current.status !== "bare" &&
+      current.status !== "unknown";
+    const rec = v.candidates.find((c) => c.entity === v.recommended);
+    // Collapsed after a choice: only the chosen source with "Wijzigen" (03-12).
+    const picked = v.candidates.find((c) => c.entity === chosen);
+    const open =
+      this.sourcesOpen ||
+      this.otherSource ||
+      !picked ||
+      notBare ||
+      (!v.current && !this.sourcePicked);
+    const shownList = open ? v.candidates : [picked];
+    return html`<li class="srcwide">
+      ${
+        notBare && rec && rec.entity !== v.current
+          ? html`<p class="warnline">
+              ${this.tr("settings.src_not_bare", { label: this.tr(`settings.src.${sourceLabel(current).key}`) })}
+              <button
+                class="linkbtn"
+                @click=${() => this.change(f, rec.entity)}
+              >
+                ${this.tr("settings.src_use", { name: rec.integration ?? rec.name })}
+              </button>
+            </p>`
+          : nothing
+      }
+      <div class="srclist" role="radiogroup" aria-label=${this.label(f.key)}>
+        ${shownList.map((c) => {
+          const l = sourceLabel(c);
+          const on = c.entity === chosen && !this.otherSource;
+          return html`<button
+            type="button"
+            role="radio"
+            aria-checked=${on ? "true" : "false"}
+            class=${`src ${on ? "on" : ""} ${l.pick ? "" : "off"}`}
+            ?disabled=${!l.pick || this.reloading}
+            @click=${() => {
+              this.otherSource = false;
+              this.sourcesOpen = false;
+              this.sourcePicked = true;
+              this.change(f, c.entity);
+            }}
+          >
+            <i class="radio"></i>
+            <span class="sname"
+              >${c.integration ?? c.name}<small>${c.entity}</small></span
+            >
+            <span class="chips">
+              ${c.entity === v.recommended ? html`<span class="chip rec">${this.tr("settings.src_recommended")}</span>` : nothing}
+              <span class=${`chip ${l.tone}`}
+                >${this.tr(`settings.src.${l.key}`)}</span
+              >
+              ${
+                l.key === "bare" && c.resolution_minutes
+                  ? html`<span class="chip muted"
+                      >${this.tr(c.resolution_minutes === 15 ? "settings.src_quarter" : "settings.src_hour")}</span
+                    >`
+                  : nothing
+              }
+            </span>
+          </button>`;
+        })}
         ${
           open
-            ? html`<div class="more" role="note">
-                ${this.tr(`settings.fields.${f.key}.more`, {
-                  in_use:
-                    f.in_use === undefined || f.in_use === null
-                      ? "–"
-                      : this.display(f, f.in_use),
-                })}
-              </div>`
-            : nothing
+            ? html`<button
+                type="button"
+                role="radio"
+                aria-checked=${this.otherSource ? "true" : "false"}
+                class=${`src ${this.otherSource ? "on" : ""}`}
+                @click=${() => (this.otherSource = true)}
+              >
+                <i class="radio"></i>
+                <span class="sname">${this.tr("settings.src_other")}</span>
+              </button>`
+            : html`<button
+                type="button"
+                class="linkbtn srcchange"
+                @click=${() => (this.sourcesOpen = true)}
+              >
+                ${this.tr("settings.src_change", { n: v.candidates.length })}
+              </button>`
         }
-        ${this.meta(f)} ${this.tariffSource(f)} ${this.autoLine(f)}
-        ${this.gridImportTip(f)} ${this.p1Notice(f)}
-        ${this.errors[f.key] ? html`<span class="error" role="alert">${this.errorText(f, this.errors[f.key])}</span>` : nothing}
-        ${this.curtailWarning(f) ? html`<span class="warnline" role="note">${this.tr("settings.curtail_rated_missing")}</span>` : nothing}
       </div>
-      <div class="control">
-        ${this.control(f, id)}${this.targetDirection(f)}
-      </div>
+      ${
+        v.candidates.some(
+          (c) =>
+            c.readable && c.resolution_minutes === 60 && c.entity === chosen,
+        )
+          ? html`<span class="muted small"
+              >${this.tr("settings.src_hour_tip")}</span
+            >`
+          : nothing
+      }
     </li>`;
   }
 
@@ -2998,6 +3182,97 @@ export class ZephyrSettings extends LitElement {
     .src {
       color: var(--z-muted);
       font-size: 11.5px;
+    }
+    li.srcwide {
+      display: block;
+      padding-top: 0;
+    }
+    .srclist {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-top: 4px;
+    }
+    .src {
+      display: grid;
+      grid-template-columns: 18px 1fr auto;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      text-align: left;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--z-border);
+      background: transparent;
+      color: var(--z-text);
+      font: inherit;
+      cursor: pointer;
+    }
+    .src.on {
+      border-color: var(--z-accent, #6ea8ff);
+      background: color-mix(in srgb, var(--z-accent, #6ea8ff) 10%, transparent);
+    }
+    .src.off {
+      cursor: default;
+      opacity: 0.55;
+    }
+    .src .radio {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 2px solid var(--z-muted);
+      box-sizing: border-box;
+    }
+    .src.on .radio {
+      border: 4px solid var(--z-accent, #6ea8ff);
+    }
+    .sname small {
+      display: block;
+      font-size: 11.5px;
+      color: var(--z-muted);
+    }
+    .chips {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+    .chip {
+      padding: 1px 8px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      white-space: nowrap;
+      background: var(--z-track);
+      color: var(--z-muted);
+    }
+    .chip.good {
+      background: color-mix(in srgb, #5fb37f 22%, transparent);
+      color: #8fd3a8;
+    }
+    .chip.bad {
+      background: color-mix(in srgb, #e06c6c 22%, transparent);
+      color: #f0a0a0;
+    }
+    .chip.warn {
+      background: color-mix(in srgb, #e8954a 22%, transparent);
+      color: #f2b885;
+    }
+    .chip.rec {
+      background: color-mix(in srgb, var(--z-accent, #6ea8ff) 25%, transparent);
+      color: var(--z-text);
+    }
+    .srcchange {
+      align-self: flex-start;
+      padding: 2px 0 0;
+    }
+    .linkbtn {
+      background: none;
+      border: 0;
+      padding: 0 0 0 6px;
+      color: var(--z-accent, #6ea8ff);
+      font: inherit;
+      cursor: pointer;
+      text-decoration: underline;
     }
     .warnline {
       color: var(--z-warn-text, #7a4a06);
