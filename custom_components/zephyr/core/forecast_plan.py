@@ -314,6 +314,8 @@ class BatteryInput:
     """The engine's thresholds (scan #7)."""
     grid_limits: tuple[GridLimit, ...] = ()
     """Netgrens B.6 (``grid_limits_for``)."""
+    drain_kw: float = 0.0
+    """The set's own constant use (kW)."""
 
     @property
     def floor(self) -> float:
@@ -328,7 +330,15 @@ class BatteryInput:
     def battery(self) -> Battery:
         usable = self.capacity_kwh * max(self.max_soc - self.min_soc, 0.0) / 100
         return Battery(
-            usable, self.charge_kw, self.deliver_kw, self.eta_in, self.eta_out, self.reserve_kwh, self.thresholds, self.grid_limits
+            usable,
+            self.charge_kw,
+            self.deliver_kw,
+            self.eta_in,
+            self.eta_out,
+            self.reserve_kwh,
+            self.thresholds,
+            self.grid_limits,
+            self.drain_kw,
         )
 
     @property

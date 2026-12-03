@@ -463,6 +463,7 @@ class PlanRunner:
             deliver_kw=deliver_kw,
             buffer=self.buffer,
             grid_limits=limits,
+            drain_kw=self.runtime.costs.self_use_w()[0] / 1000 if self.runtime.costs is not None else 0.0,
         )
 
     def _solar(self) -> tuple[Callable[[datetime], float], str]:
@@ -684,6 +685,8 @@ class PlanRunner:
                     "deliver_kw": battery.deliver_kw,
                     # Netgrens B.6: grid charging only in the room under these (kW, share of the house).
                     "grid_limits": [[round(g.kw, 3), round(g.house_share, 3)] for g in battery.grid_limits],
+                    # OPDRACHT-herstart-standby §3.2.3: the set's own use in every quarter.
+                    "self_use_w": round(battery.drain_kw * 1000, 1),
                     "eta_in": battery.eta_in,
                     "eta_out": battery.eta_out,
                 },

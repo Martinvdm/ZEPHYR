@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### 0.8.223 — The set's own use: estimated from the energy balance, in the plan
+Bjorn 02-12: the energy balance was 0.7–0.9 kWh off every day, in the same direction on a day of charging and a day of delivering: a constant use of ±30–37 W (the set, the packs, the BMS). The own-use measurement of 29-11 gave exactly 0 everywhere.
+- The measurement: a result in which every counter and the packs stayed at 0 is no measurement (`complete: false`, `reason: no_data`) and is not used. Also for the stored one of before. Why 0: the set's power counters count what flows in and out, not what it uses itself, and an hour's use is below the packs' 1 % step.
+- Estimate from the energy balance, once a day: per complete day (≥ 92 quarters, also from last month) expected minus measured change; the median over the last 7 valid days as W, bounded to 0–60 W, from 3 days on. A day outside 0–60 W does not count.
+- Planner: the own use (a valid measurement, else the estimate, else 0) comes off the battery's energy in every quarter, also while holding.
+- Energy balance: `expected_change_kwh` includes the own use, so `suspect` only fires on a real gap; `difference_raw_kwh` and `self_use_kwh` per day.
+- Diagnostics `costs.self_use` and `control.self_use` (`estimated_w`, `estimate_days`, `used_w`, `source`); `planner.inputs.battery.self_use_w`.
+
 ### 0.8.222 — Appliances: overlapping runs become one
 Bjorn 02-12: the dishwasher had runs that started inside an earlier run, the washer seven runs within seven minutes for one wash. Reading the history again from another start found the same run again with a later start.
 - A run that overlaps a stored run of the same appliance is merged into it: earliest start, latest end, per minute the higher power, energy at least that of each. Also when a run closes live.

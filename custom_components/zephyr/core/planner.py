@@ -123,6 +123,9 @@ class Battery:
     below the minimum power, on the quarter's mean. Default none: the ideal battery."""
     grid_limits: tuple[GridLimit, ...] = ()
     """Netgrens B.6: grid charging (L) only in the room the house leaves under these limits."""
+    drain_kw: float = 0.0
+    """The set's own constant use (kW, battery side), in every slot and every action, also while
+    holding (OPDRACHT-herstart-standby §3.2.3)."""
 
 
 BUFFER_MARGIN = 0.15
@@ -231,6 +234,7 @@ def step(slot: Slot, battery: Battery, energy: float, action: Action, load_margi
         battery_export = exp - spill if action is Action.EXPORT else 0.0
         cost = imp * slot.buy - battery_export * slot.sell
         exp = battery_export
+    s1 -= battery.drain_kw * slot.hours  # the set's own use (§3.2.3)
     used = max(min(before, battery.reserve_kwh) - s1, 0.0) if slot.reserve_free else 0.0
     return Step(max(min(s1, battery.capacity_kwh), 0.0), imp, exp, cost, charged, delivered, grid_charged, spill, used)
 

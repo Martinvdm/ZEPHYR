@@ -1023,6 +1023,21 @@ class ZephyrControl:
                 "phase_left_s": max(0, round(running.minutes * 60 - (now - running.phase_start))),
             },
             "last": self.self_use_last,
+            # OPDRACHT-herstart-standby §3.2.2: the estimate from the energy balance, and what the
+            # planner and the balance use (``source``: measured, estimated or none).
+            **self._self_use_estimate(),
+        }
+
+    def _self_use_estimate(self) -> dict[str, Any]:
+        costs = self.runtime.costs
+        if costs is None:
+            return {"estimated_w": None, "estimate_days": [], "used_w": 0.0, "source": "none"}
+        used, source = costs.self_use_w()
+        return {
+            "estimated_w": costs.self_use.get("estimated_w"),
+            "estimate_days": costs.self_use.get("days", []),
+            "used_w": used,
+            "source": source,
         }
 
     async def async_self_use_start(self, minutes: int = DEFAULT_MINUTES) -> str | None:
@@ -1128,6 +1143,9 @@ class ZephyrControl:
     async def _restore_self_use(self) -> None:
         data = await self._self_use_store.async_load()
         if isinstance(data, dict) and self.self_use_last is None:
+            if data.get("complete") and all(_measured_nothing(s) for s in (data.get("sets") or {}).values()):
+                # Stored before 0.8.223: a measurement of only zeros counted as complete (§3.2.1).
+                data = {**data, "complete": False, "reason": "no_data"}
             self.self_use_last = data
 
     def _record_test_reports(self) -> None:
@@ -1579,3 +1597,9 @@ def settings_from_options(options: Mapping[str, Any]) -> Settings:
         {k: v for k, v in _limits(options).items() if k in (CONF_MAIN_FUSE, CONF_FUSE_MARGIN, CONF_MAX_GRID_IMPORT, CONF_GROUP_FUSE)}
     )
     return Settings().with_changes(**changes)
+
+
+def _measured_nothing(result: Mapping[str, Any]) -> bool:
+    """A set's own-use result in which every figure is 0 or missing."""
+    keys = ("standby_w", "awake_w", "standby_packs_w", "awake_packs_w")
+    return all(result.get(k) in (None, 0, 0.0) for k in keys)
