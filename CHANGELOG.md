@@ -7,6 +7,10 @@ OPDRACHT-p1-stil-in-balans §2.5.
 - The log wrote the last stored probe again after every restart or reload (as `p1_probe alive`, also with an empty battery). The counter `p1_probe_24h` was right; the log was not. Now only probes this engine resolved are logged, each once.
 - A probe running at a reload is dropped without a result; the new setup starts without one.
 - Tests: an empty battery with a silent meter gets no probe; a P1 missing at the start and then back gives no probe; restored probes count but are not new.
+### 0.8.236 — Waarom dit plan: the sun (M6)
+OPDRACHT-waarom-zon (backend 0.8.213).
+- Grid charging that stops earlier because the sun fills the battery later: "Niet verder: overdag vult de zon de accu (± 4,1 kWh)." (`limit: "solar"`, `solar_kwh_later`).
+- Per shown day with sun (`solar_day`): "Zon vr 4 dec ± 6,2 kWh — 4,1 kWh de accu in, 1,8 kWh direct naar het huis, 0,3 kWh naar het net." With little sun: "0,9 kWh direct naar het huis; niets over voor de accu."
 
 ### 0.8.235 — No personal names in the repository (M6)
 - Names of the owner and testers removed from code comments, tests and the CHANGELOG (dates and references to the opdrachten stay). No change in behaviour.
