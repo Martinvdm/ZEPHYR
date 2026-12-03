@@ -10,6 +10,12 @@ OPDRACHT-set-vermogen-temperatuur §2.1–§2.3. On 3-12 the set went down from 
 - **No second controller:** that check compares limits, not power; a test confirms a shortfall with ZEPHYR's own limit never stops live.
 - Not yet: §2.4 (the planner learns the sustainable power) after three `heat` periods. UI: a shortfall on the set card ("levert 1,9 kW van 2,4 kW — set te warm?").
 
+### 0.8.240 — Own use of the set: no strange first day, anchors first, step by step
+OPDRACHT-herstart-standby-eigenverbruik-runs §3.5. The estimate stood at 38.8 W because of one day: the first day with data (4.8 kWh). Without it ≈ 12 W.
+- **Days that do not count:** the first day with data (`why: first_day`) and a day above 60 W (`why: outlier`). Per day `used`; such a day breaks the run of consecutive days.
+- **Anchors first**, also with 1 or 2 periods between anchors: within 10 W of the days' estimate the mean of both, else the lower (`method: both`; from 3 periods `anchors` as before). The diagnosis shows `anchors_w` and `days_w`.
+- **Step by step:** the first estimate starts from 0 too (halfway above 15 W), and rises at most 15 W a day. The last estimate and its day are kept over a restart.
+- UI: `method` can now be `both` (show the periods and the days).
 ### 0.8.239 — P1 probe: no false probes after a restart
 OPDRACHT-p1-stil-in-balans §2.5.
 - The log wrote the last stored probe again after every restart or reload (as `p1_probe alive`, also with an empty battery). The counter `p1_probe_24h` was right; the log was not. Now only probes this engine resolved are logged, each once.

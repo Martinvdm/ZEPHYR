@@ -15,6 +15,14 @@ full or empty (3-12: 86 → 100 % with ±0.5 kWh; +0.90, +0.73, then −0.87 kWh
    most of the drift falls away.
 3. Bounded to 0–``MAX_W``; a new value more than ``DAMP_W`` from the previous one moves halfway.
 
+Addition §3.5 (one strange first day drove the estimate to 39 W):
+
+- impossible days do not count: the first day with data, and a day whose drain is above
+  ``MAX_W`` (both a break in the run of days);
+- anchors come first, also with 1 or 2 periods: within ``AGREE_W`` of the days' estimate the
+  mean of both, else the lower one (rather too little than too much);
+- the first estimate goes in step by step too: from 0, halfway, and up by at most ``DAMP_W`` a day.
+
 Pure Python.
 """
 
@@ -37,7 +45,9 @@ MIN_QUARTERS: Final = 92
 MAX_GAP: Final = timedelta(minutes=30)
 """A period or day with a longer hole in the cost log does not count."""
 DAMP_W: Final = 15.0
-"""A new estimate this far from the previous one moves only halfway (§3.4.4)."""
+"""A new estimate this far from the previous one moves only halfway (§3.4.4); also the most it rises a day (§3.5.3)."""
+AGREE_W: Final = 10.0
+"""§3.5.2: anchors and days this close: the mean of both; further apart: the lower."""
 
 
 def anchor_periods(
@@ -90,48 +100,76 @@ def estimate(
     balance: Iterable[Mapping[str, Any]],
     periods: Sequence[Mapping[str, Any]] = (),
     previous_w: float | None = None,
+    *,
+    first_day: str | None = None,
+    previous_day: str | None = None,
+    today: str | None = None,
 ) -> dict[str, Any]:
-    """``estimated_w`` and how (``method``: anchors, days or none), with what is behind it."""
-    days = [
-        {
-            "day": d["day"],
-            "drain_kwh": round(float(d["difference_raw_kwh"]), 3),
-            "hours": int(d["quarters"]) / 4,
-            "recalibrated": bool(d.get("recalibrated")),
-        }
-        for d in balance
-        if d.get("difference_raw_kwh") is not None and int(d.get("quarters") or 0) >= MIN_QUARTERS
-    ]
+    """``estimated_w`` and how (``method``: anchors, days, both or none), with what is behind it.
+
+    ``first_day``: the first day with data (it never counts). ``previous_day``/``today`` (ISO
+    dates): when ``previous_w`` was set, for the rise of at most ``DAMP_W`` a day."""
+    days: list[dict[str, Any]] = []
+    for d in balance:
+        if d.get("difference_raw_kwh") is None or int(d.get("quarters") or 0) < MIN_QUARTERS:
+            continue
+        hours = int(d["quarters"]) / 4
+        drain = round(float(d["difference_raw_kwh"]), 3)
+        why = "first_day" if d["day"] == first_day else "outlier" if abs(drain) > MAX_W * hours / 1000 else None
+        day: dict[str, Any] = {"day": d["day"], "drain_kwh": drain, "hours": hours, "recalibrated": bool(d.get("recalibrated"))}
+        day["used"] = why is None
+        if why:
+            day["why"] = why
+        days.append(day)
     used_periods = list(periods)[-PERIODS:]
+    anchors_w = statistics.median(float(p["w"]) for p in used_periods) if used_periods else None
+    run = _consecutive_tail(days)[-DAYS:]
+    days_w = sum(d["drain_kwh"] for d in run) * 1000 / sum(d["hours"] for d in run) if len(run) >= MIN_DAYS else None
     raw: float | None = None
     method = "none"
-    if len(used_periods) >= MIN_PERIODS:
-        raw, method = statistics.median(float(p["w"]) for p in used_periods), "anchors"
-    else:
-        run = _consecutive_tail(days)[-DAYS:]
-        if len(run) >= MIN_DAYS:
-            raw = sum(d["drain_kwh"] for d in run) * 1000 / sum(d["hours"] for d in run)
-            method = "days"
+    if anchors_w is not None and (len(used_periods) >= MIN_PERIODS or days_w is None):
+        raw, method = anchors_w, "anchors"
+    elif anchors_w is not None and days_w is not None:
+        # §3.5.2: one or two periods between anchors still come first.
+        raw = (anchors_w + days_w) / 2 if abs(anchors_w - days_w) <= AGREE_W else min(anchors_w, days_w)
+        method = "both"
+    elif days_w is not None:
+        raw, method = days_w, "days"
     estimated = None
     if raw is not None:
         estimated = min(max(raw, 0.0), MAX_W)
-        if previous_w is not None and abs(estimated - previous_w) > DAMP_W:
-            estimated = (estimated + previous_w) / 2
+        before = previous_w or 0.0  # §3.5.3: the first estimate starts from 0 as well
+        if abs(estimated - before) > DAMP_W:
+            estimated = (estimated + before) / 2
+        if estimated > before:
+            estimated = min(estimated, before + DAMP_W * _days_between(previous_day, today))
         estimated = round(estimated, 1)
     return {
         "estimated_w": estimated,
         "method": method,
         "raw_w": None if raw is None else round(raw, 1),
+        "anchors_w": None if anchors_w is None else round(anchors_w, 1),
+        "days_w": None if days_w is None else round(days_w, 1),
         "periods": [dict(p) for p in used_periods],
         "days": days[-14:],
         "reason": None if estimated is not None else ("too_few_periods_and_days"),
     }
 
 
+def _days_between(previous_day: str | None, today: str | None) -> int:
+    """Days since the previous estimate; 1 without dates (the first estimate, or a test)."""
+    if previous_day is None or today is None:
+        return 1
+    return max((datetime.fromisoformat(today) - datetime.fromisoformat(previous_day)).days, 0)
+
+
 def _consecutive_tail(days: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """The last run of calendar days without a missing day."""
+    """The last run of calendar days without a missing day; a day that does not count breaks it."""
     run: list[dict[str, Any]] = []
     for day in days:
+        if not day["used"]:
+            run = []
+            continue
         if run and datetime.fromisoformat(day["day"]) - datetime.fromisoformat(run[-1]["day"]) != timedelta(days=1):
             run = []
         run.append(day)
