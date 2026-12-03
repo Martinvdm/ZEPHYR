@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### 0.8.228 — P1 silent in balance: a probe first, not 0 W at once
+Bjorn 03-12: delivering on low power, the meter read exactly 0 W (import and export both 0.000 kW) and his phase sensors reported nothing while it stayed 0. After 30 s `p1_stale` put the battery at 0 W, which woke the meter: 9 interruptions in a morning, each a stop and a start.
+- When the meter is silent longer than `p1_balanced_silence`, its last value was balanced (within the dead zone of 0 W or of the target), the sets' report is fresh and they do about their setpoint: first a probe of 30 W (less delivering, or less charging), reason `p1_probe`. If the meter answers within 10 s it works: the controller goes on from there, no 0 W, no relay. Else `p1_stale` as before.
+- One probe per silence; a probe is a normal RAM command.
+- Diagnostics `p1_profile`: `p1_probe_24h` (`alive`, `stale`) and `reports_on_change_only` (≥ 5 answered probes in 24 h); `stale_24h` counts real outages only. The probes are kept over a restart. Log event `p1_probe` with the result.
+- `settings/get` has `p1_reports_on_change_only` for a notice in Instellingen (UI).
+- Settings `p1_probe_step` (30 W) and `p1_probe_timeout` (10 s).
 ### 0.8.227 — Own use between anchors: SOC drift and its correction at full or empty
 Bjorn 03-12: after +0.90 and +0.73 kWh, the day of a full charge came out −0.87 kWh. Near the top the BMS sets its SOC right (86 → 100 % with ±0.5 kWh): much of the daily gap was drift of the SOC, not energy lost (OPDRACHT-herstart-standby §3.4).
 - The own use is measured between anchors: from the battery becoming full (SOC ≥ max − 1) or empty (SOC ≤ min + 1) to the next anchor of the same kind, at least 24 h later: energy in − energy out − SOC change. The median over the last 5 such periods, from 3 on (`method: anchors`).
