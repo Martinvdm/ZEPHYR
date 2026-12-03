@@ -267,7 +267,6 @@ const BLOCKERS: [RegExp, string][] = [
   [/^no P1 sensor chosen$/, "no_p1"],
   [/^P1 is not reporting$/, "p1_silent"],
   [/^no sets$/, "no_sets"],
-  [/^live with more than one set comes in M7c$/, "multi_set"],
   [/^set (\d+) is offline$/, "offline"],
   [/^set (\d+) reports a different serial number$/, "serial"],
   [/^set (\d+) reports an error$/, "fault"],

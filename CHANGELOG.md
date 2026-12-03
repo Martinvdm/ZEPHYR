@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### 0.8.232 — Distributor per set, merged runs, group fuse 16 A, buffer used (M6)
+OPDRACHT-ui-verzameld-3-12 §3, §4, §5, §8.
+- **Sets (more than one):** per set "gevraagd −420 W" with a dot (active / resting), "Start mislukt, even overgeslagen (4 min)" after a failed start, and "Starttijd: koud 8 s, wakker 3 s" (`distributor` in `zephyr/sets`). The old blocker text "live with more than one set comes in M7c" is gone.
+- **Apparaatprofielen:** a merged run gets "3 samengevoegd".
+- **Instellingen, Groep van de sets:** empty shows "Automatisch: 16 A (meer dan één set)".
+- **Waarom dit plan:** the note `buffer_used`: "Buffer gebruikt vanaf 18:00 — de accu levert 0,9 kWh uit de buffer (10 %): om 03:45 laadt hij goedkoper bij." (`hold_no_gain` and `hold_export` were there.)
+
 ### 0.8.231 — Airco measured use, own use of the set, P1 notice (M6)
 OPDRACHT-ui-verzameld-3-12 §1, §2, §9.
 - **Verbruikers vandaag:** air conditioners on a shared meter as one row ("Woonkamer + Werkkamer"), counted once; an incomplete kWh (quarters from before 0.8.219) grey with "onvolledig". The line "Airco's niet uit de accu" starts with the excluded kWh and says in which modes ("geblokkeerd bij: verwarmen").

@@ -1807,6 +1807,16 @@ export class ZephyrSettings extends LitElement {
         })}</span
       >`;
     }
+    if (f.key === "group_fuse") {
+      // More than one set: 16 A when empty (M7c §6, 0.8.224).
+      const v = this.shown(f);
+      if (v !== null && v !== undefined && v !== "") return nothing;
+      return html`<span class="src"
+        >${this.tr("settings.auto_group_fuse", {
+          a: formatNumber(f.auto_value, 1, this.locale),
+        })}</span
+      >`;
+    }
     const w = (v: number) => `${formatNumber(v, 1, this.locale)} W`;
     const v = this.shown(f);
     const own = v !== null && v !== undefined && v !== "";

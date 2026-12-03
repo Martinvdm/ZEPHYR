@@ -207,7 +207,10 @@
       "no_grid_charge_title": "Geen laden uit het net",
       "no_grid_charge": "Het grootste prijsverschil is te klein na verlies en slijtage.",
       "saving_today": "Verwacht rest van vandaag: {cost} stroomkosten, zonder accu {without} · besparing ± {saving}",
-      "saving_day": "Verwacht {day}: {cost} stroomkosten, zonder accu {without} · besparing ± {saving}"
+      "saving_day": "Verwacht {day}: {cost} stroomkosten, zonder accu {without} · besparing ± {saving}",
+      "buffer_used_title": "Buffer gebruikt vanaf {time}",
+      "buffer_used": "De accu levert {kwh} uit de buffer ({buffer}): om {time} laadt hij goedkoper bij.",
+      "buffer_used_no_refill": "De accu levert {kwh} uit de buffer ({buffer}): later laadt hij goedkoper bij."
     }
   },
   "sets": {
@@ -314,7 +317,14 @@
     "blocked_deliver": "Leveren geblokkeerd (0 W): de set meldt max leveren 0 W.",
     "limit_changed_charge": "laden gewijzigd om {time} (was {w})",
     "limit_changed_deliver": "leveren gewijzigd om {time} (was {w})",
-    "together": "Samen"
+    "together": "Samen",
+    "asked": "gevraagd {w}",
+    "asked_label": "Gevraagd",
+    "dist_active": "actief",
+    "dist_rest": "rust",
+    "dist_blocked": "Start mislukt, even overgeslagen ({min} min).",
+    "start_time": "Starttijd",
+    "start_time_v": "koud {cold} s, wakker {awake} s"
   },
   "settings": {
     "title": "Instellingen",
@@ -891,7 +901,8 @@
     "appl_base_load": "Dit apparaat draait altijd; het zit al in het basisverbruik.",
     "switched_own": "Overgezet naar Eigen tarieven: de bedragen van {supplier} staan erin, met jouw aanpassing. Pas aan wat je wilt; Annuleren zet het terug.",
     "supplier_note_kept": "Met een leverancier gelden de bedragen uit de tarieventabel ({source}). Vul je zelf een bedrag in, dan ga je over naar Eigen tarieven; je eigen bedragen blijven daar bewaard.",
-    "p1_on_change": "Je P1-sensor meldt alleen als de waarde verandert. ZEPHYR werkt daar omheen, maar een sensor die elk telegram meldt, is beter. Bij de DSMR-integratie zijn dat vaak de vermogenssensoren voor afname en teruglevering (Power consumption en Power production)."
+    "p1_on_change": "Je P1-sensor meldt alleen als de waarde verandert. ZEPHYR werkt daar omheen, maar een sensor die elk telegram meldt, is beter. Bij de DSMR-integratie zijn dat vaak de vermogenssensoren voor afname en teruglevering (Power consumption en Power production).",
+    "auto_group_fuse": "Automatisch: {a} A (meer dan één set)."
   },
   "airco": {
     "blocked": "Airco {kw} · niet uit de accu",
@@ -922,7 +933,6 @@
       "no_p1": "Geen P1-sensor gekozen.",
       "p1_silent": "De P1-sensor meldt niets.",
       "no_sets": "Geen sets.",
-      "multi_set": "Live met meer dan één set komt later (M7c). Schaduw werkt al met alle sets.",
       "offline": "{set} is offline.",
       "serial": "{set} meldt een ander serienummer.",
       "fault": "{set} meldt een fout.",
@@ -1080,7 +1090,8 @@
     "runs_less": "minder runs",
     "appl_base_w": "Basis van de stekker: {w}",
     "appl_kind_more": "Meer over wat als run telt",
-    "appl_kind_tip": "Vaatwasser, wasmachine en condensdroger: een run telt alleen met een verwarmingselement en genoeg energie. Een warmtepompdroger heeft geen element nodig."
+    "appl_kind_tip": "Vaatwasser, wasmachine en condensdroger: een run telt alleen met een verwarmingselement en genoeg energie. Een warmtepompdroger heeft geen element nodig.",
+    "run_merged": "{n} samengevoegd"
   },
   "savings": {
     "title": "Besparing door de accu",

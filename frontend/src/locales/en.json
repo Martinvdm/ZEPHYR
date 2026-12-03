@@ -207,7 +207,10 @@
       "no_grid_charge_title": "No charging from the grid",
       "no_grid_charge": "The largest price difference is too small after loss and wear.",
       "saving_today": "Expected rest of today: {cost} power cost, without battery {without} · saving about {saving}",
-      "saving_day": "Expected {day}: {cost} power cost, without battery {without} · saving about {saving}"
+      "saving_day": "Expected {day}: {cost} power cost, without battery {without} · saving about {saving}",
+      "buffer_used_title": "Buffer used from {time}",
+      "buffer_used": "The battery delivers {kwh} from the buffer ({buffer}): at {time} it recharges cheaper.",
+      "buffer_used_no_refill": "The battery delivers {kwh} from the buffer ({buffer}): it recharges cheaper later."
     }
   },
   "sets": {
@@ -314,7 +317,14 @@
     "blocked_deliver": "Delivering blocked (0 W): the set reports max deliver 0 W.",
     "limit_changed_charge": "charge changed at {time} (was {w})",
     "limit_changed_deliver": "deliver changed at {time} (was {w})",
-    "together": "Together"
+    "together": "Together",
+    "asked": "asked {w}",
+    "asked_label": "Asked",
+    "dist_active": "active",
+    "dist_rest": "resting",
+    "dist_blocked": "Start failed, skipped for a while ({min} min).",
+    "start_time": "Start time",
+    "start_time_v": "cold {cold} s, awake {awake} s"
   },
   "settings": {
     "title": "Settings",
@@ -891,7 +901,8 @@
     "appl_base_load": "This appliance is always on; it is already part of the base use.",
     "switched_own": "Switched to own tariffs: the amounts of {supplier} are filled in, with your change. Adjust what you like; Cancel undoes it.",
     "supplier_note_kept": "With a supplier the amounts from the tariff table apply ({source}). Fill in an amount yourself and you switch to own tariffs; your own amounts are kept there.",
-    "p1_on_change": "Your P1 sensor only reports when the value changes. ZEPHYR works around it, but a sensor that reports every telegram is better. With the DSMR integration these are often the power sensors for import and export (Power consumption and Power production)."
+    "p1_on_change": "Your P1 sensor only reports when the value changes. ZEPHYR works around it, but a sensor that reports every telegram is better. With the DSMR integration these are often the power sensors for import and export (Power consumption and Power production).",
+    "auto_group_fuse": "Automatic: {a} A (more than one set)."
   },
   "airco": {
     "blocked": "Air conditioner {kw} · not from the battery",
@@ -922,7 +933,6 @@
       "no_p1": "No P1 sensor chosen.",
       "p1_silent": "The P1 sensor is not reporting.",
       "no_sets": "No sets.",
-      "multi_set": "Live with more than one set comes later (M7c). Shadow mode already works with all sets.",
       "offline": "{set} is offline.",
       "serial": "{set} reports a different serial number.",
       "fault": "{set} reports an error.",
@@ -1080,7 +1090,8 @@
     "runs_less": "fewer runs",
     "appl_base_w": "Base of the plug: {w}",
     "appl_kind_more": "More about what counts as a run",
-    "appl_kind_tip": "Dishwasher, washing machine and condenser dryer: a run only counts with a heating element and enough energy. A heat-pump dryer needs no element."
+    "appl_kind_tip": "Dishwasher, washing machine and condenser dryer: a run only counts with a heating element and enough energy. A heat-pump dryer needs no element.",
+    "run_merged": "{n} merged"
   },
   "savings": {
     "title": "Savings from the battery",
