@@ -715,3 +715,47 @@ async def test_live_off_with_two_sets_zeros_both(hass: HomeAssistant, fake_sets:
     await _switch(hass, False)
     zeros = {serial for serial, p in fake_sets.writes if p.get("outputLimit") == 0 and p.get("inputLimit") == 0}
     assert len(zeros) == 2
+
+
+async def test_foreign_writer_on_set_2_stops_live(hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory) -> None:
+    """M7c §7: the check per set runs against that set's own last command; another system on set 2 stops live."""
+    fake_sets.apply = True
+    await _install_with_p1(hass, fake_sets)
+    await _add_second_set(hass, fake_sets)
+    for _ in range(3):
+        await _p1(hass, freezer, 300)
+    await _switch(hass, True)
+    for _ in range(20):
+        await _p1(hass, freezer, 2500)
+    assert [p for serial, p in fake_sets.writes if serial == "EEB4AEXAMPLE002"], "set 2 should be in use"
+    assert hass.states.get("switch.zephyr_control").state == "on"
+    for i in range(2):
+        fake_sets.answers["10.0.0.11"]["properties"].update({"outputLimit": 1234, "inputLimit": 0, "smartMode": 1})
+        fake_sets.answers["10.0.0.11"]["timestamp"] = 1795600000 + i
+        freezer.tick(timedelta(seconds=10))
+        async_fire_time_changed(hass)
+        await hass.async_block_till_done()
+        await _p1(hass, freezer, 20)
+    await hass.async_block_till_done()
+    assert hass.states.get("switch.zephyr_control").state == "off"
+    control = hass.config_entries.async_entries(DOMAIN)[0].runtime_data.control
+    assert control.last_shadow is not None and control.last_shadow["reports"][-1]["set"] == 2
+
+
+async def test_distributor_switching_a_set_off_is_not_foreign(
+    hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory
+) -> None:
+    """M7c §7: the distributor takes set 2 off again; its own 0 W is no second controller."""
+    fake_sets.apply = True
+    await _install_with_p1(hass, fake_sets)
+    await _add_second_set(hass, fake_sets)
+    for _ in range(3):
+        await _p1(hass, freezer, 300)
+    await _switch(hass, True)
+    for _ in range(20):
+        await _p1(hass, freezer, 2500)
+    for _ in range(60):
+        await _p1(hass, freezer, 50)
+    assert hass.states.get("switch.zephyr_control").state == "on"
+    control = hass.config_entries.async_entries(DOMAIN)[0].runtime_data.control
+    assert not [e for e in control.log if e.get("event") == "foreign_report"]

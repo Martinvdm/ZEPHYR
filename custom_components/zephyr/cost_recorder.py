@@ -189,6 +189,7 @@ class CostRecorder:
         self.self_use: dict[str, Any] = {"estimated_w": None, "days_used": 0, "days": []}
         """OPDRACHT-herstart-standby §3.2.2: the set's own use estimated from the energy balance."""
         self._self_use_day: date | None = None
+        self._twin_wh: tuple[float, float] | None = None
         """Last check of the stored prices against EnergyZero (OPDRACHT-voorlopige-prijzen)."""
         self.prices_replaced: deque[dict[str, Any]] = deque(maxlen=50)
         """The battery counters of the last *Eerdere dagen terugrekenen*: their statistics fill
@@ -501,6 +502,7 @@ class CostRecorder:
             # OPDRACHT-accu-naar-net §3.1: from the P1 power, also when the totals come from counters.
             record["export_while_discharging_kwh"] = round(measured.export_while_discharging_kwh, 4)
             record["import_while_charging_kwh"] = round(measured.import_while_charging_kwh, 4)
+        self._add_twin(record)
         if self.runtime.vacation is not None and self.runtime.vacation.was(start):
             record["vacation"] = True  # B42: filter vacations out of overviews; the planner learns apart
         excluded = self.runtime.control.excluded if self.runtime.control is not None else None
@@ -1612,6 +1614,25 @@ class CostRecorder:
                 "filled_kwh": {k[7:]: round(v, 3) for k, v in day.items() if k.startswith("filled_")},
             }
         return out
+
+    def _add_twin(self, record: dict[str, Any]) -> None:
+        """In shadow mode what ZEPHYR's twin did this quarter (grid import/export, SOC), so plan
+        against reality compares the plan with ZEPHYR and not with the system that drives the sets."""
+        control = self.runtime.control
+        summary = control.engine.twin_summary() if control is not None and control.shadow else None
+        if summary is None:
+            self._twin_wh = None
+            return
+        now = (summary["import_wh_zephyr"], summary["export_wh_zephyr"])
+        before, self._twin_wh = self._twin_wh, now
+        if before is None:
+            return  # the first quarter in shadow mode: no start to count from
+        twin_soc = control.engine.twin_soc() if control is not None else None
+        record["twin"] = {
+            "import_kwh": round(max(now[0] - before[0], 0.0) / 1000, 4),
+            "export_kwh": round(max(now[1] - before[1], 0.0) / 1000, 4),
+            "soc": None if twin_soc is None else round(twin_soc, 1),
+        }
 
     def _etas(self) -> tuple[float, float]:
         eta_in = eta_out = 0.93

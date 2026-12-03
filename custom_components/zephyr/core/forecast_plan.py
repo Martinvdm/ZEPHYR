@@ -169,14 +169,27 @@ def excluded_import_kwh(slot: HorizonSlot) -> float:
     return max(0.0, slot.excluded_kwh - max(0.0, slot.solar_kwh - slot.load_kwh))
 
 
+def netted_kwh(slot: HorizonSlot, st: Step) -> float:
+    """Scan #18: kWh of the excluded load that the meter nets with the plan's export (X, H0):
+    it is not imported at the buy price, it is export not paid at the sell price."""
+    return min(excluded_import_kwh(slot), st.grid_export)
+
+
 def slot_import_kwh(slot: HorizonSlot, st: Step) -> float:
-    """Grid import of the plan in ``slot``, with the excluded load."""
-    return st.grid_import + excluded_import_kwh(slot)
+    """Grid import of the plan in ``slot``, with the excluded load (less what the export covers)."""
+    return st.grid_import + excluded_import_kwh(slot) - netted_kwh(slot, st)
+
+
+def slot_export_kwh(slot: HorizonSlot, st: Step) -> float:
+    """Grid export of the plan in ``slot`` after the excluded load took its part."""
+    return st.grid_export - netted_kwh(slot, st)
 
 
 def slot_cost(slot: HorizonSlot, st: Step) -> float:
-    """Grid cost of the plan in ``slot``, with the excluded load (no wear)."""
-    return st.cost + excluded_import_kwh(slot) * slot.buy
+    """Grid cost of the plan in ``slot``, with the excluded load (no wear). Under export the
+    netted part costs the sell price it no longer earns, not the buy price (scan #18)."""
+    netted = netted_kwh(slot, st)
+    return st.cost + (excluded_import_kwh(slot) - netted) * slot.buy + netted * slot.sell
 
 
 def solar_for_planner(slot: HorizonSlot) -> float:
@@ -495,7 +508,7 @@ class PlanOutcome:
                     "appliances": round(slot.appliance_kwh, 3),
                     "battery_kw": round((st.charged - st.delivered) / hours, 2),
                     "soc": soc,
-                    "grid_kw": round((slot_import_kwh(slot, st) - st.grid_export) / hours, 2),
+                    "grid_kw": round((slot_import_kwh(slot, st) - slot_export_kwh(slot, st)) / hours, 2),
                     "energy": round(energy, 3),
                     "indicative": slot.indicative,
                 }

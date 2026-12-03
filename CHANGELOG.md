@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### 0.8.226 — Loose ends: P1 counts over a restart, learned start time, plan check in shadow mode, scan #16/#18
+- The P1 quality counts (`stale_24h`, `invalid_24h`) are kept over a restart, with the write counters.
+- M7c §9: live with several sets the controller waits as long as the slowest set takes to start: its learned time from standby or awake, else its model's.
+- Plan against reality in shadow mode compares the plan with what ZEPHYR's twin did (grid import, export, cost at the quarter's prices, SOC), not with the system that drives the sets. Per day `against_twin`: the quarters compared that way. Cost-log quarters carry `twin`.
+- Scan #16: the calibration rest blocks delivering at once; the 10 s delay is for the price block only.
+- Scan #18: under export (X, H0) the meter nets the air conditioner with the export: the plan's import, export and cost count that part at the sell price, not as import at the buy price.
+- The notice that an own tariff amount no longer counts with a supplier from the table comes once per supplier and field, also over restarts (the diagnostics keep showing it).
+- Tests: another system on set 2 stops live; the distributor taking set 2 off is no second controller; a set that refuses to charge is skipped.
+
 ### 0.8.225 — M7c: safety with more than one set live
 - A set that does not start live (a cold battery): the distributor counts a failed start, blocks the set for 5 min and another set takes over. That set is not seen as a second controller when it never applied the command.
 - Start time per set, learned live: from ZEPHYR's command to half the new power, apart from standby (cold) and awake; the model's time until learned. In the distributor diagnostics (`learned_start_s`).

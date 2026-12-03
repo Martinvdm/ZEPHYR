@@ -72,3 +72,31 @@ def test_checks_and_summary() -> None:
     assert total["days"] == 2
     assert total["load"]["expected"] == pytest.approx(0.85) and total["load"]["mean_abs_day"] == pytest.approx(0.075)
     assert plan_check.day_check("2026-11-25", days["2026-11-25"]) is None
+
+
+def test_shadow_quarter_is_compared_with_the_twin() -> None:
+    """In shadow mode the plan is compared with ZEPHYR's twin, not with the system that drives the sets."""
+    from zephyr_core.plan_check import add_to_day, day_check
+
+    day: dict[str, float] = {}
+    record = {
+        "ahead_load_kwh": 0.3,
+        "ahead_import_kwh": 0.0,
+        "ahead_export_kwh": 0.0,
+        "ahead_cost": 0.0,
+        "ahead_soc": 50.0,
+        "house_kwh": 0.3,
+        "import_kwh": 0.3,
+        "export_kwh": 0.0,
+        "buy": 0.30,
+        "sell": 0.10,
+        "cost": 0.09,
+        "soc": 70.0,
+        "twin": {"import_kwh": 0.0, "export_kwh": 0.0, "soc": 50.2},
+    }
+    add_to_day(day, record)
+    out = day_check("2026-12-03", day)
+    assert out is not None and out["against_twin"] == 1
+    assert out["import"]["actual"] == 0.0
+    assert out["cost"]["actual"] == pytest.approx(0.0, abs=1e-6)
+    assert out["soc_end"]["actual"] == 50.2
