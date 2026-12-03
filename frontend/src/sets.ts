@@ -89,6 +89,21 @@ export interface SetInfo {
   last_full: string | null;
   relays_24h: number | null;
   packs: Pack[];
+  /** Off-grid socket (``gridOffMode``); absent when the set does not report it (OPDRACHT-offgrid-stopcontact). */
+  offgrid?: OffGrid | null;
+}
+
+export interface OffGrid {
+  /** What the set reports: 0 = on, 1 = economic, 2 = off. */
+  mode: "on" | "eco" | "off";
+  /** ``gridOffPower`` now (W). */
+  power_w: number | null;
+  /** Written by the user, not yet reported back (within 15 s, one retry). */
+  pending?: "on" | "off" | null;
+  /** The set did not take the last write (after the retry). */
+  failed_at?: string | null;
+  /** Shadow mode: ZEPHYR writes nothing. */
+  shadow?: boolean;
 }
 
 export interface PowerLimit {
@@ -380,6 +395,11 @@ export class ZephyrSets extends LitElement {
   /** ``zephyr/sets/update`` (name and phase, no restart). */
   @property({ attribute: false }) save?: (
     sets: { id: string; name: string | null; phase: Phase | null }[],
+  ) => Promise<void>;
+  /** ``zephyr/sets/offgrid``: switch the off-grid socket of a set. */
+  @property({ attribute: false }) setOffgrid?: (
+    id: string,
+    mode: "on" | "off",
   ) => Promise<void>;
   /** Reload the view (faster while the edit dialog is open, for the live power). */
   @property({ attribute: false }) reload?: () => Promise<void>;
@@ -842,12 +862,82 @@ export class ZephyrSets extends LitElement {
             : nothing
         }
       </dl>
-      ${this.renderDistBlocked(s)}
+      ${this.renderOffgrid(s)} ${this.renderDistBlocked(s)}
       <div class="foot">
         <span>${count >= 6 ? this.tr("sets.max_sets") : ""}</span>
         ${count < 6 ? html`<a class="button" href="/config/integrations/integration/zephyr">${this.tr("sets.add")}</a>` : nothing}
       </div>
     </article>`;
+  }
+
+  private renderOffgrid(s: SetInfo): TemplateResult | typeof nothing {
+    const og = s.offgrid;
+    if (!og) return nothing;
+    const busy = !!og.pending || !!og.shadow || !s.online;
+    const shown = og.pending ?? og.mode;
+    const awake = !og.pending && og.mode !== "off" && (og.power_w ?? 0) > 5;
+    const sub = og.pending
+      ? this.tr("sets.og.waiting")
+      : og.mode === "off"
+        ? this.tr("sets.og.off_now")
+        : og.power_w === null
+          ? "–"
+          : this.tr("sets.og.power_now", {
+              w: signedWatts(og.power_w, this.locale).replace("+", ""),
+            });
+    const btn = (m: "on" | "off"): TemplateResult =>
+      html`<button
+        type="button"
+        class=${shown === m ? "on" : ""}
+        aria-pressed=${shown === m ? "true" : "false"}
+        ?disabled=${busy}
+        @click=${() => {
+          if (shown !== m) void this.setOffgrid?.(s.id, m);
+        }}
+      >
+        ${this.tr(`sets.og.${m}`)}
+      </button>`;
+    return html`<div class="og">
+      <div class="og-row">
+        <div>
+          <div class="og-title">${this.tr("sets.og.title")}</div>
+          <div class="muted og-sub">
+            ${
+              og.mode === "eco" && !og.pending
+                ? `${this.tr("sets.og.eco")} · `
+                : ""
+            }${sub}
+          </div>
+        </div>
+        ${
+          this.admin
+            ? html`<div
+                class="seg"
+                role="group"
+                aria-label=${this.tr("sets.og.title")}
+              >
+                ${btn("on")}${btn("off")}
+              </div>`
+            : html`<span class="chip">${this.tr(`sets.og.${og.mode}`)}</span>`
+        }
+      </div>
+      ${
+        og.failed_at && !og.pending
+          ? html`<p class="og-note og-warn">
+              ${this.tr("sets.og.failed", {
+                state: this.tr(`sets.og.${og.mode}`).toLowerCase(),
+              })}
+            </p>`
+          : nothing
+      }
+      ${
+        og.shadow
+          ? html`<p class="og-note muted">${this.tr("sets.og.shadow")}</p>`
+          : awake
+            ? html`<p class="og-note muted">${this.tr("sets.og.awake")}</p>`
+            : nothing
+      }
+    </div>`;
   }
 
   private renderPacks(s: SetInfo): TemplateResult {
@@ -1467,6 +1557,59 @@ export class ZephyrSets extends LitElement {
       margin: 0;
       font-weight: 600;
       font-variant-numeric: tabular-nums;
+    }
+    .og {
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid var(--z-border);
+    }
+    .og-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .og-title {
+      font-weight: 600;
+    }
+    .og-sub {
+      font-size: 13px;
+    }
+    .og-note {
+      margin: 8px 0 0;
+      font-size: 13px;
+    }
+    .og-warn {
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: var(--z-warn-bg);
+      color: var(--z-warn-text);
+    }
+    .seg {
+      display: inline-flex;
+      padding: 3px;
+      border-radius: 999px;
+      background: var(--z-track);
+    }
+    .seg button {
+      min-height: 30px;
+      padding: 0 14px;
+      border: 0;
+      border-radius: 999px;
+      background: none;
+      color: var(--z-text);
+      font: inherit;
+      cursor: pointer;
+    }
+    .seg button.on {
+      background: var(--z-text);
+      color: var(--z-on-text);
+      font-weight: 600;
+    }
+    .seg button:disabled {
+      cursor: default;
+      opacity: 0.6;
     }
     .foot {
       margin-top: auto;

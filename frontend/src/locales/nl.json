@@ -332,7 +332,19 @@
     "dist_rest": "rust",
     "dist_blocked": "Start mislukt, even overgeslagen ({min} min).",
     "start_time": "Starttijd",
-    "start_time_v": "koud {cold} s, wakker {awake} s"
+    "start_time_v": "koud {cold} s, wakker {awake} s",
+    "og": {
+      "title": "Off-grid-stopcontact",
+      "on": "Aan",
+      "off": "Uit",
+      "eco": "Economisch",
+      "power_now": "{w} nu",
+      "off_now": "Staat uit",
+      "waiting": "Wacht op de set…",
+      "failed": "De set nam het niet over en staat nog {state}. Probeer het opnieuw of kijk in de Zendure-app.",
+      "shadow": "Schaduwmodus: ZEPHYR zet het stopcontact niet om.",
+      "awake": "Levert stroom: de set gaat niet in standby."
+    }
   },
   "settings": {
     "title": "Instellingen",
