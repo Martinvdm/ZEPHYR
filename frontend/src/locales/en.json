@@ -211,7 +211,14 @@
       "saving_day": "Expected {day}: {cost} power cost, without battery {without} · saving about {saving}",
       "buffer_used_title": "Buffer used from {time}",
       "buffer_used": "The battery delivers {kwh} from the buffer ({buffer}): at {time} it recharges cheaper.",
-      "buffer_used_no_refill": "The battery delivers {kwh} from the buffer ({buffer}): it recharges cheaper later."
+      "buffer_used_no_refill": "The battery delivers {kwh} from the buffer ({buffer}): it recharges cheaper later.",
+      "limit_solar": "No further: during the day the sun fills the battery (± {kwh}).",
+      "sun_today": "Sun today ± {kwh}",
+      "sun_day": "Sun {day} ± {kwh}",
+      "sun_to_battery": "{kwh} into the battery",
+      "sun_to_house": "{kwh} straight to the house",
+      "sun_to_grid": "{kwh} to the grid",
+      "sun_no_battery": "{parts}; nothing left for the battery."
     }
   },
   "sets": {

@@ -889,7 +889,14 @@ var rt = {
 				saving_day: "Verwacht {day}: {cost} stroomkosten, zonder accu {without} · besparing ± {saving}",
 				buffer_used_title: "Buffer gebruikt vanaf {time}",
 				buffer_used: "De accu levert {kwh} uit de buffer ({buffer}): om {time} laadt hij goedkoper bij.",
-				buffer_used_no_refill: "De accu levert {kwh} uit de buffer ({buffer}): later laadt hij goedkoper bij."
+				buffer_used_no_refill: "De accu levert {kwh} uit de buffer ({buffer}): later laadt hij goedkoper bij.",
+				limit_solar: "Niet verder: overdag vult de zon de accu (± {kwh}).",
+				sun_today: "Zon vandaag ± {kwh}",
+				sun_day: "Zon {day} ± {kwh}",
+				sun_to_battery: "{kwh} de accu in",
+				sun_to_house: "{kwh} direct naar het huis",
+				sun_to_grid: "{kwh} naar het net",
+				sun_no_battery: "{parts}; niets over voor de accu."
 			}
 		},
 		sets: {
@@ -1865,7 +1872,14 @@ var rt = {
 				saving_day: "Expected {day}: {cost} power cost, without battery {without} · saving about {saving}",
 				buffer_used_title: "Buffer used from {time}",
 				buffer_used: "The battery delivers {kwh} from the buffer ({buffer}): at {time} it recharges cheaper.",
-				buffer_used_no_refill: "The battery delivers {kwh} from the buffer ({buffer}): it recharges cheaper later."
+				buffer_used_no_refill: "The battery delivers {kwh} from the buffer ({buffer}): it recharges cheaper later.",
+				limit_solar: "No further: during the day the sun fills the battery (± {kwh}).",
+				sun_today: "Sun today ± {kwh}",
+				sun_day: "Sun {day} ± {kwh}",
+				sun_to_battery: "{kwh} into the battery",
+				sun_to_house: "{kwh} straight to the house",
+				sun_to_grid: "{kwh} to the grid",
+				sun_no_battery: "{parts}; nothing left for the battery."
 			}
 		},
 		sets: {
@@ -14825,7 +14839,7 @@ var $ = class extends w {
 			n.limit === "full" ? a.push(this.tr("why.b.limit_full", {
 				time: this.when(e.end),
 				soc: i(n.soc_end)
-			})) : n.limit === "enough" && n.soc_end !== void 0 && a.push(this.tr("why.b.limit_enough", { soc: i(n.soc_end) }));
+			})) : n.limit === "solar" ? a.push(this.tr("why.b.limit_solar", { kwh: A(n.solar_kwh_later ?? 0, this.locale, 1) })) : n.limit === "enough" && n.soc_end !== void 0 && a.push(this.tr("why.b.limit_enough", { soc: i(n.soc_end) }));
 		};
 		switch (n.code) {
 			case "charge_grid": {
@@ -14900,6 +14914,26 @@ var $ = class extends w {
         </div>
       </li>`;
 		});
+		for (let e of n) {
+			if (e.code !== "solar_day" || !a.has(e.day) || e.kwh < .05) continue;
+			let t = (e) => A(e, this.locale, 1), n = [
+				e.to_battery_kwh >= .05 ? this.tr("why.b.sun_to_battery", { kwh: t(e.to_battery_kwh) }) : null,
+				e.to_house_kwh >= .05 ? this.tr("why.b.sun_to_house", { kwh: t(e.to_house_kwh) }) : null,
+				e.to_grid_kwh >= .05 ? this.tr("why.b.sun_to_grid", { kwh: t(e.to_grid_kwh) }) : null
+			].filter((e) => e !== null), r = e.to_battery_kwh < .05 ? this.tr("why.b.sun_no_battery", { parts: n.join(", ") }) : `${n.join(", ")}.`;
+			s.push(b`<li class="wb">
+          <span class="wbar" style="background:var(--z-solar)"></span>
+          <div>
+            <b
+              >${this.tr(e.day === o ? "why.b.sun_today" : "why.b.sun_day", {
+				day: N(`${e.day}T12:00:00Z`, this.locale, this.timeZone),
+				kwh: t(e.kwh)
+			})}</b
+            ><br />
+            <span class="muted">${r}</span>
+          </div>
+        </li>`);
+		}
 		n.find((e) => e.code === "no_grid_charge") && !t.some((e) => e.action === "charge") && s.push(b`<li class="wb">
           <span
             class="bar"
