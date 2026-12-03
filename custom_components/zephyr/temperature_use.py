@@ -7,7 +7,9 @@ a straight line through them (``core.degree_days``), and every hour a forecast f
 tomorrow from the hourly weather forecast. Per day the forecast is kept, so the next day shows
 *expected* next to *measured*.
 
-This first step only learns and shows (diagnostics, settings); the planner does not use it yet.
+Step 2: the planner corrects its profiles with it (``corrections``): a × (expected degree days
+of the day − the mean of the last 14 days), spread over the hours by the consumer's own profile.
+The house profile and the profile of the excluded part (B41) already hold the mean of those days.
 """
 
 from __future__ import annotations
@@ -23,7 +25,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import CONF_EXCLUDED_AIRCOS, CONF_EXCLUDED_CLIMATE, CONF_EXCLUDED_ENERGY, CONF_WEATHER_ENTITY, DOMAIN, LOGGER
 from .core.aircos import AircoConfig, aircos_from_options
-from .core.degree_days import daily_degree_days, fit
+from .core.degree_days import baseline_kwh, daily_degree_days, day_correction, fit, spread_over_hours
 
 if TYPE_CHECKING:
     from . import ZephyrRuntime
@@ -161,6 +163,34 @@ class TemperatureUse:
                     del bucket[old]
             self.forecast[consumer.id] = out
 
+    # --- for the planner -----------------------------------------------------------------
+
+    def corrections(self, day: str) -> dict[str, Any] | None:
+        """For one local day: the correction per hour (kWh, 24 values) summed over the consumers
+        with an active line and a forecast for that day, and their baseline (mean kWh per day of
+        the last 14 days, to split the correction between the house and the excluded part).
+        None without any."""
+        hours = [0.0] * 24
+        baseline = 0.0
+        delta_day = 0.0
+        used = False
+        for consumer in self.consumers:
+            learned = self.learned.get(consumer.id) or {}
+            dd = (self.forecast.get(consumer.id) or {}).get("degree_days", {}).get(day)
+            if dd is None:
+                continue
+            delta = day_correction(learned.get("fit") or {}, learned.get("days") or {}, float(dd))
+            if delta is None:
+                continue
+            used = True
+            delta_day += delta
+            baseline += baseline_kwh(learned.get("days") or {})
+            for h, kwh in enumerate(spread_over_hours(delta, learned.get("shape") or [])):
+                hours[h] += kwh
+        if not used:
+            return None
+        return {"hours": hours, "delta_kwh": round(delta_day, 3), "baseline_kwh": round(baseline, 3)}
+
     # --- views ---------------------------------------------------------------------------
 
     def learned_view(self, consumer_id: str) -> dict[str, Any] | None:
@@ -188,6 +218,10 @@ class TemperatureUse:
             "weather_entity": self._weather(),
             "last_learn": self.last_learn,
             "error": self.error,
+            "corrections": {
+                d: {k: v for k, v in (self.corrections(d) or {}).items() if k != "hours"}
+                for d in (dt_util.now().date().isoformat(), (dt_util.now().date() + timedelta(days=1)).isoformat())
+            },
             "consumers": {
                 c.id: {
                     "heating_limit_c": c.heating_limit_c,

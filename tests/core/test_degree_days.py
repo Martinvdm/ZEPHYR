@@ -75,3 +75,16 @@ def test_spread_over_the_own_hourly_profile() -> None:
     assert sum(out) == pytest.approx(12.0)
     assert out[0] == 0.0 and out[6] == pytest.approx(2 * out[10])
     assert sum(spread_over_hours(24.0, [0.0] * 24)) == pytest.approx(24.0)
+
+
+def test_the_correction_is_against_the_mean_of_the_last_14_days() -> None:
+    from zephyr_core.degree_days import baseline_kwh, day_correction
+
+    days = {f"2026-11-{i + 1:02d}": (8.0, 14.0) for i in range(20)}  # 8 dd, 14 kWh a day
+    fit_info = {"active": True, "kwh_per_degree_day": 1.5, "standby_kwh": 2.0}
+    assert day_correction(fit_info, days, 12.0) == pytest.approx(6.0)  # 4 dd colder: +6 kWh
+    assert day_correction(fit_info, days, 2.0) == pytest.approx(-9.0)
+    assert day_correction(fit_info, days, -40.0) == pytest.approx(-14.0)  # never below no use
+    assert day_correction(fit_info, days, 60.0) == pytest.approx(28.0)  # at most twice the mean day
+    assert day_correction({"active": False}, days, 12.0) is None
+    assert baseline_kwh(days) == pytest.approx(14.0)

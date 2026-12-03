@@ -93,6 +93,23 @@ async def test_learns_the_line_and_forecasts_tomorrow(hass: HomeAssistant, fake_
     # −2 °C all day after a day of 4 °C: ±16.5 degree days → ±27 kWh.
     assert 24 < use.forecast["airco"]["kwh"][tomorrow] < 30
 
+    # Step 2: the planner adds the correction for the cold day (no excluded profile: all to the house).
+    from custom_components.zephyr.planner_runner import PlanRunner
+
+    planner = entry.runtime_data.planner or PlanRunner(hass, entry.entry_id, dict(entry.options), entry.runtime_data)
+    corr = use.corrections(tomorrow)
+    assert corr is not None and corr["delta_kwh"] > 5
+    noon = dt_util.start_of_local_day(dt_util.now().date() + timedelta(days=1)) + timedelta(hours=12)
+    house, excluded = planner._temperature_part(dt_util.as_local(noon))
+    assert house > 0 and excluded == 0.0
+    day = sum(planner._temperature_part(dt_util.as_local(noon.replace(hour=h)))[0] for h in range(24)) * 4
+    assert abs(day - corr["delta_kwh"]) < 0.01
+    # With an excluded profile that holds half of the consumer's mean day, half goes to each part.
+    planner.excluded_profile.mean = corr["baseline_kwh"] / 2 / 24
+    planner.excluded_profile.mean_count = 1
+    house, excluded = planner._temperature_part(dt_util.as_local(noon))
+    assert excluded > 0 and abs(house - excluded) < 1e-6
+
     await client.send_json_auto_id({"type": "zephyr/settings/get"})
     settings = (await client.receive_json())["result"]
     airco = settings["aircos"][0]
