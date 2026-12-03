@@ -831,7 +831,7 @@ export class ZephyrSavings extends LitElement {
           <span class="val">${euro(s.cost_no_battery, this.locale)}</span>
         </div>
         <div class="row">
-          <span class="name">${this.tr("savings.paid")}</span>
+          <span class="name">${this.tr(`savings.cost_${this.period}`)}</span>
           <span class="bar"
             ><i
               class="paid"
