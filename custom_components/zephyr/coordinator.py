@@ -41,7 +41,20 @@ if TYPE_CHECKING:
 HISTORY_EVERY_S: Final = 30.0
 HISTORY_ROWS: Final = 2880
 """24 hours of rows every 30 s."""
-HISTORY_COLUMNS: Final = ("time", "soc", "battery_w", "solar_w", "ac_mode", "input_limit", "output_limit", "zephyr_w")
+HISTORY_COLUMNS: Final = (
+    "time",
+    "soc",
+    "battery_w",
+    "solar_w",
+    "ac_mode",
+    "input_limit",
+    "output_limit",
+    "zephyr_w",
+    "inv_temp_c",
+    "pack_temp_max_c",
+)
+"""Rows stored before 0.8.242 have no temperatures (OPDRACHT-set-vermogen-temperatuur §2.1)."""
+TEMP_DAYS: Final = 7
 """``zephyr_w``: the setpoint ZEPHYR gives this set (in shadow mode: what it would give, M7b)."""
 EVENTS_KEPT: Final = 100
 REACHED_SHARE: Final = 0.5
@@ -91,6 +104,8 @@ class SetCoordinator(DataUpdateCoordinator[SetData]):
         """M7a: per HISTORY_EVERY_S a row (time, SOC, AC power + charging, solar, acMode, in/out
         limit), the last 24 h: how another controller spreads power over the sets (diagnostics)."""
         self._history_at: float | None = None
+        self.temp_days: dict[str, list[float | None]] = {}
+        """Per local day the highest inverter and pack temperature (°C), the last ``TEMP_DAYS`` days."""
         self.name_own: str | None = subentry.data.get(CONF_SET_NAME) or None
         self.phase: str | None = subentry.data.get(CONF_SET_PHASE) or None
         self.events: deque[list[Any]] = deque(maxlen=EVENTS_KEPT)
@@ -321,14 +336,26 @@ class SetCoordinator(DataUpdateCoordinator[SetData]):
                             report.input_limit,
                             report.output_limit,
                             self.zephyr_w,
+                            report.enclosure_temperature,
+                            report.max_pack_temperature,
                         ]
                     )
+                self._note_temps(report.enclosure_temperature, report.max_pack_temperature)
                 if not self.product:
                     self.product = report.product
         self.health.check_stale(now)
         data = self._build(mismatch)
         self._watch_standby(now, data.status)
         return data
+
+    def _note_temps(self, inverter: float | None, pack: float | None) -> None:
+        day = dt_util.now().date().isoformat()
+        row = self.temp_days.setdefault(day, [None, None])
+        for i, value in enumerate((inverter, pack)):
+            if value is not None and (row[i] is None or value > row[i]):  # type: ignore[operator]
+                row[i] = value
+        for old in sorted(self.temp_days)[:-TEMP_DAYS]:
+            del self.temp_days[old]
 
     @property
     def unknown_pack_issue_id(self) -> str:

@@ -189,6 +189,9 @@ class SetView:
     enabled: bool = True
     capacity_kwh: float = 0.0
     """Usable capacity (kWh); the twin keeps its own SOC with it (0: the real SOC)."""
+    cap: tuple[int, float] | None = None
+    """OPDRACHT-set-vermogen-temperatuur: during a shortfall (+1 charging, −1 delivering) the W
+    the set can do now; the controller and the distributor do not ask more."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -898,6 +901,12 @@ class ZephyrEngine:
             deliver = 0.0
         if blocked:
             deliver = 0.0
+        if view.cap is not None:
+            direction, cap = view.cap
+            if direction < 0:
+                deliver = min(deliver, cap)
+            else:
+                charge = min(charge, cap + max(r.solar_power, 0.0))  # the group subtracts the own solar
         return charge, deliver, why
 
     def _group_limits(self, primary: SetView, blocked: bool) -> tuple[float, float, Reason | None]:

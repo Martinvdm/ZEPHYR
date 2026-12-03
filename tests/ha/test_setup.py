@@ -124,7 +124,7 @@ async def test_subentry_flow_and_limit(hass: HomeAssistant, fake_sets: FakeSets)
     assert first["history"]["columns"][:3] == ["time", "soc", "battery_w"] and first["history"]["rows"]
     assert first["health"]["episodes"] == []
     # M7b: ZEPHYR's setpoint per set next to the real power; the distributor (shadow mode).
-    assert first["history"]["columns"][-1] == "zephyr_w"
+    assert first["history"]["columns"][7] == "zephyr_w"  # temperatures after it (0.8.242)
     distributor = diag["control"]["distributor"]
     assert distributor is None or distributor["counts"]["violations"] == 0
 
