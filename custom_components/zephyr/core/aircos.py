@@ -34,6 +34,11 @@ class AircoConfig:
     voltage_entity: str | None = None
     climate_entity: str | None = None
     floor: str | None = None
+    temperature: bool = False
+    """OPDRACHT-verbruikers-temperatuur: forecast its use from the outdoor temperature (default off)."""
+    heating_limit_c: float = 16.0
+    outdoor_entity: str | None = None
+    """An outdoor temperature sensor; None: the weather forecast entity (also for learning)."""
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -44,11 +49,22 @@ class AircoConfig:
             "voltage_entity": self.voltage_entity,
             "climate_entity": self.climate_entity,
             "floor": self.floor,
+            "temperature": self.temperature,
+            "heating_limit_c": self.heating_limit_c,
+            "outdoor_entity": self.outdoor_entity,
         }
 
 
 def _text(value: Any) -> str | None:
     return value if isinstance(value, str) and value else None
+
+
+def _limit(value: Any) -> float:
+    try:
+        limit = float(value)
+    except (TypeError, ValueError):
+        return 16.0
+    return min(max(limit, 10.0), 22.0)
 
 
 def aircos_from_options(options: Mapping[str, Any], *, energy_key: str, climate_key: str, list_key: str) -> list[AircoConfig]:
@@ -79,6 +95,9 @@ def aircos_from_options(options: Mapping[str, Any], *, energy_key: str, climate_
                 voltage_entity=_text(item.get("voltage_entity")) if current else None,
                 climate_entity=_text(item.get("climate_entity")),
                 floor=_text(item.get("floor")),
+                temperature=bool(item.get("temperature")),
+                heating_limit_c=_limit(item.get("heating_limit_c")),
+                outdoor_entity=_text(item.get("outdoor_entity")),
             )
         )
     if not items and energy:

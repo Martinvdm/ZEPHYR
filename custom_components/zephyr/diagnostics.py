@@ -216,6 +216,9 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ZephyrC
         "prices": runtime.prices.diagnostics() if runtime.prices is not None else None,
         "totals": dataclasses.asdict(runtime.totals()),
         "sets": sets,
+        "temperature_use": runtime.temperature_use.diagnostics()
+        if runtime.temperature_use is not None and runtime.temperature_use.enabled
+        else None,
         "history_grid": runtime.control.grid_history.view() if runtime.control is not None else None,
         "control": control_info,
         "solar": solar,
