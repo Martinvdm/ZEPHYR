@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### 0.8.250 — Panel data: the set's shortfall in zephyr/sets
+OPDRACHT-tekort-paneel-data.
+- `zephyr/sets` has per set `shortfall`: what the diagnosis already shows (`shortfall_24h`, the running period in `active`, the last 10 in `periods`); `null` when ZEPHYR has not watched the set yet. Times are ISO with a time zone. No new calculation.
+
 ### 0.8.249 — Price forecast from DynTarNL, and which forecast was better
 - **DynTarNL** (HACS integration, no key) as a second forecast source next to jeroen.nl. When it is installed, ZEPHYR asks its action `dyntarnl.get_prices` every hour (and a minute after the start). Only its `forecast` records are used, with `price_raw` (the bare market price); the spread between its forecasters (`spread_min`/`spread_max`) is the band, without a band when only one forecaster has the quarter. ZEPHYR reads only what the action returns, not its code.
 - **Choosing a DynTarNL sensor** as the price forecast entity makes the planner use DynTarNL's forecast (same settings as for jeroen.nl: indicative or in the plan, days, low or expected). The chart names the source.
