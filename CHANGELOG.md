@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### 0.8.249 — Price forecast from DynTarNL, and which forecast was better
+- **DynTarNL** (HACS integration, no key) as a second forecast source next to jeroen.nl. When it is installed, ZEPHYR asks its action `dyntarnl.get_prices` every hour (and a minute after the start). Only its `forecast` records are used, with `price_raw` (the bare market price); the spread between its forecasters (`spread_min`/`spread_max`) is the band, without a band when only one forecaster has the quarter. ZEPHYR reads only what the action returns, not its code.
+- **Choosing a DynTarNL sensor** as the price forecast entity makes the planner use DynTarNL's forecast (same settings as for jeroen.nl: indicative or in the plan, days, low or expected). The chart names the source.
+- **Which was better:** whichever source the planner uses, ZEPHYR keeps one forecast run a day of each (after 06:00, before the day's prices are published). Diagnosis `planner.price_forecast.compare_sources`: on the quarters both forecast, per day ahead the mean error (€/kWh bare) of each, the bias, the share of quarters DynTarNL was closer, and over all `better`. Also `dyntarnl` with its own quality per day ahead. Only error figures in the diagnosis; jeroen.nl's forecast stays private.
+- Test fixture: a trimmed answer of DynTarNL (market prices only).
+
 ### 0.8.248 — Accu: set levert minder dan gevraagd, op de setkaart
 OPDRACHT-set-vermogen-temperatuur (UI-deel).
 - Loopt er een tekortperiode, dan toont de setkaart een oranje vak: "Levert 2,0 kW van 2,4 kW, sinds 17:19", de vermoedelijke oorzaak (te warm met omvormer- en accutemperatuur, bijna leeg, of geen reden) en dat ZEPHYR niet meer vraagt dan de set haalt.
