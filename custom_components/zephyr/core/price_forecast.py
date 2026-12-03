@@ -247,3 +247,54 @@ def extend_markets(
     out = [m for m in markets if not m[2] and m[0] < known_end]
     out.extend((s.start, s.value(which), True) for s in used)
     return Extension(out, used, None)
+
+
+def parse_dyntarnl(response: Mapping[str, Any] | None) -> Forecast:
+    """The forecast quarters from the answer of DynTarNL's ``dyntarnl.get_prices`` (seen 4-12).
+
+    The answer has ``records``; per quarter ``start``, ``end``, ``price_raw`` (the bare market
+    price, €/kWh) and ``source`` (``published`` or ``forecast``). Forecast records also have
+    ``spread_min``/``spread_max`` (the spread between the forecasters it averages; with one
+    forecaster both equal the price) and ``fetched_at``. Only ``forecast`` records are used, with
+    ``price_raw`` as the market price; a spread is the band only when it holds that price.
+    """
+    out = Forecast()
+    if not isinstance(response, Mapping):
+        out.readable = False
+        out.issues.append("no_response")
+        return out
+    rows = response.get("records")
+    if not isinstance(rows, list):
+        out.readable = False
+        out.issues.append("no_records")
+        return out
+    made: datetime | None = None
+    dropped = 0
+    for row in rows:
+        if not isinstance(row, Mapping) or row.get("source") != "forecast":
+            continue
+        start, end, market = _time(row.get("start")), _time(row.get("end")), _float(row.get("price_raw"))
+        if start is None or market is None:
+            continue
+        fetched = _time(row.get("fetched_at"))
+        if fetched is not None and (made is None or fetched > made):
+            made = fetched
+        low, high = _float(row.get("spread_min")), _float(row.get("spread_max"))
+        band = low is not None and high is not None and high - low > 1e-9
+        if band and not _brackets(low, market, high, BAND_MARGIN):  # type: ignore[arg-type]
+            band, dropped = False, dropped + 1
+        out.slots.append(
+            ForecastSlot(
+                start=start,
+                end=end or start + QUARTER,
+                market=market,
+                low=min(low, market) if band and low is not None else market,
+                high=max(high, market) if band and high is not None else market,
+                band=band,
+            )
+        )
+    out.slots.sort(key=lambda s: s.start)
+    out.made = made
+    if dropped:
+        out.issues.append(f"{dropped} forecast quarters with a spread that does not hold the price: price used")
+    return out

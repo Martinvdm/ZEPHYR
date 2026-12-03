@@ -744,6 +744,88 @@ async def test_price_forecast_taken_into_account(hass: HomeAssistant, fake_sets:
     assert late and all(q["buy"] is None for q in late)  # forecast prices stay private
 
 
+DYNTARNL = "sensor.dyntarnl_e_market_now"
+
+
+def _dyntarnl_service(hass: HomeAssistant, first: datetime, quarters: int) -> list[dict[str, Any]]:
+    """A made-up DynTarNL action with the shape of its answer (4-12): forecast records with ``price_raw``."""
+    from homeassistant.core import ServiceCall, SupportsResponse
+
+    calls: list[dict[str, Any]] = []
+    records = []
+    t = first
+    for _ in range(quarters):
+        peak = 0.40 if 7 <= dt_util.as_local(t).hour < 9 else 0.22
+        records.append(
+            {
+                "start": t.isoformat(),
+                "end": (t + timedelta(minutes=15)).isoformat(),
+                "price_raw": peak,
+                "price_allin": peak,
+                "source": "forecast",
+                "spread_min": peak - 0.02,
+                "spread_max": peak + 0.03,
+                "n_sources": 2,
+                "fetched_at": (dt_util.utcnow() - timedelta(hours=1)).isoformat(),
+            }
+        )
+        t += timedelta(minutes=15)
+
+    async def get_prices(call: ServiceCall) -> dict[str, Any]:
+        calls.append(dict(call.data))
+        return {"energy": "electricity", "forecast_enabled": True, "records": records}
+
+    hass.services.async_register("dyntarnl", "get_prices", get_prices, supports_response=SupportsResponse.ONLY)
+    return calls
+
+
+async def test_price_forecast_from_dyntarnl(hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory) -> None:
+    """4-12: a DynTarNL sensor as the forecast entity: ZEPHYR asks its action and uses its forecast."""
+    _set_prices(hass)
+    entry = await _setup(hass, fake_sets, freezer, (9, 0), price_entity=PRICE)
+    known_end = local_midnight(2, dt_util.utcnow(), dt_util.get_default_time_zone()).astimezone(dt_util.UTC)
+    calls = _dyntarnl_service(hass, known_end, 2 * 96)
+    hass.states.async_set(DYNTARNL, "0.29", {"unit_of_measurement": "€/kWh"})
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    await hass.config_entries.options.async_configure(
+        result["flow_id"], {"p1_entity": P1, "price_entity": PRICE, "price_forecast_entity": DYNTARNL}
+    )
+    await hass.async_block_till_done()
+    planner = entry.runtime_data.planner
+    await planner.price_forecast.async_refresh_dyntarnl()
+    assert calls == [{"energy": "electricity"}]
+    await _tick(hass, freezer, 70)
+    diag = await async_get_config_entry_diagnostics(hass, entry)
+    forecast = diag["planner"]["price_forecast"]
+    assert forecast["uses_dyntarnl"] is True and forecast["used_slots"] == 96 and forecast["reason"] is None
+    assert forecast["dyntarnl"]["slots"] == 2 * 96 and forecast["dyntarnl"]["runs_stored"] == 1
+    assert forecast["runs_stored"] == 0  # the jeroen.nl runs are its own
+    view = planner.view()
+    assert view["price_forecast"]["source"]["name"] == "DynTarNL"
+    assert view["price_forecast"]["slots"][0]["low"] == pytest.approx(view["price_forecast"]["slots"][0]["market"] - 0.02)
+
+
+async def test_which_forecast_was_better(hass: HomeAssistant) -> None:
+    """4-12: jeroen.nl and DynTarNL on the same quarters against the real prices, per day ahead."""
+    from custom_components.zephyr.price_forecast_source import PriceForecastSource
+
+    source = PriceForecastSource(hass, "test", {})
+    today = dt_util.now().date()
+    run_day = (today - timedelta(days=2)).isoformat()
+    first = dt_util.start_of_local_day(today - timedelta(days=1)).astimezone(dt_util.UTC)
+    starts = [(first + timedelta(minutes=15 * i)).isoformat() for i in range(8)]
+    source.runs = [{"day": run_day, "slots": [[s, 0.30, 0.30, 0.30] for s in starts]}]
+    source.dyntarnl_runs = [{"day": run_day, "slots": [[s, 0.22, 0.22, 0.22] for s in starts[:6]]}]
+    out = source.compare_sources(lambda moment: 0.20)
+    assert out is not None and out["days"] == 1
+    assert out["per_day_ahead"]["1"]["quarters"] == 6  # only quarters both forecast
+    assert out["jeroen_mean_error"] == pytest.approx(0.10) and out["dyntarnl_mean_error"] == pytest.approx(0.02)
+    assert out["better"] == "dyntarnl" and out["per_day_ahead"]["1"]["dyntarnl_closer"] == 1.0
+    assert out["per_day_ahead"]["1"]["jeroen_bias"] == pytest.approx(0.10)
+    source.dyntarnl_runs = []
+    assert source.compare_sources(lambda moment: 0.20) is None
+
+
 def test_runs_with_an_all_in_band_are_repaired() -> None:
     # Runs kept before 0.8.96 have the band all-in: market stands in for it, the error stays.
     from custom_components.zephyr.price_forecast_source import RUN_VERSION, _repair_run

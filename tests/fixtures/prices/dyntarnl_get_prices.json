@@ -1,0 +1,2019 @@
+{
+ "energy": "electricity",
+ "unit": "kWh",
+ "supplier": "Custom supplier (manual)",
+ "vat_percentage": 0,
+ "forecast_enabled": true,
+ "forecast_series": "ensemble",
+ "generated_at": "2026-12-04T00:32:02.162500+01:00",
+ "records": [
+  {
+   "start": "2026-12-04T23:00:00+01:00",
+   "end": "2026-12-04T23:15:00+01:00",
+   "price_raw": 0.27006,
+   "price_allin": 0.27006,
+   "price_sell": 0.27006,
+   "source": "published",
+   "expanded": true,
+   "supplier": "Custom supplier (manual)"
+  },
+  {
+   "start": "2026-12-04T23:15:00+01:00",
+   "end": "2026-12-04T23:30:00+01:00",
+   "price_raw": 0.27006,
+   "price_allin": 0.27006,
+   "price_sell": 0.27006,
+   "source": "published",
+   "expanded": true,
+   "supplier": "Custom supplier (manual)"
+  },
+  {
+   "start": "2026-12-04T23:30:00+01:00",
+   "end": "2026-12-04T23:45:00+01:00",
+   "price_raw": 0.27006,
+   "price_allin": 0.27006,
+   "price_sell": 0.27006,
+   "source": "published",
+   "expanded": true,
+   "supplier": "Custom supplier (manual)"
+  },
+  {
+   "start": "2026-12-04T23:45:00+01:00",
+   "end": "2026-12-05T00:00:00+01:00",
+   "price_raw": 0.27006,
+   "price_allin": 0.27006,
+   "price_sell": 0.27006,
+   "source": "published",
+   "expanded": true,
+   "supplier": "Custom supplier (manual)"
+  },
+  {
+   "start": "2026-12-05T00:00:00+01:00",
+   "end": "2026-12-05T00:15:00+01:00",
+   "price_raw": 0.277156,
+   "price_allin": 0.277156,
+   "price_sell": 0.277156,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.258611,
+   "spread_max": 0.295701,
+   "expected_error_raw": 0.018545,
+   "expected_error_allin": 0.018545
+  },
+  {
+   "start": "2026-12-05T00:15:00+01:00",
+   "end": "2026-12-05T00:30:00+01:00",
+   "price_raw": 0.268118,
+   "price_allin": 0.268118,
+   "price_sell": 0.268118,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.245902,
+   "spread_max": 0.290334,
+   "expected_error_raw": 0.022216,
+   "expected_error_allin": 0.022216
+  },
+  {
+   "start": "2026-12-05T00:30:00+01:00",
+   "end": "2026-12-05T00:45:00+01:00",
+   "price_raw": 0.261578,
+   "price_allin": 0.261578,
+   "price_sell": 0.261578,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.238986,
+   "spread_max": 0.284171,
+   "expected_error_raw": 0.022593,
+   "expected_error_allin": 0.022593
+  },
+  {
+   "start": "2026-12-05T00:45:00+01:00",
+   "end": "2026-12-05T01:00:00+01:00",
+   "price_raw": 0.261474,
+   "price_allin": 0.261474,
+   "price_sell": 0.261474,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.237862,
+   "spread_max": 0.285085,
+   "expected_error_raw": 0.023612,
+   "expected_error_allin": 0.023612
+  },
+  {
+   "start": "2026-12-05T01:00:00+01:00",
+   "end": "2026-12-05T01:15:00+01:00",
+   "price_raw": 0.25682,
+   "price_allin": 0.25682,
+   "price_sell": 0.25682,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.236738,
+   "spread_max": 0.276902,
+   "expected_error_raw": 0.020082,
+   "expected_error_allin": 0.020082
+  },
+  {
+   "start": "2026-12-05T01:15:00+01:00",
+   "end": "2026-12-05T01:30:00+01:00",
+   "price_raw": 0.256557,
+   "price_allin": 0.256557,
+   "price_sell": 0.256557,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.235614,
+   "spread_max": 0.277501,
+   "expected_error_raw": 0.020944,
+   "expected_error_allin": 0.020944
+  },
+  {
+   "start": "2026-12-05T01:30:00+01:00",
+   "end": "2026-12-05T01:45:00+01:00",
+   "price_raw": 0.256672,
+   "price_allin": 0.256672,
+   "price_sell": 0.256672,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.234777,
+   "spread_max": 0.278568,
+   "expected_error_raw": 0.021895,
+   "expected_error_allin": 0.021895
+  },
+  {
+   "start": "2026-12-05T01:45:00+01:00",
+   "end": "2026-12-05T02:00:00+01:00",
+   "price_raw": 0.256515,
+   "price_allin": 0.256515,
+   "price_sell": 0.256515,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.234226,
+   "spread_max": 0.278804,
+   "expected_error_raw": 0.022289,
+   "expected_error_allin": 0.022289
+  },
+  {
+   "start": "2026-12-05T02:00:00+01:00",
+   "end": "2026-12-05T02:15:00+01:00",
+   "price_raw": 0.25624,
+   "price_allin": 0.25624,
+   "price_sell": 0.25624,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.233675,
+   "spread_max": 0.278804,
+   "expected_error_raw": 0.022565,
+   "expected_error_allin": 0.022565
+  },
+  {
+   "start": "2026-12-05T02:15:00+01:00",
+   "end": "2026-12-05T02:30:00+01:00",
+   "price_raw": 0.259939,
+   "price_allin": 0.259939,
+   "price_sell": 0.259939,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.233124,
+   "spread_max": 0.286753,
+   "expected_error_raw": 0.026815,
+   "expected_error_allin": 0.026815
+  },
+  {
+   "start": "2026-12-05T02:30:00+01:00",
+   "end": "2026-12-05T02:45:00+01:00",
+   "price_raw": 0.258585,
+   "price_allin": 0.258585,
+   "price_sell": 0.258585,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.232519,
+   "spread_max": 0.28465,
+   "expected_error_raw": 0.026066,
+   "expected_error_allin": 0.026066
+  },
+  {
+   "start": "2026-12-05T02:45:00+01:00",
+   "end": "2026-12-05T03:00:00+01:00",
+   "price_raw": 0.252214,
+   "price_allin": 0.252214,
+   "price_sell": 0.252214,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.23186,
+   "spread_max": 0.272568,
+   "expected_error_raw": 0.020354,
+   "expected_error_allin": 0.020354
+  },
+  {
+   "start": "2026-12-05T03:00:00+01:00",
+   "end": "2026-12-05T03:15:00+01:00",
+   "price_raw": 0.251913,
+   "price_allin": 0.251913,
+   "price_sell": 0.251913,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.2312,
+   "spread_max": 0.272626,
+   "expected_error_raw": 0.020713,
+   "expected_error_allin": 0.020713
+  },
+  {
+   "start": "2026-12-05T03:15:00+01:00",
+   "end": "2026-12-05T03:30:00+01:00",
+   "price_raw": 0.251521,
+   "price_allin": 0.251521,
+   "price_sell": 0.251521,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.230541,
+   "spread_max": 0.272501,
+   "expected_error_raw": 0.02098,
+   "expected_error_allin": 0.02098
+  },
+  {
+   "start": "2026-12-05T03:30:00+01:00",
+   "end": "2026-12-05T03:45:00+01:00",
+   "price_raw": 0.247223,
+   "price_allin": 0.247223,
+   "price_sell": 0.247223,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.230267,
+   "spread_max": 0.264179,
+   "expected_error_raw": 0.016956,
+   "expected_error_allin": 0.016956
+  },
+  {
+   "start": "2026-12-05T03:45:00+01:00",
+   "end": "2026-12-05T04:00:00+01:00",
+   "price_raw": 0.246885,
+   "price_allin": 0.246885,
+   "price_sell": 0.246885,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.230379,
+   "spread_max": 0.26339,
+   "expected_error_raw": 0.016506,
+   "expected_error_allin": 0.016506
+  },
+  {
+   "start": "2026-12-05T04:00:00+01:00",
+   "end": "2026-12-05T04:15:00+01:00",
+   "price_raw": 0.24691,
+   "price_allin": 0.24691,
+   "price_sell": 0.24691,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.23049,
+   "spread_max": 0.263329,
+   "expected_error_raw": 0.01642,
+   "expected_error_allin": 0.01642
+  },
+  {
+   "start": "2026-12-05T04:15:00+01:00",
+   "end": "2026-12-05T04:30:00+01:00",
+   "price_raw": 0.247117,
+   "price_allin": 0.247117,
+   "price_sell": 0.247117,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.230602,
+   "spread_max": 0.263632,
+   "expected_error_raw": 0.016515,
+   "expected_error_allin": 0.016515
+  },
+  {
+   "start": "2026-12-05T04:30:00+01:00",
+   "end": "2026-12-05T04:45:00+01:00",
+   "price_raw": 0.249133,
+   "price_allin": 0.249133,
+   "price_sell": 0.249133,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.230794,
+   "spread_max": 0.267471,
+   "expected_error_raw": 0.018339,
+   "expected_error_allin": 0.018339
+  },
+  {
+   "start": "2026-12-05T04:45:00+01:00",
+   "end": "2026-12-05T05:00:00+01:00",
+   "price_raw": 0.249395,
+   "price_allin": 0.249395,
+   "price_sell": 0.249395,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.231065,
+   "spread_max": 0.267724,
+   "expected_error_raw": 0.01833,
+   "expected_error_allin": 0.01833
+  },
+  {
+   "start": "2026-12-05T05:00:00+01:00",
+   "end": "2026-12-05T05:15:00+01:00",
+   "price_raw": 0.267019,
+   "price_allin": 0.267019,
+   "price_sell": 0.267019,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.231337,
+   "spread_max": 0.302702,
+   "expected_error_raw": 0.035682,
+   "expected_error_allin": 0.035682
+  },
+  {
+   "start": "2026-12-05T05:15:00+01:00",
+   "end": "2026-12-05T05:30:00+01:00",
+   "price_raw": 0.276686,
+   "price_allin": 0.276686,
+   "price_sell": 0.276686,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.231608,
+   "spread_max": 0.321764,
+   "expected_error_raw": 0.045078,
+   "expected_error_allin": 0.045078
+  },
+  {
+   "start": "2026-12-05T05:30:00+01:00",
+   "end": "2026-12-05T05:45:00+01:00",
+   "price_raw": 0.282661,
+   "price_allin": 0.282661,
+   "price_sell": 0.282661,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.232247,
+   "spread_max": 0.333076,
+   "expected_error_raw": 0.050414,
+   "expected_error_allin": 0.050414
+  },
+  {
+   "start": "2026-12-05T05:45:00+01:00",
+   "end": "2026-12-05T06:00:00+01:00",
+   "price_raw": 0.29148,
+   "price_allin": 0.29148,
+   "price_sell": 0.29148,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.233253,
+   "spread_max": 0.349708,
+   "expected_error_raw": 0.058227,
+   "expected_error_allin": 0.058227
+  },
+  {
+   "start": "2026-12-05T06:00:00+01:00",
+   "end": "2026-12-05T06:15:00+01:00",
+   "price_raw": 0.298328,
+   "price_allin": 0.298328,
+   "price_sell": 0.298328,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.234259,
+   "spread_max": 0.362398,
+   "expected_error_raw": 0.064069,
+   "expected_error_allin": 0.064069
+  },
+  {
+   "start": "2026-12-05T06:15:00+01:00",
+   "end": "2026-12-05T06:30:00+01:00",
+   "price_raw": 0.300451,
+   "price_allin": 0.300451,
+   "price_sell": 0.300451,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.235265,
+   "spread_max": 0.365637,
+   "expected_error_raw": 0.065186,
+   "expected_error_allin": 0.065186
+  },
+  {
+   "start": "2026-12-05T06:30:00+01:00",
+   "end": "2026-12-05T06:45:00+01:00",
+   "price_raw": 0.331338,
+   "price_allin": 0.331338,
+   "price_sell": 0.331338,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.237779,
+   "spread_max": 0.424898,
+   "expected_error_raw": 0.093559,
+   "expected_error_allin": 0.093559
+  },
+  {
+   "start": "2026-12-05T06:45:00+01:00",
+   "end": "2026-12-05T07:00:00+01:00",
+   "price_raw": 0.331795,
+   "price_allin": 0.331795,
+   "price_sell": 0.331795,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.241801,
+   "spread_max": 0.421788,
+   "expected_error_raw": 0.089994,
+   "expected_error_allin": 0.089994
+  },
+  {
+   "start": "2026-12-05T07:00:00+01:00",
+   "end": "2026-12-05T07:15:00+01:00",
+   "price_raw": 0.350322,
+   "price_allin": 0.350322,
+   "price_sell": 0.350322,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.245822,
+   "spread_max": 0.454822,
+   "expected_error_raw": 0.1045,
+   "expected_error_allin": 0.1045
+  },
+  {
+   "start": "2026-12-05T07:15:00+01:00",
+   "end": "2026-12-05T07:30:00+01:00",
+   "price_raw": 0.40019,
+   "price_allin": 0.40019,
+   "price_sell": 0.40019,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.249844,
+   "spread_max": 0.550537,
+   "expected_error_raw": 0.150346,
+   "expected_error_allin": 0.150346
+  },
+  {
+   "start": "2026-12-05T07:30:00+01:00",
+   "end": "2026-12-05T07:45:00+01:00",
+   "price_raw": 0.423348,
+   "price_allin": 0.423348,
+   "price_sell": 0.423348,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.254136,
+   "spread_max": 0.592561,
+   "expected_error_raw": 0.169212,
+   "expected_error_allin": 0.169212
+  },
+  {
+   "start": "2026-12-05T07:45:00+01:00",
+   "end": "2026-12-05T08:00:00+01:00",
+   "price_raw": 0.429509,
+   "price_allin": 0.429509,
+   "price_sell": 0.429509,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.258696,
+   "spread_max": 0.600322,
+   "expected_error_raw": 0.170813,
+   "expected_error_allin": 0.170813
+  },
+  {
+   "start": "2026-12-05T08:00:00+01:00",
+   "end": "2026-12-05T08:15:00+01:00",
+   "price_raw": 0.462949,
+   "price_allin": 0.462949,
+   "price_sell": 0.462949,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.263257,
+   "spread_max": 0.662641,
+   "expected_error_raw": 0.199692,
+   "expected_error_allin": 0.199692
+  },
+  {
+   "start": "2026-12-05T08:15:00+01:00",
+   "end": "2026-12-05T08:30:00+01:00",
+   "price_raw": 0.468549,
+   "price_allin": 0.468549,
+   "price_sell": 0.468549,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.267818,
+   "spread_max": 0.66928,
+   "expected_error_raw": 0.200731,
+   "expected_error_allin": 0.200731
+  },
+  {
+   "start": "2026-12-05T08:30:00+01:00",
+   "end": "2026-12-05T08:45:00+01:00",
+   "price_raw": 0.470934,
+   "price_allin": 0.470934,
+   "price_sell": 0.470934,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.273471,
+   "spread_max": 0.668398,
+   "expected_error_raw": 0.197463,
+   "expected_error_allin": 0.197463
+  },
+  {
+   "start": "2026-12-05T08:45:00+01:00",
+   "end": "2026-12-05T09:00:00+01:00",
+   "price_raw": 0.472219,
+   "price_allin": 0.472219,
+   "price_sell": 0.472219,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.280215,
+   "spread_max": 0.664223,
+   "expected_error_raw": 0.192004,
+   "expected_error_allin": 0.192004
+  },
+  {
+   "start": "2026-12-05T09:00:00+01:00",
+   "end": "2026-12-05T09:15:00+01:00",
+   "price_raw": 0.479543,
+   "price_allin": 0.479543,
+   "price_sell": 0.479543,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.286958,
+   "spread_max": 0.672129,
+   "expected_error_raw": 0.192585,
+   "expected_error_allin": 0.192585
+  },
+  {
+   "start": "2026-12-05T09:15:00+01:00",
+   "end": "2026-12-05T09:30:00+01:00",
+   "price_raw": 0.482351,
+   "price_allin": 0.482351,
+   "price_sell": 0.482351,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.293702,
+   "spread_max": 0.671001,
+   "expected_error_raw": 0.188649,
+   "expected_error_allin": 0.188649
+  },
+  {
+   "start": "2026-12-05T09:30:00+01:00",
+   "end": "2026-12-05T09:45:00+01:00",
+   "price_raw": 0.484628,
+   "price_allin": 0.484628,
+   "price_sell": 0.484628,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.294543,
+   "spread_max": 0.674713,
+   "expected_error_raw": 0.190085,
+   "expected_error_allin": 0.190085
+  },
+  {
+   "start": "2026-12-05T09:45:00+01:00",
+   "end": "2026-12-05T10:00:00+01:00",
+   "price_raw": 0.481573,
+   "price_allin": 0.481573,
+   "price_sell": 0.481573,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.28948,
+   "spread_max": 0.673666,
+   "expected_error_raw": 0.192093,
+   "expected_error_allin": 0.192093
+  },
+  {
+   "start": "2026-12-05T10:00:00+01:00",
+   "end": "2026-12-05T10:15:00+01:00",
+   "price_raw": 0.474581,
+   "price_allin": 0.474581,
+   "price_sell": 0.474581,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.284417,
+   "spread_max": 0.664745,
+   "expected_error_raw": 0.190164,
+   "expected_error_allin": 0.190164
+  },
+  {
+   "start": "2026-12-05T10:15:00+01:00",
+   "end": "2026-12-05T10:30:00+01:00",
+   "price_raw": 0.47223,
+   "price_allin": 0.47223,
+   "price_sell": 0.47223,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.279354,
+   "spread_max": 0.665106,
+   "expected_error_raw": 0.192876,
+   "expected_error_allin": 0.192876
+  },
+  {
+   "start": "2026-12-05T10:30:00+01:00",
+   "end": "2026-12-05T10:45:00+01:00",
+   "price_raw": 0.471152,
+   "price_allin": 0.471152,
+   "price_sell": 0.471152,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.277476,
+   "spread_max": 0.664829,
+   "expected_error_raw": 0.193676,
+   "expected_error_allin": 0.193676
+  },
+  {
+   "start": "2026-12-05T10:45:00+01:00",
+   "end": "2026-12-05T11:00:00+01:00",
+   "price_raw": 0.466198,
+   "price_allin": 0.466198,
+   "price_sell": 0.466198,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.278781,
+   "spread_max": 0.653616,
+   "expected_error_raw": 0.187417,
+   "expected_error_allin": 0.187417
+  },
+  {
+   "start": "2026-12-05T11:00:00+01:00",
+   "end": "2026-12-05T11:15:00+01:00",
+   "price_raw": 0.467104,
+   "price_allin": 0.467104,
+   "price_sell": 0.467104,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.280087,
+   "spread_max": 0.654121,
+   "expected_error_raw": 0.187017,
+   "expected_error_allin": 0.187017
+  },
+  {
+   "start": "2026-12-05T11:15:00+01:00",
+   "end": "2026-12-05T11:30:00+01:00",
+   "price_raw": 0.466565,
+   "price_allin": 0.466565,
+   "price_sell": 0.466565,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.281392,
+   "spread_max": 0.651737,
+   "expected_error_raw": 0.185173,
+   "expected_error_allin": 0.185173
+  },
+  {
+   "start": "2026-12-05T11:30:00+01:00",
+   "end": "2026-12-05T11:45:00+01:00",
+   "price_raw": 0.467054,
+   "price_allin": 0.467054,
+   "price_sell": 0.467054,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.280813,
+   "spread_max": 0.653295,
+   "expected_error_raw": 0.186241,
+   "expected_error_allin": 0.186241
+  },
+  {
+   "start": "2026-12-05T11:45:00+01:00",
+   "end": "2026-12-05T12:00:00+01:00",
+   "price_raw": 0.465822,
+   "price_allin": 0.465822,
+   "price_sell": 0.465822,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.278349,
+   "spread_max": 0.653295,
+   "expected_error_raw": 0.187473,
+   "expected_error_allin": 0.187473
+  },
+  {
+   "start": "2026-12-05T12:00:00+01:00",
+   "end": "2026-12-05T12:15:00+01:00",
+   "price_raw": 0.462298,
+   "price_allin": 0.462298,
+   "price_sell": 0.462298,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.275886,
+   "spread_max": 0.648711,
+   "expected_error_raw": 0.186412,
+   "expected_error_allin": 0.186412
+  },
+  {
+   "start": "2026-12-05T12:15:00+01:00",
+   "end": "2026-12-05T12:30:00+01:00",
+   "price_raw": 0.458815,
+   "price_allin": 0.458815,
+   "price_sell": 0.458815,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.273422,
+   "spread_max": 0.644209,
+   "expected_error_raw": 0.185393,
+   "expected_error_allin": 0.185393
+  },
+  {
+   "start": "2026-12-05T12:30:00+01:00",
+   "end": "2026-12-05T12:45:00+01:00",
+   "price_raw": 0.455188,
+   "price_allin": 0.455188,
+   "price_sell": 0.455188,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.270836,
+   "spread_max": 0.639541,
+   "expected_error_raw": 0.184352,
+   "expected_error_allin": 0.184352
+  },
+  {
+   "start": "2026-12-05T12:45:00+01:00",
+   "end": "2026-12-05T13:00:00+01:00",
+   "price_raw": 0.454044,
+   "price_allin": 0.454044,
+   "price_sell": 0.454044,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.268129,
+   "spread_max": 0.639959,
+   "expected_error_raw": 0.185915,
+   "expected_error_allin": 0.185915
+  },
+  {
+   "start": "2026-12-05T13:00:00+01:00",
+   "end": "2026-12-05T13:15:00+01:00",
+   "price_raw": 0.452691,
+   "price_allin": 0.452691,
+   "price_sell": 0.452691,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.265423,
+   "spread_max": 0.639959,
+   "expected_error_raw": 0.187268,
+   "expected_error_allin": 0.187268
+  },
+  {
+   "start": "2026-12-05T13:15:00+01:00",
+   "end": "2026-12-05T13:30:00+01:00",
+   "price_raw": 0.428378,
+   "price_allin": 0.428378,
+   "price_sell": 0.428378,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.262715,
+   "spread_max": 0.594041,
+   "expected_error_raw": 0.165663,
+   "expected_error_allin": 0.165663
+  },
+  {
+   "start": "2026-12-05T13:30:00+01:00",
+   "end": "2026-12-05T13:45:00+01:00",
+   "price_raw": 0.428789,
+   "price_allin": 0.428789,
+   "price_sell": 0.428789,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.261985,
+   "spread_max": 0.595593,
+   "expected_error_raw": 0.166804,
+   "expected_error_allin": 0.166804
+  },
+  {
+   "start": "2026-12-05T13:45:00+01:00",
+   "end": "2026-12-05T14:00:00+01:00",
+   "price_raw": 0.42894,
+   "price_allin": 0.42894,
+   "price_sell": 0.42894,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.26323,
+   "spread_max": 0.594651,
+   "expected_error_raw": 0.16571,
+   "expected_error_allin": 0.16571
+  },
+  {
+   "start": "2026-12-05T14:00:00+01:00",
+   "end": "2026-12-05T14:15:00+01:00",
+   "price_raw": 0.429711,
+   "price_allin": 0.429711,
+   "price_sell": 0.429711,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.264476,
+   "spread_max": 0.594947,
+   "expected_error_raw": 0.165235,
+   "expected_error_allin": 0.165235
+  },
+  {
+   "start": "2026-12-05T14:15:00+01:00",
+   "end": "2026-12-05T14:30:00+01:00",
+   "price_raw": 0.453641,
+   "price_allin": 0.453641,
+   "price_sell": 0.453641,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.265721,
+   "spread_max": 0.64156,
+   "expected_error_raw": 0.18792,
+   "expected_error_allin": 0.18792
+  },
+  {
+   "start": "2026-12-05T14:30:00+01:00",
+   "end": "2026-12-05T14:45:00+01:00",
+   "price_raw": 0.455676,
+   "price_allin": 0.455676,
+   "price_sell": 0.455676,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.268632,
+   "spread_max": 0.642721,
+   "expected_error_raw": 0.187044,
+   "expected_error_allin": 0.187044
+  },
+  {
+   "start": "2026-12-05T14:45:00+01:00",
+   "end": "2026-12-05T15:00:00+01:00",
+   "price_raw": 0.457964,
+   "price_allin": 0.457964,
+   "price_sell": 0.457964,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.273208,
+   "spread_max": 0.642721,
+   "expected_error_raw": 0.184756,
+   "expected_error_allin": 0.184756
+  },
+  {
+   "start": "2026-12-05T15:00:00+01:00",
+   "end": "2026-12-05T15:15:00+01:00",
+   "price_raw": 0.459327,
+   "price_allin": 0.459327,
+   "price_sell": 0.459327,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.277785,
+   "spread_max": 0.640869,
+   "expected_error_raw": 0.181542,
+   "expected_error_allin": 0.181542
+  },
+  {
+   "start": "2026-12-05T15:15:00+01:00",
+   "end": "2026-12-05T15:30:00+01:00",
+   "price_raw": 0.467287,
+   "price_allin": 0.467287,
+   "price_sell": 0.467287,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.282361,
+   "spread_max": 0.652213,
+   "expected_error_raw": 0.184926,
+   "expected_error_allin": 0.184926
+  },
+  {
+   "start": "2026-12-05T15:30:00+01:00",
+   "end": "2026-12-05T15:45:00+01:00",
+   "price_raw": 0.471529,
+   "price_allin": 0.471529,
+   "price_sell": 0.471529,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.287722,
+   "spread_max": 0.655337,
+   "expected_error_raw": 0.183807,
+   "expected_error_allin": 0.183807
+  },
+  {
+   "start": "2026-12-05T15:45:00+01:00",
+   "end": "2026-12-05T16:00:00+01:00",
+   "price_raw": 0.526113,
+   "price_allin": 0.526113,
+   "price_sell": 0.526113,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.293869,
+   "spread_max": 0.758358,
+   "expected_error_raw": 0.232244,
+   "expected_error_allin": 0.232244
+  },
+  {
+   "start": "2026-12-05T16:00:00+01:00",
+   "end": "2026-12-05T16:15:00+01:00",
+   "price_raw": 0.524765,
+   "price_allin": 0.524765,
+   "price_sell": 0.524765,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.300016,
+   "spread_max": 0.749514,
+   "expected_error_raw": 0.224749,
+   "expected_error_allin": 0.224749
+  },
+  {
+   "start": "2026-12-05T16:15:00+01:00",
+   "end": "2026-12-05T16:30:00+01:00",
+   "price_raw": 0.527795,
+   "price_allin": 0.527795,
+   "price_sell": 0.527795,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.306163,
+   "spread_max": 0.749426,
+   "expected_error_raw": 0.221632,
+   "expected_error_allin": 0.221632
+  },
+  {
+   "start": "2026-12-05T16:30:00+01:00",
+   "end": "2026-12-05T16:45:00+01:00",
+   "price_raw": 0.52893,
+   "price_allin": 0.52893,
+   "price_sell": 0.52893,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.313115,
+   "spread_max": 0.744744,
+   "expected_error_raw": 0.215815,
+   "expected_error_allin": 0.215815
+  },
+  {
+   "start": "2026-12-05T16:45:00+01:00",
+   "end": "2026-12-05T17:00:00+01:00",
+   "price_raw": 0.534624,
+   "price_allin": 0.534624,
+   "price_sell": 0.534624,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.320872,
+   "spread_max": 0.748376,
+   "expected_error_raw": 0.213752,
+   "expected_error_allin": 0.213752
+  },
+  {
+   "start": "2026-12-05T17:00:00+01:00",
+   "end": "2026-12-05T17:15:00+01:00",
+   "price_raw": 0.534246,
+   "price_allin": 0.534246,
+   "price_sell": 0.534246,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.328628,
+   "spread_max": 0.739864,
+   "expected_error_raw": 0.205618,
+   "expected_error_allin": 0.205618
+  },
+  {
+   "start": "2026-12-05T17:15:00+01:00",
+   "end": "2026-12-05T17:30:00+01:00",
+   "price_raw": 0.540377,
+   "price_allin": 0.540377,
+   "price_sell": 0.540377,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.336386,
+   "spread_max": 0.744367,
+   "expected_error_raw": 0.203991,
+   "expected_error_allin": 0.203991
+  },
+  {
+   "start": "2026-12-05T17:30:00+01:00",
+   "end": "2026-12-05T17:45:00+01:00",
+   "price_raw": 0.543505,
+   "price_allin": 0.543505,
+   "price_sell": 0.543505,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.339754,
+   "spread_max": 0.747255,
+   "expected_error_raw": 0.203751,
+   "expected_error_allin": 0.203751
+  },
+  {
+   "start": "2026-12-05T17:45:00+01:00",
+   "end": "2026-12-05T18:00:00+01:00",
+   "price_raw": 0.507876,
+   "price_allin": 0.507876,
+   "price_sell": 0.507876,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.338734,
+   "spread_max": 0.677018,
+   "expected_error_raw": 0.169142,
+   "expected_error_allin": 0.169142
+  },
+  {
+   "start": "2026-12-05T18:00:00+01:00",
+   "end": "2026-12-05T18:15:00+01:00",
+   "price_raw": 0.506848,
+   "price_allin": 0.506848,
+   "price_sell": 0.506848,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.337715,
+   "spread_max": 0.675982,
+   "expected_error_raw": 0.169133,
+   "expected_error_allin": 0.169133
+  },
+  {
+   "start": "2026-12-05T18:15:00+01:00",
+   "end": "2026-12-05T18:30:00+01:00",
+   "price_raw": 0.506466,
+   "price_allin": 0.506466,
+   "price_sell": 0.506466,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.336695,
+   "spread_max": 0.676238,
+   "expected_error_raw": 0.169771,
+   "expected_error_allin": 0.169771
+  },
+  {
+   "start": "2026-12-05T18:30:00+01:00",
+   "end": "2026-12-05T18:45:00+01:00",
+   "price_raw": 0.504568,
+   "price_allin": 0.504568,
+   "price_sell": 0.504568,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.332898,
+   "spread_max": 0.676238,
+   "expected_error_raw": 0.17167,
+   "expected_error_allin": 0.17167
+  },
+  {
+   "start": "2026-12-05T18:45:00+01:00",
+   "end": "2026-12-05T19:00:00+01:00",
+   "price_raw": 0.502677,
+   "price_allin": 0.502677,
+   "price_sell": 0.502677,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.326325,
+   "spread_max": 0.679029,
+   "expected_error_raw": 0.176352,
+   "expected_error_allin": 0.176352
+  },
+  {
+   "start": "2026-12-05T19:00:00+01:00",
+   "end": "2026-12-05T19:15:00+01:00",
+   "price_raw": 0.469677,
+   "price_allin": 0.469677,
+   "price_sell": 0.469677,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.319752,
+   "spread_max": 0.619602,
+   "expected_error_raw": 0.149925,
+   "expected_error_allin": 0.149925
+  },
+  {
+   "start": "2026-12-05T19:15:00+01:00",
+   "end": "2026-12-05T19:30:00+01:00",
+   "price_raw": 0.460137,
+   "price_allin": 0.460137,
+   "price_sell": 0.460137,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.313179,
+   "spread_max": 0.607096,
+   "expected_error_raw": 0.146958,
+   "expected_error_allin": 0.146958
+  },
+  {
+   "start": "2026-12-05T19:30:00+01:00",
+   "end": "2026-12-05T19:45:00+01:00",
+   "price_raw": 0.457119,
+   "price_allin": 0.457119,
+   "price_sell": 0.457119,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.306661,
+   "spread_max": 0.607578,
+   "expected_error_raw": 0.150458,
+   "expected_error_allin": 0.150458
+  },
+  {
+   "start": "2026-12-05T19:45:00+01:00",
+   "end": "2026-12-05T20:00:00+01:00",
+   "price_raw": 0.412612,
+   "price_allin": 0.412612,
+   "price_sell": 0.412612,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.3002,
+   "spread_max": 0.525023,
+   "expected_error_raw": 0.112412,
+   "expected_error_allin": 0.112412
+  },
+  {
+   "start": "2026-12-05T20:00:00+01:00",
+   "end": "2026-12-05T20:15:00+01:00",
+   "price_raw": 0.407423,
+   "price_allin": 0.407423,
+   "price_sell": 0.407423,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.293739,
+   "spread_max": 0.521107,
+   "expected_error_raw": 0.113684,
+   "expected_error_allin": 0.113684
+  },
+  {
+   "start": "2026-12-05T20:15:00+01:00",
+   "end": "2026-12-05T20:30:00+01:00",
+   "price_raw": 0.378477,
+   "price_allin": 0.378477,
+   "price_sell": 0.378477,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.287278,
+   "spread_max": 0.469676,
+   "expected_error_raw": 0.091199,
+   "expected_error_allin": 0.091199
+  },
+  {
+   "start": "2026-12-05T20:30:00+01:00",
+   "end": "2026-12-05T20:45:00+01:00",
+   "price_raw": 0.335351,
+   "price_allin": 0.335351,
+   "price_sell": 0.335351,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.282896,
+   "spread_max": 0.387805,
+   "expected_error_raw": 0.052455,
+   "expected_error_allin": 0.052455
+  },
+  {
+   "start": "2026-12-05T20:45:00+01:00",
+   "end": "2026-12-05T21:00:00+01:00",
+   "price_raw": 0.334078,
+   "price_allin": 0.334078,
+   "price_sell": 0.334078,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.280594,
+   "spread_max": 0.387563,
+   "expected_error_raw": 0.053484,
+   "expected_error_allin": 0.053484
+  },
+  {
+   "start": "2026-12-05T21:00:00+01:00",
+   "end": "2026-12-05T21:15:00+01:00",
+   "price_raw": 0.333002,
+   "price_allin": 0.333002,
+   "price_sell": 0.333002,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.278292,
+   "spread_max": 0.387712,
+   "expected_error_raw": 0.05471,
+   "expected_error_allin": 0.05471
+  },
+  {
+   "start": "2026-12-05T21:15:00+01:00",
+   "end": "2026-12-05T21:30:00+01:00",
+   "price_raw": 0.318391,
+   "price_allin": 0.318391,
+   "price_sell": 0.318391,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.27599,
+   "spread_max": 0.360792,
+   "expected_error_raw": 0.042401,
+   "expected_error_allin": 0.042401
+  },
+  {
+   "start": "2026-12-05T21:30:00+01:00",
+   "end": "2026-12-05T21:45:00+01:00",
+   "price_raw": 0.295948,
+   "price_allin": 0.295948,
+   "price_sell": 0.295948,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.274109,
+   "spread_max": 0.317787,
+   "expected_error_raw": 0.021839,
+   "expected_error_allin": 0.021839
+  },
+  {
+   "start": "2026-12-05T21:45:00+01:00",
+   "end": "2026-12-05T22:00:00+01:00",
+   "price_raw": 0.293973,
+   "price_allin": 0.293973,
+   "price_sell": 0.293973,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.272649,
+   "spread_max": 0.315297,
+   "expected_error_raw": 0.021324,
+   "expected_error_allin": 0.021324
+  },
+  {
+   "start": "2026-12-05T22:00:00+01:00",
+   "end": "2026-12-05T22:15:00+01:00",
+   "price_raw": 0.296128,
+   "price_allin": 0.296128,
+   "price_sell": 0.296128,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.27119,
+   "spread_max": 0.321065,
+   "expected_error_raw": 0.024938,
+   "expected_error_allin": 0.024938
+  },
+  {
+   "start": "2026-12-05T22:15:00+01:00",
+   "end": "2026-12-05T22:30:00+01:00",
+   "price_raw": 0.291827,
+   "price_allin": 0.291827,
+   "price_sell": 0.291827,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.26973,
+   "spread_max": 0.313924,
+   "expected_error_raw": 0.022097,
+   "expected_error_allin": 0.022097
+  },
+  {
+   "start": "2026-12-05T22:30:00+01:00",
+   "end": "2026-12-05T22:45:00+01:00",
+   "price_raw": 0.290569,
+   "price_allin": 0.290569,
+   "price_sell": 0.290569,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.267502,
+   "spread_max": 0.313636,
+   "expected_error_raw": 0.023067,
+   "expected_error_allin": 0.023067
+  },
+  {
+   "start": "2026-12-05T22:45:00+01:00",
+   "end": "2026-12-05T23:00:00+01:00",
+   "price_raw": 0.285712,
+   "price_allin": 0.285712,
+   "price_sell": 0.285712,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.264505,
+   "spread_max": 0.306918,
+   "expected_error_raw": 0.021207,
+   "expected_error_allin": 0.021207
+  },
+  {
+   "start": "2026-12-05T23:00:00+01:00",
+   "end": "2026-12-05T23:15:00+01:00",
+   "price_raw": 0.284574,
+   "price_allin": 0.284574,
+   "price_sell": 0.284574,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.261508,
+   "spread_max": 0.307639,
+   "expected_error_raw": 0.023066,
+   "expected_error_allin": 0.023066
+  },
+  {
+   "start": "2026-12-05T23:15:00+01:00",
+   "end": "2026-12-05T23:30:00+01:00",
+   "price_raw": 0.27867,
+   "price_allin": 0.27867,
+   "price_sell": 0.27867,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.258511,
+   "spread_max": 0.298829,
+   "expected_error_raw": 0.020159,
+   "expected_error_allin": 0.020159
+  },
+  {
+   "start": "2026-12-05T23:30:00+01:00",
+   "end": "2026-12-05T23:45:00+01:00",
+   "price_raw": 0.275598,
+   "price_allin": 0.275598,
+   "price_sell": 0.275598,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.252684,
+   "spread_max": 0.298512,
+   "expected_error_raw": 0.022914,
+   "expected_error_allin": 0.022914
+  },
+  {
+   "start": "2026-12-05T23:45:00+01:00",
+   "end": "2026-12-06T00:00:00+01:00",
+   "price_raw": 0.270966,
+   "price_allin": 0.270966,
+   "price_sell": 0.270966,
+   "source": "forecast",
+   "expanded": true,
+   "providers": [
+    "epexpredictor",
+    "energypriceforecast"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 2,
+   "spread_min": 0.244026,
+   "spread_max": 0.297906,
+   "expected_error_raw": 0.02694,
+   "expected_error_allin": 0.02694
+  },
+  {
+   "start": "2026-12-06T00:00:00+01:00",
+   "end": "2026-12-06T00:15:00+01:00",
+   "price_raw": 0.296858,
+   "price_allin": 0.296858,
+   "price_sell": 0.296858,
+   "source": "forecast",
+   "expanded": false,
+   "providers": [
+    "epexpredictor"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 1,
+   "spread_min": 0.296858,
+   "spread_max": 0.296858,
+   "expected_error_raw": null,
+   "expected_error_allin": null
+  },
+  {
+   "start": "2026-12-06T00:15:00+01:00",
+   "end": "2026-12-06T00:30:00+01:00",
+   "price_raw": 0.296783,
+   "price_allin": 0.296783,
+   "price_sell": 0.296783,
+   "source": "forecast",
+   "expanded": false,
+   "providers": [
+    "epexpredictor"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 1,
+   "spread_min": 0.296783,
+   "spread_max": 0.296783,
+   "expected_error_raw": null,
+   "expected_error_allin": null
+  },
+  {
+   "start": "2026-12-06T00:30:00+01:00",
+   "end": "2026-12-06T00:45:00+01:00",
+   "price_raw": 0.28125,
+   "price_allin": 0.28125,
+   "price_sell": 0.28125,
+   "source": "forecast",
+   "expanded": false,
+   "providers": [
+    "epexpredictor"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 1,
+   "spread_min": 0.28125,
+   "spread_max": 0.28125,
+   "expected_error_raw": null,
+   "expected_error_allin": null
+  },
+  {
+   "start": "2026-12-06T00:45:00+01:00",
+   "end": "2026-12-06T01:00:00+01:00",
+   "price_raw": 0.278781,
+   "price_allin": 0.278781,
+   "price_sell": 0.278781,
+   "source": "forecast",
+   "expanded": false,
+   "providers": [
+    "epexpredictor"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 1,
+   "spread_min": 0.278781,
+   "spread_max": 0.278781,
+   "expected_error_raw": null,
+   "expected_error_allin": null
+  },
+  {
+   "start": "2026-12-06T01:00:00+01:00",
+   "end": "2026-12-06T01:15:00+01:00",
+   "price_raw": 0.278781,
+   "price_allin": 0.278781,
+   "price_sell": 0.278781,
+   "source": "forecast",
+   "expanded": false,
+   "providers": [
+    "epexpredictor"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 1,
+   "spread_min": 0.278781,
+   "spread_max": 0.278781,
+   "expected_error_raw": null,
+   "expected_error_allin": null
+  },
+  {
+   "start": "2026-12-06T01:15:00+01:00",
+   "end": "2026-12-06T01:30:00+01:00",
+   "price_raw": 0.278781,
+   "price_allin": 0.278781,
+   "price_sell": 0.278781,
+   "source": "forecast",
+   "expanded": false,
+   "providers": [
+    "epexpredictor"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 1,
+   "spread_min": 0.278781,
+   "spread_max": 0.278781,
+   "expected_error_raw": null,
+   "expected_error_allin": null
+  },
+  {
+   "start": "2026-12-06T01:30:00+01:00",
+   "end": "2026-12-06T01:45:00+01:00",
+   "price_raw": 0.277973,
+   "price_allin": 0.277973,
+   "price_sell": 0.277973,
+   "source": "forecast",
+   "expanded": false,
+   "providers": [
+    "epexpredictor"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 1,
+   "spread_min": 0.277973,
+   "spread_max": 0.277973,
+   "expected_error_raw": null,
+   "expected_error_allin": null
+  },
+  {
+   "start": "2026-12-06T01:45:00+01:00",
+   "end": "2026-12-06T02:00:00+01:00",
+   "price_raw": 0.277986,
+   "price_allin": 0.277986,
+   "price_sell": 0.277986,
+   "source": "forecast",
+   "expanded": false,
+   "providers": [
+    "epexpredictor"
+   ],
+   "fetched_at": "2026-12-04T00:31:54.336960+01:00",
+   "n_sources": 1,
+   "spread_min": 0.277986,
+   "spread_max": 0.277986,
+   "expected_error_raw": null,
+   "expected_error_allin": null
+  }
+ ]
+}
