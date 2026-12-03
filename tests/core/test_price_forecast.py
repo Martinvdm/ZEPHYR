@@ -204,3 +204,24 @@ def test_band_that_does_not_hold_the_market_price_is_dropped() -> None:
 def test_bare_band_stays_as_it_is() -> None:
     f = parse_forecast("0.36", _attrs(KNOWN_END, 4))
     assert f.band_all_in == 0 and f.slots[0].low == pytest.approx(0.17)
+
+
+def test_dyntarnl_answer_gives_the_forecast_quarters_bare() -> None:
+    """DynTarNL's ``dyntarnl.get_prices`` (answer of 4-12, trimmed): only ``forecast`` records,
+    ``price_raw`` as the market price; the spread of two forecasters as the band, none with one."""
+    import json
+    from pathlib import Path
+
+    from zephyr_core.price_forecast import parse_dyntarnl
+
+    path = Path(__file__).resolve().parents[1] / "fixtures" / "prices" / "dyntarnl_get_prices.json"
+    forecast = parse_dyntarnl(json.loads(path.read_text()))
+    assert len(forecast.slots) == 96 + 8  # the published quarters are left out
+    first = forecast.slots[0]
+    assert first.start == datetime(2026, 12, 4, 23, 0, tzinfo=UTC)  # 5-12 00:00 local
+    assert first.market == pytest.approx(0.277156) and first.band
+    assert first.low == pytest.approx(0.258611) and first.high == pytest.approx(0.295701)
+    one_source = forecast.slots[-1]  # 6-12: only one forecaster, no band
+    assert not one_source.band and one_source.low == one_source.market == one_source.high
+    assert forecast.made == datetime(2026, 12, 3, 23, 31, 54, 336960, tzinfo=UTC)
+    assert parse_dyntarnl(None).readable is False and parse_dyntarnl({"x": 1}).issues == ["no_records"]

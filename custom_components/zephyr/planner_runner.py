@@ -276,6 +276,7 @@ class PlanRunner:
                 else []
             ),
             async_call_later(self.hass, FIRST_RUN_DELAY, self._on_first),
+            self.price_forecast.async_start(),  # DynTarNL: asked every hour when installed
         ]
 
         def stop() -> None:
