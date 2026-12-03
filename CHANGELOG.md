@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### 0.8.245 — Accu: off-grid-stopcontact op de setkaart (M6)
+- Meldt een set het off-grid-stopcontact (`gridOffMode`), dan staat op de setkaart een regel met Aan/Uit en het vermogen nu. Na een klik "Wacht op de set…"; neemt de set het niet over, dan een melding. Levert het stopcontact stroom, dan staat erbij dat de set niet in standby gaat. In schaduwmodus en zonder beheerdersrechten is het alleen te zien.
+- Gebruikt het veld `offgrid` in `zephyr/sets` en het commando `zephyr/sets/offgrid` (backend: OPDRACHT-offgrid-paneel-data). Zonder dat veld blijft de regel weg.
+
 ### 0.8.244 — Versions from change notes: no more conflicts between pull requests
 - A pull request no longer changes the version in `manifest.json` or the CHANGELOG. It adds `changes/<branch>.md` (first line `### <title>`, without a version; see `changes/README.md`).
 - After the merge the release workflow gives each note the next patch version (`tools/apply_changes.py`), puts it at the top of the CHANGELOG, sets `manifest.json`, removes the note, pushes that as one commit to `main` and creates the release.
