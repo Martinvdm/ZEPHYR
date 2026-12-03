@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### 0.8.241 — Plan against reality: what the valid plan expected
+OPDRACHT-herstart-standby-eigenverbruik-runs, small point *plan against reality after a new plan*. On 3-12 a new plan emptied the battery by 20:00 on purpose and said N there; plan_check counted 7 quarters N *not executed* (`empty`).
+- **Expected nothing:** N or X on an empty battery and L on a full one move no energy in the plan (the planner may pick them when they cost the same as H). The engine's other reason is then no deviation: the seconds count as `plan_idle_s`, not in `plan_other_s`, and the quarter is not *not executed*.
+- **Plan changed:** each quarter keeps the action of the plan valid at its start (`plan_start_action`) and its expected SOC at the end (`plan_soc`); the day-ahead plan keeps its action (`ahead_action`). plan_check shows per day `plan_changed` (quarters a later plan changed, and how, e.g. `N→H`), the summary the total. Why it changed (settings, prices) is not known yet.
+- UI: `plan_changed` next to *actions* in Plan tegen werkelijkheid.
+
 ### 0.8.238 — Instellingen: prijsbron kiezen; HACS heet Marketplace (M6)
 - Bij Prijssensor toont ZEPHYR de gevonden prijsbronnen als lijst: label (kale prijs, met btw, met opslag, in centen, wijkt af, onbekend), kwartier of uur, en "Aanbevolen". Bronnen met btw, opslag of centen zijn niet te kiezen; een gekozen bron die niet kaal is krijgt een waarschuwing met "Gebruik …". Na een keuze klapt de lijst in tot de gekozen bron met "Andere bron kiezen". "Andere sensor…" laat elke sensor toe.
 - In teksten voor de gebruiker heet HACS nu Marketplace.

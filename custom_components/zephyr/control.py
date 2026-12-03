@@ -1238,9 +1238,11 @@ class ZephyrControl:
             self._watch_limits_in_shadow(now)
         views = self._views()
         plan_action = None
+        plan_idle = False
         planner = self.runtime.planner
         if self.engine.mode is Mode.FORECAST and planner is not None:
             plan_action = planner.action_at(dt_util.utcnow())
+            plan_idle = plan_action is not None and planner.idle_at(dt_util.utcnow())
         excluded = self.excluded.power(now) if self.excluded is not None else 0.0
         self._track_peaks()
         curtail = self.runtime.curtail
@@ -1269,7 +1271,7 @@ class ZephyrControl:
         previous = self.result
         self.result = result
         self.idle_small.add(time.monotonic(), result.reason.code.value == "idle_small", result.grid_power)
-        self.plan_execution.add(dt_util.utcnow(), None if plan_action is None else plan_action.value, result.reason.code.value)
+        self.plan_execution.add(dt_util.utcnow(), None if plan_action is None else plan_action.value, result.reason.code.value, plan_idle)
         for key, target in result.targets.items():
             coordinator = self.runtime.coordinators.get(key)
             if coordinator is not None:
