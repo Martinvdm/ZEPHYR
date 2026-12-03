@@ -344,6 +344,23 @@
       "failed": "De set nam het niet over en staat nog {state}. Probeer het opnieuw of kijk in de Zendure-app.",
       "shadow": "Schaduwmodus: ZEPHYR zet het stopcontact niet om.",
       "awake": "Levert stroom: de set gaat niet in standby."
+    },
+    "sf": {
+      "now_deliver": "Levert {w} kW van {limit} kW, sinds {since}",
+      "now_charge": "Laadt {w} kW van {limit} kW, sinds {since}",
+      "cause_heat": "Waarschijnlijk te warm: {temps}.",
+      "cause_low_soc": "Accu bijna leeg; de set beperkt zelf.",
+      "cause_unknown": "De set geeft geen reden.",
+      "inv": "omvormer {c} °C",
+      "pack": "accu {c} °C",
+      "holds": "ZEPHYR vraagt niet meer dan de set haalt.",
+      "past_1": "Afgelopen 24 u één keer minder dan gevraagd:",
+      "past_n": "Afgelopen 24 u {n} keer minder dan gevraagd, laatst:",
+      "last": "{from}–{until}, gem. {mean} van {limit} kW ({cause}).",
+      "short_heat": "warmte",
+      "short_low_soc": "bijna leeg",
+      "short_unknown": "reden onbekend",
+      "holds_heat": "ZEPHYR vraagt niet meer dan de set haalt en gaat weer omhoog als hij afkoelt."
     }
   },
   "settings": {
