@@ -111,7 +111,7 @@ describe("more air conditioners (OPDRACHT-meerdere-aircos §6)", () => {
   });
 });
 
-describe("running without power yet (Bjorn 30-11)", () => {
+describe("running without power yet (30-11)", () => {
   it("one air conditioner: on, with the label instead of the estimate", () => {
     const line = aircoLine(ex({ power_w: 0, quality: "starting" }), "nl", "nl");
     expect(line?.text).toBe("Airco aan · niet uit de accu");

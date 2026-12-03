@@ -66,7 +66,7 @@ describe("draftToSave", () => {
   });
 });
 
-describe("inverter outside the sets: one way (Bjorn 30-11)", () => {
+describe("inverter outside the sets: one way (30-11)", () => {
   it("shows both when neither is filled in, without the rated power", () => {
     expect(curtailShown("curtail_switch", null, null)).toBe(true);
     expect(curtailShown("curtail_number", "", null)).toBe(true);

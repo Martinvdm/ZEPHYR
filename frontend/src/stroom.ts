@@ -955,7 +955,7 @@ export class ZephyrStroom extends LitElement {
     .route.dev {
       grid-template-columns: 150px minmax(0, 1fr) 70px;
     }
-    /* Energie per route and Verbruikers vandaag: tight, so they line up with the house (Bjorn 28-11). */
+    /* Energie per route and Verbruikers vandaag: tight, so they line up with the house (28-11). */
     .card.tight {
       gap: 5px;
       padding: 16px 20px;

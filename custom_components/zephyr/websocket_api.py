@@ -405,7 +405,7 @@ DIST_FIELDS = ("starts_1h", "failed_starts", "blocked_s", "learned_start_s")
 def sets_view(hass: HomeAssistant, entry: ZephyrConfigEntry) -> dict[str, Any]:
     """Sets with their packs, cell balance and history (SPEC-ui §3.3).
 
-    With serial number and IP of each set, so the user can tell them apart (Bjorn 1-12): this is
+    With serial number and IP of each set, so the user can tell them apart (1-12): this is
     the local panel. They stay out of the diagnostics, logs and repo (B18)."""
     runtime = entry.runtime_data
     control = runtime.control
@@ -639,7 +639,7 @@ def settings_view(hass: HomeAssistant, entry: ZephyrConfigEntry) -> dict[str, An
         for field in (f for f in FIELDS if f.group == group):
             value = options.get(field.key, field.default)
             if field.key == "group_fuse" and value is None and len(runtime.coordinators) < 2:
-                continue  # only with more than one set (Bjorn 1-12); shown again once filled in
+                continue  # only with more than one set (1-12); shown again once filled in
             item = field.as_dict() | {"value": value, "modified": is_modified(field, options)}
             if field.key == CONF_TARIFF_SUPPLIER:
                 item["choices"] = suppliers
@@ -1321,7 +1321,7 @@ def ws_appliances_update(hass: HomeAssistant, connection: ActiveConnection, msg:
             else:
                 data[conf] = value
         if item.get("parts"):
-            # Parts of the day replace the old window from–until (Bjorn 29-11).
+            # Parts of the day replace the old window from–until (29-11).
             data[CONF_APPLIANCE_PARTS] = [p for p in ("morning", "afternoon", "evening", "night") if p in item["parts"]]
             data.pop(CONF_APPLIANCE_FROM, None)
             data.pop(CONF_APPLIANCE_UNTIL, None)

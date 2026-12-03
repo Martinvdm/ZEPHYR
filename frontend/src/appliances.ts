@@ -1,4 +1,4 @@
-// Plan screen: three buttons under "Prijzen en plan" (B36, Bjorn 27-11): tap to plan a run, again for a second
+// Plan screen: three buttons under "Prijzen en plan" (B36, 27-11): tap to plan a run, again for a second
 // wash, again to clear. The window and "after the washing" are set in Instellingen → Apparaten.
 import { element } from "./define";
 import { LitElement, css, html, nothing, type TemplateResult } from "lit";
@@ -28,7 +28,7 @@ export interface ApplianceItem {
   minutes: number;
   profile_w?: number[];
   window: { from: string | null; until: string };
-  /** Parts of the day a run may lie in: morning, afternoon, evening, night (Bjorn 29-11). */
+  /** Parts of the day a run may lie in: morning, afternoon, evening, night (29-11). */
   parts?: string[];
   after_washer?: boolean;
 }

@@ -53,7 +53,7 @@ export function euro(value: number, locale: string): string {
   return value < 0 ? MINUS + text : text;
 }
 
-/** Power without sign (the action tells the direction): always whole watts, 1.850 W (Bjorn 28-11). */
+/** Power without sign (the action tells the direction): always whole watts, 1.850 W (28-11). */
 export function watts(value: number, locale: string): string {
   return `${number(Math.round(Math.abs(value)), locale, 0)} W`;
 }

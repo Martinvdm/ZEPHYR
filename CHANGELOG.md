@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### 0.8.235 — No personal names in the repository (M6)
+- Names of the owner and testers removed from code comments, tests and the CHANGELOG (dates and references to the opdrachten stay). No change in behaviour.
+
 ### 0.8.234 — Savings: "Kosten vandaag" instead of "Betaald" (M6)
 - The bar with what you actually paid is called after the period: "Kosten vandaag", "Kosten deze week", "Kosten deze maand", "Kosten dit jaar".
 
@@ -30,11 +33,11 @@ OPDRACHT-ui-verzameld-3-12 §1, §2, §9.
 ### 0.8.230 — Second controller: also during a fight, and by acMode
 - A set held by another system while ZEPHYR keeps rewriting it was checked only after ZEPHYR's writes had settled, so in a fight the check could wait forever. A reported value ZEPHYR did not send (not the new one, not the one before, none of its recent ones) is now checked at once.
 - A set blocked after a failed start counts as "not a second controller" only when it does (almost) nothing; a set that runs on another system's command does count.
-- Scan #4: acMode as a second signal. In Bjorn's diagnostics (1–3-12) the set changed acMode only within a minute of ZEPHYR's own command. Now a set that runs in another acMode than ZEPHYR's last one (at least 20 s after it) counts as a report of another system (`foreign_report` with `ac_mode_sent`).
+- Scan #4: acMode as a second signal. In the tester's diagnostics (1–3-12) the set changed acMode only within a minute of ZEPHYR's own command. Now a set that runs in another acMode than ZEPHYR's last one (at least 20 s after it) counts as a report of another system (`foreign_report` with `ac_mode_sent`).
 - `zephyr/sets`: per set `distributor` with more than one set (setpoint, active, starts in the last hour, failed starts, blocked seconds, learned start time) for the panel.
 
 ### 0.8.229 — Less load on the recorder
-Bjorn 03-12: over 10 days ZEPHYR wrote ±1.3 M recorder rows for the installation and ±0.4 M for set 1; half of it was `sensor.zephyr_grid_power`, a copy of his own P1 sensor (OPDRACHT-recorder-belasting). The control itself still works on every reading; this only changes what is written to Home Assistant.
+03-12: over 10 days ZEPHYR wrote ±1.3 M recorder rows for the installation and ±0.4 M for set 1; half of it was `sensor.zephyr_grid_power`, a copy of his own P1 sensor (OPDRACHT-recorder-belasting). The control itself still works on every reading; this only changes what is written to Home Assistant.
 - **Power sensors** (total and per set: power, charge, discharge, solar, off-grid, setpoint, grid) write a new state only on a change of ≥ 10 W and ≥ 2 %, a change of sign or 0, or after 10 s with another value; never twice within 1 s.
 - **Reason:** the state is now the code (`delivering`, `plan_hold` …, translated), written only when the decision changes. The text with its numbers is the attribute `text` (and `params`), not recorded. Automations on the reason text must use the code or `state_attr(…, 'text')`.
 - **Off by default** (new installations; existing choices stay): `grid_power`, charge and discharge power (total and per set), and with one set the power and setpoint per set (the same as the totals). With more sets the power and setpoint per set are on.
@@ -45,14 +48,14 @@ Bjorn 03-12: over 10 days ZEPHYR wrote ±1.3 M recorder rows for the installatio
 - README: section *Recorder* with what to keep and a `recorder: exclude:` example. Test dashboard: the reason's text; a note on `grid_power`.
 
 ### 0.8.228 — P1 silent in balance: a probe first, not 0 W at once
-Bjorn 03-12: delivering on low power, the meter read exactly 0 W (import and export both 0.000 kW) and his phase sensors reported nothing while it stayed 0. After 30 s `p1_stale` put the battery at 0 W, which woke the meter: 9 interruptions in a morning, each a stop and a start.
+03-12: delivering on low power, the meter read exactly 0 W (import and export both 0.000 kW) and his phase sensors reported nothing while it stayed 0. After 30 s `p1_stale` put the battery at 0 W, which woke the meter: 9 interruptions in a morning, each a stop and a start.
 - When the meter is silent longer than `p1_balanced_silence`, its last value was balanced (within the dead zone of 0 W or of the target), the sets' report is fresh and they do about their setpoint: first a probe of 30 W (less delivering, or less charging), reason `p1_probe`. If the meter answers within 10 s it works: the controller goes on from there, no 0 W, no relay. Else `p1_stale` as before.
 - One probe per silence; a probe is a normal RAM command.
 - Diagnostics `p1_profile`: `p1_probe_24h` (`alive`, `stale`) and `reports_on_change_only` (≥ 5 answered probes in 24 h); `stale_24h` counts real outages only. The probes are kept over a restart. Log event `p1_probe` with the result.
 - `settings/get` has `p1_reports_on_change_only` for a notice in Instellingen (UI).
 - Settings `p1_probe_step` (30 W) and `p1_probe_timeout` (10 s).
 ### 0.8.227 — Own use between anchors: SOC drift and its correction at full or empty
-Bjorn 03-12: after +0.90 and +0.73 kWh, the day of a full charge came out −0.87 kWh. Near the top the BMS sets its SOC right (86 → 100 % with ±0.5 kWh): much of the daily gap was drift of the SOC, not energy lost (OPDRACHT-herstart-standby §3.4).
+03-12: after +0.90 and +0.73 kWh, the day of a full charge came out −0.87 kWh. Near the top the BMS sets its SOC right (86 → 100 % with ±0.5 kWh): much of the daily gap was drift of the SOC, not energy lost (OPDRACHT-herstart-standby §3.4).
 - The own use is measured between anchors: from the battery becoming full (SOC ≥ max − 1) or empty (SOC ≤ min + 1) to the next anchor of the same kind, at least 24 h later: energy in − energy out − SOC change. The median over the last 5 such periods, from 3 on (`method: anchors`).
 - Without enough anchors: the sum over at least 3 consecutive complete days (`method: days`), so most of the drift falls away. Else no estimate (0 W).
 - Bounded to 0–60 W; a new value more than 15 W from the previous one moves halfway.
@@ -85,7 +88,7 @@ Bjorn 03-12: after +0.90 and +0.73 kWh, the day of a full charge came out −0.8
 - Live off: every set to 0 W (test with two sets).
 
 ### 0.8.223 — The set's own use: estimated from the energy balance, in the plan
-Bjorn 02-12: the energy balance was 0.7–0.9 kWh off every day, in the same direction on a day of charging and a day of delivering: a constant use of ±30–37 W (the set, the packs, the BMS). The own-use measurement of 29-11 gave exactly 0 everywhere.
+02-12: the energy balance was 0.7–0.9 kWh off every day, in the same direction on a day of charging and a day of delivering: a constant use of ±30–37 W (the set, the packs, the BMS). The own-use measurement of 29-11 gave exactly 0 everywhere.
 - The measurement: a result in which every counter and the packs stayed at 0 is no measurement (`complete: false`, `reason: no_data`) and is not used. Also for the stored one of before. Why 0: the set's power counters count what flows in and out, not what it uses itself, and an hour's use is below the packs' 1 % step.
 - Estimate from the energy balance, once a day: per complete day (≥ 92 quarters, also from last month) expected minus measured change; the median over the last 7 valid days as W, bounded to 0–60 W, from 3 days on. A day outside 0–60 W does not count.
 - Planner: the own use (a valid measurement, else the estimate, else 0) comes off the battery's energy in every quarter, also while holding.
@@ -93,14 +96,14 @@ Bjorn 02-12: the energy balance was 0.7–0.9 kWh off every day, in the same dir
 - Diagnostics `costs.self_use` and `control.self_use` (`estimated_w`, `estimate_days`, `used_w`, `source`); `planner.inputs.battery.self_use_w`.
 
 ### 0.8.222 — Appliances: overlapping runs become one
-Bjorn 02-12: the dishwasher had runs that started inside an earlier run, the washer seven runs within seven minutes for one wash. Reading the history again from another start found the same run again with a later start.
+02-12: the dishwasher had runs that started inside an earlier run, the washer seven runs within seven minutes for one wash. Reading the history again from another start found the same run again with a later start.
 - A run that overlaps a stored run of the same appliance is merged into it: earliest start, latest end, per minute the higher power, energy at least that of each. Also when a run closes live.
 - At startup the stored runs are merged once by the same rule, and saved.
 - Reading the recorder history: a run that was already running when the window began is not stored (only a part of it).
 - Diagnostics and panel: `merged: n` on a run that took in others.
 
 ### 0.8.221 — Restart: the set's standby is taken over, no solar charging on import
-Bjorn 02-12: ten of twelve standby flash writes came exactly 5 min after a HA restart; after a restart while charging from the grid ZEPHYR logged `charging_solar` for 30 s while the meter imported.
+02-12: ten of twelve standby flash writes came exactly 5 min after a HA restart; after a restart while charging from the grid ZEPHYR logged `charging_solar` for 30 s while the meter imported.
 - Going live (also `resumed` after a restart), ZEPHYR takes each set's reported state over. In standby (smartMode 0, limits 0, no power) and a plan that holds: nothing is sent, no wake-up and no new standby. Standing still in smartMode 1: no command now, standby after the normal 5 min. Running: the controller continues from its power, as before. Without a report yet it waits for the first one instead of sending 0 W.
 - Charging that was running when live began is no own solar session: with import on the meter it goes straight to 0 (no minimum on-time, no stop delay). With a surplus it continues as solar charging, counted from then.
 - Diagnostics `control.live_start` (per set number `adopted`: standby, idle or active, and `first_command`); the `live` entry in the live history carries `adopted` too.
@@ -112,30 +115,30 @@ Bjorn 02-12: ten of twelve standby flash writes came exactly 5 min after a HA re
 - Diagnostics `planner.inputs.battery.grid_limits`: per limit kW and the house share.
 
 ### 0.8.219 — Air conditioners: measured use apart from the part the battery may not feed
-Qempzor 01-12: with `auto` as the blocked mode, air conditioners on `heat` showed 0 W and 0 kWh, and their use landed in *Overig huis*.
+A tester, 01-12: with `auto` as the blocked mode, air conditioners on `heat` showed 0 W and 0 kWh, and their use landed in *Overig huis*.
 - Per meter group ZEPHYR now keeps two quantities: the **measured** use (meter W, counter kWh, in any mode) and the **excluded** part (as before).
 - Cost log per quarter: `aircos_kwh` is now the measured use per air conditioner (also with a single one), `aircos_excluded_kwh` the excluded part. Quarters from before this version only have the excluded part: today is marked `today_complete: false`, no estimate afterwards.
 - `zephyr/stroom` per air conditioner: `power_w` and `today_kwh` measured, `excluded_w` and `today_excluded_kwh` excluded, `blocked_modes`; a shared meter gives its members the same values with `shared_with`.
 - *Overig huis* subtracts the measured consumers, each meter once (a shared meter was counted twice before).
 
 ### 0.8.218 — Faster setup: the consumption profile fills in the background
-Bjorn 03-12: a setup or reload took about 45 s; the planner waited for 28 days of recorder statistics and for every plug's raw history.
+03-12: a setup or reload took about 45 s; the planner waited for 28 days of recorder statistics and for every plug's raw history.
 - The first fill of the consumption profile runs in the background. The planner starts on the stored (or standard) profile and plans again once the fill is in.
 - A fill that found too little (for example no history of the battery power) is not tried again at every reload: with the same counters, battery, aircos, plugs and excluded load it waits 24 h. Diagnostics `planner.profile_fill`: when, how many hours, and why none (`no_battery_history`, `too_few_hours`, `no_counters`, `no_recorder`).
 - Appliance plugs: their history is read in one recorder job without attributes, and only for a plug not read before; the base power is kept over a reload. The profile fill no longer waits for it; it fills once more when a new plug's runs are in.
 - Diagnostics `setup`: seconds per setup step (sets, prices, appliances, platforms, costs, planner …) and the total.
 
 ### 0.8.217 — Settings: the supplier list shows Eigen tarieven after switching by typing
-Bjorn 03-12: at Zonneplan, typing an own amount switched to *Eigen tarieven* (the note said so, and it was saved), but the list kept showing Zonneplan, also after saving.
+03-12: at Zonneplan, typing an own amount switched to *Eigen tarieven* (the note said so, and it was saved), but the list kept showing Zonneplan, also after saving.
 - The list's value is now also set as a property (`live`), not only with the `selected` attribute: once an option was picked by hand, the browser no longer follows that attribute, so a choice the panel made itself did not show.
 
 ### 0.8.216 — Plan: calmer colour style, no stripes (M6)
-- Kleurstijl (Bjorn 02-12), dark theme: prices in five steps (very cheap #238B57, cheap #65A982, normal #858B89, dear #D77979, very dear #C74747; two greens and two reds instead of three). Battery activity muted and solid: charge #668EB8, deliver #C18D60, hold #78838C, export #65A69A, empty #41494F; sun #C5AB59, sun to spare #A9A16B.
+- Kleurstijl (02-12), dark theme: prices in five steps (very cheap #238B57, cheap #65A982, normal #858B89, dear #D77979, very dear #C74747; two greens and two reds instead of three). Battery activity muted and solid: charge #668EB8, deliver #C18D60, hold #78838C, export #65A69A, empty #41494F; sun #C5AB59, sun to spare #A9A16B.
 - No stripes or hatching: hold and empty are solid; hold with the sun to the grid is slate with a thin sea-green edge (now also in the legend when it occurs); forecast price bars are fainter instead of striped; appliance runs solid. A thin edge between the blocks.
 - Applies everywhere these colours are used (Blokken, Waarom dit plan, the battery's day chart). Light theme: stripes gone, colours barely changed.
 
 ### 0.8.215 — Accu and Plan: colours for SoC and temperature (M6)
-- Kleurspecificatie (Bjorn 02-12). SoC percentage: red below 20 %, yellow 20–49 %, green from 50 %; on the set card, every pack, the compact set cards, the SOC spread tile (lowest pack) and the Accu card on Plan.
+- Kleurspecificatie (02-12). SoC percentage: red below 20 %, yellow 20–49 %, green from 50 %; on the set card, every pack, the compact set cards, the SOC spread tile (lowest pack) and the Accu card on Plan.
 - SoC bars: one smooth gradient over the whole track (red, red→yellow around 20 %, yellow 35 %, yellow→green around 50 %, green), cut off at the SoC.
 - Temperature: blue below 5 °C, green up to 44 °C, orange 45–49 °C, red from 50 °C; for the inverter (tile and set card) and every pack. Decimals between 4 and 5 °C count as cold.
 - Tests for `socBand`, `tempBand`, `socFill`.
@@ -167,11 +170,11 @@ OPDRACHT-eigen-tarieven-apart (UI chat).
 - Without the flag (older backend) nothing changes.
 
 ### 0.8.210 — The plan may use the buffer when a cheap refill comes soon
-Bjorn 2-12: on an expensive day (3 dec, spread 62 %) the plan stopped at min-SOC + buffer (20 %) while power still cost € 0.65–0.90, and refilled at 03:45 for € 0.38 anyway.
+2-12: on an expensive day (3 dec, spread 62 %) the plan stopped at min-SOC + buffer (20 %) while power still cost € 0.65–0.90, and refilled at 03:45 for € 0.38 anyway.
 - New setting *Buffer gebruiken bij goedkoop bijladen binnen* (Planner → Plan, default **8 h**, 0 = never, the old behaviour). In a quarter where the grid within that many hours is cheap enough to refill the buffer with a gain (price now > cheapest refill / (η_in × η_out) + wear + € 0.05), the plan may deliver from the buffer. The buffer is still worth more than any charge at the end of the horizon, so the plan refills it before then; using it costs € 0.05 per kWh in the choice.
 - Without a cheap moment within the window (several dear days in a row) the buffer stays, as before. The engine is unchanged (it never goes below min-SOC).
 - *Waarom dit plan*: note `buffer_used` (`from`, `kwh`, `refill_at`, `buffer_pct`, `min_soc`) instead of `buffer` when the plan uses it. For the UI chat: a sentence for it.
-- `tools/backtest_loop.py --buffer` / `--buffer-release`. Bjorn's week 24–30-11 with 10 % buffer: 2027 € 24.96 → € 24.92 per week, 2026 unchanged (a week with a small spread); on a day like 3 dec ≈ € 0.40.
+- `tools/backtest_loop.py --buffer` / `--buffer-release`. The tester's week 24–30-11 with 10 % buffer: 2027 € 24.96 → € 24.92 per week, 2026 unchanged (a week with a small spread); on a day like 3 dec ≈ € 0.40.
 ### 0.8.209 — Accu: cell spread range includes the judged maximum (M6)
 - Celspreiding vandaag showed "0–30 mV · Onbalans": the label came from a judged 120 mV earlier today (from before `low_mv`/`high_mv` were kept), while the range did not include it. The judged maximum of today now counts in the range too, so range and label agree ("0–120 mV · Onbalans"). Thresholds unchanged: ≤ 30 mV Goed, ≤ 100 mV Balanceert.
 
@@ -190,13 +193,13 @@ OPDRACHT-waarom-dit-plan (UI chat). The panel makes the sentences; the backend g
 - `why_notes` next to `blocks` (plan response, plan view, diagnostics): `limit_full`, `earlier_dearer`, `buffer`, `no_grid_charge` (`best_gain` per kWh), `day_saving` per local day (known prices only).
 - For the UI chat: the codes `hold_no_gain` and `hold_export` were not in the order.
 ### 0.8.206 — Stroom: one line per flow in the Huis box (M6)
-- The Huis box lists every flow on its own line, source → destination: "Accu → huis 652 W", "Accu → net 17 W" (Bjorn 02-12), for all seven combinations (zon → huis/accu/net, accu → huis/net, net → huis/accu). Flows under 10 W stay hidden, as before.
+- The Huis box lists every flow on its own line, source → destination: "Accu → huis 652 W", "Accu → net 17 W" (02-12), for all seven combinations (zon → huis/accu/net, accu → huis/net, net → huis/accu). Flows under 10 W stay hidden, as before.
 
 ### 0.8.205 — Plan: solar per day in the day cards (M6)
 - The Vandaag and Morgen cards above the price chart show the solar of the day: "zon vandaag 4,5 kWh · nog 3,1 kWh" (past quarters as recorded, the rest from the forecast; "nog" while solar is still to come) and "zon verwacht 4,5 kWh" for tomorrow. Hidden without solar data. Summed in the panel from the plan quarters (`sunTotals`); no backend change.
 
 ### 0.8.204 — Order of the modes (M6)
-- The mode list (select entity and panel) is now: Standby, Dynamische Forecasting, Snel opladen, Snel ontladen, Nul op de meter (Bjorn 02-12). Dynamische Forecasting only with a price sensor, as before.
+- The mode list (select entity and panel) is now: Standby, Dynamische Forecasting, Snel opladen, Snel ontladen, Nul op de meter (02-12). Dynamische Forecasting only with a price sensor, as before.
 - `core/engine.py` `mode_options` holds the order for both; tests.
 
 ### 0.8.203 — Stroom and Accu: small points; setting texts reviewed (M6)
@@ -204,7 +207,7 @@ OPDRACHT-waarom-dit-plan (UI chat). The panel makes the sentences; the backend g
 - Stroom: the Huis box only shows energy flows; the line "waarvan overig" is gone.
 - Accu: the summary tile is now **Celspreiding vandaag**: lowest–highest cell difference today over all packs (`low_mv`/`high_mv` from 0.8.202 plus the live values), with the label only from a judged moment. "In het kort" is gone.
 - Accu: the set card shows phase · packs · capacity, without model and serial.
-- Settings: i-texts of minimum and maximum charge level, calibration, price forecast and import counters as reviewed by Bjorn (02-12).
+- Settings: i-texts of minimum and maximum charge level, calibration, price forecast and import counters as reviewed (02-12).
 - Tests for `rankDevices` and the cell spread.
 
 ### 0.8.202 — Cell spread today (backend)
@@ -226,23 +229,23 @@ OPDRACHT-celspreiding-vandaag (UI chat, panel in 0.8.201).
 
 ### 0.8.198 — Shadow twin: start time per model
 From the 24-hour shadow test of the distributor (OPDRACHT-M7b, REF-zendure-catalogus §1a).
-- The twin took 2.5 s from standby to power for every set. Measured: SolarFlow 800 Plus 2.5–6 s, median ≈ 4.7 s (Qempzor, 30 starts); 2400 Pro 9–11 s from 0 W with the relay open (Bjorn). The device table now has a start time per measured model (800 Plus 5 s, 2400 Pro 10 s); other models keep the setting (2.5 s).
+- The twin took 2.5 s from standby to power for every set. Measured: SolarFlow 800 Plus 2.5–6 s, median ≈ 4.7 s (a tester, 30 starts); 2400 Pro 9–11 s from 0 W with the relay open. The device table now has a start time per measured model (800 Plus 5 s, 2400 Pro 10 s); other models keep the setting (2.5 s).
 - In shadow mode the twin and the controller's settle time use it (the controller waits for the slowest model). Live is unchanged: there the controller waits until the set reaches the command.
 - Shadow-twin scenario now with a 10 s start for its 2400 Pro, live and shadow alike.
 
 ### 0.8.197 — The plan knows the calibration rest; the engine's thresholds measured
 RAPPORT-scan-kapiteins #9 and #7.
 - **#9:** during the calibration rest at 100 % (at most 2 h) the engine delivers nothing, but the plan counted on N/X (full at 16:00, evening peak at 17:00). The quarters that start inside the rest now forbid N and X in the plan (`PlannerSettings.no_deliver_slots`); a new plan is made when the rest begins and ends. The plan's cost shows what the rest costs.
-- **#7:** new `core/battery_model.py`: the engine's thresholds (solar start power, minimum power) in the planner's terms, as the share of a quarter's mean surplus or demand that is stored or delivered. Measured in the closed loop on Bjorn's week 24–30-11: neutral (2026 € 23.26 → € 23.26, 2027 € 24.91 → € 24.92 per week; SOC gap not smaller). The model gap left (≈ € 0.5 a week in 2027) is zero-meter tracking: the loop imports and exports some 2 kWh a week more than the model (≈ 13 W each way). So the live planner does not use it; `tools/backtest_loop.py --thresholds` measures it on other data (Peter's slow meter next).
+- **#7:** new `core/battery_model.py`: the engine's thresholds (solar start power, minimum power) in the planner's terms, as the share of a quarter's mean surplus or demand that is stored or delivered. Measured in the closed loop on the tester's week 24–30-11: neutral (2026 € 23.26 → € 23.26, 2027 € 24.91 → € 24.92 per week; SOC gap not smaller). The model gap left (≈ € 0.5 a week in 2027) is zero-meter tracking: the loop imports and exports some 2 kWh a week more than the model (≈ 13 W each way). So the live planner does not use it; `tools/backtest_loop.py --thresholds` measures it on other data (a tester's slow meter next).
 - Tests: plan without N/X in the rest, rest slots from the calibration, thresholds in the planner step.
 
 ### 0.8.196 — H0: the planner chooses to export solar, the engine only carries it out
-RAPPORT-scan-kapiteins #8, Bjorn's choice (option 1): one captain.
+RAPPORT-scan-kapiteins #8, the tester's choice (option 1): one captain.
 - New plan action **H0** (*Vasthouden, zon naar het net*): hold, and the solar surplus goes to the grid instead of into the battery. The planner weighs H and H0 per quarter over the whole horizon; only offered with a solar surplus at a positive export price. Counts as H for the switching costs.
 - The engine's own value check under H is gone (`solar_value`, `_solar_not_worth`, the priced reason text). Under H solar is always stored; under H0 never. Reason `plan_hold_export`.
 - Before, the engine judged under H against the plan's next delivering price only, while the plan counted on the solar being stored: SOC and cost of the plan were off whenever it exported.
 - Plan sensor state `hold_export`; panel: type, swatch (hold stripes in the export colour) and texts. Plan against execution: H0 executed by `plan_hold_export`, `plan_hold`, `idle_small`.
-- Closed-loop backtest, Bjorn 24–30-11 (loop cost per week): 2026 with net metering € 23.95 → € 23.26 (−€ 0.69); 2027 € 24.98 → € 24.91 (−€ 0.07). In 2026 the plan flips between H and H0 on near ties, so model and loop take different paths (max SOC gap 22 %-points on one day, at a lower loop cost that day); fewer charge starts, a few more standby writes (≤ 7 a day).
+- Closed-loop backtest, 24–30-11 (loop cost per week): 2026 with net metering € 23.95 → € 23.26 (−€ 0.69); 2027 € 24.98 → € 24.91 (−€ 0.07). In 2026 the plan flips between H and H0 on near ties, so model and loop take different paths (max SOC gap 22 %-points on one day, at a lower loop cost that day); fewer charge starts, a few more standby writes (≤ 7 a day).
 
 ### 0.8.195 — Plan against execution per quarter
 RAPPORT-scan-kapiteins #10 (B38).
@@ -259,20 +262,20 @@ RAPPORT-scan-kapiteins #11.
 - Test: reload during L with a late first plan, L goes on; not longer than 15 minutes on the old plan (fails on the old code).
 
 ### 0.8.193 — Panel slow again: live switch no longer written at every P1 reading
-Regression of 0.8.189 (scan #5), found by Bjorn: every tab of the panel opened slower.
+Regression of 0.8.189 (scan #5), found by every tab of the panel opened slower.
 - The blocker said *… 42 s geleden*. The blockers are a state attribute of `switch.zephyr_control`, so while another system drove a set in shadow mode the switch state changed at every P1 reading: a recorder write and a state event to every open HA screen each second. Now the text has no seconds: *Set 1 wordt nog door een ander systeem gestuurd. Zet dat eerst uit; live kan 5 minuten nadat het stopte.*
 - The device registry (scan #6) is looked at when going live, every 10 minutes and when a device changes, no longer at every state write of the switch.
 - Test: the switch state is not written again while the blocker lasts.
 
 ### 0.8.192 — Same set in another integration: no repair in shadow mode, live waits
-Follow-up of 0.8.190 (scan #6), after Bjorn: shadow mode is meant to run next to another system.
+Follow-up of 0.8.190 (scan #6), after shadow mode is meant to run next to another system.
 - **Shadow mode:** no repair any more, only `sets_elsewhere` in the diagnostics.
 - **Live** is refused while it lasts: *Set 1 zit ook in zendure_ha. Haal de set daar weg of zet die integratie uit; daarna kan live.* Also the resume after a restart waits.
 - **Repair** only when it turns up while ZEPHYR is live (checked every 10 minutes).
 - A disabled device, or a device of a disabled integration, no longer counts: switching the other integration off is enough.
 
 ### 0.8.191 — Plan: calmer price colours, three steps
-Bjorn 2-12 (palette option 4).
+2-12 (palette option 4).
 - The price bars use three greens (#A4B8AC, #65A982, #238B57) and three reds (#B99A9A, #D77979, #C74747) instead of a continuous, saturated gradient; the red no longer glares on a dark screen.
 - Unchanged: measured per day against its mean, colour from 10 % below or above; the step goes from that limit to the day's cheapest or dearest price (thirds). Grey in between follows the theme.
 - Tests: `bandColor` per step.
@@ -285,7 +288,7 @@ RAPPORT-scan-kapiteins #6.
 - Tests: repair and gone again, `serial_number` field, own devices not counted, removed at unload.
 
 ### 0.8.189 — Live waits while another system still drives a set
-RAPPORT-scan-kapiteins #5 (the Qempzor case).
+RAPPORT-scan-kapiteins #5 (a tester with several sets).
 - In shadow mode ZEPHYR writes nothing, so limits of a set that change (more than 20 W, new report) belong to another system: Gielz, a proxy, an automation or the Zendure app. Not counted: the set calibrating, in bypass or with a fault, and the first minute after a write of ZEPHYR itself (leaving live, a write test).
 - Live is refused until such a change is 5 minutes old: *Set 1 werd 42 s geleden nog door een ander systeem gestuurd. Zet dat eerst uit; live kan 5 minuten nadat het stopte.* Before, live started and only stopped after two clashes. The resume after a restart waits the same way.
 - Log event `foreign_in_shadow` (set, limits before and after), once per 5 minutes per set.
@@ -307,7 +310,7 @@ RAPPORT-scan-kapiteins #3.
 - Test: another system after a `gridReverse` write stops live.
 
 ### 0.8.186 — Plan: price bars in colour, cheap to dear
-Bjorn 2-12, mock approved.
+2-12, mock approved.
 - Each price bar is measured against the mean of its own day: **green** from 10 % below, **red** from 10 % above, grey in between; deeper towards the day's cheapest or dearest price. A flat day stays grey; with *48 uur* each day is measured apart (over all its quarters).
 - The bars of *nu* and the pointed quarter keep their own colour; past quarters stay dimmed and forecast quarters striped (in their colour).
 - Legend: *Prijs: goedkoop · normaal · duur* with three swatches.
@@ -344,7 +347,7 @@ On 0.8.179 (V18).
 - The note above Tarieven says what to fill in: the amounts per kWh from the tariff sheet incl. VAT; energy tax, VAT and net metering come from the tariff table, the market price does not count. (It said the supplier's table amounts apply.)
 
 ### 0.8.180 — Panel: grid guard only with more than one set; clearer texts
-Bjorn 1-12, on the grid guard of 0.8.177/0.8.178.
+1-12, on the grid guard of 0.8.177/0.8.178.
 - **One set:** *Hoofdzekering*, *Marge op de zekering* and *Stroom/Spanning per fase* hidden (unless something is filled in); the guard keeps working with the defaults (35 A or 25 A × 90 %). *Maximale netafname* stays for everyone.
 - **Maximale netafname:** below it *Aanbevolen met een laadpaal of warmtepomp* (blue when a charge point is known). The explanation now says what it does: only while charging from the grid, ZEPHYR only lowers its own charging, the main fuse is always guarded and the lowest limit counts, and with a capacity tariff it keeps the battery from raising the peak but does not lower it. Same in the HA field description.
 - **Hoofdzekering** and **Marge**: the explanation says it only applies while charging from the grid.
@@ -387,13 +390,13 @@ OPDRACHT-apparaten-relais-naar-paneel.
 - Reason `charging_solar_skipped` under H with the value check: the text now names the prices ("exporting pays € 0.45 now, stored it is worth € 0.45 later"). Without a later delivering block the text stays as it was.
 
 ### 0.8.173 — Panel: max power per set and in total
-OPDRACHT-ui-setgrenzen (mock approved; Bjorn 1-12: for now only with more than one set). Uses `power_limits` / `limit_previous` (0.8.165) and `auto_value` / `auto_parts` (0.8.169).
+OPDRACHT-ui-setgrenzen (mock approved; 1-12: for now only with more than one set). Uses `power_limits` / `limit_previous` (0.8.165) and `auto_value` / `auto_parts` (0.8.169).
 - **Sets:** with two or more sets a line *Samen: Laden max 2.400 W · Leveren max 2.400 W* above the set cards, and in the opened set *Laden max 800 W (model: 1.000 W)* with an i (the set reports this itself, probably the Zendure app or another system) and for 24 h *laden gewijzigd om 14:32 (was 1.000 W)*.
 - **0 W:** an orange line *Laden geblokkeerd (0 W)* on the card and in the opened set, also with one set.
 - **Settings → Accu en grenzen:** *Max laadvermogen / Max leververmogen (totaal)* with *automatisch* when empty and below it *Automatisch: 2.400 W (3 × 800 W, zoals de sets melden)*; a yellow line when the own value is above it. With one set hidden, unless a value is set.
 - Tests: total of the online sets, the 24-hour change, the texts.
 ### 0.8.172 — Panel: Laden uit zon in Bronnen → Zon
-OPDRACHT-zonneladen-instelbaar §2 (mock approved; Bjorn 1-12: in Bronnen → Zon). Uses the fields of 0.8.170.
+OPDRACHT-zonneladen-instelbaar §2 (mock approved; 1-12: in Bronnen → Zon). Uses the fields of 0.8.170.
 - The four thresholds (Startdrempel W, Startvenster s, Stopvertraging s, Minimale aan-tijd min) together in a box *Laden uit zon* under the solar fields, with the explanation from the opdracht; per field a short help and behind the i the default and what 0 does. Saved at once, no restart.
 - Orange hint when the start threshold is between 0 and the minimum power (`min_power` from `settings/get`, 100 W if absent).
 - Shorter field labels inside the box (NL/EN).
@@ -409,7 +412,7 @@ OPDRACHT-zonneladen-airco-relais-apparaten §4. Learned profiles were far too lo
 
 ### 0.8.170 — Thresholds for charging from solar adjustable
 OPDRACHT-zonneladen-instelbaar (backend; the panel shows the fields from the schema).
-- Four settings under Sources → Solar (after the solar sources; Bjorn 1-12), live without a reload, also in the options screen: start threshold (W, default 250), start window (s, 30), stop delay (s, 30), minimum on-time (min, 5). 0 switches the threshold off.
+- Four settings under Sources → Solar (after the solar sources; 1-12), live without a reload, also in the options screen: start threshold (W, default 250), start window (s, 30), stop delay (s, 30), minimum on-time (min, 5). 0 switches the threshold off.
 - `zephyr/settings/get` also gives `min_power` (W), for the hint below the thresholds.
 - The values are in the diagnostics (`control.settings`).
 
@@ -472,7 +475,7 @@ OPDRACHT-M7b-overname-historie, from the diagnostics of the tester with 3 × SF 
 - **Shadow data kept:** per-set history, events and offline episodes, the grid rows and the distributor's numbers are saved every 15 minutes and at unload, and read back at the start (rows older than 24 h dropped). Before, an update or reload started the 24 h again.
 
 ### 0.8.160 — Air conditioners that share a meter count once (multi-split)
-OPDRACHT-airco-gedeelde-meter (Bjorn 1-12; seen at a tester with 4 air conditioners on 2 Shelly's).
+OPDRACHT-airco-gedeelde-meter (1-12; seen at a tester with 4 air conditioners on 2 Shelly's).
 - Air conditioners with the **same counter** form one meter group: one load with the power and voltage meter (of the first air conditioner) and one stored power factor. Before, each air conditioner got its own load, so a shared meter counted twice: the battery delivered too little, and the cost log, the savings and the planner's air-conditioner profile counted the use twice.
 - The group runs excluded while **at least one** of its indoor units runs in a blocked mode (default `heat`); heat on one and cool on the other counts as blocked. Start = the first that runs blocked, stop = the last.
 - Planner: each counter once in `excluded_entity` (order kept). With a doubled counter the stored profiles are filled again once (they were doubled).
@@ -480,10 +483,10 @@ OPDRACHT-airco-gedeelde-meter (Bjorn 1-12; seen at a tester with 4 air condition
 - Diagnostics: `shares_meter_with` (numbers) and `meter_warning` per air conditioner.
 - One air conditioner with its own meter works exactly as before.
 ### 0.8.159 — Panel: solar forecast text (today or tomorrow)
-Bjorn 1-12: *"Weet je zeker dat Solcast (morgen) nodig is?"* No: ZEPHYR reads the sibling day itself (`solar_entities`), so *Forecast today* works as well as *tomorrow*. The help said *Solcast (morgen)*; now *Voorspelling vandaag of morgen (ZEPHYR leest beide dagen)*, and the longer text warns against *Resterend vandaag* (no half-hour detail).
+1-12: *"Weet je zeker dat Solcast (morgen) nodig is?"* No: ZEPHYR reads the sibling day itself (`solar_entities`), so *Forecast today* works as well as *tomorrow*. The help said *Solcast (morgen)*; now *Voorspelling vandaag of morgen (ZEPHYR leest beide dagen)*, and the longer text warns against *Resterend vandaag* (no half-hour detail).
 
 ### 0.8.158 — Grid target in Bronnen → Meter (panel)
-OPDRACHT-ui-doel-net; Bjorn 1-12: under the P1 meter, and only for meters below DSMR 5.0. Mock approved.
+OPDRACHT-ui-doel-net; 1-12: under the P1 meter, and only for meters below DSMR 5.0. Mock approved.
 - **New box *Doel op het net*** in Bronnen → Meter with *Doel net bij leveren* and *Doel net bij laden* (W). Next to each number the direction as on the Now card (*5 W afname*, *30 W teruglevering*, *0 W*); one explanation behind the box's i; *Standaard terugzetten* as usual. Saved at once, no restart.
 - **Only for a slow meter:** the box shows when the P1 meter reports slower than every 2.5 s (DSMR 4 or older, as the controller's slow-meter threshold), or when a target was already changed (so it can be set back). With a fast meter or no measurement yet it is hidden; the `number` entities stay for everyone.
 - **Warning** (yellow, not blocking) when the charge target is above the deliver target, checked on the typed values.
@@ -509,7 +512,7 @@ OPDRACHT-doel-net-instelbaar, with §A of OPDRACHT-nul-op-de-meter-eenvoudig (th
 - Diagnostics `control.targets` {deliver, charge, default, crossed}; `settings/get` gives the P1 status `slow` and `slow_after_s` (2.5 s), so the panel can show the block only for a slow meter.
 
 ### 0.8.152 — Zero on the meter without price settings (behaviour change)
-OPDRACHT-nul-op-de-meter-eenvoudig (Bjorn 1-12): *"Hij levert wat hij heeft, niet op basis van instellingen."*
+OPDRACHT-nul-op-de-meter-eenvoudig (1-12): *"Hij levert wat hij heeft, niet op basis van instellingen."*
 - **Behaviour change:** in the mode *Nul op de meter* the battery now delivers what the house needs whenever it has energy, and charges only from solar surplus, **whatever the prices**. Who used zero-meter control with a price sensor will now see the battery deliver in cheap hours too, and it no longer charges from the grid up to a reserve. Weighing prices is the planner's job (*Dynamische Forecasting*).
 - Removed options: *Leveren in de duurste uren* (`expensive_hours`), *Reserve* (`reserve_soc`) and *Minimumprijs om te leveren* (`min_price`); migration 1.5 takes them out of the options. The settings group *Nul op de meter* is gone from the panel.
 - **Removed entity:** `binary_sensor.zephyr_expensive_hour` (*Duur uur*), with its attributes; the old registry entry is cleaned up. Automations that use it need adjusting.
@@ -524,14 +527,14 @@ OPDRACHT-M7b-verdeler-schaduw, for the tester with 3 × SolarFlow 800 Plus. With
 - Simulator: a set with a smaller maximum reports it (chargeMaxLimit/inverseMaxPower).
 - Tests: `tests/core/test_distributor.py` (T2, T5, T6, T7, T9 incl. a cold set that does not start, T12, T13, T19, the tester's 300 → 2400 → 300 W, 6 sets, planned and fast), and a shadow scenario with 3 × 800 W.
 ### 0.8.150 — Tariffs: the table's amounts in the fields (panel)
-OPDRACHT-ui-tarieven-tabel, on 0.8.146; Bjorn 1-12: fill the values in.
+OPDRACHT-ui-tarieven-tabel, on 0.8.146; 1-12: fill the values in.
 - **An empty tariff field shows the amount ZEPHYR uses** (from the supplier's table, excl. VAT) as its value; typing an amount overrides it, *Standaard terugzetten* goes back to the table. Since 0.8.146 the fields looked empty.
 - **Under each tariff field** where it comes from: *uit de tabel · bron: … · gecontroleerd …* (with *gepubliceerd … incl. btw* when the supplier publishes incl. VAT), or *eigen bedrag · tabel: …*.
 - **Not published** (e.g. the export margin at some suppliers): *Niet gepubliceerd door …* and an orange line to fill in the sell fee.
 - The note above the group and the menu line follow the new tariffs. `fromTable` with tests.
 
 ### 0.8.149 — Grid connection: phase sensors only with three phases
-Bjorn 1-12; mock approved.
+1-12; mock approved.
 - **New option *Aansluiting*** (`grid_phases`: 1 or 3 phases, Bronnen → Meter; also in HA's options flow). With one phase the per-phase sensors are hidden and not used (kept in the options); with three phases they appear.
 - **Panel:** the six per-phase fields in one box *Vermogen per fase*: L1–L3 in rows, import and export side by side (with one P1 sensor only *Vermogen*).
 - **Migration 1.4:** who already filled in a per-phase sensor gets three phases, the rest one, so nothing disappears.
@@ -541,7 +544,7 @@ Bjorn 1-12; mock approved.
 After the update to 0.8.146/0.8.147 ZEPHYR did not start for anyone who had the old tariff table stored (it disappeared from the sidebar). The new table used the same storage key with a higher version, and HA cannot migrate that without code. Now the format-2 table has its own key, the old store is removed, and a broken store is ignored instead of blocking the start. Test with an old store added.
 
 ### 0.8.147 — Max SOC 100 % by default
-Bjorn 1-12. The default upper limit goes from 95 % to 100 %: the whole battery is usable, and the set reaches 100 % regularly by itself (SOC reset, cell balancing). Whoever set a value of their own keeps it. Help text updated. The scenario tests keep 95 %, as they were written.
+1-12. The default upper limit goes from 95 % to 100 %: the whole battery is usable, and the set reaches 100 % regularly by itself (SOC reset, cell balancing). Whoever set a value of their own keeps it. Help text updated. The scenario tests keep 95 %, as they were written.
 
 ### 0.8.146 — Tariffs from the central table energieprijzen-nl-be (P4)
 The tariff table and the all-in rules now come from `cardinal808/energieprijzen-nl-be`. Its core **0.7.0** is copied into `core/vendor/energieprijzen_core` (MIT, without `entsoe.py`, not edited here); ZEPHYR has no all-in rules of its own any more.
@@ -566,7 +569,7 @@ OPDRACHT-ui-sets-naam-fase, on the backend of 0.8.142; mock 1-12.
 - Helpers `setLabel`, `setNames`, `shortSerial`, `byPhase`, `setText` with tests; NL/EN; panel rebuilt.
 
 ### 0.8.142 — Sets: own name, phase, serial and IP; grid power and events in the diagnostics
-OPDRACHT-sets-naam-fase (Bjorn 1-12), for the tester with 6 sets. Backend only; the panel follows from the UI chat (OPDRACHT-ui-sets-naam-fase).
+OPDRACHT-sets-naam-fase (1-12), for the tester with 6 sets. Backend only; the panel follows from the UI chat (OPDRACHT-ui-sets-naam-fase).
 - Per set an own name (max. 30 characters) and phase (L1/L2/L3/unknown), via the new websocket `zephyr/sets/update`. Only shown: no reload, HA device names and entity ids stay the same; the subentry title becomes *name · model*.
 - `zephyr/sets` now also gives `name`, `phase`, `host` and `serial` of each set, so they can be told apart. The diagnostics keep leaving out serial, IP and the own name (`config.name_set` says one is set).
 - Diagnostics `history_grid`: grid power per 30 s (average, lowest, highest) for 24 h, plus power per phase when the new optional settings *Vermogen fase L1–L3* (and with two P1 sensors *Teruglevering fase L1–L3*) are filled in.
@@ -574,7 +577,7 @@ OPDRACHT-sets-naam-fase (Bjorn 1-12), for the tester with 6 sets. Backend only; 
 - The phase is not used by the control yet (M7c); a phase suggestion from the per-phase power follows in M7b.
 
 ### 0.8.141 — Settings: *Correcties* is now *Grote verbruikers* (panel)
-Bjorn 1-12, first step of OPDRACHT-verbruikers-temperatuur (names only).
+1-12, first step of OPDRACHT-verbruikers-temperatuur (names only).
 - The settings group is called *Grote verbruikers* (EN *Large consumers*), with the line *warmtepomp, airco's, boiler* in the menu; the group key stays `corrections`.
 - The card has no heading of its own any more (it repeated the group); the explanation now says that ZEPHYR counts large consumers apart from the house profile.
 - Texts that pointed to *Correcties* point to *Grote verbruikers*.
@@ -586,20 +589,20 @@ For a tester with 6× SF800 (likely 2 per phase). This step only reads and diagn
 - Per set the last 20 offline episodes (`sets[].health.episodes`, as seconds ago and duration).
 
 ### 0.8.139 — Plan: *Accu leeg* instead of *Leveren* when there is nothing to deliver
-The action band showed *Leveren* (orange) for quarters where the plan says deliver but the battery sits at min_SOC + buffer: the SOC line stayed flat and nothing came out (Bjorn 30-11, with a 10 % buffer the whole day orange).
+The action band showed *Leveren* (orange) for quarters where the plan says deliver but the battery sits at min_SOC + buffer: the SOC line stayed flat and nothing came out (30-11, with a 10 % buffer the whole day orange).
 - `plan_view`: a planned quarter with action deliver, less than 5 Wh delivered and the house asking power gets `empty: true`.
 - Panel: such quarters form their own hatched band *Accu leeg*, with a legend item (only when it occurs) and the tooltip *Accu leeg: leveren zodra er weer lading is*. Past quarters keep what really happened.
 - The control itself does not change: the regulator still delivers as soon as there is charge.
 
 ### 0.8.138 — Settings: inverter outside the sets in its own box (panel)
-Mock approved 30-11 (Bjorn).
+Mock approved 30-11.
 - **Own box** under *Zonoverschot bij negatieve prijs* (only with *ZEPHYR knijpt af*, as before): *Omvormer buiten de sets*, with a short explanation and on the right which way is chosen.
 - **One way:** with the switch filled in the power limit is out of sight, and the other way round; with neither (or both, an older setup) both are there with *OF* between them. Clearing one (×) brings the choice back.
 - **Rated power** only with the power limit (it does nothing with a switch); the warning stays.
 - Shorter labels *Schakelaar* and *Vermogensbegrenzing (%)* in the box. Only the view: hidden values are kept and saved as before. `curtailShown`/`curtailWay` with tests.
 
 ### 0.8.137 — Planner: the buffer is always refilled, in the cheapest hours
-B37, changed by Bjorn 30-11 (option C). With a buffer of 10 % and the battery at the minimum, the plan charged nothing at all, while without the buffer it charged at night: energy in the buffer was worth the mean price × efficiency, so filling it first made the whole charge a loss. Expected: with a buffer the plan charges *more*.
+B37, changed by 30-11 (option C). With a buffer of 10 % and the battery at the minimum, the plan charged nothing at all, while without the buffer it charged at night: energy in the buffer was worth the mean price × efficiency, so filling it first made the whole charge a loss. Expected: with a buffer the plan charges *more*.
 - Energy in the buffer is now worth more than any charge in the horizon can cost (dearest buy price ÷ η_in + €0.15), so the plan always refills it, at the cheapest moment (solar first), on top of what it charges anyway. Tested with a cheap night and a dear evening: 3.6 → 4.8 kWh for a 1.1 kWh buffer, all at night.
 - With flat prices the buffer is refilled too; the melding *buffer niet aangevuld* now only comes when it does not fit in the horizon (charge power, max SOC).
 - Within one step of the planner's energy grid (≈ 2 % of the capacity) a short remainder may stay.
@@ -611,7 +614,7 @@ IDEE-prijsbron-automatisch. HA's own EnergyZero integration can now be the price
 - Order of the recommendation: Nord Pool (HACS), Nord Pool of HA, EnergyZero.
 
 ### 0.8.135 — Price source: found, checked against EnergyZero, one recommended (backend)
-IDEE-prijsbron-automatisch (Bjorn 30-11). ZEPHYR needs the bare day-ahead price per kWh and adds markup, energy tax and VAT itself; a sensor with VAT or a markup made them count twice without anyone noticing.
+IDEE-prijsbron-automatisch (30-11). ZEPHYR needs the bare day-ahead price per kWh and adds markup, energy tax and VAT itself; a sensor with VAT or a markup made them count twice without anyone noticing.
 - **Found by integration, not by name:** sensors of Nord Pool (HACS: the ones with `raw_today`; HA itself: the current price per area), and per integration one line for ENTSO-E, EnergyZero, easyEnergy (not readable yet) and suppliers' integrations (Tibber, Zonneplan, Frank Energie, Energie VanOns, Essent, Mijndomein Energie, ZonderGas: all-in, not a source).
 - **Checked on content:** today's prices of each readable sensor, per hour, next to EnergyZero's bare prices: `bare`, `vat` (≈ 1.21 ×), `cents`, `markup` (fixed amount higher) or `different`; also the resolution (15 or 60 min).
 - **Recommended:** the first bare one, Nord Pool (HACS) before Nord Pool of HA.
@@ -621,7 +624,7 @@ IDEE-prijsbron-automatisch (Bjorn 30-11). ZEPHYR needs the bare day-ahead price 
 OPDRACHT-energierekening, on `bill` from 0.8.133; mock approved 30-11.
 - **Month:** the expected bill (≈ whole euros) with a bar *tot nu · rest van de maand · vaste kosten*, the rows behind it (*nog n dagen × gem. € x per dag (laatste n dagen)*), imported/exported so far, and the bill without battery and without battery and solar, with what the battery saves.
 - **Advance payment:** *Termijnbedrag € 160 per maand → deze maand naar verwachting € 19 lager/hoger*.
-- **Not filled in = no amount, a message** (Bjorn 30-11): without *Vast per maand* an orange request with a button to Instellingen → Tarieven and *–* as the expectation; without the advance payment a line to fill it in. First 3 days of the month: *verwachting volgt*.
+- **Not filled in = no amount, a message** (30-11): without *Vast per maand* an orange request with a button to Instellingen → Tarieven and *–* as the expectation; without the advance payment a line to fill it in. First 3 days of the month: *verwachting volgt*.
 - **Year:** the real amount since the first day with data, incl. fixed costs from the log; no expectation for the year.
 - Helpers `bill.ts` with tests; NL/EN; panel rebuilt.
 
@@ -751,7 +754,7 @@ OPDRACHT-zon-in-blokken (UI-chat, 28-11): on *Plan · vandaag* the SOC rose unde
 - No change to the planner's choices, reasons or costs. `PlanBlock.solar_kwh` is optional in the panel type, so the UI-chat can show *laadt ± 1,2 kWh met zon*.
 
 ### 0.8.113 — Battery of old quarters from the counter statistics; no negative house use
-Bjorn 29-11 (export after 0.8.110: the night of 25/26-11 still interpolated, two quarters with a negative house use).
+29-11 (export after 0.8.110: the night of 25/26-11 still interpolated, two quarters with a negative house use).
 - **Earlier estimates replaced:** a quarter whose battery energy was estimated before (by 0.8.108 or the history fill) now takes the recorder statistics of the counters when they hold the whole quarter (`fill: statistics`); with a real price it then counts as measured. Before, the statistics were only used for quarters still without data, so a second *Eerdere dagen terugrekenen* changed nothing.
 - **ZEPHYR's own counters first:** `sensor.zephyr_energy_charged` / `sensor.zephyr_energy_discharged` where they have statistics; before that the counters of *Eerdere dagen terugrekenen* (e.g. Gielz). No choice needed.
 - **Counters removed from HA still count:** their statistics stay in the recorder; ZEPHYR no longer skips them because the entity is gone.
@@ -760,7 +763,7 @@ Bjorn 29-11 (export after 0.8.110: the night of 25/26-11 still interpolated, two
 - Tests: estimate replaced by statistics (measured, house from the counters), the house cap, measured charge never cut, own counters win and a removed counter still counts.
 
 ### 0.8.112 — Stroom: one line into the house, every consumer listed, floor boxes a bit higher
-- **One line into the ground floor:** the ground floor no longer has its own branch next to *Overig*; the line into the house carries both (label *Overig*), other floors keep their own branch (Bjorn 29-11).
+- **One line into the ground floor:** the ground floor no longer has its own branch next to *Overig*; the line into the house carries both (label *Overig*), other floors keep their own branch (29-11).
 - **Every consumer on its own line in a fixed order, also at 0 W** (grey): no *Uit: …* line and no sorting by power, so the boxes no longer jump.
 - **Floor boxes a bit higher:** aimed 60 picture units above their floor (`placeFloors`).
 
@@ -772,7 +775,7 @@ OPDRACHT-oude-kwartieren-net.
 - Tests: grid of old quarters untouched with P1 counters, statistics fill as measured, the 0.8.108 grid fill taken back after the update (day import = sum of the counter differences).
 
 ### 0.8.110 — Parts of the day for planned appliances
-- **Parts of the day instead of a window** (Bjorn 29-11): per appliance *Ochtend* (6–12), *Middag* (12–18), *Avond* (18–24), *Nacht* (0–6), several at once. A run planned with the button lies **whole** within the chosen parts, within the next 24 hours; ZEPHYR picks the cheapest start there. If the run does not fit whole, it at least starts in one of them.
+- **Parts of the day instead of a window** (29-11): per appliance *Ochtend* (6–12), *Middag* (12–18), *Avond* (18–24), *Nacht* (0–6), several at once. A run planned with the button lies **whole** within the chosen parts, within the next 24 hours; ZEPHYR picks the cheapest start there. If the run does not fit whole, it at least starts in one of them.
 - In the appliance form (*Stekker en dagdelen*) and on **Instellingen → Apparaten** as four toggle buttons (at least one stays on). Replaces *Venster vanaf* / *Klaar om*.
 - Appliances set up before keep working: they show the parts their old window covered (08:00–20:00 → morning, afternoon, evening) and plan as before until the parts are saved.
 - Planned runs keep their parts over a restart. A start and end given to `zephyr.plan_appliance` still set the window.
@@ -815,12 +818,12 @@ OPDRACHT-besparing-volledig.
 - `tools/backtest.py --variants wear:start[:grid]`: planner runs per combination, with charge starts, single-quarter blocks and mean block length. Results in BACKTEST-1 (*Kost per laadstart*); the defaults are up for a decision.
 - Tests: three scattered cheap quarters (three blocks without a start cost, at most one with), a running block pays no start, solar under H is no start, the setting is live.
 ### 0.8.104 — Stroom: branches run into the floors themselves
-- In the new houses each floor branch runs from the main line into that floor in the picture (an arrow into the side wall, like *Overig*), no longer to the box; the box sits next to it (Bjorn 28-11).
+- In the new houses each floor branch runs from the main line into that floor in the picture (an arrow into the side wall, like *Overig*), no longer to the box; the box sits next to it (28-11).
 
 ### 0.8.103 — Stroom: floors next to their floor, consumers one per line, power in whole watts
 - **Floor boxes** in the new houses sit as close to their own floor in the picture as fits between the house box and the grid box (`placeFloors`); a tall box moves up so it stays above *Net*.
 - **Consumers one per line:** the ones running (≥ 10 W) largest first, the power right-aligned; more than two at 0 W become one grey line *Uit: …* (`floorLines`). No more two columns.
-- **Power in whole watts everywhere** (*687 W*, *1.850 W*, *3.960 W*), also above 1 kW, in the airco line and the log (Bjorn 28-11).
+- **Power in whole watts everywhere** (*687 W*, *1.850 W*, *3.960 W*), also above 1 kW, in the airco line and the log (28-11).
 - Tests: `placeFloors`, `floorLines`, `watts`.
 
 ### 0.8.102 — A counter that drops or jumps no longer counts as energy
@@ -871,7 +874,7 @@ OPDRACHT-besparing-volledig.
 - Tests: `forecastMode`, the texts in both languages.
 
 ### 0.8.94 — Twin P1 at the moment of the measurement, measured P1 in shadow mode
-- **Twin without jumps on a slow meter** (OPDRACHT-p1-profiel §7.2): the virtual P1 pairs the P1 measurement with the real battery power and the twin **at the moment of that measurement** (last 60 s kept), not with the power now. On a DSMR 4 (every 10 s) a step of the current controller between two measurements no longer makes the virtual P1 jump (seen at Peter: −43 W measured, virtual −158 W). A repeat of the same value by the integration keeps the moment of the measurement it repeats. Fast meters: unchanged.
+- **Twin without jumps on a slow meter** (OPDRACHT-p1-profiel §7.2): the virtual P1 pairs the P1 measurement with the real battery power and the twin **at the moment of that measurement** (last 60 s kept), not with the power now. On a DSMR 4 (every 10 s) a step of the current controller between two measurements no longer makes the virtual P1 jump (seen at a tester: −43 W measured, virtual −158 W). A repeat of the same value by the integration keeps the moment of the measurement it repeats. Fast meters: unchanged.
 - Decisions in shadow mode also carry `battery_real_at_p1` and `p1_age_s`.
 - **Card *Nu* in shadow mode** (§7.3): under the P1 value *Berekend · gemeten +42 W*, with the explanation as a tooltip (*what the meter would show if ZEPHYR were in control*). `now.grid_measured_w` in the websocket. The direction (*afname*/*teruglevering*) and exact W were already there since 0.8.92.
 - Tests: virtual P1 with a step of the other controller between two DSMR 4 measurements, a repeated value, `grid_measured_w`.
@@ -915,7 +918,7 @@ OPDRACHT-besparing-volledig.
 - **Reader** (`core/price_forecast.py`): only quarters with `forecast: true`; the bare `market`, `low`, `high` are priced with ZEPHYR's own tariffs (the sensor's all-in `price` is not used). Units recognised (€/kWh, €/MWh, cents); slots by UTC start, days of 92/100 quarters work. Without `low`/`high`: `market`, with a note. A value but nothing readable: repair issue `price_forecast_format`.
 - **Merge:** forecast quarters only from the end of the last known Nord Pool price on, without a gap, never for the running quarter, not when older than 36 h; they replace today's pattern for tomorrow, up to local midnight after the known prices plus the chosen days. Always indicative: not in the totals.
 - **Indicative:** the plan's actions stay as without the forecast; a second plan with it goes to the diagnostics (`planner.price_forecast.compare`: first action and expected cost with and without).
-- **Take into account** (Bjorn 28-11: the level can be off, the trend is clear; mostly for the day after tomorrow): selectable now. The planner plans with the forecast days; blocks on forecast quarters stay indicative (not in the totals). In the diagnostics the prices of forecast quarters are left out of the timeline (private).
+- **Take into account** (28-11: the level can be off, the trend is clear; mostly for the day after tomorrow): selectable now. The planner plans with the forecast days; blocks on forecast quarters stay indicative (not in the totals). In the diagnostics the prices of forecast quarters are left out of the timeline (private).
 - **Backtest store:** one forecast run a day (after 06:00) in ZEPHYR's own storage, 120 days; private: diagnostics show only summaries (slots used, first/last, run time, reason) and the quality per day ahead (mean error, share inside the band, 30 days, against the real prices of the cost log).
 - **Panel data:** `price_forecast` in the plan view (slots with market, low, high and all-in buy prices, source "jeroen.nl" with link, mode, comparison) for the dashed line with band; the chart itself follows in the UI chat. The planner plans again when the forecast sensor changes.
 - Tests: reader, units, merge (Nord Pool wins, gap, stale, no known price), 92/100 quarters, the expensive Monday morning (charges Sunday night only with the forecast, not when low is under the break-even), HA indicative (actions unchanged, summaries only, run kept, repair issue). The test data are made up with the sensor's shape: the real forecast stays private.
@@ -924,7 +927,7 @@ OPDRACHT-besparing-volledig.
 - **Energy balance** (TOETS-besparing voorstel 6, `core/cost_checks.py`): per day of the last 7, charged × η_in − delivered ÷ η_out against the change of the battery's energy (ΔSOC × capacity); `suspect` when they differ by more than 0.3 kWh and 10 % of the throughput. Diagnostics `costs.energy_balance`.
 - **Price check** (voorstel 4): the quarter prices of yesterday and today against EnergyZero's hour prices; an hour is listed when its mean differs by more than € 0.03 and 25 %, or one quarter by more than € 0.05 and 50 % (as 25-11 23:45). Interpolated prices are left out. Fetched when the diagnostics are downloaded, at most once an hour. Diagnostics `costs.price_check`.
 ### 0.8.84 — Battery efficiency (RTE): only from the first SoC on
-- **Bug (Bjorn 28-11, RTE 65 % instead of ~86 %):** the efficiency counted all energy in the window but took the stored energy from the first quarter that had a SoC. Bjorn's cost log charged 4,96 kWh in the night of 25/26-11 before its first SoC (92 % after that charge), so that charge was counted twice as "put in". Now only the energy between the first and the last quarter with a SoC counts (a quarter's SoC is at its end). With his export: 83,5 % over 3 days (the set's own counters give 86 % over 7 weeks).
+- **Bug (28-11, RTE 65 % instead of ~86 %):** the efficiency counted all energy in the window but took the stored energy from the first quarter that had a SoC. The tester's cost log charged 4,96 kWh in the night of 25/26-11 before its first SoC (92 % after that charge), so that charge was counted twice as "put in". Now only the energy between the first and the last quarter with a SoC counts (a quarter's SoC is at its end). With his export: 83,5 % over 3 days (the set's own counters give 86 % over 7 weeks).
 - **Days:** `week.efficiency_days` (from the first to the last quarter with a SoC). The card *Accu* on Plan shows *RTE 84 % · 3 dagen* while the cost log is shorter than 7 days; the screen Accu adds *(3 dagen)* to the efficiency.
 - The per-day bars and totals still show all energy.
 - Tests: charge before the first SoC and delivery after the last SoC do not count (core).
@@ -1027,7 +1030,7 @@ OPDRACHT-besparing-volledig.
 
 ### 0.8.66 — Settings: fields only when they apply
 - A field can have a condition (`show_if` in `settings_schema.py`, sent by `settings/get`): the panel shows it only when another field, as entered and before saving, has a given value; otherwise it is hidden (not greyed out) and its stored value is kept, so switching back brings it back.
-- *P1-sensor* only with P1 source *one sensor*; *P1 afname* and *P1 teruglevering* only with *two sensors* (Bjorn, Peter: one P1 sensor, two empty fields). The three inverter fields only with *ZEPHYR knijpt af* (replaces greying them out, SPEC-ui-planner §2.3). The air-conditioner climate entity and its modes only when the energy counter is filled in.
+- *P1-sensor* only with P1 source *one sensor*; *P1 afname* and *P1 teruglevering* only with *two sensors* (testers: one P1 sensor, two empty fields). The three inverter fields only with *ZEPHYR knijpt af* (replaces greying them out, SPEC-ui-planner §2.3). The air-conditioner climate entity and its modes only when the energy counter is filled in.
 - Hidden fields are left out when saving, so a wrong entity in a hidden field never blocks saving. A climate entity without the counter is now kept instead of refused in the panel (it is hidden and not used); the options flow of HA still asks for the counter and is unchanged.
 - Tests: every condition names an existing field and choice (HA); visibility while switching, `*` = filled in, hidden fields not saved (vitest).
 
@@ -1064,7 +1067,7 @@ OPDRACHT-besparing-volledig.
 - Test: the line from a spot to *Huis* (vitest).
 
 ### 0.8.57 — Stroom: all power flows on the house picture
-- New default picture: the floors moved right so a **main line** runs between the house and the floors. Every source runs to it (battery and shed panels along the top, roof panels straight across, grid from the *Net* box); from it branches go to floors with a measured consumer, into the house (the rest, labelled *Overig*) and to the charge point. Moving dots show the direction: battery charging/delivering and grid import/export reverse their line (Bjorn 27-11: the battery's 540 W "went nowhere").
+- New default picture: the floors moved right so a **main line** runs between the house and the floors. Every source runs to it (battery and shed panels along the top, roof panels straight across, grid from the *Net* box); from it branches go to floors with a measured consumer, into the house (the rest, labelled *Overig*) and to the charge point. Moving dots show the direction: battery charging/delivering and grid import/export reverse their line (27-11: the battery's 540 W "went nowhere").
 - The main line, its branches and the *Huis* box take the colour of the source that supplies the most now (sun yellow, battery green, grid red); another source takes over only when it is 50 W bigger. Grid is red now.
 - Watts on the lines (*540 W → huis*, *200 W → net*), and the flows in words in the *Nu* box (*Zon 3,2 kW → huis 600 W · accu 2,4 kW · net 200 W*).
 - *Overig* is no longer put on the 1st floor: a new *Huis* box shows the total and the rest; on an own picture *Huis* is an item to place.
@@ -1094,11 +1097,11 @@ OPDRACHT-besparing-volledig.
 - Tests: upload, refusing a non-image, clamped positions, serving only with a login, removing (HA); the line and the next item to place (vitest).
 
 ### 0.8.52 — Stroom: clean house picture, cards line up
-- New base picture from Bjorn without lines or text (no more smudge on the roof), widened on the right so each floor has its box next to it. Every line runs from its box to its spot (panels, battery, meter, car, floor) and is only drawn with power.
-- Wide panel: the *Nu* card is as high as *Energie per route* and *Verbruikers vandaag* together, so the bottoms line up (Bjorn 27-11, 90 % zoom).
+- New base picture without lines or text (no more smudge on the roof), widened on the right so each floor has its box next to it. Every line runs from its box to its spot (panels, battery, meter, car, floor) and is only drawn with power.
+- Wide panel: the *Nu* card is as high as *Energie per route* and *Verbruikers vandaag* together, so the bottoms line up (27-11, 90 % zoom).
 
 ### 0.8.51 — Stroom: house picture fits the screen
-- The *Nu* card (picture and totals bar) is never taller than the screen; the picture shrinks with its proportions (Bjorn 27-11: the bar fell off the screen).
+- The *Nu* card (picture and totals bar) is never taller than the screen; the picture shrinks with its proportions (27-11: the bar fell off the screen).
 - Wide panel (≥ 1200 px): the picture on the left, *Energie per route* and *Verbruikers vandaag* next to it.
 - Text in the boxes has a minimum size (11 px); a box grows instead of cutting text. Below 680 px picture width the boxes give way to the list, as on a phone.
 - A line without power (< 10 W) is no longer drawn: the faint line over the picture looked blurred. Arrows go with their line.
@@ -1116,11 +1119,11 @@ OPDRACHT-besparing-volledig.
 - *Instellingen → Planner* (§2.3): the three inverter fields under *Omvormer buiten de sets (kies één)*, only usable with *ZEPHYR knijpt af*; a warning when a limit is set without the rated power.
 - **Entity picker** for all entity fields: its own list (instead of the browser's `datalist`, which shows nothing in the Android app and only matches the start in Safari), filtering on any part of the name and the id, with arrow keys and Enter; an id of another domain says which domain the field expects.
 - Text fixes (§5) in the panel and in HA's options.
-- *Morgen* on its own (Bjorn 27-11): no *nu* mark and no highlighted first quarter (now is not in view), and the SOC line starts at the first quarter's value instead of the SOC now.
+- *Morgen* on its own (27-11): no *nu* mark and no highlighted first quarter (now is not in view), and the SOC line starts at the first quarter's value instead of the SOC now.
 - Tests: negative prices ahead, search and wrong domain, the view *morgen* in vitest.
 
 ### 0.8.48 — Plan: 48 hours fast again
-- Bjorn 27-11: the Plan screen, and above all *48 uur*, reacted slowly. Measured in the test page: switching to 48 hours took ~3.7 s, now ~30 ms.
+- 27-11: the Plan screen, and above all *48 uur*, reacted slowly. Measured in the test page: switching to 48 hours took ~3.7 s, now ~30 ms.
 - Cause: finding the start of the second day looked up that day once per quarter (192 × 192 date formats), and every date format created a new `Intl.DateTimeFormat`.
 - Formatters are now cached (`format.dateFormat`, `format.numberFormat`), and the second day is looked up once.
 
@@ -1195,7 +1198,7 @@ OPDRACHT-besparing-volledig.
 - Tests: a 2 kW peak of 6 s counted; per day in the HA diagnostics.
 
 ### 0.8.36 — Solar now from inverters the sets do not see
-- Bjorn 27-11: *Nu* showed sun 0 W at noon, because ZEPHYR only knew the PV on the Zendure set. The house was too low by the same amount.
+- 27-11: *Nu* showed sun 0 W at noon, because ZEPHYR only knew the PV on the Zendure set. The house was too low by the same amount.
 - New option **Zonnepanelen-vermogen** (Instellingen → Bronnen, also in the options flow): one or more power sensors (W or kW) of inverters that are not on a set, e.g. SolarEdge. They are added up and added to the sets' PV. Live, no reload. ZEPHYR's own sensors are skipped (the sets' PV is already counted).
 - Without a power sensor ZEPHYR estimates the power from the solar energy counter (step / time between steps, fading out when the counter stops); *Nu* then says *geschat*.
 - `now` gives `solar_sets_w`, `solar_external_w` and `solar_estimated` next to `solar_w`.
@@ -1271,17 +1274,17 @@ From the check before going live (26-11, `TOETS-live-basis.md`).
 - Tests: vacation in the settings view; difference % of the plan check.
 
 ### 0.8.23 — Besparing: prices from EnergyZero for working out earlier days
-- Bjorn's first run (26-11): 48 days worked out, but 1 138 of the hours had no price, because his Nord Pool sensor has no `state_class` and so no hourly statistics in HA.
+- The tester's first run (26-11): 48 days worked out, but 1 138 of the hours had no price, because his Nord Pool sensor has no `state_class` and so no hourly statistics in HA.
 - The form *Eerdere dagen terugrekenen* now offers **EnergyZero (marktprijs NL per uur)**: ZEPHYR fetches the bare Dutch day-ahead market price per hour from EnergyZero's public API (no key), one request per day, only when you press *Terugrekenen*. Default when the price sensor has no `state_class`; a sensor with statistics can still be chosen.
 - Days EnergyZero gives no prices for are named in the result (*probeer het later nog eens*); the rest goes on.
 - The last choices of the form are kept in the browser.
 - Tests: EnergyZero answer and query; in HA a run with a working and a failing day (mocked), the sensor's statistics not asked.
 
 ### 0.8.22 — Besparing: days before the cost log worked out from hourly statistics
-- **Screen *Besparing* → *Eerdere dagen terugrekenen*** (administrators, with P1 counters set): for the days before the cost log, ZEPHYR works out the savings again from Home Assistant's hourly statistics: grid import and export (the P1 counters), the battery's charge and discharge counters (for example those of the previous integration), solar and the price sensor. Every hour goes through the same calculation as a quarter of the cost log, so all days use one method (Bjorn, 26-11, choice 2).
+- **Screen *Besparing* → *Eerdere dagen terugrekenen*** (administrators, with P1 counters set): for the days before the cost log, ZEPHYR works out the savings again from Home Assistant's hourly statistics: grid import and export (the P1 counters), the battery's charge and discharge counters (for example those of the previous integration), solar and the price sensor. Every hour goes through the same calculation as a quarter of the cost log, so all days use one method (26-11, choice 2).
 - Those days are marked: hatched in the day chart, *teruggerekend per uur* on hover, and a line in *Wat telt mee*. Hours without a counter reading do not count (the day is then incomplete); hours without a price get no amount. Working out again replaces the previous run; *Teruggerekende dagen weghalen* removes them. Days the cost log measured itself are never touched.
 - Websocket `zephyr/savings/backfill`; `zephyr/savings` adds `measured_since`, `backfilled_days`, `can_backfill`, `hourly` per day.
-- **Card *Nu*:** the battery chip from 0.8.18 is gone again; the card *Accu* right next to it already shows the percentage (Bjorn, 26-11).
+- **Card *Nu*:** the battery chip from 0.8.18 is gone again; the card *Accu* right next to it already shows the percentage (26-11).
 - New core module `core/backfill.py`. Tests: a day worked out like the cost log, night charging and missing hours, counters per hour; in HA a run, a second run, clearing and the errors.
 ### 0.8.21 — Plan against reality (B38)
 - The planner keeps the **day-ahead plan**: every new plan overwrites what it expects for tomorrow (per quarter: use without the air conditioner, solar, grid import and export, cost, SOC); at midnight that is fixed, so a day is compared with the plan as it stood at the end of the day before. Only with tomorrow's real prices (not the indicative pattern). Stored with the planner (survives a restart).
@@ -1313,13 +1316,13 @@ From the check before going live (26-11, `TOETS-live-basis.md`).
 - Tests: profile in the events view (with the air conditioner apart), spread percentage, profile sums.
 
 ### 0.8.17 — Panel: solar in the action band (SPEC-ui-airco §3.2, UI-A3)
-- **Solar lane under the action band** (design A, Bjorn 26-11): a small yellow bar per quarter, height = solar relative to the sunniest quarter in view; full yellow = measured, lighter = forecast. A **green top** marks *solar to spare*: more solar than the house and the air conditioner use, so the battery can charge from solar. Legend *Zon* and *Zon over (accu kan laden)*.
+- **Solar lane under the action band** (design A, 26-11): a small yellow bar per quarter, height = solar relative to the sunniest quarter in view; full yellow = measured, lighter = forecast. A **green top** marks *solar to spare*: more solar than the house and the air conditioner use, so the battery can charge from solar. Legend *Zon* and *Zon over (accu kan laden)*.
 - Quarter details also show the air conditioner: *Airco 0,30 kWh (niet uit de accu)*; *huis* is now the house without the air conditioner, in the past as well as in the plan.
 - `zephyr/plan`: every quarter has `excluded` (kWh of the air conditioner outside the battery, B41): from the planner for the future, from the cost log for the past; `load` of a past quarter is the house minus the air conditioner, like the planner's.
 - Tests: plan view with the air conditioner (past and future), the solar lane.
 
 ### 0.8.16 — Panel: Blokken and Waarom follow the chosen period
-- The cards *Blokken* and *Waarom dit plan* now follow *Vandaag / Morgen / 48 uur* like the chart (Bjorn, 26-11). *Vandaag*: what is still to come today, a block over midnight included. *Morgen*: every block that touches tomorrow (or *Nog geen blokken voor morgen*). *48 uur*: everything still to come. The cheapest charge time and the most expensive moment are taken from the same period; the plan's reason (about now) is left out for *Morgen*. Titles say which period.
+- The cards *Blokken* and *Waarom dit plan* now follow *Vandaag / Morgen / 48 uur* like the chart (26-11). *Vandaag*: what is still to come today, a block over midnight included. *Morgen*: every block that touches tomorrow (or *Nog geen blokken voor morgen*). *48 uur*: everything still to come. The cheapest charge time and the most expensive moment are taken from the same period; the plan's reason (about now) is left out for *Morgen*. Titles say which period.
 - The period is kept by the panel (`zephyr-prices-plan` reports a change); still remembered in the browser.
 - Test: `blocksFor` for the three periods, also over midnight.
 ### 0.8.15 — Vacation (B42)
@@ -1332,7 +1335,7 @@ From the check before going live (26-11, `TOETS-live-basis.md`).
 - Tests: state, end, automatic, periods, base load; Home Assistant: switch + end, plan before/after the end, learning apart, away via `zone.home`, cost log flag.
 
 ### 0.8.13 — Panel: fixes after the first test of UI-8
-- **Snel laden / Snel ontladen stay in place.** In a fast mode the buttons used to swap places, so a second tap could switch from fast discharge straight back to fast charge (seen in Bjorn's diagnostics of 26-11). Now both buttons keep their place; the running one reads *… stoppen* and goes back to the mode it came from, with a line *Daarna terug naar …*. After a tap the buttons wait until the new mode shows (at most 5 s).
+- **Snel laden / Snel ontladen stay in place.** In a fast mode the buttons used to swap places, so a second tap could switch from fast discharge straight back to fast charge (seen in the tester's diagnostics of 26-11). Now both buttons keep their place; the running one reads *… stoppen* and goes back to the mode it came from, with a line *Daarna terug naar …*. After a tap the buttons wait until the new mode shows (at most 5 s).
 - **Diagnose in shadow mode:** the counters are what ZEPHYR *would* send; the screen now says so (*Opdrachten, laatste 24 uur (schaduw)*). `zephyr/events` adds `shadow`.
 
 ### 0.8.12 — Panel: Diagnose and control (SPEC-ui §4.1, §4.2, §4.5; UI-8, UI-A4)
@@ -1360,7 +1363,7 @@ From the check before going live (26-11, `TOETS-live-basis.md`).
 ### 0.8.9 — Planner without the air conditioner (B41, steps 2 and 3)
 - **The consumption profile is the house without the air conditioner** while it ran in a mode the battery may not feed; the air conditioner is learned apart (`excluded_profile`). Before, its heating (~2 kWh/h at midday) counted as house use the battery would cover, so the plan charged and held more than needed.
 - **Solar in the plan follows the control:** with the air conditioner running, solar first covers the rest of the house; the battery only gets a surplus once the air conditioner is covered too (`solar_for_planner`, SPEC-airco §5).
-- **First fill from the recorder** takes the air conditioner's hourly counter out of the house, times the share of the hour the climate entity was in a blocked mode (`hvac_mode` history). A profile learned before the air conditioner was set is **filled again once** (Bjorn: 64 h with the air conditioner in it); with too few recorder hours the old profile stays.
+- **First fill from the recorder** takes the air conditioner's hourly counter out of the house, times the share of the hour the climate entity was in a blocked mode (`hvac_mode` history). A profile learned before the air conditioner was set is **filled again once** (64 h with the air conditioner in it); with too few recorder hours the old profile stays.
 - **Cost log:** per quarter `excluded_kwh`, the air conditioner's kWh while it was excluded (from the counter steps); the profile learns from it.
 - Plan timeline per quarter: `excluded` (kWh, expected), for the panel's chart (SPEC-ui-airco §2.2). Diagnostics: `planner.excluded_profile`, `control.excluded_load.energy_total_kwh`.
 - Tests: solar rule, blocked share, history hour, energy total; Home Assistant: first fill with climate history, refill when the air conditioner is added, live learning, cost log field.

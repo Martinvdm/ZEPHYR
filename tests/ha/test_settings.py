@@ -492,7 +492,7 @@ async def test_grid_guard_settings_and_phase_readings(hass: HomeAssistant, fake_
 
 
 async def test_main_fuse_follows_the_connection(hass: HomeAssistant, fake_sets: FakeSets, hass_ws_client: WebSocketGenerator) -> None:
-    """Empty = 1 × 35 A on one phase, 3 × 25 A on three (Bjorn 1-12); filled in wins."""
+    """Empty = 1 × 35 A on one phase, 3 × 25 A on three (1-12); filled in wins."""
     from custom_components.zephyr.control import main_fuse
 
     assert main_fuse({}) == 35 and main_fuse({"grid_phases": "3"}) == 25 and main_fuse({"grid_phases": "3", "main_fuse": 40}) == 40

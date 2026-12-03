@@ -31,7 +31,7 @@ describe("byFloor", () => {
   });
 });
 
-describe("rankDevices (floor box order, Bjorn 02-12)", () => {
+describe("rankDevices (floor box order, 02-12)", () => {
   const dev = (id: string, power_w: number | null) =>
     ({
       id,

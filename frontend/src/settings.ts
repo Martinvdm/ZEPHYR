@@ -183,7 +183,7 @@ export function gridDirection(w: number): {
 export const SLOW_P1_S = 2.5;
 
 /**
- * Grid targets only for a slow meter (Bjorn 1-12: DSMR below 5.0), or once one is changed so it can
+ * Grid targets only for a slow meter (1-12: DSMR below 5.0), or once one is changed so it can
  * be set back. Unknown interval (ZEPHYR not running yet) → hidden.
  */
 export function targetsShown(
@@ -217,7 +217,7 @@ export function targetsCrossed(charge: unknown, deliver: unknown): boolean {
 const filled = (v: unknown) => v !== null && v !== undefined && v !== "";
 
 /**
- * Inverter outside the sets (Bjorn 30-11): one way only. With one of switch and limit filled in
+ * Inverter outside the sets (30-11): one way only. With one of switch and limit filled in
  * the other is out of sight; with neither (or both) both are there. The rated power only goes with
  * the limit. Only for the view: the values stay and are saved as before.
  */
@@ -253,7 +253,7 @@ export const MAX_POWER_KEYS = [
 
 /**
  * The grid guard in Bronnen → Meter (0.8.177): main fuse, margin, circuit and current/voltage per
- * phase. Not *Maximale netafname*: that one stays for everyone (Bjorn 1-12).
+ * phase. Not *Maximale netafname*: that one stays for everyone (1-12).
  */
 export function isGridGuardKey(key: string): boolean {
   return (
@@ -274,7 +274,7 @@ export function groupSections(fields: SettingField[]): string[] {
   return out;
 }
 
-/** Charging from solar (Bronnen → Zon, Bjorn 1-12): these fields together in a box. */
+/** Charging from solar (Bronnen → Zon, 1-12): these fields together in a box. */
 export const SOLAR_CHARGE_KEYS = [
   "solar_start_power",
   "solar_start_window",
@@ -333,7 +333,7 @@ export function formatNumber(
  * (greyed out), not the own value behind it (0.8.74).
  */
 export function controlValue(f: SettingField, shown: unknown): unknown {
-  // An empty tariff field follows the table: show the amount ZEPHYR uses (Bjorn 1-12).
+  // An empty tariff field follows the table: show the amount ZEPHYR uses (1-12).
   if (
     f.tariff &&
     (shown === null || shown === undefined || shown === "") &&
@@ -466,7 +466,7 @@ export class ZephyrSettings extends LitElement {
 
   /**
    * An own amount where the table has one: switch to Eigen tarieven, with the supplier's amounts
-   * in the fields without an own amount, plus this one (Bjorn 02-12).
+   * in the fields without an own amount, plus this one (02-12).
    */
   private toOwnTariffs(f: SettingField, value: unknown): boolean {
     if (!this.tableKnows(f) || sameValue(value, f.in_use)) return false;
@@ -1116,7 +1116,7 @@ export class ZephyrSettings extends LitElement {
         this.aircoBusy = false;
       }
     };
-    // The group is called *Grote verbruikers* too (Bjorn 1-12), so the card has no heading of its own.
+    // The group is called *Grote verbruikers* too (1-12), so the card has no heading of its own.
     return html`<section
       class="aircos"
       aria-label=${this.tr(many ? "aircos.title_many" : "aircos.title")}
@@ -1450,7 +1450,7 @@ export class ZephyrSettings extends LitElement {
     // After saldering (1-1-2027) the markup within it no longer applies (OPDRACHT-ui-tarieven-tabel).
     if (f.key === "tariff_markup_export_in_saldo" && salderingEnded(this.view))
       return false;
-    // Max power (total) and the grid guard: for now only with more than one set (Bjorn 1-12), or once it is set.
+    // Max power (total) and the grid guard: for now only with more than one set (1-12), or once it is set.
     if (
       ((MAX_POWER_KEYS as readonly string[]).includes(f.key) ||
         isGridGuardKey(f.key)) &&
@@ -1473,7 +1473,7 @@ export class ZephyrSettings extends LitElement {
     return !!number && !!this.shown(number) && !this.shown(f);
   }
 
-  /** The fields of a (sub)tab; the inverter outside the sets in its own box (Bjorn 30-11). */
+  /** The fields of a (sub)tab; the inverter outside the sets in its own box (30-11). */
   private renderFields(fields: SettingField[]): TemplateResult[] {
     const isCurtail = (f: SettingField) =>
       (CURTAIL_KEYS as readonly string[]).includes(f.key);
@@ -1533,7 +1533,7 @@ export class ZephyrSettings extends LitElement {
     return out;
   }
 
-  /** Power per phase in one box, L1–L3 with import and export side by side (Bjorn 1-12). */
+  /** Power per phase in one box, L1–L3 with import and export side by side (1-12). */
   private renderPhaseBox(fields: SettingField[]): TemplateResult {
     const by = (key: string) => fields.find((f) => f.key === key);
     const pair = fields.some((f) => f.key.endsWith("_export_entity"));
@@ -2043,7 +2043,7 @@ export class ZephyrSettings extends LitElement {
           return this.multi(f, id, (value as string[] | null) ?? [], disabled);
         // .value as well as ?selected: once the user picked an option, the browser no longer follows
         // the selected attribute, so a choice the panel makes itself (switching to Eigen tarieven by
-        // typing an amount) stayed on the old supplier on screen (Bjorn 03-12).
+        // typing an amount) stayed on the old supplier on screen (03-12).
         return html`<select
           id=${id}
           .value=${live(String(value ?? ""))}

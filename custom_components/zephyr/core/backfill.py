@@ -1,4 +1,4 @@
-"""Savings for days before the cost log, worked out again from hourly statistics (Bjorn, 26-11: choice 2).
+"""Savings for days before the cost log, worked out again from hourly statistics (26-11: choice 2).
 
 The cost log (B38) counts per quarter from the moment ZEPHYR runs. For the days
 before, Home Assistant still has hourly statistics of the meters: grid import

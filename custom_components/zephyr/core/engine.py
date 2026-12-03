@@ -43,7 +43,7 @@ class Mode(StrEnum):
 
 
 MODE_ORDER = (Mode.STANDBY, Mode.FORECAST, Mode.FAST_CHARGE, Mode.FAST_DISCHARGE, Mode.ZERO_METER)
-"""Order of the modes in the mode list (select and panel; Bjorn 02-12)."""
+"""Order of the modes in the mode list (select and panel; 02-12)."""
 
 
 def mode_options(has_planner: bool) -> list[Mode]:
@@ -531,7 +531,7 @@ class ZephyrEngine:
         """One control step.
 
         Zero-meter control delivers what the battery has and charges only from solar surplus,
-        whatever the prices (Bjorn 1-12; the price window and reserve of PLAN-M4b §2.6 are gone).
+        whatever the prices (1-12; the price window and reserve of PLAN-M4b §2.6 are gone).
         ``plan_action``: the planner's action for now
         (mode Dynamic Forecasting; None = no plan, zero on the meter). ``excluded_load``: power (W)
         of a load the battery may not feed (B41, the air conditioner while heating); zero-meter

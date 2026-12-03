@@ -1,4 +1,4 @@
-"""Price slots (Nord Pool) and zero-meter control without a price window (Bjorn 1-12, 0.8.152)."""
+"""Price slots (Nord Pool) and zero-meter control without a price window (1-12, 0.8.152)."""
 
 from __future__ import annotations
 

@@ -1374,7 +1374,7 @@ export class ZephyrPanel extends LitElement {
     return out.join(" ");
   }
 
-  /** Per block: what, then why (Bjorn 02-12). Null when the backend gives no reasons. */
+  /** Per block: what, then why (02-12). Null when the backend gives no reasons. */
   private renderWhyBlocks(view: PlanView): TemplateResult | null {
     const blocks = this.shownBlocks(view).filter((b) => b.why);
     if (!blocks.length) return null;

@@ -66,8 +66,8 @@ MODELS: Final[dict[str, ModelInfo]] = {
     _key(m.product): m
     for m in (
         _model("solarFlow800", "SolarFlow 800", 1000, 800),
-        # Start times (REF-zendure-catalogus §1a): 800 Plus 2.5-6 s, median ~4.7 s (Qempzor, 30
-        # starts, 2-12); 2400 Pro 9-11 s from 0 W with the relay open (Bjorn, M4b week).
+        # Start times (REF-zendure-catalogus §1a): 800 Plus 2.5-6 s, median ~4.7 s (a tester, 30
+        # starts, 2-12); 2400 Pro 9-11 s from 0 W with the relay open (M4b week).
         _model("solarFlow800Plus", "SolarFlow 800 Plus", 1000, 800, startup_s=5.0),
         _model("solarFlow800Pro", "SolarFlow 800 Pro", 1000, 800),
         _model("solarFlow1600AC+", "SolarFlow 1600 AC+", 1600, 1600),

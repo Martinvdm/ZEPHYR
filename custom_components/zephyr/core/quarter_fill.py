@@ -1,6 +1,6 @@
 """Filling the unmeasured part of a cost quarter (OPDRACHT-onvolledige-kwartieren, SPEC-kosten §7).
 
-Bjorn: leave nothing out, always fill. What was not measured is worked out from the quarter
+leave nothing out, always fill. What was not measured is worked out from the quarter
 before and after (linear interpolation), and guessed if need be; a counter difference over the
 gap sets the total, the interpolation only the spread.
 

@@ -562,7 +562,7 @@ export function solarCharge(
 }
 
 /**
- * Price colour per quarter (Bjorn 2-12): against the mean of its own day, green from 10 % below,
+ * Price colour per quarter (2-12): against the mean of its own day, green from 10 % below,
  * red from 10 % above, grey in between. `k` (0–1) goes from that limit to the day's cheapest or
  * dearest price, for a deeper colour. A flat day stays grey.
  */
@@ -612,8 +612,8 @@ export function priceBands(
   return out;
 }
 
-/** Three steps per side (Bjorn 2-12): light, middle, deep, from the 10 % limit to the day's extreme. */
-/** Kleurstijl (Bjorn 02-12): cheap, very cheap; dear, very dear. Grey in between is the theme's bar (#858B89). */
+/** Three steps per side (2-12): light, middle, deep, from the 10 % limit to the day's extreme. */
+/** Kleurstijl (02-12): cheap, very cheap; dear, very dear. Grey in between is the theme's bar (#858B89). */
 export const CHEAP_STEPS = ["#65A982", "#238B57"] as const;
 export const DEAR_STEPS = ["#D77979", "#C74747"] as const;
 

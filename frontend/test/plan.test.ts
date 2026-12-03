@@ -217,7 +217,7 @@ describe("plan helpers", () => {
   });
 
   it("gives the spread as the highest price above the mean, in %", () => {
-    // Bjorn 28-11: mean € 0,36, highest € 0,41 → 14 %.
+    // 28-11: mean € 0,36, highest € 0,41 → 14 %.
     expect(spreadPct(0.36, 0.41)).toBe(14);
     expect(spreadPct(0.21, 0.38)).toBe(81);
     expect(spreadPct(0.2, 0.2)).toBe(0);
@@ -343,7 +343,7 @@ describe("empty battery in the band", () => {
   });
 });
 
-describe("price colour per day (Bjorn 2-12)", () => {
+describe("price colour per day (2-12)", () => {
   const at = (h: number, buy: number | null, day = 2) => ({
     start: new Date(Date.UTC(2026, 11, day, h - 1)).toISOString(),
     buy,
@@ -378,7 +378,7 @@ describe("price colour per day (Bjorn 2-12)", () => {
   });
 });
 
-describe("sunTotals (solar per day, Bjorn 02-12)", () => {
+describe("sunTotals (solar per day, 02-12)", () => {
   const q = (solar: number | null, past: boolean) =>
     ({ solar, past }) as unknown as Quarter;
 

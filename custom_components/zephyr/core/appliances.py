@@ -349,7 +349,7 @@ def quarter_energy(profile: Sequence[float], start: datetime) -> dict[datetime, 
 
 
 DAYPARTS: Final = {"night": (0, 6), "morning": (6, 12), "afternoon": (12, 18), "evening": (18, 24)}
-"""Parts of the day (local hours, end excluded) a planned run may lie in (Bjorn 29-11)."""
+"""Parts of the day (local hours, end excluded) a planned run may lie in (29-11)."""
 PART_ORDER: Final = ("morning", "afternoon", "evening", "night")
 PARTS_HORIZON: Final = timedelta(hours=24)
 """With parts of the day, the run is planned within the next 24 hours."""

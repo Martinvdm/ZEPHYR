@@ -99,7 +99,7 @@ def test_product_names_with_spaces_and_dashes() -> None:
 
 
 def test_start_time_per_model() -> None:
-    # REF-zendure-catalogus §1a: 800 Plus ~5 s (Qempzor), 2400 Pro ~10 s cold (Bjorn).
+    # REF-zendure-catalogus §1a: 800 Plus ~5 s (a tester), 2400 Pro ~10 s cold.
     from zephyr_core.device_table import startup_time
 
     assert startup_time("solarFlow800Plus") == 5.0

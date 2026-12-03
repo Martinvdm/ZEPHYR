@@ -462,7 +462,7 @@ async def test_b41_profile_without_the_air_conditioner(
 async def test_b41_existing_profile_is_filled_again_when_the_air_conditioner_is_added(
     hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A profile learned with the air conditioner in it (Bjorn: 64 h) is replaced once the counter is set."""
+    """A profile learned with the air conditioner in it (64 h) is replaced once the counter is set."""
     from custom_components.zephyr import planner_runner
 
     imp, exp, airco = "sensor.meter_import", "sensor.meter_export", "sensor.airco_energy"
@@ -726,7 +726,7 @@ async def test_price_forecast_indicative(hass: HomeAssistant, fake_sets: FakeSet
 
 
 async def test_price_forecast_taken_into_account(hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory) -> None:
-    # Bjorn 28-11: plan with the forecast's trend (mostly the day after tomorrow).
+    # 28-11: plan with the forecast's trend (mostly the day after tomorrow).
     _set_prices(hass)
     entry = await _setup(hass, fake_sets, freezer, (15, 0), price_entity=PRICE)
     known_end = local_midnight(2, dt_util.utcnow(), dt_util.get_default_time_zone()).astimezone(dt_util.UTC)

@@ -346,7 +346,7 @@ def _appliance_details_schema(kind: str, data: dict[str, Any]) -> vol.Schema:
             vol.Optional(CONF_APPLIANCE_ENERGY, description={"suggested_value": data.get(CONF_APPLIANCE_ENERGY)}): selector.EntitySelector(
                 selector.EntitySelectorConfig(domain="sensor", device_class="energy")
             ),
-            # Bjorn 29-11: parts of the day (several), instead of "window from" and "done by".
+            # 29-11: parts of the day (several), instead of "window from" and "done by".
             vol.Required(CONF_APPLIANCE_PARTS, default=list(parts)): selector.SelectSelector(
                 selector.SelectSelectorConfig(
                     options=list(PART_ORDER), multiple=True, mode=selector.SelectSelectorMode.LIST, translation_key="appliance_parts"

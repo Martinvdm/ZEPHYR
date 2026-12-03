@@ -1,4 +1,4 @@
-"""Calibration safety net (SPEC-planner §3.5, Bjorn 28-11).
+"""Calibration safety net (SPEC-planner §3.5, 28-11).
 
 The Zendure set calibrates its state of charge itself when it is full (``socStatus`` 1 while it
 does). The longer the battery goes without reaching 100 %, the further the packs drift apart.

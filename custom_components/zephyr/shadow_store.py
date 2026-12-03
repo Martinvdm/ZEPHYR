@@ -4,7 +4,7 @@ Testers update often; each update restarted the 24 h of per-set history, the eve
 offline episodes and the grid rows. Now they are saved every 15 minutes and at unload, and
 read back at the start. A restart of Home Assistant (an update) does not unload the entry, so
 a delayed save is always pending: HA writes it, with a fresh snapshot, when it stops (diagnosis
-Qempzor 1-12: up to 15 minutes were lost). Times that are monotonic in memory are stored as wall-clock times.
+A tester, 1-12: up to 15 minutes were lost). Times that are monotonic in memory are stored as wall-clock times.
 Rows older than 24 hours are dropped. Kept in Home Assistant's storage only (never in the
 diagnostics as such: those show the data without entity ids or serial numbers).
 """

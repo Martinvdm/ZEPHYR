@@ -160,7 +160,7 @@ async def test_migration_drops_table_fields(hass: HomeAssistant) -> None:
 
 
 async def test_migration_sets_the_grid_connection_from_the_phase_sensors(hass: HomeAssistant) -> None:
-    """1.4: who filled in per-phase sensors has three phases; the rest one (Bjorn 1-12)."""
+    """1.4: who filled in per-phase sensors has three phases; the rest one (1-12)."""
     three = MockConfigEntry(domain=DOMAIN, version=1, minor_version=3, options={"p1_l2_entity": "sensor.l2"})
     one = MockConfigEntry(domain=DOMAIN, version=1, minor_version=3, options={"p1_entity": P1})
     kept = MockConfigEntry(domain=DOMAIN, version=1, minor_version=3, options={"grid_phases": "1", "p1_l1_entity": "sensor.l1"})

@@ -11,10 +11,10 @@ Per quarter the planner only knows the mean power. A hard cut on that mean is wr
 200 W hides peaks above 250 W, and a running charge carries on below it), so the share stored or
 delivered rises linearly up to the threshold.
 
-Closed-loop backtest, Bjorn 24-30-11 (2-12): neutral. The model gap left (about € 0.5 a week in
+Closed-loop backtest, 24-30-11 (2-12): neutral. The model gap left (about € 0.5 a week in
 2027) is not the thresholds but zero-meter tracking: the loop imports and exports some 2 kWh a
 week more than the model (≈ 13 W each way). So this is not used by the live planner yet
-(``planner_runner``); ``tools/backtest_loop.py --thresholds`` measures it on other data (Peter's
+(``planner_runner``); ``tools/backtest_loop.py --thresholds`` measures it on other data (a tester's
 slow meter and small loads first).
 """
 

@@ -261,7 +261,7 @@ async def test_dryer_goes_along_with_the_washing_and_settings_from_the_panel(
     data = hass.config_entries.async_get_entry(entry.entry_id).subentries[dryer_id].data
     assert data["window_from"] == "15:00:00" and data["after_washer"] is False
 
-    # Bjorn 29-11: parts of the day from the panel replace the window from–until.
+    # 29-11: parts of the day from the panel replace the window from–until.
     await client.send_json_auto_id({"type": "zephyr/appliances/update", "appliances": [{"id": dryer_id, "parts": ["night", "evening"]}]})
     assert (await client.receive_json())["result"]["changed"] == 1
     await hass.async_block_till_done()
@@ -317,7 +317,7 @@ async def test_a_run_without_plug_counts_half_on_top_of_the_profile(
 async def test_a_tap_on_the_dishwasher_plug_stays_in_the_house_profile(
     hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory
 ) -> None:
-    """Bjorn's dishwasher plug also feeds the boiling-water tap: its pulses are house use."""
+    """The tester's dishwasher plug also feeds the boiling-water tap: its pulses are house use."""
     import pytest
 
     _set_prices(hass)

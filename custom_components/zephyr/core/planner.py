@@ -117,7 +117,7 @@ class Battery:
     reserve_kwh: float = 0.0
     """Buffer (B37): the bottom part of ``capacity_kwh`` the planner never plans to deliver from.
     Charging into it is allowed; energy in it is worth more than any charge in the horizon
-    (``plan``), so it is always refilled, at the cheapest moment (Bjorn 30-11)."""
+    (``plan``), so it is always refilled, at the cheapest moment (30-11)."""
     thresholds: Thresholds = NO_THRESHOLDS
     """The engine's thresholds (scan #7): no storing below the solar start power, no delivering
     below the minimum power, on the quarter's mean. Default none: the ideal battery."""
@@ -131,7 +131,7 @@ class Battery:
 BUFFER_MARGIN = 0.15
 """€/kWh above the dearest charge in the horizon: the buffer always wins a refill (B37, 30-11)."""
 BUFFER_RELEASE_MARGIN = 0.05
-"""€/kWh the buffer must win at least before the plan delivers from it (Bjorn 2-12)."""
+"""€/kWh the buffer must win at least before the plan delivers from it (2-12)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -156,7 +156,7 @@ class PlannerSettings:
     """The first slots in which the battery may not deliver (N, X): the calibration rest at 100 %
     (scan #9). The engine blocks delivering then; without this the plan counted on it."""
     buffer_release_hours: float = 0.0
-    """Bjorn 2-12: the buffer may be delivered from when, within this many hours, the grid is cheap
+    """2-12: the buffer may be delivered from when, within this many hours, the grid is cheap
     enough to refill it with a gain (price now > cheapest refill / (η_in × η_out) + margin). The
     plan still refills it before the end of the horizon. 0 = never (the buffer is kept, B37)."""
     curtail: bool = False
@@ -262,7 +262,7 @@ def _interp(values: list[float], energy: float, capacity: float, n: int) -> floa
 
 
 def release_buffer(slots: Sequence[Slot], battery: Battery, cfg: PlannerSettings) -> list[Slot]:
-    """Mark the slots in which the buffer may be delivered from (Bjorn 2-12): within
+    """Mark the slots in which the buffer may be delivered from (2-12): within
     ``buffer_release_hours`` the grid is cheap enough to refill it with a gain."""
     out = list(slots)
     if cfg.buffer_release_hours <= 0 or battery.reserve_kwh <= 0:
@@ -297,7 +297,7 @@ def plan(
     grid = [cap * i / n for i in range(n + 1)]
     # End value: what is left is worth the cheapest price in the horizon (§3.3).
     end_price = min(s.buy for s in slots) * (1.0 if cfg.allow_export else battery.eta_out)
-    # B37, Bjorn 30-11: the buffer is a safety stock that is always refilled within the horizon,
+    # B37, 30-11: the buffer is a safety stock that is always refilled within the horizon,
     # at the cheapest moment (solar first). Its energy is worth more than charging it can cost
     # anywhere in the horizon, so the plan charges the buffer on top of what it would charge anyway.
     reserve = min(battery.reserve_kwh, cap)

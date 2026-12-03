@@ -235,7 +235,7 @@ export class ZephyrPricesPlan extends LitElement {
     </div>`;
   }
 
-  /** Solar of the day: tomorrow expected, today measured so far plus expected, with what is still to come (Bjorn 02-12). */
+  /** Solar of the day: tomorrow expected, today measured so far plus expected, with what is still to come (02-12). */
   private sunLine(
     quarters: Quarter[],
     tomorrow: boolean,
@@ -506,7 +506,7 @@ export class ZephyrPricesPlan extends LitElement {
     </div>`;
   }
 
-  /** Lane under the action band: solar per quarter as a small bar (design A, Bjorn 26-11); a green top = solar to spare. */
+  /** Lane under the action band: solar per quarter as a small bar (design A, 26-11); a green top = solar to spare. */
   private sun(quarters: Quarter[]): TemplateResult | typeof nothing {
     const lane = sunLane(quarters);
     if (!lane) return nothing;

@@ -1429,7 +1429,7 @@ class ZephyrControl:
             mismatch = limits_sent and (
                 abs(report.input_limit - sent["inputLimit"]) > 20 or abs(report.output_limit - sent["outputLimit"]) > 20
             )
-            # Scan #4: acMode as a second signal. In Bjorn's diagnostics (1–3-12) the set changed
+            # Scan #4: acMode as a second signal. In the tester's diagnostics (1–3-12) the set changed
             # acMode only within a minute of ZEPHYR's own command, never by itself. Only while the
             # set runs, and not while ZEPHYR's own acMode may still be on its way.
             ac_mismatch = (
@@ -1510,7 +1510,7 @@ class ZephyrControl:
     def _watch_limits_in_shadow(self, now: float) -> None:
         """In shadow mode ZEPHYR writes nothing: limits that change belong to another system.
 
-        The Qempzor case: Gielz or a proxy still drives the sets when live is switched on. Live
+        The case of a tester with several sets: Gielz or a proxy still drives the sets when live is switched on. Live
         would only stop after two clashes; now the panel says beforehand why it waits."""
         for key, coordinator in self.runtime.coordinators.items():
             data = coordinator.data
