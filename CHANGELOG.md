@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### 0.8.225 — M7c: safety with more than one set live
+- A set that does not start live (a cold battery): the distributor counts a failed start, blocks the set for 5 min and another set takes over. That set is not seen as a second controller when it never applied the command.
+- Start time per set, learned live: from ZEPHYR's command to half the new power, apart from standby (cold) and awake; the model's time until learned. In the distributor diagnostics (`learned_start_s`).
+- Scan #12: the controller's limits with several sets leave out a set blocked after a failed start, and for charging the room its own solar takes.
+- Scan #14: below the minimum SOC only the sets below it recharge, each with the recharge power.
+- Scan #15: charging from the grid (L) straight after export (X) waits the restart pause too: no direct reversal of all sets.
+- Diagnostics `control.distributor` also live, per set: `setpoint`, `measured_w`, `flash_24h`, starts and failed starts; `live`.
+
 ### 0.8.224 — M7c: live control over more than one set
 - Live with 2–6 sets: the distributor of shadow mode shares the total over the sets, now on their measured power. The blocker "live with more than one set comes in M7c" is gone. With one set nothing changes.
 - Going live (also after a restart or a reload) the sets that run are taken over as they run: no 0 W to a set that already works.

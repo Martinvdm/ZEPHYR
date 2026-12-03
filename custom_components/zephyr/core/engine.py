@@ -328,7 +328,11 @@ class ZephyrEngine:
         self._plan_l_seen = -1e9
         self._grid_charging = False
         self._grid_charge_stopped = -1e9
+        self._export_stopped = -1e9
+        self._now = 0.0
         self._exporting = False
+        self._recharge: dict[str, int] = {}
+        """Scan #14: per set below the minimum SOC its recharge power (only those sets charge)."""
         self.tally_virtual = GridTally()
         self._twin_reset()
 
@@ -523,6 +527,7 @@ class ZephyrEngine:
         per phase for the grid guard while charging from the grid (OPDRACHT-max-vermogen-en-netgrens B).
         """
         s = self.settings
+        self._now = now
         self._export_blocked = export_blocked
         self._price_block = None
         self._plan = plan_action if self.mode is Mode.FORECAST else None
@@ -608,11 +613,16 @@ class ZephyrEngine:
         if self.mode is not Mode.FORECAST or total <= 0 or reason.code is not ReasonCode.PLAN_CHARGE:
             self._stop_grid_charge(now)
         if self.mode is not Mode.FORECAST or reason.code is not ReasonCode.PLAN_EXPORT:
+            if self._exporting:
+                self._export_stopped = now  # scan #15: L waits after X too
             self._exporting = False
 
         targets = {v.key: 0 for v in sets}
         group = self._group
-        if group is not None and not all_standby and not waiting_for_p1:
+        if group is not None and reason.code is ReasonCode.RECHARGE_MIN and self._recharge:
+            self.distributor.reset()
+            targets.update(self._recharge)
+        elif group is not None and not all_standby and not waiting_for_p1:
             targets.update(self._distribute(now, total, group, reason, blocked))
         else:
             self.distributor.reset()
@@ -869,10 +879,13 @@ class ZephyrEngine:
         if self._group is None:
             charge, deliver, why = self._limits(primary, blocked)
         else:
-            parts = [self._limits(v, blocked) for v in self._group]
-            charge = sum(p[0] for p in parts)
-            deliver = sum(p[1] for p in parts)
-            why = next((p[2] for p in parts if p[2] is not None), None) if charge <= 0 or deliver <= 0 else None
+            # Scan #12: what the distributor can use: without sets it blocked after a failed start,
+            # and for charging without the room the set's own solar takes.
+            parts = [(v, self._limits(v, blocked)) for v in self._group]
+            usable_parts = [(v, p) for v, p in parts if not self.distributor.blocked(v.key, self._now)]
+            charge = sum(max(0.0, p[0] - (v.report.solar_power if v.report is not None else 0.0)) for v, p in usable_parts)
+            deliver = sum(p[1] for _, p in usable_parts)
+            why = next((p[2] for _, p in parts if p[2] is not None), None) if charge <= 0 or deliver <= 0 else None
         if s.max_charge_power is not None:
             charge = min(charge, float(s.max_charge_power))
         if s.max_deliver_power is not None:
@@ -937,10 +950,13 @@ class ZephyrEngine:
             self._stop_grid_charge(now)
         charge, deliver, _ = self._group_limits(primary, blocked)
         if plan is PlanAction.CHARGE:
+            if self._exporting:
+                self._export_stopped, self._exporting = now, False  # scan #15: straight from X
             if self._all_full(primary) or charge <= 0:
                 self._price_block = Reason(ReasonCode.PLAN_HOLD)  # full: as H
                 return self._zero_meter(now, primary, usable, True)
-            if not self._grid_charging and now - self._grid_charge_stopped < PLAN_RESTART_PAUSE:
+            last_stop = max(self._grid_charge_stopped, self._export_stopped)
+            if not self._grid_charging and now - last_stop < PLAN_RESTART_PAUSE:
                 self._price_block = Reason(ReasonCode.PLAN_CHARGE_WAIT)
                 return self._zero_meter(now, primary, usable, True)
             self._grid_charging = True
@@ -971,8 +987,14 @@ class ZephyrEngine:
             charge = 0.0  # H0: the plan exports the surplus (scan #8)
 
         # Below the minimum (self-consumption in standby): recharge gently, up to the minimum.
-        if r.soc < s.min_soc and charge > 0:
-            power = min(s.recharge_below_min_power, int(charge)) // 10 * 10
+        # Scan #14: with several sets only the sets below the minimum, each with the recharge power.
+        self._recharge = {}
+        low = [v for v in (self._group or [primary]) if v.report is not None and v.report.soc < s.min_soc]
+        if low and charge > 0:
+            for v in low:
+                own, _, _ = self._limits(v, blocked)
+                self._recharge[v.key] = int(min(s.recharge_below_min_power, own)) // 10 * 10
+            power = int(min(sum(self._recharge.values()), charge)) // 10 * 10
             self.controller.reset(now)
             return power, Reason(ReasonCode.RECHARGE_MIN, {"power": power})
 
@@ -1044,6 +1066,8 @@ class ZephyrEngine:
                     max_deliver=deliver,
                     power=r.battery_power_ac,
                     pv=r.solar_power,
+                    standby=self._sets.get(v.key, _SetState()).standby,
+                    startup_s=startup_time(r.product),
                 )
             )
         if self.mode in (Mode.FAST_CHARGE, Mode.FAST_DISCHARGE):
@@ -1105,8 +1129,8 @@ class ZephyrEngine:
             state.zero_since = now
 
     def distributor_view(self, now: float) -> dict[str, Any] | None:
-        """Diagnostics of the distributor (shadow mode with more than one set)."""
-        if self._twins is None:
+        """Diagnostics of the distributor (more than one set: shadow mode or live, M7c §11)."""
+        if self._twins is None and self._group is None:
             return None
         return self.distributor.diagnostics(now)
 

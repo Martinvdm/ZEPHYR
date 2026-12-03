@@ -24,6 +24,7 @@ measured power of each set.
 
 from __future__ import annotations
 
+import statistics
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Final
@@ -71,6 +72,10 @@ class DistSet:
     """AC power now, + charging (measured, or the twin's)."""
     pv: float = 0.0
     """Own solar on the DC input (W)."""
+    standby: bool = False
+    """In standby (smartMode 0): a start from here is a cold start (M7c §9)."""
+    startup_s: float | None = None
+    """Start time of the model from the device table, until one is learned."""
 
     def limit(self, direction: int) -> float:
         if direction > 0:
@@ -89,6 +94,12 @@ class _State:
     """Start-ups in the last hour (for the diagnostics)."""
     start_times: list[float] = field(default_factory=list)
     """Measured start times, s (last 10)."""
+    cold_times: list[float] = field(default_factory=list)
+    """M7c §9: measured start times from standby (last 10)."""
+    warm_times: list[float] = field(default_factory=list)
+    """Measured start times while awake (last 10)."""
+    start_cold: bool = False
+    model_startup: float | None = None
     failed: int = 0
 
 
@@ -127,6 +138,15 @@ class Distributor:
         """Shadow mode: when ZEPHYR would have swapped on its own (last 20), with the SOCs."""
         self._would_pair: tuple[str, str] | None = None
         self._follow = False
+        self._by_key: Mapping[str, DistSet] = {}
+
+    def learned_start(self, key: str) -> dict[str, float | None]:
+        """M7c §9: median start time per set, cold (from standby) and awake; the model's until learned."""
+        state = self._states.get(key)
+        model = None if state is None else state.model_startup
+        cold = None if state is None or not state.cold_times else statistics.median(state.cold_times)
+        warm = None if state is None or not state.warm_times else statistics.median(state.warm_times)
+        return {"cold_s": cold if cold is not None else model, "awake_s": warm if warm is not None else model}
 
     def reset(self) -> None:
         """Back to no active set (one set, standby, mode change)."""
@@ -151,6 +171,11 @@ class Distributor:
 
         return sorted(sets, key=key)
 
+    def blocked(self, key: str, now: float) -> bool:
+        """Blocked after a failed start (§4.6)."""
+        state = self._states.get(key)
+        return state is not None and state.blocked_until > now
+
     def _available(self, s: DistSet, direction: int, now: float) -> bool:
         return s.limit(direction) > 0 and self._state(s.key).blocked_until <= now
 
@@ -158,6 +183,8 @@ class Distributor:
         state = self._state(key)
         state.on_since = now
         state.start_at = now
+        known = self._by_key.get(key)
+        state.start_cold = known is not None and known.standby
         state.starts = [t for t in state.starts if now - t < 3600] + [now]
         self.active.append(key)
         self._last_add = now
@@ -210,6 +237,9 @@ class Distributor:
         dt = 0.0 if self._at is None else max(0.0, now - self._at)
         self._at = now
         by_key = {s.key: s for s in sets}
+        self._by_key = by_key
+        for one in sets:
+            self._state(one.key).model_startup = one.startup_s
         direction = (target > 0) - (target < 0)
         demand = abs(target)
         self._follow = follow
@@ -262,7 +292,12 @@ class Distributor:
             share = self._last_share.get(key, 0)
             started = abs(share) > 0 and (s.power * direction) >= START_SHARE * abs(share)
             if started:
-                state.start_times = ([*state.start_times, round(now - state.start_at, 1)])[-10:]
+                took = round(now - state.start_at, 1)
+                state.start_times = ([*state.start_times, took])[-10:]
+                if state.start_cold:
+                    state.cold_times = [*state.cold_times, took][-10:]
+                else:
+                    state.warm_times = [*state.warm_times, took][-10:]
                 state.start_at = None
                 if self._swap_out is not None:
                     self._stop(self._swap_out, now)
@@ -495,6 +530,7 @@ class Distributor:
                     "start_times_s": list(s.start_times),
                     "failed_starts": s.failed,
                     "blocked_s": max(0, round(s.blocked_until - now)),
+                    "learned_start_s": self.learned_start(key),
                 }
                 for key, s in self._states.items()
             },
