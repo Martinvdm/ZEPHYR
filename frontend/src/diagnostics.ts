@@ -674,7 +674,16 @@ export class ZephyrDiagnostics extends LitElement {
                       ${day(r.start, this.locale, this.timeZone)}
                       ${clock(r.start, this.locale, this.timeZone)}
                     </td>
-                    <td>${r.minutes} min</td>
+                    <td>
+                      ${r.minutes}
+                      min${
+                        r.merged
+                          ? html` <span class="tag"
+                              >${this.tr("diag.run_merged", { n: r.merged })}</span
+                            >`
+                          : nothing
+                      }
+                    </td>
                     <td>${kwh(r.kwh, this.locale, 2)}</td>
                     <td>${w(r.peak_w)}</td>
                     <td>

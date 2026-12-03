@@ -69,6 +69,14 @@ export type WhyNote =
   | { code: "limit_full"; at: string; soc: number | null }
   | { code: "earlier_dearer"; before: string; price: number }
   | { code: "buffer"; from: string; buffer_pct: number; min_soc: number }
+  | {
+      code: "buffer_used";
+      from: string;
+      kwh: number;
+      refill_at: string | null;
+      buffer_pct: number;
+      min_soc: number;
+    }
   | { code: "no_grid_charge"; best_gain: number }
   | { code: "day_saving"; day: string; cost: number; cost_no_battery: number };
 

@@ -1420,6 +1420,28 @@ export class ZephyrPanel extends LitElement {
           </div>
         </li>`,
       );
+    // The buffer is used on a dear stretch and refilled cheaply afterwards (0.8.210).
+    const used = notes.find(
+      (n): n is Extract<WhyNote, { code: "buffer_used" }> =>
+        n.code === "buffer_used",
+    );
+    if (used && shownDays.has(dayOf(used.from)))
+      items.push(
+        html`<li class="wb">
+          <span
+            class="wbar"
+            style="background:${actionFill("deliver")};opacity:.6"
+          ></span>
+          <div>
+            <b
+              >${this.tr("why.b.buffer_used_title", { time: this.when(used.from) })}</b
+            ><br />
+            <span class="muted"
+              >${this.tr(used.refill_at ? "why.b.buffer_used" : "why.b.buffer_used_no_refill", { kwh: kwh(used.kwh, this.locale, 1), buffer: percent(used.buffer_pct, this.locale), time: used.refill_at ? this.when(used.refill_at) : "" })}</span
+            >
+          </div>
+        </li>`,
+      );
     const savings = notes.filter(
       (n): n is Extract<WhyNote, { code: "day_saving" }> =>
         n.code === "day_saving" && shownDays.has(n.day),

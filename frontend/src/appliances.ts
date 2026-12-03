@@ -40,6 +40,8 @@ export interface ApplianceRun {
   peak_w: number;
   counted: boolean;
   reason: "too_small" | "no_heating" | string | null;
+  /** Runs joined into this one (0.8.222); only when more than 0. */
+  merged?: number;
 }
 
 export interface PlannedRunView {

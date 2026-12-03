@@ -49,8 +49,21 @@ export interface Pack {
 
 export type Phase = "L1" | "L2" | "L3";
 
+/** What the distributor does with a set (M7c §11); null with one set. */
+export interface SetDistributor {
+  /** Asked of this set, W (− = deliver); null when nothing is asked. */
+  setpoint: number | null;
+  active: boolean;
+  starts_1h?: number;
+  failed_starts?: number;
+  /** Skipped after a failed start, seconds left. */
+  blocked_s?: number;
+  learned_start_s?: { cold_s: number | null; awake_s: number | null };
+}
+
 export interface SetInfo {
   id: string;
+  distributor?: SetDistributor | null;
   number: number;
   /** Own name (0.8.142); null = "Set n". */
   name?: string | null;
@@ -675,6 +688,7 @@ export class ZephyrSets extends LitElement {
         <span class="muted"
           >${s.power_w === null ? "–" : signedWatts(s.power_w, this.locale)}</span
         >
+        ${this.renderAsked(s)}
         <span class="muted cmeta"
           >${this.tr(s.packs.length === 1 ? "sets.packs_1" : "sets.packs_n", { n: s.packs.length })}${s.capacity_kwh ? ` · ${kwh(s.capacity_kwh, this.locale)}` : ""}${
             s.enclosure_temp === null
@@ -686,8 +700,52 @@ export class ZephyrSets extends LitElement {
       <div class="bar thin" aria-hidden="true">
         <div class="fill" style=${socFill(s.soc ?? 0)}></div>
       </div>
-      ${this.renderBlocked(s)}
+      ${this.renderBlocked(s)} ${this.renderDistBlocked(s)}
+      ${
+        s.distributor?.learned_start_s
+          ? html`<p class="cstart muted">
+              ${this.tr("sets.start_time")}:
+              ${this.tr("sets.start_time_v", {
+                cold: this.num(
+                  Math.round(s.distributor.learned_start_s.cold_s ?? 0),
+                ),
+                awake: this.num(
+                  Math.round(s.distributor.learned_start_s.awake_s ?? 0),
+                ),
+              })}
+            </p>`
+          : nothing
+      }
     </article>`;
+  }
+
+  /** "gevraagd −420 W" with a dot: active (the distributor uses it now) or resting. */
+  private renderAsked(
+    s: SetInfo,
+    bare = false,
+  ): TemplateResult | typeof nothing {
+    const d = s.distributor;
+    if (!d) return nothing;
+    const w =
+      d.setpoint === null || d.setpoint === undefined
+        ? "–"
+        : signedWatts(d.setpoint, this.locale);
+    return html`<span class="asked"
+      ><i
+        class=${d.active ? "dot on" : "dot"}
+        title=${this.tr(d.active ? "sets.dist_active" : "sets.dist_rest")}
+      ></i
+      >${d.setpoint === null || d.setpoint === undefined ? "" : `${bare ? w : this.tr("sets.asked", { w })} · `}${this.tr(d.active ? "sets.dist_active" : "sets.dist_rest")}</span
+    >`;
+  }
+
+  /** After a failed start the distributor skips the set for a while. */
+  private renderDistBlocked(s: SetInfo): TemplateResult | typeof nothing {
+    const b = s.distributor?.blocked_s ?? 0;
+    if (b <= 0) return nothing;
+    return html`<p class="distnote" role="status">
+      ${this.tr("sets.dist_blocked", { min: Math.max(1, Math.round(b / 60)) })}
+    </p>`;
   }
 
   private renderSet(s: SetInfo, count: number): TemplateResult {
@@ -750,6 +808,14 @@ export class ZephyrSets extends LitElement {
       }
       <dl>
         ${dl(this.tr("sets.power"), s.power_w === null ? "–" : signedWatts(s.power_w, this.locale))}
+        ${
+          s.distributor
+            ? html`<div>
+                <dt>${this.tr("sets.asked_label")}</dt>
+                <dd>${this.renderAsked(s, true)}</dd>
+              </div>`
+            : nothing
+        }
         ${s.solar_w ? dl(this.tr("sets.solar"), signedWatts(s.solar_w, this.locale).replace("+", "")) : nothing}
         ${dl(this.tr("sets.inverter"), s.enclosure_temp === null ? "–" : `${this.num(s.enclosure_temp)} °C`, tempBand(s.enclosure_temp))}
         ${dl(this.tr("sets.last_full"), lastFull)}
@@ -760,7 +826,23 @@ export class ZephyrSets extends LitElement {
             ? `${this.num(s.limits.min)}–${this.num(s.limits.max)} %`
             : "–",
         )}
+        ${
+          s.distributor?.learned_start_s
+            ? dl(
+                this.tr("sets.start_time"),
+                this.tr("sets.start_time_v", {
+                  cold: this.num(
+                    Math.round(s.distributor.learned_start_s.cold_s ?? 0),
+                  ),
+                  awake: this.num(
+                    Math.round(s.distributor.learned_start_s.awake_s ?? 0),
+                  ),
+                }),
+              )
+            : nothing
+        }
       </dl>
+      ${this.renderDistBlocked(s)}
       <div class="foot">
         <span>${count >= 6 ? this.tr("sets.max_sets") : ""}</span>
         ${count < 6 ? html`<a class="button" href="/config/integrations/integration/zephyr">${this.tr("sets.add")}</a>` : nothing}
@@ -1231,6 +1313,38 @@ export class ZephyrSets extends LitElement {
       align-items: baseline;
       gap: 4px 14px;
       margin-top: 8px;
+    }
+    .asked {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      color: var(--z-muted);
+    }
+    dd .asked {
+      font-size: inherit;
+      color: var(--z-text);
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--z-track);
+      border: 1px solid var(--z-muted);
+      box-sizing: border-box;
+    }
+    .dot.on {
+      background: var(--z-soc-good, #5fb37f);
+      border-color: transparent;
+    }
+    .cstart {
+      margin: 6px 0 0;
+      font-size: 12px;
+    }
+    .distnote {
+      margin: 8px 0 0;
+      font-size: 13px;
+      color: var(--z-temp-warm, #e8954a);
     }
     .csoc {
       font-family: var(--z-font-head);
