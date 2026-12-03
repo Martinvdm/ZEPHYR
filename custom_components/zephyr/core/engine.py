@@ -241,7 +241,22 @@ class _SetState:
     grid_reverse_sent: tuple[GridReverse, float] | None = None
     relay_state: int | None = None
     """Sign of the last own command: 1 charging, -1 delivering, 0 idle or standby (relay count)."""
+    adopt: bool = False
+    """Going live: take the set's reported state over at its first report (OPDRACHT-herstart-standby §1)."""
     counters: SetCounters = field(default_factory=SetCounters)
+
+
+ADOPT_IDLE_W = 50
+"""|W| below which a set going live counts as standing still."""
+
+
+def adopted_state(r: SetReport) -> str:
+    """What a set does when ZEPHYR goes live: ``standby`` (smartMode 0, limits 0, no power),
+    ``idle`` (limits 0, no power) or ``active``."""
+    still = (r.input_limit or 0) == 0 and (r.output_limit or 0) == 0 and abs(r.battery_power_ac) < ADOPT_IDLE_W
+    if not still:
+        return "active"
+    return "standby" if r.smart_mode == 0 else "idle"
 
 
 class ZephyrEngine:
@@ -279,6 +294,12 @@ class ZephyrEngine:
         self._align_p1 = False
         self._grid_history: deque[tuple[float, float]] = deque(maxlen=100)
         self._started: float | None = None
+        self.adopted: dict[str, str] = {}
+        """Per set what it did when ZEPHYR went live: standby, idle or active (OPDRACHT-herstart-standby §1.2.4)."""
+        self.first_commands: dict[str, str] = {}
+        """Per adopted set the kind of its first command after going live; absent: nothing sent yet."""
+        self._adopt_new = False
+        """Live: a set seen for the first time is taken over at its first report too."""
         self._p1_changed_at: float | None = None
         self._p1_gaps: deque[float] = deque(maxlen=30)
         self._p1_seq = 0
@@ -335,7 +356,15 @@ class ZephyrEngine:
         last hour and 24 hours whatever the mode, and the flash safety net needs them.
         """
         measured = sum(v.report.battery_power_ac for v in sets if v.report is not None and v.online)
-        self._sets = {key: _SetState(counters=state.counters) for key, state in self._sets.items()}
+        self._sets = {key: _SetState(counters=state.counters, adopt=live) for key, state in self._sets.items()}
+        self.adopted = {}
+        self.first_commands = {}
+        self._adopt_new = live
+        if live:
+            for view in sets:
+                self._sets.setdefault(view.key, _SetState(adopt=True))
+                if view.report is not None and view.online:
+                    self._adopt(self._sets[view.key], view, now)
         self.tally_virtual = GridTally()
         self._twin_reset()
         if live:
@@ -503,7 +532,7 @@ class ZephyrEngine:
         if self._twins is not None:
             sets = self._twin_views(now, sets)
         for view in sets:
-            state = self._sets.setdefault(view.key, _SetState())
+            state = self._sets.setdefault(view.key, _SetState(adopt=self._adopt_new))
             self._update_flags(state, view)
             if view.report is not None and view.online:
                 day = self.day_of(now)
@@ -588,7 +617,7 @@ class ZephyrEngine:
         if self.controller.followed_battery and primary is not None:
             # Shadow mode: the set already runs at this power, so nothing would be written.
             for view in group or [primary]:
-                self._sets.setdefault(view.key, _SetState()).last_power = targets[view.key]
+                self._sets.setdefault(view.key, _SetState(adopt=self._adopt_new)).last_power = targets[view.key]
             self.controller.followed_battery = False
         # While waiting for the first P1 report, leave the sets as they are.
         commands = [] if waiting_for_p1 else self._commands(now, sets, targets, all_standby)
@@ -1016,7 +1045,7 @@ class ZephyrEngine:
         reports = {v.key: self._real_reports.get(v.key, v.report) for v in group} if shadow else {v.key: v.report for v in group}
         for key in result.adopted:
             # Taken over as it runs: no start, no command for what it already does (SPEC §7.2).
-            state = self._sets.setdefault(key, _SetState())
+            state = self._sets.setdefault(key, _SetState(adopt=self._adopt_new))
             state.last_power = result.setpoints.get(key, 0)
             state.last_sent_at = now
             state.standby = False
@@ -1035,10 +1064,31 @@ class ZephyrEngine:
                     continue
                 if r.input_limit == 0 and r.output_limit == 0 and abs(r.battery_power_ac) < 50:
                     # Already idle: no standby command for a set that is standing still.
-                    state = self._sets.setdefault(v.key, _SetState())
+                    state = self._sets.setdefault(v.key, _SetState(adopt=self._adopt_new))
                     state.standby, state.last_power, state.zero_since = True, 0, now
                     state.relay_state = 0
         return result.setpoints
+
+    def _adopt(self, state: _SetState, view: SetView, now: float) -> None:
+        """OPDRACHT-herstart-standby §1: going live, continue from what the set reports.
+
+        In standby: ZEPHYR is in standby too, the standby time already past, so a plan that holds
+        sends nothing (before: a 0 W command woke the set, 5 min later standby again: one flash per
+        restart). Standing still in smartMode 1: no command now, the normal standby timer runs.
+        Running: the controller takes the power over (``take_over``)."""
+        r = view.report
+        assert r is not None
+        state.adopt = False
+        kind = adopted_state(r)
+        self.adopted[view.key] = kind
+        if kind == "active":
+            return
+        state.last_power, state.last_sent_at, state.relay_state = 0, now, 0
+        if kind == "standby":
+            state.standby = True
+            state.zero_since = now - self.settings.standby_after
+        else:
+            state.zero_since = now
 
     def distributor_view(self, now: float) -> dict[str, Any] | None:
         """Diagnostics of the distributor (shadow mode with more than one set)."""
@@ -1047,75 +1097,90 @@ class ZephyrEngine:
         return self.distributor.diagnostics(now)
 
     def _commands(self, now: float, sets: Sequence[SetView], targets: dict[str, int], all_standby: bool) -> list[Command]:
-        s = self.settings
         commands: list[Command] = []
         for view in sets:
-            state = self._sets.setdefault(view.key, _SetState())
+            state = self._sets.setdefault(view.key, _SetState(adopt=self._adopt_new))
             r = view.report
             if r is None or not view.online:
                 continue
-            if r.calibrating or r.bypass:
-                # The set calibrates itself or passes solar straight to the house: write nothing,
-                # no 0 W and no standby (SPEC-basis §8). The idle timer starts again afterwards.
-                state.zero_since = None
-                continue
-            # First time we see the set (or settings changed): its SOC limits must match ours.
-            flash_ok = (
-                state.counters.flash_count(now, 3600) < s.flash_limit_hour and state.counters.flash_count(now, 86400) < s.flash_limit_day
-            )
-            state.flash_paused = not flash_ok
-            if not state.limits_checked and flash_ok:
-                state.limits_checked = True
-                cause = (self.limits_cause or "soc_limits") if state.seen else "startup"
-                state.seen = True
-                if r.min_soc != s.min_soc or r.max_soc != s.max_soc:
-                    commands.append(Command(view.key, soc_limits_command(s.min_soc, s.max_soc), "soc_limits", cause))
-                    self._record(state, cause, now)
-            target = targets.get(view.key, 0)
-            offgrid = r.offgrid_power > 0
-            if target == 0:
-                state.zero_since = state.zero_since if state.zero_since is not None else now
-            else:
-                state.zero_since = None
-            go_standby = (all_standby or (state.zero_since is not None and now - state.zero_since >= s.standby_after)) and not offgrid
-            if go_standby and not flash_ok:
-                # Flash safety net (PLAN-M4b §2.7): 0 W in RAM instead of standby in flash.
-                go_standby = False
-                target = 0
-            if go_standby:
-                if not state.standby:
-                    commands.append(Command(view.key, standby_command(), "standby"))
-                    self._record(state, "standby", now)
-                    self._relay(state, r, 0, now, "standby")
-                    state.standby = True
-                    state.last_power = 0
-                    state.last_sent_at = now
-                continue
-            if not self._should_send(state, target, now):
-                continue
-            if target == state.last_power and _report_matches(r, target):
-                # Refresh due, but the set already reports exactly this command: nothing to send.
-                state.last_sent_at = now
-                state.counters.record("skipped", now, self.day_of(now))
-                continue
-            direction = AcMode.CHARGE if target > 0 else AcMode.DELIVER if target < 0 else None
-            include_ac = direction is not None and (direction is not state.last_ac_mode or state.standby or r.ac_mode is not direction)
-            commands.append(
-                Command(
-                    view.key,
-                    power_command(target, include_ac_mode=include_ac, charge_max=r.charge_max_limit, deliver_max=r.inverse_max_power),
-                    "power",
-                )
-            )
-            self._record(state, "power", now)
-            self._relay(state, r, (target > 0) - (target < 0), now, "stop")
-            if direction is not None:
-                state.last_ac_mode = direction
-            state.last_power = target
-            state.last_sent_at = now
-            state.standby = False
+            if state.adopt:
+                self._adopt(state, view, now)  # §1.2.3: the first report after going live
+            sent = len(commands)
+            self._commands_for(now, view, state, r, targets, all_standby, commands)
+            if view.key in self.adopted and view.key not in self.first_commands and len(commands) > sent:
+                self.first_commands[view.key] = commands[-1].kind
         self._grid_reverse(now, sets, commands)
         return commands
+
+    def _commands_for(
+        self,
+        now: float,
+        view: SetView,
+        state: _SetState,
+        r: SetReport,
+        targets: dict[str, int],
+        all_standby: bool,
+        commands: list[Command],
+    ) -> None:
+        s = self.settings
+        if r.calibrating or r.bypass:
+            # The set calibrates itself or passes solar straight to the house: write nothing,
+            # no 0 W and no standby (SPEC-basis §8). The idle timer starts again afterwards.
+            state.zero_since = None
+            return
+        # First time we see the set (or settings changed): its SOC limits must match ours.
+        flash_ok = state.counters.flash_count(now, 3600) < s.flash_limit_hour and state.counters.flash_count(now, 86400) < s.flash_limit_day
+        state.flash_paused = not flash_ok
+        if not state.limits_checked and flash_ok:
+            state.limits_checked = True
+            cause = (self.limits_cause or "soc_limits") if state.seen else "startup"
+            state.seen = True
+            if r.min_soc != s.min_soc or r.max_soc != s.max_soc:
+                commands.append(Command(view.key, soc_limits_command(s.min_soc, s.max_soc), "soc_limits", cause))
+                self._record(state, cause, now)
+        target = targets.get(view.key, 0)
+        offgrid = r.offgrid_power > 0
+        if target == 0:
+            state.zero_since = state.zero_since if state.zero_since is not None else now
+        else:
+            state.zero_since = None
+        go_standby = (all_standby or (state.zero_since is not None and now - state.zero_since >= s.standby_after)) and not offgrid
+        if go_standby and not flash_ok:
+            # Flash safety net (PLAN-M4b §2.7): 0 W in RAM instead of standby in flash.
+            go_standby = False
+            target = 0
+        if go_standby:
+            if not state.standby:
+                commands.append(Command(view.key, standby_command(), "standby"))
+                self._record(state, "standby", now)
+                self._relay(state, r, 0, now, "standby")
+                state.standby = True
+                state.last_power = 0
+                state.last_sent_at = now
+            return
+        if not self._should_send(state, target, now):
+            return
+        if target == state.last_power and _report_matches(r, target):
+            # Refresh due, but the set already reports exactly this command: nothing to send.
+            state.last_sent_at = now
+            state.counters.record("skipped", now, self.day_of(now))
+            return
+        direction = AcMode.CHARGE if target > 0 else AcMode.DELIVER if target < 0 else None
+        include_ac = direction is not None and (direction is not state.last_ac_mode or state.standby or r.ac_mode is not direction)
+        commands.append(
+            Command(
+                view.key,
+                power_command(target, include_ac_mode=include_ac, charge_max=r.charge_max_limit, deliver_max=r.inverse_max_power),
+                "power",
+            )
+        )
+        self._record(state, "power", now)
+        self._relay(state, r, (target > 0) - (target < 0), now, "stop")
+        if direction is not None:
+            state.last_ac_mode = direction
+        state.last_power = target
+        state.last_sent_at = now
+        state.standby = False
 
     def _relay(self, state: _SetState, r: SetReport, new: int, now: float, to_idle: str) -> None:
         """Count an own relay switch (OPDRACHT-zonneladen §3): every command that takes the set
@@ -1248,7 +1313,7 @@ class ZephyrEngine:
 
     def counters_record(self, key: str, kind: str, now: float) -> None:
         """Count a write made outside the engine (live writes, the write test)."""
-        self._sets.setdefault(key, _SetState()).counters.record(kind, now, self.day_of(now))
+        self._sets.setdefault(key, _SetState(adopt=self._adopt_new)).counters.record(kind, now, self.day_of(now))
 
     def counters_export(self, now: float, wall: float) -> dict[str, Any]:
         """The counters of every set, to keep over a restart (wall-clock seconds)."""
@@ -1257,7 +1322,7 @@ class ZephyrEngine:
     def counters_restore(self, data: Mapping[str, Any] | None, now: float, wall: float) -> None:
         for key, stored in (data or {}).items():
             if isinstance(stored, Mapping):
-                self._sets.setdefault(key, _SetState()).counters.restore(stored, now, wall)
+                self._sets.setdefault(key, _SetState(adopt=self._adopt_new)).counters.restore(stored, now, wall)
 
     def counters(self, now: float) -> dict[str, dict[str, int]]:
         """Writes and relay switches per set over the last hour and 24 hours (B33)."""

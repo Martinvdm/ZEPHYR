@@ -18,6 +18,9 @@ from enum import StrEnum
 
 from .settings import Settings
 
+ADOPTED_IMPORT_W = 50.0
+"""W of import (or export) on the meter that decides what a taken-over charge is (§2)."""
+
 
 class Direction(StrEnum):
     NONE = "none"
@@ -105,6 +108,8 @@ class ZeroMeterController:
         self._import_since: float | None = None
         self.solar_waiting: float | None = None
         """Mean solar surplus (W) while a start from solar is held back; None otherwise."""
+        self._adopted_charge = False
+        """Charging taken over when going live, not started by ZEPHYR (OPDRACHT-herstart-standby §2)."""
 
     @property
     def charging_side(self) -> bool:
@@ -123,6 +128,9 @@ class ZeroMeterController:
         if follow:
             self._last_direction = Direction.CHARGE if follow > 0 else Direction.DELIVER
             self._active_at = now
+        # §2: charging that was running is no solar session of ZEPHYR's own (no minimum on-time,
+        # no stop delay); with import on the meter it is not solar charging at all.
+        self._adopted_charge = follow > 0
 
     def reset(self, now: float) -> None:
         """Start from zero (mode change, restart, safety stop)."""
@@ -139,6 +147,7 @@ class ZeroMeterController:
         self._charge_on_at = -1e9
         self._import_since = None
         self.solar_waiting = None
+        self._adopted_charge = False
 
     # --- helpers -------------------------------------------------------
 
@@ -196,6 +205,21 @@ class ZeroMeterController:
             if inp.sample == self._last_sample:
                 return self._unchanged(inp, regulated=False)  # nothing new measured
             self._last_sample = inp.sample
+        if self._adopted_charge:
+            if self.setpoint <= 0:
+                self._adopted_charge = False
+            elif inp.grid_power > ADOPTED_IMPORT_W:
+                # §2.2.3: charging taken over while the meter shows import (from the grid after a
+                # restart): straight to 0, not down step by step as if it were solar.
+                self._adopted_charge = False
+                self._prev_setpoint, self.setpoint = self.setpoint, 0
+                self._setpoint_at = self._last_step = inp.now
+                self._import_since = None
+                return ControllerOutput(setpoint=0, demand=-inp.grid_power, regulated=True, waiting_for_direction=False)
+            elif inp.grid_power < -ADOPTED_IMPORT_W:
+                # A surplus on the meter: it is solar charging now, counted from here (§2.2.2).
+                self._adopted_charge = False
+                self._charge_on_at = inp.now
 
         settling = inp.now - self._setpoint_at < self._settle_time(inp.p1_interval)
         if not settling and self.wait_for_reach and inp.now - self._setpoint_at < s.reach_timeout:
@@ -353,7 +377,7 @@ class ZeroMeterController:
         on-time (§1.2.3); until then it stays at ``min_power``. Not for a real load that asks the
         battery to deliver (≥ ``reverse_min_power``), and not when the set may not charge (full)."""
         s = self.settings
-        if self.setpoint <= 0 or new > 0:
+        if self.setpoint <= 0 or new > 0 or self._adopted_charge:
             self._import_since = None
             return new
         if inp.max_charge < s.min_power or demand_limited <= -max(s.reverse_min_power, s.min_power):

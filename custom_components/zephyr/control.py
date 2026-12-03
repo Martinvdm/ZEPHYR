@@ -839,8 +839,21 @@ class ZephyrControl:
             await self._all_to_zero()
             LOGGER.info("ZEPHYR back in shadow mode")
         self._log_event("live" if live else "shadow")
-        self.note_live("live" if live else "shadow", reason)
+        if live:
+            # OPDRACHT-herstart-standby §1.2.4: what each set did when live began (by set number).
+            self.note_live("live", reason, adopted=self.adopted_view()["adopted"])
+        else:
+            self.note_live("shadow", reason)
         self.async_step()
+
+    def adopted_view(self) -> dict[str, dict[str, str | None]]:
+        """Per set number: the state taken over when live began, and its first command (None: none)."""
+        number = {key: str(c.number) for key, c in self.runtime.coordinators.items()}
+        engine = self.engine
+        return {
+            "adopted": {number.get(k, "?"): v for k, v in engine.adopted.items()},
+            "first_command": {number.get(k, "?"): engine.first_commands.get(k) for k in engine.adopted},
+        }
 
     # --- why live started or stopped, kept over restarts -----------------------------
 

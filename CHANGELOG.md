@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### 0.8.221 — Restart: the set's standby is taken over, no solar charging on import
+Bjorn 02-12: ten of twelve standby flash writes came exactly 5 min after a HA restart; after a restart while charging from the grid ZEPHYR logged `charging_solar` for 30 s while the meter imported.
+- Going live (also `resumed` after a restart), ZEPHYR takes each set's reported state over. In standby (smartMode 0, limits 0, no power) and a plan that holds: nothing is sent, no wake-up and no new standby. Standing still in smartMode 1: no command now, standby after the normal 5 min. Running: the controller continues from its power, as before. Without a report yet it waits for the first one instead of sending 0 W.
+- Charging that was running when live began is no own solar session: with import on the meter it goes straight to 0 (no minimum on-time, no stop delay). With a surplus it continues as solar charging, counted from then.
+- Diagnostics `control.live_start` (per set number `adopted`: standby, idle or active, and `first_command`); the `live` entry in the live history carries `adopted` too.
+
 ### 0.8.220 — Planner: grid charging only in the room under the grid limit (netgrens B.6)
 - When it plans L, the planner now charges per quarter at most what the expected house use leaves under the grid limit: main fuse × margin per phase (one phase: the whole house; three phases: a third of the house on the sets' phase), and the maximum grid import in W when set. The excluded air conditioner's import counts too.
 - So it no longer plans charging the grid guard would cut; it moves the charge to a quieter quarter. Solar charging is not limited.

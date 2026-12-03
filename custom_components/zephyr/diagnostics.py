@@ -113,6 +113,7 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ZephyrC
                 "crossed": settings_now.target_grid_charge > settings_now.target_grid_deliver,
             },
             "idle_small_24h": control.idle_small.view(time.monotonic()),
+            "live_start": control.adopted_view(),
             "live": {
                 "since_s": None if control.live_since is None else round(time.monotonic() - control.live_since),
                 "blockers": control.live_blockers() if control.shadow else [],
