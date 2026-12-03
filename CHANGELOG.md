@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### 0.8.230 — Second controller: also during a fight, and by acMode
+- A set held by another system while ZEPHYR keeps rewriting it was checked only after ZEPHYR's writes had settled, so in a fight the check could wait forever. A reported value ZEPHYR did not send (not the new one, not the one before, none of its recent ones) is now checked at once.
+- A set blocked after a failed start counts as "not a second controller" only when it does (almost) nothing; a set that runs on another system's command does count.
+- Scan #4: acMode as a second signal. In Bjorn's diagnostics (1–3-12) the set changed acMode only within a minute of ZEPHYR's own command. Now a set that runs in another acMode than ZEPHYR's last one (at least 20 s after it) counts as a report of another system (`foreign_report` with `ac_mode_sent`).
+- `zephyr/sets`: per set `distributor` with more than one set (setpoint, active, starts in the last hour, failed starts, blocked seconds, learned start time) for the panel.
+
 ### 0.8.229 — Less load on the recorder
 Bjorn 03-12: over 10 days ZEPHYR wrote ±1.3 M recorder rows for the installation and ±0.4 M for set 1; half of it was `sensor.zephyr_grid_power`, a copy of his own P1 sensor (OPDRACHT-recorder-belasting). The control itself still works on every reading; this only changes what is written to Home Assistant.
 - **Power sensors** (total and per set: power, charge, discharge, solar, off-grid, setpoint, grid) write a new state only on a change of ≥ 10 W and ≥ 2 %, a change of sign or 0, or after 10 s with another value; never twice within 1 s.

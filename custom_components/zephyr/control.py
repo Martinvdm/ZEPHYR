@@ -137,6 +137,8 @@ INHERITED_PLAN_FOR: Final = timedelta(minutes=15)
 """How long the plan of before a reload may be used while the new planner calculates (scan #11)."""
 
 
+FAILED_START_W: Final = 50
+"""A set blocked after a failed start that does (almost) nothing is not a second controller; one that runs is."""
 LAST_LIMITS_KEY: Final = "_last_limits"
 P1_QUALITY_KEY: Final = "_p1_quality"
 """Key in the writes store with the P1 stale and invalid events of the last 24 h."""
@@ -299,6 +301,7 @@ class ZephyrControl:
             old = handover.writers[key]
             writer.last_props, writer.last_at, writer.limits_before = old.last_props, old.last_at, old.limits_before
             writer.last_limits, writer.limits_at = old.last_limits, old.limits_at
+            writer.last_ac_mode, writer.ac_mode_at = old.last_ac_mode, old.ac_mode_at
             writer.recent.extend(old.recent)
         self.live_history.extend(handover.live_history)
         if handover.plan is not None:
@@ -1410,8 +1413,9 @@ class ZephyrControl:
             report = data.report if data and data.online else None
             if report is None or writer.last_props is None or writer.last_at is None:
                 continue
-            if now - writer.last_at < self.SETTLE_FOR_CHECK or self._checked_report.get(key) == report.timestamp:
+            if self._checked_report.get(key) == report.timestamp:
                 continue
+            settling = now - writer.last_at < self.SETTLE_FOR_CHECK
             # The limits are checked against the last command that set them, not the last write:
             # after SOC limits or gridReverse another system could otherwise drive unseen (scan #3).
             sent = writer.last_limits or {}
@@ -1425,16 +1429,35 @@ class ZephyrControl:
             mismatch = limits_sent and (
                 abs(report.input_limit - sent["inputLimit"]) > 20 or abs(report.output_limit - sent["outputLimit"]) > 20
             )
+            # Scan #4: acMode as a second signal. In Bjorn's diagnostics (1–3-12) the set changed
+            # acMode only within a minute of ZEPHYR's own command, never by itself. Only while the
+            # set runs, and not while ZEPHYR's own acMode may still be on its way.
+            ac_mismatch = (
+                not mismatch
+                and writer.last_ac_mode is not None
+                and report.ac_mode is not None
+                and report.ac_mode != writer.last_ac_mode
+                and abs(report.battery_power_ac) >= FAILED_START_W
+                and (writer.ac_mode_at is None or now - writer.ac_mode_at >= self.NOT_APPLIED_AFTER)
+                and not settling
+            )
             before = writer.limits_before
             still_old = before is not None and abs(report.input_limit - before[0]) <= 20 and abs(report.output_limit - before[1]) <= 20
+            earlier = mismatch and _matches_earlier(report.input_limit, report.output_limit, writer.recent, now, self.EARLIER_COMMAND_FOR)
+            if settling and not (mismatch and not still_old and not earlier):
+                # Right after an own write the set may still be applying it. Only a value ZEPHYR
+                # did not send (not the new one, not the one before, none of its recent ones) is
+                # checked at once: in a fight ZEPHYR rewrites the set every few seconds and the
+                # check would otherwise wait forever (3-12, set 2 test).
+                continue
             if mismatch and still_old and now - limits_at < self.NOT_APPLIED_AFTER:
                 continue  # the set has not applied the command yet (starting): check the next report
-            if mismatch and still_old and self.engine.distributor.blocked(key, now):
+            if mismatch and still_old and abs(report.battery_power_ac) < FAILED_START_W and self.engine.distributor.blocked(key, now):
                 # M7c §8: a failed start (a cold battery in the garage that does not start): the
                 # distributor blocked the set and moved on. Not a second controller.
                 self._checked_report[key] = report.timestamp
                 continue
-            if mismatch and _matches_earlier(report.input_limit, report.output_limit, writer.recent, now, self.EARLIER_COMMAND_FOR):
+            if earlier:
                 # 28-11: ZEPHYR sent A and soon B; the set still shows A. That is ZEPHYR's own
                 # command, a set catching up, not a second controller: check the next report.
                 continue
@@ -1444,6 +1467,16 @@ class ZephyrControl:
                 writer.stats.smartmode_reverted.append(now)
             self._reverted[key] = reverted
             self._smartmode_issue(key, now)
+            if ac_mismatch:
+                self._foreign.append(now)
+                context = {**self._foreign_context(key, report, sent, now), "ac_mode_sent": writer.last_ac_mode}
+                self._log_event("foreign_report", **context)
+                LOGGER.warning(
+                    "Set %s reports acMode %s; ZEPHYR's last was %s",
+                    self.runtime.coordinators[key].number,
+                    report.ac_mode,
+                    writer.last_ac_mode,
+                )
             if mismatch:
                 self._foreign.append(now)
                 self._foreign_seen.append(

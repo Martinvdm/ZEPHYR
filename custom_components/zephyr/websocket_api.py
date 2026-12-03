@@ -398,6 +398,10 @@ def _activity(entry: ZephyrConfigEntry) -> list[dict[str, Any]]:
     return [{**s, "start": _iso(s["start"]), "end": _iso(s["end"])} for s in segments]
 
 
+DIST_FIELDS = ("starts_1h", "failed_starts", "blocked_s", "learned_start_s")
+"""The distributor's figures per set that the panel gets (M7c §11)."""
+
+
 def sets_view(hass: HomeAssistant, entry: ZephyrConfigEntry) -> dict[str, Any]:
     """Sets with their packs, cell balance and history (SPEC-ui §3.3).
 
@@ -406,7 +410,10 @@ def sets_view(hass: HomeAssistant, entry: ZephyrConfigEntry) -> dict[str, Any]:
     runtime = entry.runtime_data
     control = runtime.control
     assert control is not None
-    counters = control.engine.counters(time.monotonic())
+    now_m = time.monotonic()
+    counters = control.engine.counters(now_m)
+    dist = control.engine.distributor.diagnostics(now_m) if len(runtime.coordinators) > 1 else None
+    targets = control.result.targets if control.result is not None else {}
     history = runtime.packs.history if runtime.packs is not None else PackHistory()
     today = dt_util.now().date()
     sets: list[dict[str, Any]] = []
@@ -467,6 +474,14 @@ def sets_view(hass: HomeAssistant, entry: ZephyrConfigEntry) -> dict[str, Any]:
                 "last_full": None if report is None else history.sets_full.get(report.serial),
                 "relays_24h": relays,
                 "packs": packs,
+                # M7c §11: with more than one set, what the distributor does with this set.
+                "distributor": None
+                if dist is None
+                else {
+                    "setpoint": targets.get(key),
+                    "active": key in dist["active"],
+                    **{k: v for k, v in dist["sets"].get(key, {}).items() if k in DIST_FIELDS},
+                },
             }
         )
     return {"now": dt_util.utcnow().isoformat(), "sets": sets, "activity_24h": _activity(entry)}

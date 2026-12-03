@@ -64,6 +64,9 @@ class SetWriter:
         ``gridReverse``) leaves it, so another system writing limits afterwards is still seen
         (scan #3)."""
         self.limits_at: float | None = None
+        self.last_ac_mode: int | None = None
+        """acMode of ZEPHYR's last command that set it (scan #4: a second signal for another system)."""
+        self.ac_mode_at: float | None = None
         self.limits_before: tuple[int, int] | None = None
         """The limits (in, out) the set reported when the last command was written: while the set
         still shows these, it has not applied the command yet (a start from 0 W takes 9-17 s)."""
@@ -127,6 +130,8 @@ class SetWriter:
                 self.last_limits = props
                 self.limits_at = self.last_at
                 self.recent.append((self.last_at, props["inputLimit"], props["outputLimit"]))
+            if "acMode" in props:
+                self.last_ac_mode, self.ac_mode_at = props["acMode"], self.last_at
             ok = True
         self.stats.last_duration = time.monotonic() - started
         if self._on_done is not None:

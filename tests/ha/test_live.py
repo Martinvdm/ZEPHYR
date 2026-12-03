@@ -718,7 +718,7 @@ async def test_live_off_with_two_sets_zeros_both(hass: HomeAssistant, fake_sets:
     assert len(zeros) == 2
 
 
-async def test_foreign_writer_on_set_2_is_seen(hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory) -> None:
+async def test_foreign_writer_on_set_2_stops_live(hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory) -> None:
     """M7c §7: the check per set runs against that set's own last command: another system on set 2 is seen there."""
     fake_sets.apply = True
     await _install_with_p1(hass, fake_sets)
@@ -730,8 +730,10 @@ async def test_foreign_writer_on_set_2_is_seen(hass: HomeAssistant, fake_sets: F
         await _p1(hass, freezer, 2500)
     assert [p for serial, p in fake_sets.writes if serial == "EEB4AEXAMPLE002"], "set 2 should be in use"
     assert hass.states.get("switch.zephyr_control").state == "on"
-    fake_sets.apply = False  # the other system holds set 2
-    fake_sets.answers["10.0.0.11"]["properties"].update({"outputLimit": 1234, "inputLimit": 0, "smartMode": 1})
+    fake_sets.apply = False  # the other system holds set 2, and the set delivers what it says
+    fake_sets.answers["10.0.0.11"]["properties"].update(
+        {"outputLimit": 1234, "inputLimit": 0, "smartMode": 1, "outputHomePower": 1234, "packInputPower": 1260, "acMode": 2}
+    )
     fake_sets.answers["10.0.0.11"]["timestamp"] = 1795600000
     freezer.tick(timedelta(seconds=10))
     async_fire_time_changed(hass)
@@ -740,6 +742,15 @@ async def test_foreign_writer_on_set_2_is_seen(hass: HomeAssistant, fake_sets: F
     control = hass.config_entries.async_entries(DOMAIN)[0].runtime_data.control
     seen = [e for e in control.log if e.get("event") == "foreign_report"]
     assert seen and seen[-1]["set"] == 2 and seen[-1]["reported"] == [0, 1234]
+    # The other system keeps holding set 2 while ZEPHYR rewrites it: the second check is not
+    # postponed by those rewrites, live stops within the window.
+    for i in range(1, 6):
+        fake_sets.answers["10.0.0.11"]["timestamp"] = 1795600000 + i
+        freezer.tick(timedelta(seconds=10))
+        async_fire_time_changed(hass)
+        await hass.async_block_till_done()
+        await _p1(hass, freezer, 20)
+    assert hass.states.get("switch.zephyr_control").state == "off"
 
 
 async def test_distributor_switching_a_set_off_is_not_foreign(
@@ -788,3 +799,54 @@ async def test_recorder_load(hass: HomeAssistant, fake_sets: FakeSets, freezer: 
     for key in ("power", "setpoint"):
         item = registry.async_get(f"sensor.zephyr_set_2_{key}")
         assert item is not None and item.disabled_by is None, key
+
+
+async def test_sets_view_shows_the_distributor_per_set(
+    hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory, hass_ws_client: Any
+) -> None:
+    """M7c §11: with two sets, zephyr/sets has per set what the distributor does with it."""
+    await _install_with_p1(hass, fake_sets)
+    await _add_second_set(hass, fake_sets)
+    for _ in range(5):
+        await _p1(hass, freezer, 300)
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id({"type": "zephyr/sets"})
+    sets = (await client.receive_json())["result"]["sets"]
+    assert len(sets) == 2
+    for item in sets:
+        dist = item["distributor"]
+        assert dist is not None and {"setpoint", "active", "failed_starts", "learned_start_s"} <= set(dist)
+
+
+async def test_another_system_flipping_acmode_stops_live(hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory) -> None:
+    """Scan #4: the limits are ZEPHYR's, but the set runs in the other direction (acMode): another system."""
+    await _install_with_p1(hass, fake_sets)
+    await _p1(hass, freezer, 300)
+    await _switch(hass, True)
+    for _ in range(3):
+        await _p1(hass, freezer, 300)
+    control = hass.config_entries.async_entries(DOMAIN)[0].runtime_data.control
+    writer = next(iter(control.writers.values()))
+    writer.last_ac_mode, writer.ac_mode_at = 2, writer.last_at - 60 if writer.last_at else 0.0
+    sent = writer.last_limits or {"inputLimit": 0, "outputLimit": 0}
+    for i in range(2):
+        fake_sets.answers["10.0.0.10"]["properties"].update(
+            {
+                "inputLimit": sent["inputLimit"],
+                "outputLimit": sent["outputLimit"],
+                "acMode": 1,
+                "gridInputPower": 600,
+                "packInputPower": 0,
+                "outputPackPower": 580,
+                "outputHomePower": 0,
+            }
+        )
+        fake_sets.answers["10.0.0.10"]["timestamp"] = 1795700000 + i
+        freezer.tick(timedelta(seconds=30))
+        async_fire_time_changed(hass)
+        await hass.async_block_till_done()
+        await _p1(hass, freezer, 300)
+    await hass.async_block_till_done()
+    foreign = [e for e in control.log if e.get("event") == "foreign_report"]
+    assert any(e.get("ac_mode_sent") == 2 and e.get("ac_mode") == 1 for e in foreign)
+    assert hass.states.get("switch.zephyr_control").state == "off"
