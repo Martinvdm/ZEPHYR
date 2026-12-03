@@ -87,6 +87,7 @@ from .core.self_use import (
     snapshot,
 )
 from .core.settings import Settings
+from .core.shortfall import ShortfallWatch, sample_from
 from .core.solar_now import CounterPower, total, watts
 from .core.stroom import ZERO_REASONS, RegulationLog, ZeroScore
 from .core.test_summary import IdleSmall, summarize
@@ -205,6 +206,9 @@ class ZephyrControl:
         self._writes_store: Store[dict[str, Any]] = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}.writes")
         self._last_own: dict[str, dict[str, int]] = {}
         self._logged_probe_seq = 0
+        self.shortfalls: dict[str, ShortfallWatch] = {}
+        """OPDRACHT-set-vermogen-temperatuur: per set the periods it did less than its limit."""
+        self._shortfall_seen: dict[str, Any] = {}
         """Per set the last limits ZEPHYR wrote before the restart (scan #17)."""
         self.live_since: float | None = None
         self.price_entity: str | None = options.get(CONF_PRICE_ENTITY)
@@ -782,9 +786,41 @@ class ZephyrControl:
                 report=c.data.report if c.data else None,
                 online=bool(c.data and c.data.online),
                 capacity_kwh=c.data.capacity.capacity_kwh if c.data and c.data.capacity else 0.0,
+                cap=self.shortfalls[key].cap() if key in self.shortfalls else None,
             )
             for key, c in self.runtime.coordinators.items()
         ]
+
+    def _watch_shortfalls(self, now: float) -> None:
+        """Every new report: does the set do less than its own limit (heat)? Log start and end."""
+        s = self.engine.settings
+        for key, c in self.runtime.coordinators.items():
+            report = c.data.report if c.data and c.data.online else None
+            if report is None or self._shortfall_seen.get(key) == report.timestamp:
+                continue
+            self._shortfall_seen[key] = report.timestamp
+            watch = self.shortfalls.setdefault(key, ShortfallWatch())
+            watch.update(sample_from(report, now, dt_util.utcnow().isoformat(timespec="seconds"), s.min_soc, s.max_soc))
+            for kind, period in (("start", watch.started), ("end", watch.ended)):
+                if period is not None:
+                    info = period.as_dict()
+                    self._log_event(
+                        "shortfall",
+                        set=c.number,
+                        phase=kind,
+                        direction=info["direction"],
+                        limit_w=info["limit_w"],
+                        low_w=info["low_w"],
+                        mean_w=info["mean_w"],
+                        soc=info["soc_end"],
+                        inv_temp_c=info["inv_temp_max_c"],
+                        pack_temp_c=info["pack_temp_max_c"],
+                        cause=info["cause"],
+                    )
+
+    def shortfall_view(self, key: str) -> dict[str, Any] | None:
+        watch = self.shortfalls.get(key)
+        return None if watch is None else watch.view(time.monotonic())
 
     def live_blockers(self, fresh: bool = False) -> list[str]:
         """Why live cannot start now. ``fresh`` looks in the device registry again (scan #6);
@@ -1240,6 +1276,7 @@ class ZephyrControl:
         now = time.monotonic()
         if self.shadow:
             self._watch_limits_in_shadow(now)
+        self._watch_shortfalls(now)
         views = self._views()
         plan_action = None
         plan_idle = False
