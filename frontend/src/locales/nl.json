@@ -41,7 +41,8 @@
     "p1_zero": "P1",
     "p1_computed": "Berekend",
     "p1_measured": "gemeten",
-    "p1_computed_hint": "Berekend: wat de meter zou tonen als ZEPHYR stuurde. Gemeten nu: {measured}."
+    "p1_computed_hint": "Berekend: wat de meter zou tonen als ZEPHYR stuurde. Gemeten nu: {measured}.",
+    "curtail_shadow": "Zou nu afknijpen naar {pct} % (schaduwmodus: schrijft niets)."
   },
   "battery": {
     "title": "Accu",
@@ -1091,7 +1092,43 @@
     "appl_base_w": "Basis van de stekker: {w}",
     "appl_kind_more": "Meer over wat als run telt",
     "appl_kind_tip": "Vaatwasser, wasmachine en condensdroger: een run telt alleen met een verwarmingselement en genoeg energie. Een warmtepompdroger heeft geen element nodig.",
-    "run_merged": "{n} samengevoegd"
+    "run_merged": "{n} samengevoegd",
+    "exec_title": "Uitvoering per dag",
+    "exec_quarters": "{n} kwartieren",
+    "exec_missed": "{n} niet uitgevoerd",
+    "exec_min": "{n} min",
+    "exec_twin": "tegen de schaduw",
+    "exec_twin_tip": "Vergeleken met wat ZEPHYR gedaan zou hebben (schaduw).",
+    "exec_why": {
+      "full": "vol",
+      "empty": "leeg",
+      "idle_small": "kleine vraag",
+      "switching": "schakelen",
+      "standby_mode": "standby",
+      "no_set": "geen set",
+      "blocked": "geblokkeerd",
+      "temperature": "temperatuur",
+      "calibrating": "kalibratie",
+      "p1_lost": "geen P1",
+      "p1_stale": "P1 niet vers",
+      "p1_missing": "geen P1",
+      "p1_too_slow": "P1 te traag",
+      "p1_probe": "P1-test",
+      "plan_charge_wait": "wacht",
+      "delivering": "leveren",
+      "charging_solar": "zon laden",
+      "charging_solar_skipped": "zon te weinig",
+      "not_expensive": "niet duur",
+      "no_prices": "geen prijzen",
+      "recharge_min": "bijladen",
+      "fast_charge": "snel laden",
+      "fast_discharge": "snel ontladen",
+      "plan_hold": "vasthouden",
+      "plan_charge": "laden",
+      "plan_export": "terugleveren",
+      "plan_hold_export": "vasthouden",
+      "reserve_charge": "reserve"
+    }
   },
   "savings": {
     "title": "Besparing door de accu",
@@ -1276,7 +1313,11 @@
     "airco_not_battery_many": "Airco's niet uit de accu",
     "incomplete": "onvolledig",
     "incomplete_tip": "Vandaag heeft kwartieren van vóór de meting van het airco-verbruik; dit getal is te laag.",
-    "airco_blocked_at": "geblokkeerd bij: {modes}"
+    "airco_blocked_at": "geblokkeerd bij: {modes}",
+    "idle_small": "Stil door kleine vraag (24 u)",
+    "idle_small_v": "{d}, {kwh} van het net, {n}×",
+    "hm": "{h} u {m} min",
+    "min": "{n} min"
   },
   "appl": {
     "title": "Apparaten plannen",

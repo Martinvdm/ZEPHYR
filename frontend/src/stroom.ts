@@ -602,9 +602,27 @@ export class ZephyrStroom extends LitElement {
                   ><span class="k-l">${this.tr("stroom.reg_peaks")}</span
                   ><b>${r.peaks}</b></span
                 >
+                ${this.idleSmall()}
               </div>`
       }
     </section>`;
+  }
+
+  /** Quiet because the demand was too small, the last 24 h (MEET-W9, 0.8.214). */
+  private idleSmall(): TemplateResult | typeof nothing {
+    const i = this.now?.idle_small_24h;
+    if (!i || !i.times) return nothing;
+    const m = Math.round(i.seconds / 60);
+    const d =
+      m >= 60
+        ? this.tr("stroom.hm", { h: Math.floor(m / 60), m: m % 60 })
+        : this.tr("stroom.min", { n: m });
+    return html`<span
+      ><span class="k-l">${this.tr("stroom.idle_small")}</span
+      ><b
+        >${this.tr("stroom.idle_small_v", { d, kwh: kwh(i.kwh, this.locale, 2), n: i.times })}</b
+      ></span
+    >`;
   }
 
   private renderDevices(v: StroomView): TemplateResult {
