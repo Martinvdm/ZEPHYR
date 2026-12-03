@@ -14,7 +14,7 @@ goes to the first available set until M7c.
 from __future__ import annotations
 
 from collections import deque
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from enum import StrEnum
 from typing import Any
@@ -551,8 +551,11 @@ class ZephyrEngine:
         primary = usable[0] if usable else None
         # M7c: the distributor shares over the sets, in shadow mode (the twins) and live (measured).
         self._group = usable if len(usable) > 1 else None
+        if self._twins is None:
+            self.controller.startup_time = self._learned_startup(usable)
 
-        blocked = self._blocked(now, discharge_blocked or self._price_block is not None)
+        # Scan #16: the calibration rest blocks at once; the delay is for the price block only.
+        blocked = discharge_blocked or self._blocked(now, self._price_block is not None)
         if self._started is None:
             self._started = now
         # Before the first P1 report, count from the start: no standby command right after a restart.
@@ -896,6 +899,20 @@ class ZephyrEngine:
             # M7c §6: empty with more than one set = 16 A.
             charge, deliver = min(charge, group), min(deliver, group)
         return charge, deliver, why
+
+    def _learned_startup(self, usable: Sequence[SetView]) -> float | None:
+        """M7c §9: live, the controller waits as long as the slowest set takes to start: its learned
+        time from standby or awake, else its model's. None with one set (``settings.startup_time``)."""
+        if len(usable) < 2:
+            return None
+        times = []
+        for v in usable:
+            learned = self.distributor.learned_start(v.key)
+            cold = self._sets.get(v.key, _SetState()).standby
+            t = learned["cold_s"] if cold else learned["awake_s"]
+            if t is not None:
+                times.append(t)
+        return max(times) if times else None
 
     def _group_cap(self) -> float | None:
         """W the sets may do together on their group (``group_fuse``, 16 A with several sets)."""
@@ -1356,6 +1373,16 @@ class ZephyrEngine:
     def counters_export(self, now: float, wall: float) -> dict[str, Any]:
         """The counters of every set, to keep over a restart (wall-clock seconds)."""
         return {key: state.counters.as_dict(now, wall) for key, state in self._sets.items()}
+
+    def stale_export(self, now: float, wall: float) -> list[float]:
+        """The P1 stale events of the last 24 h as wall-clock seconds (kept over a restart)."""
+        return [round(wall - (now - t), 1) for t in self._stale_events if now - t <= 86_400]
+
+    def stale_restore(self, stored: Iterable[float], now: float, wall: float) -> None:
+        for at in stored:
+            t = now - (wall - float(at))
+            if now - t <= 86_400:
+                self._stale_events.append(t)
 
     def counters_restore(self, data: Mapping[str, Any] | None, now: float, wall: float) -> None:
         for key, stored in (data or {}).items():

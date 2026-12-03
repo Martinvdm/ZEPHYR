@@ -63,3 +63,17 @@ def test_plan_moves_grid_charging_out_of_a_busy_quarter() -> None:
     grid = [s.grid_charged for s in result.steps[:2]]
     assert grid[0] == pytest.approx((7.245 - 6.5) * Q, abs=0.01)
     assert grid[1] == pytest.approx(2.4 * Q)
+
+
+def test_airco_under_export_is_netted_at_the_sell_price() -> None:
+    """Scan #18: under X the meter nets the air conditioner with the export."""
+    from datetime import UTC, datetime
+
+    from zephyr_core.forecast_plan import HorizonSlot, slot_cost, slot_export_kwh, slot_import_kwh
+
+    hs = HorizonSlot(datetime(2026, 12, 3, 18, tzinfo=UTC), 0.3, 0.40, 0.10, 0.1, 0.0, False, excluded_kwh=0.2)
+    st = step(Slot(Q, 0.40, 0.10, 0.1, 0.0), _battery(), 5.0, Action.EXPORT)
+    assert st.grid_export == pytest.approx(0.5)
+    assert slot_import_kwh(hs, st) == pytest.approx(0.0)
+    assert slot_export_kwh(hs, st) == pytest.approx(0.3)
+    assert slot_cost(hs, st) == pytest.approx(st.cost + 0.2 * 0.10)

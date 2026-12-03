@@ -116,6 +116,9 @@ class TariffProvider:
         self.offpeak_from = int(options.get(CONF_TARIFF_OFFPEAK_FROM) or 23)
         self.fixed_month = float(options.get(CONF_TARIFF_FIXED_MONTH) or 0.0)
         self.ignored_own: list[str] = []
+        self._warned: set[str] = set()
+        """``supplier:field`` already told once that the own amount does not count (kept in the store)."""
+        self._stored: dict[str, Any] = {}
         """Own margins kept in the options that do not count with the chosen supplier (the table has them)."""
         self.needs_core: str | None = None
         """Set when the downloaded table needs a newer core (``min_core``): a repair asks to update."""
@@ -170,6 +173,8 @@ class TariffProvider:
         except Exception as err:  # a broken store must never block the start
             LOGGER.warning("Stored tariff table ignored: %s", err)
             stored = {}
+        self._stored = dict(stored)
+        self._warned = {str(x) for x in stored.get("warned_own") or []}
         self.last_good = stored.get("table")
         self.last_good_sha = stored.get("sha256")
         self.meta = stored.get("meta")
@@ -222,7 +227,14 @@ class TariffProvider:
             self.last_error = self.rejected[0] if self.rejected else "not used"
             return False
         self.last_good, self.last_good_sha, self.meta, self.last_error = data, sha, meta, None
-        await self._store.async_save({"table": data, "sha256": sha, "meta": meta, "fetched_at": dt_util.utcnow().isoformat()})
+        self._stored = {
+            "table": data,
+            "sha256": sha,
+            "meta": meta,
+            "fetched_at": dt_util.utcnow().isoformat(),
+            "warned_own": sorted(self._warned),
+        }
+        await self._store.async_save(self._stored)
         self._update_issue()
         return True
 
@@ -264,15 +276,22 @@ class TariffProvider:
         info = self.table.field_info(self.supplier, day)
         kept = {name: value for name, value in self.user.items() if (info.get(name) or {}).get("value") is None}
         ignored = sorted(set(self.user) - set(kept))
-        if ignored != self.ignored_own:
-            self.ignored_own = ignored
-            if ignored:
-                LOGGER.warning(
-                    "Own amounts for %s no longer count with supplier %s (the table has them); choose own tariffs to use them",
-                    ", ".join(ignored),
-                    self.supplier,
-                )
+        self.ignored_own = ignored
+        new = [name for name in ignored if f"{self.supplier}:{name}" not in self._warned]
+        if new:
+            # Once per supplier and field, also over restarts (the diagnostics keep showing it).
+            LOGGER.warning(
+                "Own amounts for %s no longer count with supplier %s (the table has them); choose own tariffs to use them",
+                ", ".join(new),
+                self.supplier,
+            )
+            self._warned.update(f"{self.supplier}:{name}" for name in new)
+            self.hass.async_create_task(self._save_warned(), "zephyr: remember the own-tariff notice")
         return kept
+
+    async def _save_warned(self) -> None:
+        self._stored = {**self._stored, "warned_own": sorted(self._warned)}
+        await self._store.async_save(self._stored)
 
     def field_info(self, day: date) -> dict[str, Any]:
         """Per margin: the table's value with source and check date (panel, P4 §6)."""

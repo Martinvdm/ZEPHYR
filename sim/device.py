@@ -51,6 +51,8 @@ class SimSet:
     max_soc: float = 100.0
     fault: bool = False
     online: bool = True
+    refuses_charge: bool = False
+    """Accepts a charge command but does not charge (a cold battery: the BMS refuses, M7c)."""
     relay_off_on_zero: bool = False
     """Seen live (2400 Pro, 25-11): with both limits 0 in RAM the relay opens (acStatus 0) and the
     next start takes ``startup`` seconds again, as from standby."""
@@ -87,7 +89,7 @@ class SimSet:
     def _target(self) -> float:
         if self.fault:
             return 0.0
-        if self.ac_mode == 1 and self.input_limit > 0 and self.soc < self.max_soc:
+        if self.ac_mode == 1 and self.input_limit > 0 and self.soc < self.max_soc and not self.refuses_charge:
             return float(min(self.input_limit, self.max_power))
         if self.ac_mode == 2 and self.output_limit > 0 and self.soc > self.min_soc:
             return -float(min(self.output_limit, self.max_power))

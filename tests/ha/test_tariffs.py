@@ -228,3 +228,25 @@ async def test_settings_say_own_amounts_are_kept(hass: HomeAssistant, fake_sets:
     entry = await _setup(hass, fake_sets, freezer, tariff_supplier="tibber")
     view = settings_view(hass, entry)
     assert view["tariffs_own_kept"] is True and "own_not_counted" in view
+
+
+async def test_own_amount_notice_is_logged_once(
+    hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory, caplog: pytest.LogCaptureFixture
+) -> None:
+    """The notice that an own amount no longer counts comes once per supplier and field, also after a reload."""
+    entry = await _setup(hass, fake_sets, freezer)
+    provider = entry.runtime_data.tariffs
+    options = {"tariff_supplier": "tibber", "tariff_markup_import": 0.05}
+    provider.apply_options(options)
+    day = date(2026, 12, 1)
+    for _ in range(3):
+        provider.tariffs_for(day)
+    await hass.async_block_till_done()
+    assert caplog.text.count("no longer count") == 1
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    provider = entry.runtime_data.tariffs
+    provider.apply_options(options)
+    provider.tariffs_for(day)
+    assert caplog.text.count("no longer count") == 1
+    assert provider.ignored_own == ["markup_import"]  # the diagnostics still show it

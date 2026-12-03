@@ -56,6 +56,8 @@ class FakeSets:
         self.answers: dict[str, dict[str, Any] | Exception] = {}
         self.reads: dict[str, int] = {}
         self.writes: list[tuple[str, dict[str, int]]] = []
+        self.apply = False
+        """The sets carry the written limits out in their next report (M7c tests with several sets)."""
 
     def add(self, host: str, fixture: str, serial: str | None = None, **props: Any) -> dict[str, Any]:
         data = copy.deepcopy(load_fixture(fixture))
@@ -99,6 +101,11 @@ def fake_sets() -> Generator[FakeSets]:
 
     async def write(client: Any, serial: str, props: dict[str, int]) -> None:
         fake.writes.append((serial, dict(props)))
+        if fake.apply:
+            for answer in fake.answers.values():
+                if isinstance(answer, dict) and answer.get("sn") == serial:
+                    answer["properties"].update({k: v for k, v in props.items() if k in ("inputLimit", "outputLimit", "smartMode")})
+                    answer["timestamp"] = int(answer.get("timestamp", 0)) + 1
 
     with (
         patch("custom_components.zephyr.core.client.ZendureClient.get_report_raw", get_report_raw),

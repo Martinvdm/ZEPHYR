@@ -138,6 +138,8 @@ INHERITED_PLAN_FOR: Final = timedelta(minutes=15)
 
 
 LAST_LIMITS_KEY: Final = "_last_limits"
+P1_QUALITY_KEY: Final = "_p1_quality"
+"""Key in the writes store with the P1 stale and invalid events of the last 24 h."""
 """Key in the writes store with the last own limits per set (scan #17)."""
 
 
@@ -926,14 +928,32 @@ class ZephyrControl:
     async def _restore_writes(self) -> None:
         data = dict(await self._writes_store.async_load() or {})
         last = data.pop(LAST_LIMITS_KEY, None)
+        self._restore_p1_quality(data.pop(P1_QUALITY_KEY, None))
         if isinstance(last, Mapping):
             self._last_own = {str(k): dict(v) for k, v in last.items() if isinstance(v, Mapping)}
         self.engine.counters_restore(data, time.monotonic(), time.time())
 
+    def _restore_p1_quality(self, stored: Any) -> None:
+        """The P1 quality counters (``stale_24h``, ``invalid_24h``) over a restart (OPDRACHT-herstart-standby, klein punt)."""
+        if not isinstance(stored, Mapping):
+            return
+        now, wall = time.monotonic(), time.time()
+        self.engine.stale_restore([t for t in stored.get("stale") or [] if isinstance(t, int | float)], now, wall)
+        for item in stored.get("gaps") or []:
+            if isinstance(item, list | tuple) and len(item) == 2:
+                at = now - (wall - float(item[0]))
+                if now - at <= 86400:
+                    self.p1_gaps.append((at, float(item[1])))
+
     async def _save_writes(self, _now: datetime | None = None) -> None:
         last = {key: dict(w.last_limits) for key, w in self.writers.items() if w.last_limits is not None}
         # Scan #17: the last own limits per set, so after a restart only ZEPHYR's own command is stopped.
-        data = {**self.engine.counters_export(time.monotonic(), time.time()), LAST_LIMITS_KEY: {**self._last_own, **last}}
+        now, wall = time.monotonic(), time.time()
+        p1 = {
+            "stale": self.engine.stale_export(now, wall),
+            "gaps": [[round(wall - (now - at), 1), length] for at, length in self.p1_gaps if now - at <= 86400],
+        }
+        data = {**self.engine.counters_export(now, wall), LAST_LIMITS_KEY: {**self._last_own, **last}, P1_QUALITY_KEY: p1}
         await self._writes_store.async_save(data)
 
     async def _restore_zero(self) -> None:

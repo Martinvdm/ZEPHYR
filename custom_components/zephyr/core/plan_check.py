@@ -15,7 +15,7 @@ from datetime import UTC, date, tzinfo
 from typing import Any, Final
 
 from . import plan_execution
-from .forecast_plan import PlanOutcome, slot_cost, slot_import_kwh
+from .forecast_plan import PlanOutcome, slot_cost, slot_export_kwh, slot_import_kwh
 
 AHEAD_KEYS: Final = ("load", "excluded", "solar", "import", "export", "cost", "soc")
 """Expected values per quarter; ``soc`` in %, ``cost`` in € (grid only, no wear), the rest kWh."""
@@ -44,7 +44,7 @@ def expectations(outcome: PlanOutcome, day: date, tz: tzinfo) -> dict[str, dict[
             "excluded": round(slot.excluded_kwh, 3),
             "solar": round(slot.solar_kwh, 3),
             "import": round(slot_import_kwh(slot, step), 3),  # with the excluded load from the grid
-            "export": round(step.grid_export, 3),
+            "export": round(slot_export_kwh(slot, step), 3),
             "cost": round(slot_cost(slot, step), 5),
         }
         if bat is not None and bat.capacity_kwh > 0:
@@ -87,17 +87,30 @@ def add_to_day(day: dict[str, float], record: Mapping[str, Any]) -> None:
         _add(day, "ahead_solar_kwh", expected)
         _add(day, "ahead_actual_solar_kwh", actual)
         _add(day, "ahead_solar_abs_err", abs(actual - expected))
+    # In shadow mode the plan is ZEPHYR's, the sets are driven by another system: compare with
+    # what ZEPHYR's twin did (``twin``), not with the measured grid and SOC.
+    twin = record.get("twin") if isinstance(record.get("twin"), Mapping) else None
+    if twin is not None:
+        day["ahead_twin_quarters"] = day.get("ahead_twin_quarters", 0) + 1
+    flows = {key: float((twin or record).get(f"{key}_kwh") or 0.0) for key in ("import", "export")}
     for key in ("import", "export"):
         if record.get(f"ahead_{key}_kwh") is not None:
             _add(day, f"ahead_{key}_kwh", float(record[f"ahead_{key}_kwh"]))
-            _add(day, f"ahead_actual_{key}_kwh", float(record.get(f"{key}_kwh") or 0.0))
+            _add(day, f"ahead_actual_{key}_kwh", flows[key])
     if record.get("cost") is not None and record.get("ahead_cost") is not None:
+        cost = float(record["cost"])
+        if twin is not None:
+            # The same quarter with the twin's grid flows: the difference at the quarter's prices.
+            buy, sell = float(record.get("buy") or 0.0), float(record.get("sell") or 0.0)
+            cost += (flows["import"] - float(record.get("import_kwh") or 0.0)) * buy
+            cost -= (flows["export"] - float(record.get("export_kwh") or 0.0)) * sell
         _add(day, "ahead_cost", float(record["ahead_cost"]))
-        _add(day, "ahead_actual_cost", float(record["cost"]))
+        _add(day, "ahead_actual_cost", cost)
     if record.get("ahead_soc") is not None:
         day["ahead_soc_end"] = float(record["ahead_soc"])
-        if record.get("soc") is not None:
-            day["ahead_actual_soc_end"] = float(record["soc"])
+        soc = twin.get("soc") if twin is not None else record.get("soc")
+        if soc is not None:
+            day["ahead_actual_soc_end"] = float(soc)
 
 
 def _add(day: dict[str, float], key: str, value: float) -> None:
@@ -110,6 +123,8 @@ def day_check(day: str, total: Mapping[str, Any]) -> dict[str, Any] | None:
     if not total.get("ahead_quarters") and not actions:
         return None
     out: dict[str, Any] = {"date": day, "quarters": int(total.get("ahead_quarters", 0)), "of": int(total.get("quarters", 0))}
+    if total.get("ahead_twin_quarters"):
+        out["against_twin"] = int(total["ahead_twin_quarters"])  # quarters compared with ZEPHYR's twin (shadow)
     if actions:
         out["actions"] = actions
     for expected_key, actual_key in DAY_PAIRS:
