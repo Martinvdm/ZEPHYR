@@ -320,8 +320,26 @@ export interface CheckPair {
   mean_abs_day?: number;
 }
 
+/** Per plan action: quarters, those not carried out and why (seconds per engine reason, most first). */
+export interface CheckAction {
+  quarters: number;
+  not_executed: number;
+  why: Record<string, number>;
+}
+
+export const CHECK_ACTIONS = [
+  "charge",
+  "hold",
+  "hold_export",
+  "deliver",
+  "export",
+] as const;
+
 export interface CheckDay extends Partial<Record<CheckMetric, CheckPair>> {
   date: string;
+  actions?: Partial<Record<string, CheckAction>>;
+  /** Quarters compared with what ZEPHYR would have done (the twin, shadow mode). */
+  against_twin?: number;
   /** Quarters with an expectation, out of the day's quarters. */
   quarters: number;
   of: number;

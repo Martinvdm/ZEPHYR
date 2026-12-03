@@ -41,7 +41,8 @@
     "p1_zero": "P1",
     "p1_computed": "Computed",
     "p1_measured": "measured",
-    "p1_computed_hint": "Computed: what the meter would show if ZEPHYR were in control. Measured now: {measured}."
+    "p1_computed_hint": "Computed: what the meter would show if ZEPHYR were in control. Measured now: {measured}.",
+    "curtail_shadow": "Would curtail to {pct} % now (shadow mode: writes nothing)."
   },
   "battery": {
     "title": "Battery",
@@ -1091,7 +1092,43 @@
     "appl_base_w": "Base of the plug: {w}",
     "appl_kind_more": "More about what counts as a run",
     "appl_kind_tip": "Dishwasher, washing machine and condenser dryer: a run only counts with a heating element and enough energy. A heat-pump dryer needs no element.",
-    "run_merged": "{n} merged"
+    "run_merged": "{n} merged",
+    "exec_title": "Execution per day",
+    "exec_quarters": "{n} quarters",
+    "exec_missed": "{n} not carried out",
+    "exec_min": "{n} min",
+    "exec_twin": "against the shadow",
+    "exec_twin_tip": "Compared with what ZEPHYR would have done (shadow).",
+    "exec_why": {
+      "full": "full",
+      "empty": "empty",
+      "idle_small": "small demand",
+      "switching": "switching",
+      "standby_mode": "standby",
+      "no_set": "no set",
+      "blocked": "blocked",
+      "temperature": "temperature",
+      "calibrating": "calibration",
+      "p1_lost": "no P1",
+      "p1_stale": "P1 not fresh",
+      "p1_missing": "no P1",
+      "p1_too_slow": "P1 too slow",
+      "p1_probe": "P1 test",
+      "plan_charge_wait": "waiting",
+      "delivering": "delivering",
+      "charging_solar": "solar charging",
+      "charging_solar_skipped": "too little solar",
+      "not_expensive": "not expensive",
+      "no_prices": "no prices",
+      "recharge_min": "recharging",
+      "fast_charge": "fast charging",
+      "fast_discharge": "fast discharging",
+      "plan_hold": "holding",
+      "plan_charge": "charging",
+      "plan_export": "exporting",
+      "plan_hold_export": "holding",
+      "reserve_charge": "reserve"
+    }
   },
   "savings": {
     "title": "Savings from the battery",
@@ -1276,7 +1313,11 @@
     "airco_not_battery_many": "Air conditioners not from the battery",
     "incomplete": "incomplete",
     "incomplete_tip": "Today has quarters from before the air conditioner use was measured; this number is too low.",
-    "airco_blocked_at": "blocked at: {modes}"
+    "airco_blocked_at": "blocked at: {modes}",
+    "idle_small": "Quiet by small demand (24 h)",
+    "idle_small_v": "{d}, {kwh} from the grid, {n}×",
+    "hm": "{h} h {m} min",
+    "min": "{n} min"
   },
   "appl": {
     "title": "Plan appliances",

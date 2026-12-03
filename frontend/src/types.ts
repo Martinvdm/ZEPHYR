@@ -41,7 +41,8 @@ export interface NextBlock {
   indicative: boolean;
 }
 
-export type PlanAction = "charge" | "hold" | "deliver" | "export" | "hold_export";
+export type PlanAction =
+  "charge" | "hold" | "deliver" | "export" | "hold_export";
 
 export interface PlanNow {
   state: string;
@@ -96,7 +97,13 @@ export interface Now {
     percent: number | null;
     switch_on: boolean | null;
     export_blocked: boolean;
+    /** False in shadow mode (unless set to curtail there): nothing is written. */
+    writing?: boolean;
+    /** The percentage ZEPHYR would set. */
+    wanted?: number | null;
   } | null;
+  /** Quiet because the demand was too small, the last 24 h (0.8.214). */
+  idle_small_24h?: { seconds: number; kwh: number; times: number };
 }
 
 export type SubscribeEvent = { type: "now"; data: Now } | { type: "unloaded" };

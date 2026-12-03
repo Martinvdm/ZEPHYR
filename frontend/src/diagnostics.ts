@@ -21,7 +21,7 @@ import {
   type PeakDay,
 } from "./diag";
 import type { AppliancesView, ApplianceItem } from "./appliances";
-import { RELAY_CAUSES, type DiagSet } from "./diag";
+import { CHECK_ACTIONS, RELAY_CAUSES, type DiagSet } from "./diag";
 import { iconKey } from "./appliances";
 import { clock, day, kwh, number, percent, sameDay } from "./format";
 import { t, type Lang } from "./i18n";
@@ -995,9 +995,67 @@ export class ZephyrDiagnostics extends LitElement {
                 <span
                   ><i class="sw act"></i>${this.tr("diag.check_actual")}</span
                 >
-              </div>`
+              </div>
+              ${this.renderExecution(pc, dayLabel)}`
       }
     </section>`;
+  }
+
+  /** Per day: the plan's actions, how many quarters were not carried out and why (scan #10, 0.8.195). */
+  private renderExecution(
+    pc: PlanCheckView,
+    dayLabel: (iso: string) => string,
+  ): TemplateResult | typeof nothing {
+    const days = pc.days
+      .filter((d) => d.actions)
+      .slice(-7)
+      .reverse();
+    if (!days.length) return nothing;
+    const dur = (s: number) =>
+      s >= 90
+        ? this.tr("diag.exec_min", { n: Math.round(s / 60) })
+        : `${Math.round(s)} s`;
+    const reason = (code: string) => {
+      const k = `diag.exec_why.${code}`;
+      const t = this.tr(k);
+      return t === k ? code : t;
+    };
+    return html`<h3>${this.tr("diag.exec_title")}</h3>
+      <ul class="exec" role="list">
+        ${days.map(
+          (d) =>
+            html`<li>
+              <b>${dayLabel(d.date)}</b>${
+                d.against_twin
+                  ? html` <span
+                      class="tag"
+                      title=${this.tr("diag.exec_twin_tip")}
+                      >${this.tr("diag.exec_twin")}</span
+                    >`
+                  : nothing
+              }
+              ${CHECK_ACTIONS.map((a) => {
+                const x = d.actions?.[a];
+                if (!x) return nothing;
+                const why = Object.entries(x.why)
+                  .slice(0, 3)
+                  .map(([r, s]) => `${reason(r)} ${dur(s)}`)
+                  .join(", ");
+                return html`<span class="erow"
+                  >${this.tr(`action.${a}`)}:
+                  ${this.tr("diag.exec_quarters", { n: x.quarters })}${
+                    x.not_executed
+                      ? html`,
+                          <span class="warnc"
+                            >${this.tr("diag.exec_missed", { n: x.not_executed })}</span
+                          >${why ? ` (${why})` : ""}`
+                      : ""
+                  }</span
+                >`;
+              })}
+            </li>`,
+        )}
+      </ul>`;
   }
 
   private renderProfile(p: ProfileView): TemplateResult {
@@ -1739,6 +1797,30 @@ export class ZephyrDiagnostics extends LitElement {
       border-top: 1px solid var(--z-border);
       font-size: 14px;
       line-height: 1.45;
+    }
+    ul.exec {
+      margin: 6px 0 0;
+      padding: 0;
+      list-style: none;
+    }
+    ul.exec > li {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      padding: 8px 0;
+      font-size: 13px;
+    }
+    ul.exec .erow {
+      color: var(--z-muted);
+    }
+    ul.exec .tag {
+      display: inline-block;
+      margin-left: 6px;
+      padding: 0 6px;
+      border-radius: 999px;
+      background: var(--z-track);
+      color: var(--z-muted);
+      font-size: 11px;
     }
     time {
       color: var(--z-muted);

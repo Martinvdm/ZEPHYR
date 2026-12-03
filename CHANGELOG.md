@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### 0.8.233 — Plan execution per day, quiet by small demand, curtailing in shadow (M6)
+OPDRACHT-ui-verzameld-3-12 §6, §7, §10.
+- **Diagnose, Plan tegen werkelijkheid:** "Uitvoering per dag" (last 7 days): per action the quarters, those not carried out and why ("Laden: 12 kwartieren, 3 niet uitgevoerd (vol 10 min, schakelen 2 min)"); days compared with the twin get "tegen de schaduw".
+- **Stroom, Regeling:** "Stil door kleine vraag (24 u): 1 u 12 min, 0,09 kWh van het net, 14×" (`idle_small_24h`).
+- **Plan, Nu:** in shadow mode "Zou nu afknijpen naar 45 % (schaduwmodus: schrijft niets)" (`curtail.writing`, `curtail.wanted`).
+- §10: the panel does not show `sensor.zephyr_reason`; `p1_probe` has a short name in the execution reasons.
+
 ### 0.8.232 — Distributor per set, merged runs, group fuse 16 A, buffer used (M6)
 OPDRACHT-ui-verzameld-3-12 §3, §4, §5, §8.
 - **Sets (more than one):** per set "gevraagd −420 W" with a dot (active / resting), "Start mislukt, even overgeslagen (4 min)" after a failed start, and "Starttijd: koud 8 s, wakker 3 s" (`distributor` in `zephyr/sets`). The old blocker text "live with more than one set comes in M7c" is gone.

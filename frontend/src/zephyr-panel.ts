@@ -1558,6 +1558,15 @@ export class ZephyrPanel extends LitElement {
       ${rows.length ? this.renderNowRows(rows) : nothing}
       ${this.renderAirco(now)}
       ${
+        now.curtail?.writing === false &&
+        now.curtail.wanted !== null &&
+        now.curtail.wanted !== undefined
+          ? html`<p class="nownote">
+              ${this.tr("now.curtail_shadow", { pct: Math.round(now.curtail.wanted) })}
+            </p>`
+          : nothing
+      }
+      ${
         note !== "hide" && now.reason
           ? html`<p class=${note === "warn" ? "nownote warn" : "nownote"}>
               ${now.reason[this.uiLang]}
