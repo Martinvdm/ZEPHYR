@@ -70,7 +70,7 @@ from .const import (
     SCAN_INTERVAL_IDLE,
 )
 from .core.aircos import AircoConfig, MeterGroup, aircos_from_options, meter_groups, meter_kind, meter_value
-from .core.engine import Mode, SetView, StepResult, ZephyrEngine
+from .core.engine import DEFAULT_GROUP_FUSE, Mode, SetView, StepResult, ZephyrEngine
 from .core.excluded_load import ExcludedLoad, ExcludedLoads, exclusion_for_controller
 from .core.grid_guard import NOMINAL_V, PhaseReading
 from .core.grid_history import GridHistory
@@ -137,6 +137,10 @@ INHERITED_PLAN_FOR: Final = timedelta(minutes=15)
 """How long the plan of before a reload may be used while the new planner calculates (scan #11)."""
 
 
+LAST_LIMITS_KEY: Final = "_last_limits"
+"""Key in the writes store with the last own limits per set (scan #17)."""
+
+
 class ZephyrControl:
     """Owns the engine and feeds it."""
 
@@ -195,6 +199,8 @@ class ZephyrControl:
         self.engine.day_of = lambda _now: dt_util.now().date().isoformat()
         self.engine.clock = lambda: dt_util.utcnow().isoformat(timespec="seconds")
         self._writes_store: Store[dict[str, Any]] = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}.writes")
+        self._last_own: dict[str, dict[str, int]] = {}
+        """Per set the last limits ZEPHYR wrote before the restart (scan #17)."""
         self.live_since: float | None = None
         self.price_entity: str | None = options.get(CONF_PRICE_ENTITY)
         self._foreign: deque[float] = deque(maxlen=20)
@@ -705,8 +711,12 @@ class ZephyrControl:
             running = report.smart_mode == 1 and (report.input_limit > 0 or report.output_limit > 0)
             limits = (report.input_limit, report.output_limit, report.ac_mode)
             first = watch["seen"].setdefault(key, limits)
-            if not running or first != limits:
-                watch["stopped"][key] = None  # idle, or another system writes: leave it
+            own = self.writers[key].last_limits or self._last_own.get(key)  # handed over, or from the store
+            mine = own is not None and (own.get("inputLimit"), own.get("outputLimit")) == (report.input_limit, report.output_limit)
+            if not running or first != limits or not mine:
+                # Idle, another system writes, or not the last command of ZEPHYR itself (scan #17:
+                # a fixed value another system holds is not ZEPHYR's leftover): leave it.
+                watch["stopped"][key] = None
                 continue
             if now - watch["since"] < LEFTOVER_AFTER_S:
                 continue
@@ -779,9 +789,6 @@ class ZephyrControl:
             reasons.append("P1 is not reporting")
         if not self.runtime.coordinators:
             reasons.append("no sets")
-        elif len(self.runtime.coordinators) > 1:
-            # Live sends the whole setpoint to set 1; spreading over the sets comes in M7c (scan #1).
-            reasons.append("live with more than one set comes in M7c")
         for c in self.runtime.coordinators.values():
             data = c.data
             if data is None or not data.online or data.report is None:
@@ -917,10 +924,17 @@ class ZephyrControl:
         self.engine.counters_record(key, "superseded", time.monotonic())
 
     async def _restore_writes(self) -> None:
-        self.engine.counters_restore(await self._writes_store.async_load(), time.monotonic(), time.time())
+        data = dict(await self._writes_store.async_load() or {})
+        last = data.pop(LAST_LIMITS_KEY, None)
+        if isinstance(last, Mapping):
+            self._last_own = {str(k): dict(v) for k, v in last.items() if isinstance(v, Mapping)}
+        self.engine.counters_restore(data, time.monotonic(), time.time())
 
     async def _save_writes(self, _now: datetime | None = None) -> None:
-        await self._writes_store.async_save(self.engine.counters_export(time.monotonic(), time.time()))
+        last = {key: dict(w.last_limits) for key, w in self.writers.items() if w.last_limits is not None}
+        # Scan #17: the last own limits per set, so after a restart only ZEPHYR's own command is stopped.
+        data = {**self.engine.counters_export(time.monotonic(), time.time()), LAST_LIMITS_KEY: {**self._last_own, **last}}
+        await self._writes_store.async_save(data)
 
     async def _restore_zero(self) -> None:
         data = await self._zero_store.async_load()
@@ -1333,9 +1347,10 @@ class ZephyrControl:
         views = self._views()
         charge, deliver = self._charge_kw(views), self._deliver_kw(views)
         s = self.engine.settings
-        if s.group_fuse is not None:
-            # The sets' fuse group, both directions, as the engine limits them (netgrens B.4).
-            group = s.group_fuse * NOMINAL_V * s.fuse_margin / 100 / 1000
+        fuse = s.group_fuse if s.group_fuse is not None else (DEFAULT_GROUP_FUSE if len(views) > 1 else None)
+        if fuse is not None:
+            # The sets' fuse group, both directions, as the engine limits them (netgrens B.4, M7c §6).
+            group = fuse * NOMINAL_V * s.fuse_margin / 100 / 1000
             charge, deliver = min(charge, group), min(deliver, group)
         return charge, deliver
 

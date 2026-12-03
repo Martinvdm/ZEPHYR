@@ -638,6 +638,11 @@ def settings_view(hass: HomeAssistant, entry: ZephyrConfigEntry) -> dict[str, An
                 parts = runtime.control.auto_power_parts()["charge" if field.key == "max_charge_power" else "deliver"]
                 item["auto_value"] = sum(parts)
                 item["auto_parts"] = parts
+            if field.key == "group_fuse":
+                # M7c §6: empty with more than one set = 16 A.
+                from .core.engine import DEFAULT_GROUP_FUSE
+
+                item["auto_value"] = DEFAULT_GROUP_FUSE if len(runtime.coordinators) > 1 else None
             if field.key == "main_fuse":
                 # Empty = by the connection (1 × 35 A, 3 × 25 A): the panel shows it as the automatic value.
                 from .control import main_fuse

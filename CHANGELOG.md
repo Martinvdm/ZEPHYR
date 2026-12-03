@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### 0.8.224 — M7c: live control over more than one set
+- Live with 2–6 sets: the distributor of shadow mode shares the total over the sets, now on their measured power. The blocker "live with more than one set comes in M7c" is gone. With one set nothing changes.
+- Going live (also after a restart or a reload) the sets that run are taken over as they run: no 0 W to a set that already works.
+- *Groep van de sets* empty with more than one set = 16 A (`auto_value` 16 in the settings): the sets together within 16 × 230 V × margin, both ways. Also the planner. While a new set starts, the others cover only what it does not do yet, and never above the group.
+- A command left running after a restart (shadow mode) is stopped only when it is ZEPHYR's own last command of that set (scan #17): the last limits per set are kept with the write counters.
+- Live off: every set to 0 W (test with two sets).
+
 ### 0.8.223 — The set's own use: estimated from the energy balance, in the plan
 Bjorn 02-12: the energy balance was 0.7–0.9 kWh off every day, in the same direction on a day of charging and a day of delivering: a constant use of ±30–37 W (the set, the packs, the BMS). The own-use measurement of 29-11 gave exactly 0 everywhere.
 - The measurement: a result in which every counter and the packs stayed at 0 is no measurement (`complete: false`, `reason: no_data`) and is not used. Also for the stored one of before. Why 0: the set's power counters count what flows in and out, not what it uses itself, and an hour's use is below the packs' 1 % step.

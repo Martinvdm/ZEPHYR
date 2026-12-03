@@ -553,21 +553,24 @@ async def _add_second_set(hass: HomeAssistant, fake_sets: FakeSets) -> None:
     await hass.async_block_till_done()
 
 
-async def test_live_refused_with_more_than_one_set(hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory) -> None:
-    # Scan #1: live sends everything to set 1; more sets wait for M7c, shadow mode works.
+async def test_live_with_two_sets(hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory) -> None:
+    """M7c: live with more than one set; the distributor shares, the running set is taken over (no 0 W)."""
     await _install_with_p1(hass, fake_sets)
     await _add_second_set(hass, fake_sets)
     for _ in range(3):
         await _p1(hass, freezer, 300)
     control = hass.config_entries.async_entries(DOMAIN)[0].runtime_data.control
-    assert "live with more than one set comes in M7c" in control.live_blockers()
-    with pytest.raises(HomeAssistantError):
-        await _switch(hass, True)
-    assert hass.states.get("switch.zephyr_control").state == "off"
-    assert not [p for _, p in fake_sets.writes if p.get("smartMode") == 1]
+    assert control.live_blockers() == []
+    fake_sets.writes.clear()
+    await _switch(hass, True)
+    for _ in range(5):
+        await _p1(hass, freezer, 300)
+    assert hass.states.get("switch.zephyr_control").state == "on"
+    assert control.engine.distributor.takeover is not None  # the running set taken over
+    assert not [p for _, p in fake_sets.writes if p.get("outputLimit") == 0 and p.get("inputLimit") == 0]
 
 
-async def test_second_set_while_live_goes_back_to_shadow(hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory) -> None:
+async def test_second_set_while_live_stays_live(hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory) -> None:
     await _install_with_p1(hass, fake_sets)
     for _ in range(3):
         await _p1(hass, freezer, 300)
@@ -576,10 +579,9 @@ async def test_second_set_while_live_goes_back_to_shadow(hass: HomeAssistant, fa
     for _ in range(20):
         await _p1(hass, freezer, 300)
     control = hass.config_entries.async_entries(DOMAIN)[0].runtime_data.control
-    assert control.shadow
-    assert hass.states.get("switch.zephyr_control").state == "off"
-    # The old set got 0 W once at the reload; nothing goes to the new set.
-    assert not [p for serial, p in fake_sets.writes if serial == "EEB4AEXAMPLE002" and p.get("smartMode") == 1]
+    # M7c: live goes on with both sets (it went back to shadow while live had only one set).
+    assert not control.shadow
+    assert hass.states.get("switch.zephyr_control").state == "on"
 
 
 async def test_second_controller_seen_after_a_write_without_limits(
@@ -698,3 +700,18 @@ async def test_own_zero_when_leaving_live_is_not_another_system(
     await _p1(hass, freezer, 300, seconds=5)
     control = hass.config_entries.async_entries(DOMAIN)[0].runtime_data.control
     assert control.live_blockers() == []
+
+
+async def test_live_off_with_two_sets_zeros_both(hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory) -> None:
+    """M7c §5: switching live off sets every set to 0 W, not only set 1."""
+    await _install_with_p1(hass, fake_sets)
+    await _add_second_set(hass, fake_sets)
+    for _ in range(3):
+        await _p1(hass, freezer, 300)
+    await _switch(hass, True)
+    for _ in range(3):
+        await _p1(hass, freezer, 300)
+    fake_sets.writes.clear()
+    await _switch(hass, False)
+    zeros = {serial for serial, p in fake_sets.writes if p.get("outputLimit") == 0 and p.get("inputLimit") == 0}
+    assert len(zeros) == 2

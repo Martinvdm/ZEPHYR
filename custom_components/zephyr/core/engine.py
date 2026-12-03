@@ -246,6 +246,8 @@ class _SetState:
     counters: SetCounters = field(default_factory=SetCounters)
 
 
+DEFAULT_GROUP_FUSE = 16.0
+"""A (M7c §6): the sets' group when *Groep van de sets* is empty and there is more than one set."""
 ADOPT_IDLE_W = 50
 """|W| below which a set going live counts as standing still."""
 
@@ -367,6 +369,7 @@ class ZephyrEngine:
                     self._adopt(self._sets[view.key], view, now)
         self.tally_virtual = GridTally()
         self._twin_reset()
+        self.distributor.reset()  # M7c: the first step takes over the sets that really run (B35)
         if live:
             self._twins = None
             self.controller.startup_time = None  # live waits for the set to reach (wait_for_reach)
@@ -541,7 +544,8 @@ class ZephyrEngine:
                 state.counters.observe_pack_state(None if pack_state is None else int(pack_state), now, day)
         usable = [v for v in sorted(sets, key=lambda v: v.number) if self._usable(v)]
         primary = usable[0] if usable else None
-        self._group = usable if self._twins is not None and len(usable) > 1 else None
+        # M7c: the distributor shares over the sets, in shadow mode (the twins) and live (measured).
+        self._group = usable if len(usable) > 1 else None
 
         blocked = self._blocked(now, discharge_blocked or self._price_block is not None)
         if self._started is None:
@@ -873,11 +877,18 @@ class ZephyrEngine:
             charge = min(charge, float(s.max_charge_power))
         if s.max_deliver_power is not None:
             deliver = min(deliver, float(s.max_deliver_power))
-        if s.group_fuse is not None:
+        group = self._group_cap()
+        if group is not None:
             # The sets share one circuit (B16): together within group × 230 V × margin, both ways.
-            group = s.group_fuse * NOMINAL_V * s.fuse_margin / 100
+            # M7c §6: empty with more than one set = 16 A.
             charge, deliver = min(charge, group), min(deliver, group)
         return charge, deliver, why
+
+    def _group_cap(self) -> float | None:
+        """W the sets may do together on their group (``group_fuse``, 16 A with several sets)."""
+        s = self.settings
+        fuse = s.group_fuse if s.group_fuse is not None else (DEFAULT_GROUP_FUSE if self._group is not None else None)
+        return None if fuse is None else fuse * NOMINAL_V * s.fuse_margin / 100
 
     def _all_full(self, primary: SetView) -> bool:
         return all(self._sets[v.key].full for v in self._group or [primary])
@@ -1016,7 +1027,8 @@ class ZephyrEngine:
         return 0, Reason(ReasonCode.IDLE_SMALL, {"power": round(abs(out.demand))})
 
     def _distribute(self, now: float, total: int, group: Sequence[SetView], reason: Reason, blocked: bool) -> dict[str, int]:
-        """M7b: share ``total`` over the sets (shadow mode); the twins follow their own setpoint."""
+        """Share ``total`` over the sets: in shadow mode the twins follow their own setpoint (M7b),
+        live the sets get it with their measured power as input (M7c)."""
         views: list[DistSet] = []
         for v in group:
             r = v.report
@@ -1041,7 +1053,9 @@ class ZephyrEngine:
         else:
             how = NORMAL
         shadow = self._twins is not None
-        result = self.distributor.step(now, total, views, how, real=self._real_power if shadow else None, follow=shadow)
+        result = self.distributor.step(
+            now, total, views, how, real=self._real_power if shadow else None, follow=shadow, cap=self._group_cap()
+        )
         reports = {v.key: self._real_reports.get(v.key, v.report) for v in group} if shadow else {v.key: v.report for v in group}
         for key in result.adopted:
             # Taken over as it runs: no start, no command for what it already does (SPEC §7.2).
@@ -1057,7 +1071,7 @@ class ZephyrEngine:
             if self._twins is not None and key in self._twins:
                 # The twin runs at ZEPHYR's own share at once (no start-up), not at the other system's power.
                 self._twins[key].adopt(now, float(result.setpoints.get(key, 0)))
-        if result.adopted or (self.distributor.takeover is not None and self.distributor.takeover["at"] == now):
+        if shadow and (result.adopted or (self.distributor.takeover is not None and self.distributor.takeover["at"] == now)):
             for v in group:
                 r = v.report  # in shadow mode the twin: what ZEPHYR's own picture of the set is
                 if v.key in result.adopted or r is None:
@@ -1321,7 +1335,7 @@ class ZephyrEngine:
 
     def counters_restore(self, data: Mapping[str, Any] | None, now: float, wall: float) -> None:
         for key, stored in (data or {}).items():
-            if isinstance(stored, Mapping):
+            if isinstance(stored, Mapping) and not str(key).startswith("_"):
                 self._sets.setdefault(key, _SetState(adopt=self._adopt_new)).counters.restore(stored, now, wall)
 
     def counters(self, now: float) -> dict[str, dict[str, int]]:
