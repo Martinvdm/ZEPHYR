@@ -421,8 +421,8 @@
       },
       "price_entity": {
         "label": "Price sensor",
-        "help": "Nord Pool: the HACS integration, or the current price of Home Assistant's own Nord Pool integration.",
-        "more": "For example the Nord Pool integration (HACS) or HA's own Nord Pool integration, area NL, prices per quarter without taxes (ZEPHYR adds markup, tax and VAT itself). Tomorrow's prices arrive around 13:00. Without a price sensor ZEPHYR makes no plan and only keeps the meter at zero."
+        "help": "Nord Pool: the Marketplace integration, or the current price of Home Assistant's own Nord Pool integration.",
+        "more": "For example the Nord Pool integration (Marketplace) or HA's own Nord Pool integration, area NL, prices per quarter without taxes (ZEPHYR adds markup, tax and VAT itself). Tomorrow's prices arrive around 13:00. Without a price sensor ZEPHYR makes no plan and only keeps the meter at zero."
       },
       "solar_forecast_entity": {
         "label": "Solar forecast",
@@ -577,7 +577,7 @@
       "price_forecast_entity": {
         "label": "Price forecast (jeroen.nl)",
         "help": "Optional: the sensor of ha-jeroen-nl, to look past the known prices.",
-        "more": "Install the HACS integration ha-jeroen-nl with your own jeroen.nl API key and choose its price sensor here. ZEPHYR reads only that sensor and never fetches anything from jeroen.nl itself. Only forecast quarters after the last known Nord Pool price are used; Nord Pool always leads."
+        "more": "Install the Marketplace integration ha-jeroen-nl with your own jeroen.nl API key and choose its price sensor here. ZEPHYR reads only that sensor and never fetches anything from jeroen.nl itself. Only forecast quarters after the last known Nord Pool price are used; Nord Pool always leads."
       },
       "price_forecast_mode": {
         "label": "Use in the plan",
@@ -910,7 +910,27 @@
     "switched_own": "Switched to own tariffs: the amounts of {supplier} are filled in, with your change. Adjust what you like; Cancel undoes it.",
     "supplier_note_kept": "With a supplier the amounts from the tariff table apply ({source}). Fill in an amount yourself and you switch to own tariffs; your own amounts are kept there.",
     "p1_on_change": "Your P1 sensor only reports when the value changes. ZEPHYR works around it, but a sensor that reports every telegram is better. With the DSMR integration these are often the power sensors for import and export (Power consumption and Power production).",
-    "auto_group_fuse": "Automatic: {a} A (more than one set)."
+    "auto_group_fuse": "Automatic: {a} A (more than one set).",
+    "src_loading": "Looking for price sources…",
+    "src_recommended": "Recommended",
+    "src_quarter": "per quarter",
+    "src_hour": "per hour",
+    "src_other": "Other sensor…",
+    "src_hour_tip": "Set the integration to quarter-hour prices if it can.",
+    "src_not_bare": "The chosen price sensor is not bare ({label}): ZEPHYR adds markup, tax and VAT itself.",
+    "src_use": "Use {name}",
+    "src": {
+      "bare": "bare price",
+      "vat": "with VAT",
+      "markup": "with markup or tax",
+      "cents": "in cents",
+      "different": "differs from EnergyZero",
+      "unknown": "cannot be checked yet",
+      "not_supported_yet": "not supported yet",
+      "supplier_all_in": "supplier price, all-in",
+      "currency": "not in euro"
+    },
+    "src_change": "Choose another source ({n} found)"
   },
   "airco": {
     "blocked": "Air conditioner {kw} · not from the battery",
@@ -1421,7 +1441,7 @@
     "update": "Update {latest}",
     "busy": "Updating…",
     "update_title": "Update ZEPHYR to {latest}?",
-    "update_text": "Now: {running}. HACS installs the new version. Home Assistant must restart afterwards; until then {running} keeps running.",
+    "update_text": "Now: {running}. Marketplace installs the new version. Home Assistant must restart afterwards; until then {running} keeps running.",
     "update_do": "Update",
     "notes": "What's new",
     "update_other": "v{running} · update {latest}",

@@ -109,7 +109,7 @@ async def async_sources(hass: HomeAssistant, entry: ZephyrConfigEntry) -> dict[s
         item: dict[str, Any] = {"entity": reg.entity_id, "name": state.name if state is not None else reg.entity_id}
         slots: list[tuple[datetime, float]] | None = None
         if platform == NORDPOOL and state is not None and "raw_today" in state.attributes:
-            item.update({"integration": "Nord Pool (HACS)", "kind": "nordpool_hacs", "readable": True})
+            item.update({"integration": "Nord Pool (Marketplace)", "kind": "nordpool_hacs", "readable": True})
             currency = state.attributes.get("currency")
             if currency is not None and str(currency).upper() != "EUR":
                 item.update({"readable": False, "reason": "currency"})
