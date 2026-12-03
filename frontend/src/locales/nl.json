@@ -421,8 +421,8 @@
       },
       "price_entity": {
         "label": "Prijssensor",
-        "help": "Nord Pool: de integratie van HACS, of de huidige prijs van de Nord Pool-integratie van HA zelf.",
-        "more": "Bijvoorbeeld de Nord Pool-integratie (HACS) of de Nord Pool-integratie van HA, gebied NL, prijzen per kwartier zonder belasting (ZEPHYR telt opslag, belasting en btw zelf op). De prijzen van morgen komen rond 13:00. Zonder prijssensor maakt ZEPHYR geen plan en regelt het alleen nul op de meter."
+        "help": "Nord Pool: de integratie van Marketplace, of de huidige prijs van de Nord Pool-integratie van HA zelf.",
+        "more": "Bijvoorbeeld de Nord Pool-integratie (Marketplace) of de Nord Pool-integratie van HA, gebied NL, prijzen per kwartier zonder belasting (ZEPHYR telt opslag, belasting en btw zelf op). De prijzen van morgen komen rond 13:00. Zonder prijssensor maakt ZEPHYR geen plan en regelt het alleen nul op de meter."
       },
       "solar_forecast_entity": {
         "label": "Zonverwachting",
@@ -577,7 +577,7 @@
       "price_forecast_entity": {
         "label": "Prijsvoorspelling (jeroen.nl)",
         "help": "Optioneel: de sensor van ha-jeroen-nl, om voorbij de bekende prijzen te kijken.",
-        "more": "Installeer de HACS-integratie ha-jeroen-nl met je eigen API-sleutel van jeroen.nl en kies hier de prijssensor. ZEPHYR leest alleen die sensor en haalt zelf nooit iets op bij jeroen.nl. Alleen voorspelde kwartieren na de laatste bekende Nord Pool-prijs worden gebruikt; Nord Pool blijft leidend."
+        "more": "Installeer de Marketplace-integratie ha-jeroen-nl met je eigen API-sleutel van jeroen.nl en kies hier de prijssensor. ZEPHYR leest alleen die sensor en haalt zelf nooit iets op bij jeroen.nl. Alleen voorspelde kwartieren na de laatste bekende Nord Pool-prijs worden gebruikt; Nord Pool blijft leidend."
       },
       "price_forecast_mode": {
         "label": "Gebruik in het plan",
@@ -910,7 +910,27 @@
     "switched_own": "Overgezet naar Eigen tarieven: de bedragen van {supplier} staan erin, met jouw aanpassing. Pas aan wat je wilt; Annuleren zet het terug.",
     "supplier_note_kept": "Met een leverancier gelden de bedragen uit de tarieventabel ({source}). Vul je zelf een bedrag in, dan ga je over naar Eigen tarieven; je eigen bedragen blijven daar bewaard.",
     "p1_on_change": "Je P1-sensor meldt alleen als de waarde verandert. ZEPHYR werkt daar omheen, maar een sensor die elk telegram meldt, is beter. Bij de DSMR-integratie zijn dat vaak de vermogenssensoren voor afname en teruglevering (Power consumption en Power production).",
-    "auto_group_fuse": "Automatisch: {a} A (meer dan één set)."
+    "auto_group_fuse": "Automatisch: {a} A (meer dan één set).",
+    "src_loading": "Prijsbronnen zoeken…",
+    "src_recommended": "Aanbevolen",
+    "src_quarter": "per kwartier",
+    "src_hour": "per uur",
+    "src_other": "Andere sensor…",
+    "src_hour_tip": "Zet de integratie op per kwartier als dat kan.",
+    "src_not_bare": "De gekozen prijssensor is niet kaal ({label}): ZEPHYR telt opslag, belasting en btw zelf op.",
+    "src_use": "Gebruik {name}",
+    "src": {
+      "bare": "kale prijs",
+      "vat": "met btw",
+      "markup": "met opslag of belasting",
+      "cents": "in centen",
+      "different": "wijkt af van EnergyZero",
+      "unknown": "nog niet te controleren",
+      "not_supported_yet": "nog niet ondersteund",
+      "supplier_all_in": "prijs van de leverancier, all-in",
+      "currency": "geen euro"
+    },
+    "src_change": "Andere bron kiezen ({n} gevonden)"
   },
   "airco": {
     "blocked": "Airco {kw} · niet uit de accu",
@@ -1421,7 +1441,7 @@
     "update": "Update {latest}",
     "busy": "Bezig met bijwerken…",
     "update_title": "ZEPHYR bijwerken naar {latest}?",
-    "update_text": "Nu: {running}. HACS installeert de nieuwe versie. Daarna moet Home Assistant opnieuw starten; tot dan draait {running} door.",
+    "update_text": "Nu: {running}. Marketplace installeert de nieuwe versie. Daarna moet Home Assistant opnieuw starten; tot dan draait {running} door.",
     "update_do": "Bijwerken",
     "notes": "Wat is er nieuw",
     "update_other": "v{running} · update {latest}",

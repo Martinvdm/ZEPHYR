@@ -47,7 +47,7 @@ import "./prices-plan";
 import "./sets";
 import type { BatteryDaysView, SetsView } from "./sets";
 import "./settings";
-import type { SettingsView } from "./settings";
+import type { PriceSourcesView, SettingsView } from "./settings";
 import type { SetResult } from "./settings-edit";
 import { blockerText, type EventsView } from "./diag";
 import { setNames, socBand, socFill } from "./sets";
@@ -1069,6 +1069,14 @@ export class ZephyrPanel extends LitElement {
         ?reloading=${this.status === "reloading"}
         .view=${this.settingsView}
         .sets=${this.setsView}
+        .loadPriceSources=${
+          this.hass
+            ? () =>
+                this.hass!.callWS<PriceSourcesView>({
+                  type: "zephyr/price_sources",
+                })
+            : undefined
+        }
         .saveSets=${this.saveSets}
         .reloadSets=${() => this.refreshSets()}
         .uiLang=${this.uiLang}

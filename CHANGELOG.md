@@ -2,12 +2,16 @@
 
 ## Unreleased
 
-### 0.8.238 — Own use of the set: no strange first day, anchors first, step by step
+### 0.8.240 — Own use of the set: no strange first day, anchors first, step by step
 OPDRACHT-herstart-standby-eigenverbruik-runs §3.5. The estimate stood at 38.8 W because of one day: the first day with data (4.8 kWh). Without it ≈ 12 W.
 - **Days that do not count:** the first day with data (`why: first_day`) and a day above 60 W (`why: outlier`). Per day `used`; such a day breaks the run of consecutive days.
 - **Anchors first**, also with 1 or 2 periods between anchors: within 10 W of the days' estimate the mean of both, else the lower (`method: both`; from 3 periods `anchors` as before). The diagnosis shows `anchors_w` and `days_w`.
 - **Step by step:** the first estimate starts from 0 too (halfway above 15 W), and rises at most 15 W a day. The last estimate and its day are kept over a restart.
 - UI: `method` can now be `both` (show the periods and the days).
+### 0.8.238 — Instellingen: prijsbron kiezen; HACS heet Marketplace (M6)
+- Bij Prijssensor toont ZEPHYR de gevonden prijsbronnen als lijst: label (kale prijs, met btw, met opslag, in centen, wijkt af, onbekend), kwartier of uur, en "Aanbevolen". Bronnen met btw, opslag of centen zijn niet te kiezen; een gekozen bron die niet kaal is krijgt een waarschuwing met "Gebruik …". Na een keuze klapt de lijst in tot de gekozen bron met "Andere bron kiezen". "Andere sensor…" laat elke sensor toe.
+- In teksten voor de gebruiker heet HACS nu Marketplace.
+
 ### 0.8.236 — Waarom dit plan: the sun (M6)
 OPDRACHT-waarom-zon (backend 0.8.213).
 - Grid charging that stops earlier because the sun fills the battery later: "Niet verder: overdag vult de zon de accu (± 4,1 kWh)." (`limit: "solar"`, `solar_kwh_later`).
