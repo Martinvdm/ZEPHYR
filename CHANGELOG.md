@@ -8,6 +8,10 @@ OPDRACHT-herstart-standby-eigenverbruik-runs §3.5. The estimate stood at 38.8 W
 - **Anchors first**, also with 1 or 2 periods between anchors: within 10 W of the days' estimate the mean of both, else the lower (`method: both`; from 3 periods `anchors` as before). The diagnosis shows `anchors_w` and `days_w`.
 - **Step by step:** the first estimate starts from 0 too (halfway above 15 W), and rises at most 15 W a day. The last estimate and its day are kept over a restart.
 - UI: `method` can now be `both` (show the periods and the days).
+### 0.8.236 — Waarom dit plan: the sun (M6)
+OPDRACHT-waarom-zon (backend 0.8.213).
+- Grid charging that stops earlier because the sun fills the battery later: "Niet verder: overdag vult de zon de accu (± 4,1 kWh)." (`limit: "solar"`, `solar_kwh_later`).
+- Per shown day with sun (`solar_day`): "Zon vr 4 dec ± 6,2 kWh — 4,1 kWh de accu in, 1,8 kWh direct naar het huis, 0,3 kWh naar het net." With little sun: "0,9 kWh direct naar het huis; niets over voor de accu."
 
 ### 0.8.235 — No personal names in the repository (M6)
 - Names of the owner and testers removed from code comments, tests and the CHANGELOG (dates and references to the opdrachten stay). No change in behaviour.

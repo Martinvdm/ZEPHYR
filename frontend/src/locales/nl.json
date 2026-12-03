@@ -211,7 +211,14 @@
       "saving_day": "Verwacht {day}: {cost} stroomkosten, zonder accu {without} · besparing ± {saving}",
       "buffer_used_title": "Buffer gebruikt vanaf {time}",
       "buffer_used": "De accu levert {kwh} uit de buffer ({buffer}): om {time} laadt hij goedkoper bij.",
-      "buffer_used_no_refill": "De accu levert {kwh} uit de buffer ({buffer}): later laadt hij goedkoper bij."
+      "buffer_used_no_refill": "De accu levert {kwh} uit de buffer ({buffer}): later laadt hij goedkoper bij.",
+      "limit_solar": "Niet verder: overdag vult de zon de accu (± {kwh}).",
+      "sun_today": "Zon vandaag ± {kwh}",
+      "sun_day": "Zon {day} ± {kwh}",
+      "sun_to_battery": "{kwh} de accu in",
+      "sun_to_house": "{kwh} direct naar het huis",
+      "sun_to_grid": "{kwh} naar het net",
+      "sun_no_battery": "{parts}; niets over voor de accu."
     }
   },
   "sets": {

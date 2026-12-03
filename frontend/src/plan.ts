@@ -60,7 +60,9 @@ export interface BlockWhy {
   /** € for the whole block. */
   gain?: number;
   wait_for?: { start: string; price: number };
-  limit?: "full" | "enough";
+  /** "solar": grid charging stops earlier because the sun fills the battery later (0.8.213). */
+  limit?: "full" | "enough" | "solar";
+  solar_kwh_later?: number;
   soc_end?: number;
 }
 
@@ -78,6 +80,14 @@ export type WhyNote =
       min_soc: number;
     }
   | { code: "no_grid_charge"; best_gain: number }
+  | {
+      code: "solar_day";
+      day: string;
+      kwh: number;
+      to_battery_kwh: number;
+      to_house_kwh: number;
+      to_grid_kwh: number;
+    }
   | { code: "day_saving"; day: string; cost: number; cost_no_battery: number };
 
 export interface PlanView {
