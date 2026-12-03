@@ -26,7 +26,7 @@ from typing import Any, Final
 
 from .appliances import PlannedRun, place_runs
 from .battery_model import NO_THRESHOLDS, Thresholds
-from .planner import Action, Battery, Plan, PlannerSettings, Slot, Step, plan, step
+from .planner import Action, Battery, GridLimit, Plan, PlannerSettings, Slot, Step, plan, step
 from .price_window import PriceSlot, parse_nordpool_raw
 from .solar_history import ForecastPeriod
 
@@ -135,7 +135,28 @@ class HorizonSlot:
     """Planned appliance runs in this quarter (B36); already in ``load_kwh``."""
 
     def planner_slot(self) -> Slot:
-        return Slot(QUARTER.total_seconds() / 3600, self.buy, self.sell, self.load_kwh, solar_for_planner(self))
+        return Slot(
+            QUARTER.total_seconds() / 3600,
+            self.buy,
+            self.sell,
+            self.load_kwh,
+            solar_for_planner(self),
+            other_import_kwh=excluded_import_kwh(self),
+        )
+
+
+def grid_limits_for(
+    main_fuse_a: float, margin_pct: float, three_phases: bool, max_import_w: float | None, volts: float = 230.0
+) -> tuple[GridLimit, ...]:
+    """The limits the planner charges under (B.6), as the grid guard sees them.
+
+    Main fuse × margin per phase: on one phase the whole house counts; on three phases the sets'
+    phase gets a third of the house. The maximum grid import (W) counts on the whole connection."""
+    phase = GridLimit(main_fuse_a * margin_pct / 100 * volts / 1000, 1 / 3 if three_phases else 1.0)
+    limits = [phase]
+    if max_import_w is not None and max_import_w > 0:
+        limits.append(GridLimit(max_import_w / 1000))
+    return tuple(limits)
 
 
 def excluded_import_kwh(slot: HorizonSlot) -> float:
@@ -291,6 +312,8 @@ class BatteryInput:
     eta_out: float = 0.93
     thresholds: Thresholds = NO_THRESHOLDS
     """The engine's thresholds (scan #7)."""
+    grid_limits: tuple[GridLimit, ...] = ()
+    """Netgrens B.6 (``grid_limits_for``)."""
 
     @property
     def floor(self) -> float:
@@ -304,7 +327,9 @@ class BatteryInput:
 
     def battery(self) -> Battery:
         usable = self.capacity_kwh * max(self.max_soc - self.min_soc, 0.0) / 100
-        return Battery(usable, self.charge_kw, self.deliver_kw, self.eta_in, self.eta_out, self.reserve_kwh, self.thresholds)
+        return Battery(
+            usable, self.charge_kw, self.deliver_kw, self.eta_in, self.eta_out, self.reserve_kwh, self.thresholds, self.grid_limits
+        )
 
     @property
     def energy_now(self) -> float:

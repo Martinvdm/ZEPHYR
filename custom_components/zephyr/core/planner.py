@@ -85,6 +85,25 @@ class Slot:
     solar_kwh: float
     reserve_free: bool = False
     """The buffer may be delivered from in this slot: a refill is cheaper soon (``buffer_release_hours``)."""
+    other_import_kwh: float = 0.0
+    """Grid import outside ``load_kwh`` the battery never feeds (the excluded air conditioner): it
+    counts against the grid limit (``Battery.grid_limits``), not in the choice."""
+
+
+@dataclass(frozen=True, slots=True)
+class GridLimit:
+    """A limit on the grid import (OPDRACHT-max-vermogen-en-netgrens B.6).
+
+    ``kw``: what may be drawn on average; ``house_share``: the part of the house import that lands
+    on it. One phase or a limit on the whole connection: 1. The phase of the sets on a three-phase
+    connection: 1/3 of the house (spread over the phases), the grid charging in full."""
+
+    kw: float
+    house_share: float = 1.0
+
+    def room_kwh(self, hours: float, house_import_kwh: float) -> float:
+        """kWh of grid charging that fits in ``hours`` next to ``house_import_kwh``."""
+        return max(self.kw * hours - house_import_kwh * self.house_share, 0.0)
 
 
 @dataclass(frozen=True, slots=True)
@@ -102,6 +121,8 @@ class Battery:
     thresholds: Thresholds = NO_THRESHOLDS
     """The engine's thresholds (scan #7): no storing below the solar start power, no delivering
     below the minimum power, on the quarter's mean. Default none: the ideal battery."""
+    grid_limits: tuple[GridLimit, ...] = ()
+    """Netgrens B.6: grid charging (L) only in the room the house leaves under these limits."""
 
 
 BUFFER_MARGIN = 0.15
@@ -179,6 +200,9 @@ def step(slot: Slot, battery: Battery, energy: float, action: Action, load_margi
     imp, exp = need, spill
     if action is Action.CHARGE:
         extra = min(max_in - into, (battery.capacity_kwh - s1) / battery.eta_in)
+        for limit in battery.grid_limits:
+            # B.6: not more than the house leaves under the grid limit (else the guard steps in).
+            extra = min(extra, limit.room_kwh(slot.hours, need + slot.other_import_kwh))
         extra = max(extra, 0.0)
         s1 += extra * battery.eta_in
         imp += extra

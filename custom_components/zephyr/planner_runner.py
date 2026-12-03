@@ -68,6 +68,7 @@ from .core.forecast_plan import (
     PlanOutcome,
     PlanState,
     build_horizon,
+    grid_limits_for,
     horizon_markets,
     make_plan,
     market_slots,
@@ -452,6 +453,7 @@ class PlanRunner:
             return None
         settings = control.engine.settings
         charge_kw, deliver_kw = control.power_limits_kw()
+        limits = grid_limits_for(settings.main_fuse, settings.fuse_margin, control.three_phases, settings.max_grid_import)
         return BatteryInput(
             capacity_kwh=totals.capacity_kwh,
             soc=totals.soc,
@@ -460,6 +462,7 @@ class PlanRunner:
             charge_kw=charge_kw,
             deliver_kw=deliver_kw,
             buffer=self.buffer,
+            grid_limits=limits,
         )
 
     def _solar(self) -> tuple[Callable[[datetime], float], str]:
@@ -679,6 +682,8 @@ class PlanRunner:
                     "energy_now_kwh": round(battery.energy_now, 3),
                     "charge_kw": battery.charge_kw,
                     "deliver_kw": battery.deliver_kw,
+                    # Netgrens B.6: grid charging only in the room under these (kW, share of the house).
+                    "grid_limits": [[round(g.kw, 3), round(g.house_share, 3)] for g in battery.grid_limits],
                     "eta_in": battery.eta_in,
                     "eta_out": battery.eta_out,
                 },

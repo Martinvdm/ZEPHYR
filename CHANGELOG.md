@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### 0.8.220 — Planner: grid charging only in the room under the grid limit (netgrens B.6)
+- When it plans L, the planner now charges per quarter at most what the expected house use leaves under the grid limit: main fuse × margin per phase (one phase: the whole house; three phases: a third of the house on the sets' phase), and the maximum grid import in W when set. The excluded air conditioner's import counts too.
+- So it no longer plans charging the grid guard would cut; it moves the charge to a quieter quarter. Solar charging is not limited.
+- The planner's charge and deliver power also follow the fuse group (`group_fuse`), as the controller already did.
+- Diagnostics `planner.inputs.battery.grid_limits`: per limit kW and the house share.
+
 ### 0.8.219 — Air conditioners: measured use apart from the part the battery may not feed
 Qempzor 01-12: with `auto` as the blocked mode, air conditioners on `heat` showed 0 W and 0 kWh, and their use landed in *Overig huis*.
 - Per meter group ZEPHYR now keeps two quantities: the **measured** use (meter W, counter kWh, in any mode) and the **excluded** part (as before).

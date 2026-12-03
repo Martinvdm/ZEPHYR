@@ -72,7 +72,7 @@ from .const import (
 from .core.aircos import AircoConfig, MeterGroup, aircos_from_options, meter_groups, meter_kind, meter_value
 from .core.engine import Mode, SetView, StepResult, ZephyrEngine
 from .core.excluded_load import ExcludedLoad, ExcludedLoads, exclusion_for_controller
-from .core.grid_guard import PhaseReading
+from .core.grid_guard import NOMINAL_V, PhaseReading
 from .core.grid_history import GridHistory
 from .core.plan_execution import QuarterActions
 from .core.self_use import (
@@ -1300,7 +1300,13 @@ class ZephyrControl:
     def power_limits_kw(self) -> tuple[float, float]:
         """(charge, deliver) kW of the online sets within the settings, for the planner."""
         views = self._views()
-        return self._charge_kw(views), self._deliver_kw(views)
+        charge, deliver = self._charge_kw(views), self._deliver_kw(views)
+        s = self.engine.settings
+        if s.group_fuse is not None:
+            # The sets' fuse group, both directions, as the engine limits them (netgrens B.4).
+            group = s.group_fuse * NOMINAL_V * s.fuse_margin / 100 / 1000
+            charge, deliver = min(charge, group), min(deliver, group)
+        return charge, deliver
 
     # --- checks while live: a second controller, smartMode (PLAN-M4b §2.2, §2.7) ---------
 
