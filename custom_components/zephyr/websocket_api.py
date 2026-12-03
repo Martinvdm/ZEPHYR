@@ -198,8 +198,9 @@ def _aircos_view(hass: HomeAssistant, entry: ZephyrConfigEntry) -> list[dict[str
     from .core.aircos import aircos_from_options, meter_warnings, shared_with
 
     control = entry.runtime_data.control
+    # All large consumers, also those that may run from the battery (OPDRACHT-verbruikers-temperatuur).
     aircos = (
-        control.aircos
+        control.consumers
         if control is not None
         else aircos_from_options(
             entry.options, energy_key=CONF_EXCLUDED_ENERGY, climate_key=CONF_EXCLUDED_CLIMATE, list_key=CONF_EXCLUDED_AIRCOS
@@ -1335,6 +1336,10 @@ def ws_appliances_update(hass: HomeAssistant, connection: ActiveConnection, msg:
     connection.send_result(msg["id"], {"changed": changed, "reload": bool(changed)})
 
 
+KEEP_FIELDS: Final = ("temperature", "heating_limit_c", "outdoor_entity", "kind", "not_from_battery", "energy_entities")
+"""Fields of a large consumer that keep their stored value when the panel does not send them."""
+
+
 @websocket_command(
     {
         vol.Required("type"): "zephyr/aircos/update",
@@ -1347,9 +1352,12 @@ def ws_appliances_update(hass: HomeAssistant, connection: ActiveConnection, msg:
                 vol.Optional("voltage_entity"): vol.Any(None, str),
                 vol.Optional("climate_entity"): vol.Any(None, str),
                 vol.Optional("floor"): vol.Any(None, vol.In(["attic", "first", "ground", "shed", "outside"])),
-                vol.Optional("temperature", default=False): bool,
-                vol.Optional("heating_limit_c", default=16.0): vol.All(vol.Coerce(float), vol.Range(min=10, max=22)),
+                vol.Optional("temperature"): bool,
+                vol.Optional("heating_limit_c"): vol.All(vol.Coerce(float), vol.Range(min=10, max=22)),
                 vol.Optional("outdoor_entity"): vol.Any(None, str),
+                vol.Optional("kind"): vol.In(["airco", "heat_pump", "other"]),
+                vol.Optional("not_from_battery"): bool,
+                vol.Optional("energy_entities"): [str],
             }
         ],
         vol.Optional("weather_entity"): vol.Any(None, str),
@@ -1370,6 +1378,8 @@ def ws_aircos_update(hass: HomeAssistant, connection: ActiveConnection, msg: dic
     errors: dict[str, str] = {}
     items: list[dict[str, Any]] = []
     used: set[str] = set()
+    stored = entry.options.get(CONF_EXCLUDED_AIRCOS)
+    previous = {str(i.get("id")): dict(i) for i in stored if isinstance(i, Mapping)} if isinstance(stored, list) else {}
     for index, raw in enumerate(msg["aircos"]):
         ident = FIRST_ID if index == 0 else (raw.get("id") or "")
         if index > 0 and (not ident or ident in used or ident == FIRST_ID):
@@ -1379,10 +1389,24 @@ def ws_aircos_update(hass: HomeAssistant, connection: ActiveConnection, msg: dic
                 if f"airco_{n}" not in used and f"airco_{n}" not in {str(r.get("id")) for r in msg["aircos"][index + 1 :]}
             )
         used.add(ident)
+        # A field the panel does not send keeps its stored value (a panel of before 0.8.246 sends
+        # none of the new fields: saving there must not switch them off).
+        before = previous.get(ident, {})
+        raw = {**{k: before[k] for k in KEEP_FIELDS if k in before and k not in raw}, **raw}
         entity_keys = ("energy_entity", "power_entity", "voltage_entity", "climate_entity", "floor", "outdoor_entity")
         item = {"id": ident, "name": raw.get("name", "")} | {key: raw.get(key) or None for key in entity_keys}
         item["temperature"] = bool(raw.get("temperature"))
         item["heating_limit_c"] = float(raw.get("heating_limit_c", 16.0))
+        item["kind"] = raw.get("kind", "airco")
+        # Default: an air conditioner is not fed from the battery (as before), a heat pump or other may be.
+        item["not_from_battery"] = bool(raw["not_from_battery"]) if "not_from_battery" in raw else item["kind"] == "airco"
+        extra = [e for e in dict.fromkeys(raw.get("energy_entities") or []) if e and e != item["energy_entity"]]
+        item["energy_entities"] = [item["energy_entity"], *extra]
+        if item["kind"] != "airco":
+            item["climate_entity"] = None  # only an air conditioner has a climate entity and modes
+        for n, extra_entity in enumerate(extra):
+            if hass.states.get(extra_entity) is None:
+                errors[f"{index}.energy_entities.{n + 1}"] = "not_found"
         for key in ("energy_entity", "power_entity", "voltage_entity", "climate_entity", "outdoor_entity"):
             if item[key] and hass.states.get(item[key]) is None:
                 errors[f"{index}.{key}"] = "not_found"

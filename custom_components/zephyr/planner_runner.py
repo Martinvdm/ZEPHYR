@@ -57,7 +57,7 @@ from .const import (
     DOMAIN,
     LOGGER,
 )
-from .core.aircos import aircos_from_options, meter_groups
+from .core.aircos import aircos_from_options, meter_groups, not_from_battery
 from .core.calibration import DEFAULT_INTERVAL_DAYS, REST_MAX, Calibration
 from .core.engine import Mode
 from .core.forecast_plan import (
@@ -174,8 +174,8 @@ class PlanRunner:
         self.price_forecast = PriceForecastSource(hass, entry_id, options)
         """Optional jeroen.nl forecast after the known prices (OPDRACHT-prijsvoorspelling-jeroen)."""
         self.profile = LoadProfile()
-        self.aircos = aircos_from_options(
-            options, energy_key=CONF_EXCLUDED_ENERGY, climate_key=CONF_EXCLUDED_CLIMATE, list_key=CONF_EXCLUDED_AIRCOS
+        self.aircos = not_from_battery(
+            aircos_from_options(options, energy_key=CONF_EXCLUDED_ENERGY, climate_key=CONF_EXCLUDED_CLIMATE, list_key=CONF_EXCLUDED_AIRCOS)
         )
         """B41: the air conditioners the battery may not feed (OPDRACHT-meerdere-aircos)."""
         # Each counter once (a multi-split shares one, OPDRACHT-airco-gedeelde-meter §4). Order kept,
@@ -520,14 +520,36 @@ class PlanRunner:
         if self.profile.mean_count == 0:
             return DEFAULT_LOAD_KWH_PER_HOUR * hours
         local = dt_util.as_local(start)
-        return self.profile.forecast(day_type(local, self.workdays), local.hour, ahead) * hours
+        house = self.profile.forecast(day_type(local, self.workdays), local.hour, ahead) * hours
+        return max(house + self._temperature_part(local)[0], 0.0)
 
     def _excluded(self, start: datetime, ahead: float) -> float:
         """Expected use of the excluded load (B41) in this quarter."""
         if self.excluded_profile.mean_count == 0 or self._on_vacation(start):
             return 0.0  # B42: the air conditioner is off while away
         local = dt_util.as_local(start)
-        return self.excluded_profile.forecast(day_type(local, self.workdays), local.hour, ahead) * QUARTER.total_seconds() / 3600
+        base = self.excluded_profile.forecast(day_type(local, self.workdays), local.hour, ahead) * QUARTER.total_seconds() / 3600
+        return max(base + self._temperature_part(local)[1], 0.0)
+
+    def _temperature_part(self, local: datetime) -> tuple[float, float]:
+        """OPDRACHT-verbruikers-temperatuur step 2: kWh to add in this quarter for the outdoor
+        temperature, (house part, excluded part). The correction of the day is split by the share
+        of the consumers' use that the excluded profile holds (the rest is in the house profile)."""
+        use = self.runtime.temperature_use
+        if use is None or not use.enabled:
+            return 0.0, 0.0
+        corr = use.corrections(local.date().isoformat())
+        if corr is None:
+            return 0.0, 0.0
+        q = QUARTER.total_seconds() / 3600
+        quarter = corr["hours"][local.hour] * q
+        free = corr.get("house_hours", [0.0] * 24)[local.hour] * q  # may run from the battery: all in the house
+        share = 0.0
+        if self.excluded_profile.mean_count and corr["baseline_kwh"] > 0:
+            kind = day_type(local, self.workdays)
+            excluded_day = sum(self.excluded_profile.expected(kind, h) for h in range(24))
+            share = min(max(excluded_day / corr["baseline_kwh"], 0.0), 1.0)
+        return quarter * (1 - share) + free, quarter * share
 
     def _buy(self, start: datetime, market: float) -> float:
         tariffs = self.runtime.tariffs

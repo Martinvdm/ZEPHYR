@@ -169,3 +169,33 @@ def spread_over_hours(total_kwh: float, shape: Sequence[float]) -> list[float]:
     if s <= 0:
         weights, s = [1.0] * len(weights), float(len(weights))
     return [total_kwh * w / s for w in weights]
+
+
+BASELINE_DAYS: Final = 14
+"""The house profile is a mean over ±2 weeks: the forecast corrects against the same days."""
+MAX_DELTA_SHARE: Final = 2.0
+"""The correction is at most twice the consumer's mean day (a wrong forecast must not drive the plan)."""
+
+
+def day_correction(fit_info: Mapping[str, Any], days: Mapping[str, Sequence[float]], dd_day: float) -> float | None:
+    """kWh more (or less) than the profiles expect on a day with ``dd_day`` degree days.
+
+    The profiles already hold the mean use of the last ``BASELINE_DAYS`` days, so the correction
+    is a × (``dd_day`` − their mean degree days). ``days`` maps a date to (dd, kWh) as learned.
+    None when the line is not active or there are no recent days."""
+    if not fit_info.get("active"):
+        return None
+    recent = [v for _, v in sorted(days.items())[-BASELINE_DAYS:]]
+    if not recent:
+        return None
+    mean_dd = sum(float(v[0]) for v in recent) / len(recent)
+    mean_kwh = sum(float(v[1]) for v in recent) / len(recent)
+    delta = float(fit_info["kwh_per_degree_day"]) * (dd_day - mean_dd)
+    bound = MAX_DELTA_SHARE * max(mean_kwh, 0.0)
+    return max(-mean_kwh, min(delta, bound))  # never below no use at all
+
+
+def baseline_kwh(days: Mapping[str, Sequence[float]]) -> float:
+    """Mean kWh per day of the last ``BASELINE_DAYS`` learned days."""
+    recent = [v for _, v in sorted(days.items())[-BASELINE_DAYS:]]
+    return sum(float(v[1]) for v in recent) / len(recent) if recent else 0.0

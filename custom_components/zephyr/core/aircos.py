@@ -18,6 +18,11 @@ from typing import Any, Final
 
 FIRST_ID: Final = "airco"
 """Id of airco 1: the id the single air conditioner always had (floors, hidden, cost log)."""
+AIRCO: Final = "airco"
+HEAT_PUMP: Final = "heat_pump"
+OTHER: Final = "other"
+KINDS: Final = (AIRCO, HEAT_PUMP, OTHER)
+"""OPDRACHT-verbruikers-temperatuur §1: the large consumers in the list (before 0.8.246 only air conditioners)."""
 POWER: Final = "power"
 CURRENT: Final = "current"
 POWER_UNITS: Final = {"W": 1.0, "kW": 1000.0}
@@ -39,6 +44,19 @@ class AircoConfig:
     heating_limit_c: float = 16.0
     outdoor_entity: str | None = None
     """An outdoor temperature sensor; None: the weather forecast entity (also for learning)."""
+    kind: str = AIRCO
+    """``airco``, ``heat_pump`` or ``other``; only an air conditioner has a climate entity and modes."""
+    not_from_battery: bool = True
+    """B41: the battery does not feed it (an air conditioner only in the blocked modes; without a
+    climate entity always). Off: ordinary house use that may come from the battery, only forecast
+    on its own (default for a heat pump and other consumers)."""
+    extra_energy: tuple[str, ...] = ()
+    """More counters of the same consumer (a heat pump's indoor unit, backup heater), added up for
+    learning its use. The exclusion (B41) uses the first counter only."""
+
+    @property
+    def energy_entities(self) -> list[str]:
+        return [self.energy_entity, *self.extra_energy]
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -52,6 +70,9 @@ class AircoConfig:
             "temperature": self.temperature,
             "heating_limit_c": self.heating_limit_c,
             "outdoor_entity": self.outdoor_entity,
+            "kind": self.kind,
+            "not_from_battery": self.not_from_battery,
+            "energy_entities": self.energy_entities,
         }
 
 
@@ -86,6 +107,12 @@ def aircos_from_options(options: Mapping[str, Any], *, energy_key: str, climate_
             continue
         seen.add(ident)
         current = _text(item.get("power_entity"))
+        kind = str(item["kind"]) if item.get("kind") in KINDS else AIRCO  # before 0.8.246: all air conditioners
+        nfb = item.get("not_from_battery")
+        extra_raw = item.get("energy_entities")
+        extra = tuple(
+            dict.fromkeys(e for e in (extra_raw if isinstance(extra_raw, list) else []) if isinstance(e, str) and e and e != counter)
+        )
         out.append(
             AircoConfig(
                 id=ident,
@@ -93,8 +120,11 @@ def aircos_from_options(options: Mapping[str, Any], *, energy_key: str, climate_
                 energy_entity=counter,
                 power_entity=current,
                 voltage_entity=_text(item.get("voltage_entity")) if current else None,
-                climate_entity=_text(item.get("climate_entity")),
+                climate_entity=_text(item.get("climate_entity")) if kind == AIRCO else None,
                 floor=_text(item.get("floor")),
+                kind=kind,
+                not_from_battery=bool(nfb) if isinstance(nfb, bool) else kind == AIRCO,
+                extra_energy=extra,
                 temperature=bool(item.get("temperature")),
                 heating_limit_c=_limit(item.get("heating_limit_c")),
                 outdoor_entity=_text(item.get("outdoor_entity")),
@@ -103,6 +133,12 @@ def aircos_from_options(options: Mapping[str, Any], *, energy_key: str, climate_
     if not items and energy:
         out.append(AircoConfig(id=FIRST_ID, name="", energy_entity=energy, climate_entity=climate))
     return out
+
+
+def not_from_battery(consumers: list[AircoConfig]) -> list[AircoConfig]:
+    """The consumers the battery may not feed (B41): only these are excluded by the controller,
+    counted apart in the cost log and kept out of the house profile."""
+    return [c for c in consumers if c.not_from_battery]
 
 
 def meter_kind(unit: Any, device_class: Any = None) -> str | None:
