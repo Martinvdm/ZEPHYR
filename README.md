@@ -73,6 +73,30 @@ ZEPHYR recognises a set by the `product` field of its local zenSDK report and a 
 - **Your model or battery not in the list, or not tested?** A diagnostics download (Home Assistant → ZEPHYR → ⋮ → *Download diagnostics*) is all we need to add it; serial numbers are left out of it.
 - Battery not recognised? Home Assistant shows a repair notice. Enter the capacity via ZEPHYR → the set → *Reconfigure*, and please open an issue with the line from the notice.
 
+## Recorder
+
+ZEPHYR keeps its own history (consumption profile, cost log, counters) in its own storage; it does not read its entities back from the recorder. What the recorder stores is only for your graphs.
+
+- **Worth keeping:** the energy counters (`sensor.zephyr_energy_*`, `sensor.zephyr_set_*_energy_*`), costs and savings, state of charge, `sensor.zephyr_power` and the plan sensors.
+- **Off by default:** `sensor.zephyr_grid_power` (a copy of your own P1 sensor), charge and discharge power (`power` has both: + charging, − delivering), Wi-Fi signal, and with one set the power and setpoint per set (the same as the totals).
+- **Written sparingly:** power sensors write a new value on a change of at least 10 W and 2 %, a change of sign or 0, or after 10 s; the reason only when the decision changes (its text is an attribute that is not recorded); the 24-hour counters at most every 5 minutes.
+
+Leave out what you do not need, for example:
+
+```yaml
+recorder:
+  exclude:
+    entities:
+      - sensor.zephyr_reason
+      - sensor.zephyr_setpoint
+    entity_globs:
+      - sensor.zephyr_set_*_write_count
+      - sensor.zephyr_set_*_switch_count
+      - sensor.zephyr_set_*_rssi
+```
+
+Do not exclude the energy counters: without the recorder their long-term statistics, and the Energy dashboard, stop.
+
 ## Origin
 ZEPHYR is a new implementation. It contains no code or text from other Zendure integrations or packages. Where other projects were consulted, only their behaviour was compared, after our own specification was written.
 

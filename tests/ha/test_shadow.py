@@ -56,9 +56,11 @@ async def test_shadow_mode_computes_and_writes_nothing(hass: HomeAssistant, fake
     setpoint = float(hass.states.get("sensor.zephyr_setpoint").state)
     assert -1100 <= setpoint <= -1000
     assert hass.states.get("sensor.zephyr_action").state == "deliver"
-    assert float(hass.states.get("sensor.zephyr_set_1_setpoint").state) == setpoint
+    control = hass.config_entries.async_entries(DOMAIN)[0].runtime_data.control
+    assert float(next(iter(control.result.targets.values()))) == setpoint
     assert hass.states.get("binary_sensor.zephyr_p1_ok").state == "on"
-    assert "Levert" in hass.states.get("sensor.zephyr_reason").state or "Delivering" in hass.states.get("sensor.zephyr_reason").state
+    reason = hass.states.get("sensor.zephyr_reason")
+    assert reason.state == "delivering" and ("Levert" in reason.attributes["text"] or "Delivering" in reason.attributes["text"])
     assert fake_sets.writes == []
 
 
@@ -72,7 +74,7 @@ async def test_p1_silence_is_detected(hass: HomeAssistant, fake_sets: FakeSets, 
         await hass.async_block_till_done()
     assert hass.states.get("binary_sensor.zephyr_p1_ok").state == "off"
     assert hass.states.get("sensor.zephyr_setpoint").state == "0"
-    assert hass.states.get("sensor.zephyr_reason").attributes["code"] == "p1_stale"
+    assert hass.states.get("sensor.zephyr_reason").state == "p1_stale"
 
 
 async def test_standby_mode_and_restore(hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory) -> None:

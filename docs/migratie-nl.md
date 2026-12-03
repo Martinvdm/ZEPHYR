@@ -16,7 +16,7 @@ Voor wie de Zendure-pakketten van Gielz en/of de Forecasting-fork gebruikte. ZEP
 | `sensor.zendure_2400_ac_modus` (status van de set) | `sensor.zephyr_set_1_status` |
 | `sensor.zendure_2400_ac_vermogen_aansturing` | `sensor.zephyr_power` (zelfde teken) |
 | `sensor.zendure_2400_ac_ingesteld_oplaadvermogen`, `…_ingesteld_ontlaadvermogen` | `sensor.zephyr_set_1_setpoint` (+ laden, − leveren); totaal `sensor.zephyr_setpoint` |
-| `sensor.p1_aansturing_vermogen` | `sensor.zephyr_grid_power` |
+| `sensor.p1_aansturing_vermogen` | `sensor.zephyr_grid_power` (standaard uit; zet hem aan) |
 | — | `switch.zephyr_control`: live sturen aan/uit (uit = schaduwmodus, rekent alleen mee) |
 
 ## Accu

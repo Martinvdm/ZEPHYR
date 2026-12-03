@@ -10,6 +10,7 @@ import pytest
 from homeassistant import config_entries
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
 from homeassistant.util import dt as dt_util
@@ -45,9 +46,15 @@ async def test_install_creates_entities(hass: HomeAssistant, fake_sets: FakeSets
     assert len(entry.subentries) == 1
 
     assert float(hass.states.get("sensor.zephyr_set_1_state_of_charge").state) == 54
-    assert float(hass.states.get("sensor.zephyr_set_1_power").state) == -760  # + = charging (B16)
-    assert float(hass.states.get("sensor.zephyr_set_1_discharge_power").state) == 760
-    assert float(hass.states.get("sensor.zephyr_set_1_charge_power").state) == 0
+    # Recorder §2.4/§2.5: with one set the power per set duplicates the total: off by default.
+    registry = er.async_get(hass)
+    for key in ("power", "discharge_power", "charge_power", "setpoint"):
+        item = registry.async_get(f"sensor.zephyr_set_1_{key}")
+        assert item is not None and item.disabled_by is er.RegistryEntryDisabler.INTEGRATION, key
+        assert hass.states.get(f"sensor.zephyr_set_1_{key}") is None
+    for key in ("grid_power", "charge_power", "discharge_power"):
+        item = registry.async_get(f"sensor.zephyr_{key}")
+        assert item is not None and item.disabled_by is er.RegistryEntryDisabler.INTEGRATION, key
     assert hass.states.get("sensor.zephyr_set_1_status").state == "discharging"
     assert float(hass.states.get("sensor.zephyr_set_1_capacity").state) == pytest.approx(11.04)
     assert hass.states.get("binary_sensor.zephyr_set_1_online").state == "on"
@@ -181,7 +188,8 @@ async def test_offline_after_three_failed_reads(hass: HomeAssistant, fake_sets: 
     await _tick(hass)
     assert hass.states.get("binary_sensor.zephyr_set_1_online").state == "off"
     assert hass.states.get("sensor.zephyr_set_1_status").state == "offline"
-    assert hass.states.get("sensor.zephyr_set_1_power").state == "unavailable"
+    assert hass.states.get("sensor.zephyr_set_1_state_of_charge").state == "unavailable"
+    assert hass.states.get("sensor.zephyr_set_1_solar_power").state == "unavailable"  # throttled, but offline at once
     # Energy totals keep the last known values for five minutes.
     assert float(hass.states.get("sensor.zephyr_capacity").state) == pytest.approx(11.04)
     assert hass.states.get("sensor.zephyr_sets_online").state == "0"

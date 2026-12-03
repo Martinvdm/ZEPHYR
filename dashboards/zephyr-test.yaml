@@ -2,6 +2,9 @@
 # Add it: Settings → Dashboards → Add dashboard → New dashboard from scratch,
 # open it, ⋮ → Edit dashboard → ⋮ → Raw configuration editor, paste this file.
 # Entity ids are ZEPHYR's defaults for set 1; adjust them if yours differ.
+# sensor.zephyr_grid_power (net P1) is off by default to spare the recorder: enable it under
+# Settings → Devices & services → ZEPHYR → entities, or replace it here by your own P1 sensor.
+# The counters (writes, relay switches) update at most every 5 minutes.
 title: ZEPHYR test
 views:
   - title: Test
@@ -25,7 +28,7 @@ views:
               - type: select-options
           - type: markdown
             content: >-
-              **Reden:** {{ states('sensor.zephyr_reason') }}
+              **Reden:** {{ state_attr('sensor.zephyr_reason', 'text') }}
 
               **Aansturing:** {{ states('sensor.zephyr_control') }}
               {%- set b = state_attr('switch.zephyr_control', 'blockers') %}
@@ -100,7 +103,7 @@ views:
             name: Set 1 storing
 
       - type: entities
-        title: Tellers set 1 (24 uur)
+        title: Tellers set 1 (24 uur, hooguit elke 5 min bijgewerkt)
         entities:
           - entity: sensor.zephyr_set_1_write_count
             name: Schrijfacties
@@ -169,7 +172,7 @@ views:
 
               **Waarom:** {{ states('sensor.zephyr_plan_reason') }}
 
-              **ZEPHYR doet ({{ 'live' if is_state('switch.zephyr_control', 'on') else 'schaduw' }}):** {{ states('sensor.zephyr_reason') }} (doel {{ states('sensor.zephyr_setpoint') }} W)
+              **ZEPHYR doet ({{ 'live' if is_state('switch.zephyr_control', 'on') else 'schaduw' }}):** {{ state_attr('sensor.zephyr_reason', 'text') }} (doel {{ states('sensor.zephyr_setpoint') }} W)
 
       - type: entities
         title: Kerncijfers plan
