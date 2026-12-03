@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### 0.8.246 — Large consumers against the outdoor temperature: the planner uses the forecast; heat pump and other consumers (step 2)
+OPDRACHT-verbruikers-temperatuur, step 2. Only for a consumer with *Op buitentemperatuur* on and an active line (from 10 cold days); otherwise nothing changes.
+- The house profile and the profile of the excluded part (B41) hold the mean of the last ±2 weeks. The planner now adds per day a × (expected degree days − the mean degree days of the last 14 days): more on a cold day, less on a mild one. Bounded: never below no use at all, at most twice the consumer's mean day.
+- Spread over the hours by the consumer's own hourly profile (its own control and night setback decide when it runs).
+- Split between the house and the excluded part by the share of the consumer's use the excluded profile holds (the excluded part is not fed from the battery; the rest may be).
+- Diagnosis `temperature_use.corrections` for today and tomorrow (`delta_kwh`, `baseline_kwh`).
+- **Heat pump and other large consumers** (§1): per consumer `kind` (`airco`, `heat_pump`, `other`), `not_from_battery` and more counters (`energy_entities`, added up for learning). Defaults: an air conditioner is not fed from the battery (as before); a heat pump or other consumer may run from the battery and is only forecast on its own. Only an air conditioner has a climate entity. A boiler is `other` with `not_from_battery` on: then it is always kept out of the battery (B41, no climate entity).
+- Only the consumers with `not_from_battery` are excluded by the controller, counted apart in the cost log and kept out of the house profile; the correction of one that may run from the battery goes all to the house profile.
+- `zephyr/aircos/update` accepts the new fields; a field the panel does not send keeps its stored value (saving in an older panel does not switch anything off). Existing entries become `kind: airco`, `not_from_battery: true`: nothing changes.
+
 ### 0.8.245 — Accu: off-grid-stopcontact op de setkaart (M6)
 - Meldt een set het off-grid-stopcontact (`gridOffMode`), dan staat op de setkaart een regel met Aan/Uit en het vermogen nu. Na een klik "Wacht op de set…"; neemt de set het niet over, dan een melding. Levert het stopcontact stroom, dan staat erbij dat de set niet in standby gaat. In schaduwmodus en zonder beheerdersrechten is het alleen te zien.
 - Gebruikt het veld `offgrid` in `zephyr/sets` en het commando `zephyr/sets/offgrid` (backend: OPDRACHT-offgrid-paneel-data). Zonder dat veld blijft de regel weg.
