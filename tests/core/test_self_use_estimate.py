@@ -112,3 +112,54 @@ def test_day_with_an_anchor_is_not_suspect_but_recalibrated() -> None:
     rec = _records(datetime(2026, 12, 3, tzinfo=UTC), 4.5, 0.8, 60.0, 100.0)
     day = energy_balance(rec, capacity, 0.93, 0.93, UTC)[0]
     assert day["recalibrated"] is True and day["suspect"] is False and day["soc_jump"][1] >= 99
+
+
+SEVEN_DAYS = [
+    ("2026-11-26", 4.777),
+    ("2026-11-27", 0.304),
+    ("2026-11-28", 0.112),
+    ("2026-11-29", 0.276),
+    ("2026-11-30", -0.134),
+    ("2026-12-01", 0.455),
+    ("2026-12-02", 0.729),
+]
+
+
+def test_first_day_and_outlier_do_not_count() -> None:
+    """§3.5: the first day (4.8 kWh) drove the estimate to 39 W; without it ≈ 12 W."""
+    out = estimate([_day(d, kwh) for d, kwh in SEVEN_DAYS], first_day="2026-11-26", previous_w=12.0)
+    first = out["days"][0]
+    assert first["used"] is False and first["why"] == "first_day"
+    assert out["days_w"] == pytest.approx(12.1, abs=0.2)
+    assert out["estimated_w"] == pytest.approx(12.1, abs=0.2)
+    # Also not as the first day: 4.8 kWh in 24 h is above 60 W, an outlier.
+    out = estimate([_day(d, kwh) for d, kwh in SEVEN_DAYS])
+    assert out["days"][0]["why"] == "outlier" and out["days_w"] == pytest.approx(12.1, abs=0.2)
+
+
+def _period(w: float) -> dict:  # type: ignore[type-arg]
+    return {"kind": "empty", "start": "2026-11-30T17:30:00", "end": "2026-12-01T19:00:00", "hours": 25.5, "w": w}
+
+
+def test_one_anchor_period_near_the_days_gives_the_mean() -> None:
+    days = [_day(d, kwh) for d, kwh in SEVEN_DAYS[1:]]
+    out = estimate(days, [_period(10.8)], previous_w=11.0)
+    assert out["method"] == "both"
+    assert out["estimated_w"] == pytest.approx((12.1 + 10.8) / 2, abs=0.2)
+
+
+def test_one_anchor_period_far_from_the_days_gives_the_lower() -> None:
+    days = [_day(f"2026-12-0{i}", 0.72) for i in range(1, 4)]  # 30 W
+    out = estimate(days, [_period(10.8)], previous_w=11.0)
+    assert out["method"] == "both" and out["estimated_w"] == pytest.approx(10.8)
+
+
+def test_first_estimate_goes_in_step_by_step() -> None:
+    """From 0 to 38 W: the first day at most 15 W, then halfway (and again at most +15 a day)."""
+    days = [_day(f"2026-12-0{i}", 0.912) for i in range(1, 4)]  # 38 W
+    first = estimate(days, today="2026-12-04")
+    assert first["raw_w"] == pytest.approx(38.0) and first["estimated_w"] == pytest.approx(15.0)
+    same_day = estimate(days, previous_w=15.0, previous_day="2026-12-04", today="2026-12-04")
+    assert same_day["estimated_w"] == pytest.approx(15.0)  # a restart the same day does not step again
+    second = estimate(days, previous_w=15.0, previous_day="2026-12-04", today="2026-12-05")
+    assert second["estimated_w"] == pytest.approx(26.5)
