@@ -9226,7 +9226,7 @@ var Y = class extends w {
             type="button"
             role="radio"
             aria-checked=${a ? "true" : "false"}
-            class=${`src ${a ? "on" : ""} ${i.pick ? "" : "off"}`}
+            class=${`psrc ${a ? "on" : ""} ${i.pick ? "" : "off"}`}
             ?disabled=${!i.pick || this.reloading}
             @click=${() => {
 				this.otherSource = !1, this.sourcesOpen = !1, this.sourcePicked = !0, this.change(e, r.entity);
@@ -9251,7 +9251,7 @@ var Y = class extends w {
                 type="button"
                 role="radio"
                 aria-checked=${this.otherSource ? "true" : "false"}
-                class=${`src ${this.otherSource ? "on" : ""}`}
+                class=${`psrc ${this.otherSource ? "on" : ""}`}
                 @click=${() => this.otherSource = !0}
               >
                 <i class="radio"></i>
@@ -10237,7 +10237,7 @@ var Y = class extends w {
       gap: 6px;
       margin-top: 4px;
     }
-    .src {
+    .psrc {
       display: grid;
       grid-template-columns: 18px 1fr auto;
       align-items: center;
@@ -10252,22 +10252,22 @@ var Y = class extends w {
       font: inherit;
       cursor: pointer;
     }
-    .src.on {
+    .psrc.on {
       border-color: var(--z-accent, #6ea8ff);
       background: color-mix(in srgb, var(--z-accent, #6ea8ff) 10%, transparent);
     }
-    .src.off {
+    .psrc.off {
       cursor: default;
       opacity: 0.55;
     }
-    .src .radio {
+    .psrc .radio {
       width: 14px;
       height: 14px;
       border-radius: 50%;
       border: 2px solid var(--z-muted);
       box-sizing: border-box;
     }
-    .src.on .radio {
+    .psrc.on .radio {
       border: 4px solid var(--z-accent, #6ea8ff);
     }
     .sname small {

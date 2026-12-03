@@ -1896,7 +1896,7 @@ export class ZephyrSettings extends LitElement {
             type="button"
             role="radio"
             aria-checked=${on ? "true" : "false"}
-            class=${`src ${on ? "on" : ""} ${l.pick ? "" : "off"}`}
+            class=${`psrc ${on ? "on" : ""} ${l.pick ? "" : "off"}`}
             ?disabled=${!l.pick || this.reloading}
             @click=${() => {
               this.otherSource = false;
@@ -1930,7 +1930,7 @@ export class ZephyrSettings extends LitElement {
                 type="button"
                 role="radio"
                 aria-checked=${this.otherSource ? "true" : "false"}
-                class=${`src ${this.otherSource ? "on" : ""}`}
+                class=${`psrc ${this.otherSource ? "on" : ""}`}
                 @click=${() => (this.otherSource = true)}
               >
                 <i class="radio"></i>
@@ -3193,7 +3193,7 @@ export class ZephyrSettings extends LitElement {
       gap: 6px;
       margin-top: 4px;
     }
-    .src {
+    .psrc {
       display: grid;
       grid-template-columns: 18px 1fr auto;
       align-items: center;
@@ -3208,22 +3208,22 @@ export class ZephyrSettings extends LitElement {
       font: inherit;
       cursor: pointer;
     }
-    .src.on {
+    .psrc.on {
       border-color: var(--z-accent, #6ea8ff);
       background: color-mix(in srgb, var(--z-accent, #6ea8ff) 10%, transparent);
     }
-    .src.off {
+    .psrc.off {
       cursor: default;
       opacity: 0.55;
     }
-    .src .radio {
+    .psrc .radio {
       width: 14px;
       height: 14px;
       border-radius: 50%;
       border: 2px solid var(--z-muted);
       box-sizing: border-box;
     }
-    .src.on .radio {
+    .psrc.on .radio {
       border: 4px solid var(--z-accent, #6ea8ff);
     }
     .sname small {
