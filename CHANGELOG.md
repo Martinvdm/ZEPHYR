@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### 0.8.269 — Klein vermogen meten met één knop, en passief tellen
+- Nieuwe actie **`zephyr.measure_small_power`** (en websocket `zephyr/measure_small_power/start` en `/stop`, plus `zephyr/small_power` voor de stand). Alleen in de schaduwmodus. In ongeveer 10 minuten: leveren 150, 100, 75, 50 en 30 W, laden 100 en 50 W, elk 60 s, met 20 s op 0 W (RAM) ertussen en pas aan het eind één standby. Een reeks kost zo 1 flash-schrijfactie in plaats van 7.
+- ZEPHYR zet de modus tijdens de meting op Standby en daarna terug, ook na afbreken en na een herstart midden in de meting (de set gaat dan naar standby, de meting staat als afgebroken).
+- Controle vooraf, met per punt een reden (`refused`): schaduwmodus, fout van de set, SoC 30–80 %, geen zon op de set, huisverbruik ≥ 150 W, P1 werkt, geen andere regelaar in de laatste 5 min, geen andere test, flash in het laatste uur ≤ 7.
+- Afbreken bij een andere regelaar, P1-uitval, een sprong van meer dan 200 W in het huisverbruik binnen een stap, SoC buiten 25–85 %, een fout, of **Stop**. De stappen die klaar waren blijven bewaard.
+- Uitkomst in de diagnose (`control.small_power.runs`, de laatste 5): per stap gehaald, afwijking, spreiding, DC en rendement, en een **voorstel** per richting (de kleinste stap binnen ±10 W of ±10 %, spreiding < 10 W, rendement ≥ 80 %).
+- **Passief:** bij elke kleine limiet (1–150 W) die minstens 20 s staat, telt ZEPHYR of de set die haalt, wie de limiet ook schreef. Per set en per band (1–30, 30–60, 60–100, 100–150 W, laden en leveren apart): aantal, aandeel gehaald, mediaan gehaald ÷ gevraagd en een indicatief rendement. Bewaard over een herstart, de laatste 30 dagen. Diagnose `sets[n].small_power_passive`.
+
 ### 0.8.268 — Diagnose: kaart Klein vermogen
 OPDRACHT-meting-klein-vermogen §C (backend volgt: OPDRACHT-klein-vermogen-paneel-data).
 - In de schaduwmodus: uitleg en knop **Meting starten** (± 10 min, 1 flash-schrijfactie). Wordt de start geweigerd, dan alle redenen tegelijk, met wat je kunt doen.
