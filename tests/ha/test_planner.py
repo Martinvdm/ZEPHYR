@@ -588,6 +588,27 @@ async def test_day_ahead_plan_in_the_cost_log(hass: HomeAssistant, fake_sets: Fa
     assert "ahead_load_kwh" not in planner.quarter_closed(first - timedelta(minutes=15), {"complete": True}, False)
 
 
+async def test_why_a_quarter_changed(hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory) -> None:
+    """Each quarter keeps why the last plan that changed its action ran (start, prices, ...)."""
+    _set_prices(hass, tomorrow=False)
+    entry = await _setup(hass, fake_sets, freezer, (14, 0), price_entity=PRICE)
+    await _tick(hass, freezer, 10)
+    planner = entry.runtime_data.planner
+    before = dict(planner._last_actions)
+    assert before and set(planner.changed_by.values()) == {"start"}
+    # Tomorrow's prices arrive, the other way round: the plan changes because of the prices.
+    flipped = list(reversed(DAY))
+    hass.states.async_set(PRICE, "0.1", {"raw_today": _raw(0, DAY), "raw_tomorrow": _raw(1, flipped), "unit": "kWh"})
+    await _tick(hass, freezer, 10)
+    changed = [k for k, a in planner._last_actions.items() if before.get(k) not in (None, a)]
+    assert changed and {planner.changed_by[k] for k in changed} == {"prices"}
+    # A quarter changed by that plan carries the reason into the cost log.
+    key = changed[0]
+    planner.by_quarter[key] = (planner._last_actions[key], 0.0, None)
+    fields = planner.quarter_closed(datetime.fromisoformat(key), {"complete": True, "house_kwh": 0.3}, False)
+    assert fields["plan_changed_why"] == "prices"
+
+
 async def test_plan_check_websocket(hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory, hass_ws_client: Any) -> None:
     client = await hass_ws_client(hass)
     _set_prices(hass)

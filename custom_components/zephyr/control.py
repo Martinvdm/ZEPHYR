@@ -774,7 +774,7 @@ class ZephyrControl:
         self.engine.set_mode(mode, time.monotonic())
         self._apply_poll_interval()
         if changed and self.runtime.planner is not None:
-            self.runtime.planner.async_request()  # §5: recalculate on a mode change
+            self.runtime.planner.async_request("settings")  # §5: recalculate on a mode change
         self.async_step()
 
     # --- live mode (PLAN-M4b §2.2) ---------------------------------------------

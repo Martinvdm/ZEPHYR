@@ -19,7 +19,7 @@ import dataclasses
 import time
 from collections import deque
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from functools import partial
 from typing import TYPE_CHECKING, Any
 
@@ -85,7 +85,7 @@ from .core.forecast_plan import (
 )
 from .core.load_profile import WEEKEND, WORKDAY, HourEnergy, LoadProfile, blocked_share, day_type_of, profile_from_history
 from .core.plan_check import expectations, record_fields
-from .core.plan_execution import IDLE_KWH
+from .core.plan_execution import IDLE_KWH, stronger
 from .core.plan_view import local_midnight, plan_view
 from .core.plan_why import explain
 from .core.planner import Action, PlannerSettings
@@ -209,6 +209,10 @@ class PlanRunner:
         self._listeners: list[Callable[[], None]] = []
         self._task: asyncio.Task[None] | None = None
         self._again = False
+        self._reason: str | None = None  # why the next run happens (plan_execution.CHANGE_REASONS)
+        self.run_reason = "start"  # why the plan being calculated runs
+        self._last_actions: dict[str, str] = {}  # quarter (UTC ISO) -> action of the last plan
+        self.changed_by: dict[str, str] = {}  # quarter -> reason of the last run that changed its action
         self._last_snapshot: datetime | None = None
         self._store: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry_id}.planner")
         self._loaded = False
@@ -233,7 +237,7 @@ class PlanRunner:
         self.calibration_days = float(options.get(CONF_CALIBRATION_DAYS, DEFAULT_INTERVAL_DAYS))
         self.calibration.interval_days = self.calibration_days
         self.price_forecast.apply_options(options)
-        self.async_request()
+        self.async_request("settings")
 
     async def async_start(self) -> Callable[[], None]:
         stored = await self._store.async_load() or {}
@@ -359,7 +363,7 @@ class PlanRunner:
         else:
             self._save(1)
         LOGGER.info("Consumption profile reset (%s, %s hours)", self.profile_source, self.profile.mean_count)
-        self.async_request()
+        self.async_request("settings")
         return {"profile_source": self.profile_source, "hours": self.profile.mean_count}
 
     def plan_response(self) -> dict[str, Any]:
@@ -425,7 +429,7 @@ class PlanRunner:
 
     @callback
     def _on_forecast_change(self, _event: Any) -> None:
-        self.async_request()
+        self.async_request("forecast")
 
     @callback
     def _on_first(self, _now: datetime) -> None:
@@ -442,11 +446,14 @@ class PlanRunner:
     def _on_price_change(self, event: Event[EventStateChangedData]) -> None:
         old, new = event.data["old_state"], event.data["new_state"]
         if _price_key(old) != _price_key(new):
-            self.async_request()
+            self.async_request("prices")
 
     @callback
-    def async_request(self) -> None:
-        """Recalculate now (once more after the running calculation if one is busy)."""
+    def async_request(self, reason: str = "replan") -> None:
+        """Recalculate now (once more after the running calculation if one is busy).
+
+        ``reason`` says why (``plan_execution.CHANGE_REASONS``); kept for the quarters it changes."""
+        self._reason = stronger(self._reason, reason)
         if self._task is not None and not self._task.done():
             self._again = True
             return
@@ -455,6 +462,7 @@ class PlanRunner:
     async def _run(self) -> None:
         while True:
             self._again = False
+            self.run_reason, self._reason = self._reason or "replan", None
             try:
                 await self.async_calculate()
             except Exception:
@@ -806,6 +814,7 @@ class PlanRunner:
         self.inputs = inputs
         self._check_buffer(outcome)
         self._keep_ahead(outcome)
+        self._note_changes(outcome)
         if outcome.slots:
             first = outcome.slots[0].start.isoformat()
             if first not in self.by_quarter:
@@ -832,6 +841,20 @@ class PlanRunner:
         for listener in list(self._listeners):
             listener()
 
+    def _note_changes(self, outcome: PlanOutcome) -> None:
+        """Per quarter the reason of the last plan run that changed its action (plan against reality)."""
+        actions = {slot.start.astimezone(UTC).isoformat(): a.value for slot, a in zip(outcome.slots, outcome.plan.actions, strict=False)}
+        if not actions:
+            return
+        reason = "start" if not self._last_actions else self.run_reason
+        for key, action in actions.items():
+            if self._last_actions.get(key) != action:
+                self.changed_by[key] = reason
+        self._last_actions = actions
+        first = min(actions)
+        for key in sorted(k for k in self.changed_by if k < first)[:-8]:
+            del self.changed_by[key]
+
     def _keep_ahead(self, outcome: PlanOutcome) -> None:
         """Plan against reality: every plan overwrites tomorrow's expectations; at midnight they are fixed."""
         tz = dt_util.get_default_time_zone()
@@ -856,6 +879,8 @@ class PlanRunner:
         planned = self.by_quarter.get(key)
         if planned is not None:
             fields.update({"plan_action": planned[0], "plan_start_action": planned[0], "plan_cost": planned[1]})
+            if key in self.changed_by:
+                fields["plan_changed_why"] = self.changed_by[key]  # why the last plan that changed it ran
             if len(planned) > 2 and planned[2] is not None:
                 fields["plan_soc"] = planned[2]  # what the plan valid at the start expected at the end
         return fields

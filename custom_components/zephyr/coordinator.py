@@ -217,7 +217,7 @@ class SetCoordinator(DataUpdateCoordinator[SetData]):
             control.log_max_limit(self.number, details)
         planner = getattr(runtime, "planner", None)
         if planner is not None:
-            planner.async_request()  # plan with the new power (§4)
+            planner.async_request("settings")  # plan with the new power (§4)
 
     def _update_max_zero_issue(self, report: SetReport) -> None:
         """Charging blocked by a maximum of 0 W: the planner would plan charging that never happens."""

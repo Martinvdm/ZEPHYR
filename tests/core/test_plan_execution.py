@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 
 from zephyr_core.plan_check import checks, summary
-from zephyr_core.plan_execution import QuarterActions, add_to_day, day_actions
+from zephyr_core.plan_execution import QuarterActions, add_to_day, day_actions, stronger
 
 T0 = datetime(2026, 12, 2, 1, 0, tzinfo=UTC)
 
@@ -79,5 +79,28 @@ def test_a_later_plan_that_changed_the_quarter_is_counted() -> None:
     add_to_day(day, {"ahead_action": "N", "plan_start_action": "N", "plan_action": "N", "plan_seconds": 900, "plan_other_s": 0})
     add_to_day(day, {"ahead_action": "X", "plan_start_action": "H", "plan_action": "H", "plan_seconds": 900, "plan_other_s": 0})
     items = checks({"2026-12-03": day}, datetime(2026, 12, 3).date(), datetime(2026, 12, 3).date())
-    assert items[0]["plan_changed"] == {"quarters": 2, "how": {"N→H": 1, "X→H": 1}}
+    assert items[0]["plan_changed"] == {"quarters": 2, "how": {"N→H": 1, "X→H": 1}, "why": {"unknown": 2}}
     assert summary(items)["plan_changed"] == 2
+
+
+def test_the_reason_of_a_changed_quarter_is_counted() -> None:
+    """Why the plan that changed a quarter ran: per day and over several days."""
+    day: dict[str, float] = {}
+    base = {"plan_action": "H", "plan_seconds": 900, "plan_other_s": 0}
+    add_to_day(day, {**base, "ahead_action": "N", "plan_start_action": "H", "plan_changed_why": "prices"})
+    add_to_day(day, {**base, "ahead_action": "N", "plan_start_action": "H", "plan_changed_why": "prices"})
+    add_to_day(day, {**base, "ahead_action": "L", "plan_start_action": "H", "plan_changed_why": "settings"})
+    add_to_day(day, {**base, "ahead_action": "X", "plan_start_action": "H"})  # from before this version
+    add_to_day(day, {**base, "ahead_action": "H", "plan_start_action": "H", "plan_changed_why": "replan"})  # not changed
+    d = datetime(2026, 12, 3).date()
+    items = checks({"2026-12-03": day}, d, d)
+    assert items[0]["plan_changed"]["how"] == {"N→H": 2, "L→H": 1, "X→H": 1}
+    assert items[0]["plan_changed"]["why"] == {"prices": 2, "settings": 1, "unknown": 1}
+    assert summary(items)["plan_changed_why"] == {"prices": 2, "settings": 1, "unknown": 1}
+
+
+def test_a_stronger_reason_wins() -> None:
+    assert stronger(None, "replan") == "replan"
+    assert stronger("replan", "prices") == "prices"
+    assert stronger("settings", "prices") == "settings"
+    assert stronger("forecast", "replan") == "forecast"
