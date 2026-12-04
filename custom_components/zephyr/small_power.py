@@ -12,6 +12,7 @@ import asyncio
 import time
 from collections import deque
 from datetime import datetime, timedelta
+from itertools import pairwise
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.core import HomeAssistant, callback
@@ -21,7 +22,18 @@ from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN, LOGGER
 from .core.engine import Mode, ReasonCode
-from .core.small_power import KEEP_DAYS, PAUSE_S, STEPS, PassiveBands, SetCheck, abort_reason, preflight, proposal
+from .core.small_power import (
+    KEEP_DAYS,
+    LOAD_JUMP_W,
+    PAUSE_S,
+    STEPS,
+    PassiveBands,
+    SetCheck,
+    abort_reason,
+    partial,
+    preflight,
+    proposal,
+)
 from .core.test_summary import summarize
 from .core.zensdk import power_command, standby_command
 
@@ -138,16 +150,33 @@ class SmallPower:
         result = self.control.result
         return result is not None and result.grid_power is not None and result.reason.code not in P1_BAD
 
-    def _house_w(self) -> float | None:
+    def _measured_p1(self) -> float | None:
+        """The real meter (in shadow mode ``grid_power`` is the virtual P1 with the twin)."""
         result = self.control.result
-        if result is None or result.grid_power is None:
+        if result is None:
             return None
-        battery = 0.0
-        for coordinator in self.control.runtime.coordinators.values():
-            report = coordinator.data.report if coordinator.data is not None else None
-            if report is not None:
-                battery += report.battery_power_ac
-        return result.grid_power - battery  # P1 + what the sets deliver − what they charge
+        return result.measured_grid_power if result.measured_grid_power is not None else result.grid_power
+
+    def _house_w(self) -> float | None:
+        """P1 minus the battery at the moment of that P1 measurement (F.1: the same alignment as the
+        twin, ``battery_real_at_p1``); else minus the battery now."""
+        p1 = self._measured_p1()
+        if p1 is None:
+            return None
+        engine = self.control.engine
+        at_p1 = engine._twin_real_at_p1 if engine.twin_enabled else None
+        if at_p1 is None:
+            at_p1 = 0.0
+            for coordinator in self.control.runtime.coordinators.values():
+                report = coordinator.data.report if coordinator.data is not None else None
+                if report is not None:
+                    at_p1 += report.battery_power_ac
+        return p1 - at_p1  # P1 + what the sets deliver − what they charge
+
+    def _settle_s(self) -> float:
+        """The start of a step the P1 still shows the step before: a meter interval plus the report lag."""
+        engine = self.control.engine
+        return float(engine._p1_interval or 1.0) + float(engine.settings.report_lag)
 
     def _busy(self) -> bool:
         control = self.control
@@ -242,7 +271,9 @@ class SmallPower:
         """Every new report of every set, as the write test records them (MEET-W9 §4)."""
         control = self.control
         t = round(time.monotonic() - started, 1)
-        p1 = None if control.result is None or control.result.grid_power is None else round(control.result.grid_power)
+        measured = self._measured_p1()
+        # F.1: the start of the step still shows the step before on a slow meter.
+        p1 = None if measured is None or t < self._settle_s() else round(measured)
         for key, c in control.runtime.coordinators.items():
             r = c.data.report if c.data else None
             if r is None or (r.timestamp is not None and seen.get(key) == r.timestamp):
@@ -267,15 +298,27 @@ class SmallPower:
     ) -> str | None:
         """Wait ``seconds`` in ticks; record and check at every tick. Returns why to stop, or None."""
         ticks = max(1, round(seconds / self.tick_s))
+        engine = self.control.engine
+        first_p1 = engine._p1_at
+        last_p1 = first_p1
         for _ in range(ticks):  # counted, not clocked: robust against clock jumps
             await asyncio.sleep(seconds / ticks)
             if test is not None:
                 self._sample(test, started, test.setdefault("_seen", {}))
-                house_now = self._house_w()
-                if house_now is not None:
-                    house.append(house_now)
+                # F.1: one house value per new P1 measurement, not the first after the change and
+                # not within a meter interval plus the report lag of the start.
+                p1_at = engine._p1_at
+                if p1_at is not None and p1_at != last_p1:
+                    last_p1 = p1_at
+                    house_now = self._house_w()
+                    fresh = time.monotonic() - started >= self._settle_s() and p1_at != first_p1
+                    if house_now is not None and fresh:
+                        house.append(house_now)
             reason = self._check(started_mono, house)
             if reason is not None:
+                if reason == "load_jump" and test is not None:
+                    jumped = next((v for v in house[1:] if abs(v - house[0]) > LOAD_JUMP_W), house[-1])
+                    test["jump"] = {"house_before_w": round(house[0]), "house_w": round(jumped), "at": round(time.monotonic() - started, 1)}
                 return reason
         return None
 
@@ -298,11 +341,16 @@ class SmallPower:
                 self.control._log_event("small_power_step", step=index + 1, power=power)
                 house: list[float] = []
                 reason = await self._wait(seconds, started_mono, house, test, time.monotonic())
-                run["steps"].append(summarize(test))
+                summary = summarize(test)
+                if "jump" in test:
+                    summary["jump"] = test["jump"]
+                run["steps"].append(summary)
                 if reason is not None:
                     break
-                if index + 1 < len(self.steps):
-                    await self._send(0, ac_mode=False)  # 0 W in RAM, no standby (OPDRACHT A.3)
+                following = self.steps[index + 1][0] if index + 1 < len(self.steps) else None
+                if following is not None and (following > 0) != (power > 0):
+                    # Only at the change of direction a pause at 0 W in RAM (F.3); no standby.
+                    await self._send(0, ac_mode=False)
                     run["asked_w"] = 0
                     reason = await self._wait(self.pause_s, started_mono, [], None, time.monotonic())
                     if reason is not None:
@@ -331,14 +379,19 @@ class SmallPower:
             await self._save()
 
     def _house_p1(self) -> int | None:
-        result = self.control.result
-        return None if result is None or result.grid_power is None else round(result.grid_power)
+        measured = self._measured_p1()
+        return None if measured is None else round(measured)
 
     @staticmethod
     def _finished(run: dict[str, Any]) -> dict[str, Any]:
         keep = ("started", "finished", "models", "soc_start", "status", "reason", "steps", "mode_before")
         out = {k: run[k] for k in keep if k in run}
-        out["proposal"] = proposal(out.get("steps") or [])
+        if out.get("status") == "done":
+            out["proposal"] = proposal(out.get("steps") or [])
+        else:
+            # F.2: an aborted run proposes nothing; it says how far down it got and whether lower was tested.
+            out["proposal"] = None
+            out["partial"] = partial(out.get("steps") or [])
         return out
 
     # --- views --------------------------------------------------------------------------
@@ -350,9 +403,10 @@ class SmallPower:
             step_left = max(
                 0.0, float(running.get("step_s") or 0) - (time.monotonic() - float(running.get("step_started") or time.monotonic()))
             )
-            later = sum(s for _, s in self.steps[int(running.get("step") or 1) :]) + self.pause_s * max(
-                0, len(self.steps) - int(running.get("step") or 1)
-            )
+            done = int(running.get("step") or 1)
+            rest = self.steps[done - 1 :]
+            changes = sum(1 for a, b in pairwise(rest) if (a[0] > 0) != (b[0] > 0))
+            later = sum(s for _, s in self.steps[done:]) + self.pause_s * changes
             reached = 0.0
             for coordinator in self.control.runtime.coordinators.values():
                 r = coordinator.data.report if coordinator.data else None

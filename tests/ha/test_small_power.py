@@ -52,7 +52,11 @@ async def test_one_series_one_flash_write_and_the_mode_back(
     assert writes[0] == {"acMode": 2, "outputLimit": 150, "inputLimit": 0, "smartMode": 1}
     modes = [w["acMode"] for w in writes if "acMode" in w]
     assert modes == [2, 1]  # one change of direction, from delivering to charging
-    assert {"inputLimit": 0, "outputLimit": 0, "smartMode": 1} in writes  # 0 W in RAM between steps
+    # F.3: 0 W in RAM only at the change of direction, not between steps in the same direction.
+    zero = {"inputLimit": 0, "outputLimit": 0, "smartMode": 1}
+    pause = [i for i, w in enumerate(writes) if w == zero]
+    charge_first = next(i for i, w in enumerate(writes) if w.get("acMode") == 1)
+    assert pause and all(i < charge_first for i in pause[:1]) and len([i for i in pause if i < charge_first]) == 1
     assert control.engine.mode is mode_before
     run = control.small_power.runs[-1]
     assert run["status"] == "done" and len(run["steps"]) == 7
@@ -100,6 +104,7 @@ async def test_another_controller_aborts_and_keeps_the_steps(hass: HomeAssistant
     run = sp.runs[-1]
     assert run["status"] == "aborted" and run["reason"] == "foreign"
     assert [s["power"] for s in run["steps"]] == [-150, -100, -75]  # 1–2 done, 3 broken off
+    assert run["proposal"] is None and set(run["partial"]) == {"deliver", "charge"}  # F.2
     writes = [p for _, p in fake_sets.writes]
     assert writes[-1] == {"inputLimit": 0, "outputLimit": 0, "smartMode": 0}
     assert control.engine.mode is mode_before
@@ -145,3 +150,31 @@ async def test_the_passive_count_is_kept(hass: HomeAssistant, fake_sets: FakeSet
     await hass.async_block_till_done()
     again = entry.runtime_data.control.small_power
     assert again.passive_view(key)["charge 30-60"]["count"] == 1
+
+
+async def test_a_lasting_jump_in_the_house_load_aborts_and_is_recorded(hass: HomeAssistant, fake_sets: FakeSets) -> None:
+    """F.1: one odd P1 reading is no jump; two in a row are, and the run keeps what it saw."""
+    import asyncio
+
+    entry = await _install(hass, fake_sets)
+    control = entry.runtime_data.control
+    sp = control.small_power
+    sp.steps, sp.pause_s, sp.tick_s = ((-150, 8.0),), 0.05, 0.05
+    sp._settle_s = lambda: 0.2  # type: ignore[method-assign]
+    assert await sp.async_start() == []
+
+    async def p1(watts: int) -> None:
+        hass.states.async_set(P1, str(watts), {"device_class": "power", "unit_of_measurement": "W"})
+        await hass.async_block_till_done()
+        await asyncio.sleep(0.3)
+
+    for watts in (300, 302, 304, 650, 306, 308):  # one odd reading
+        await p1(watts)
+    assert sp.running is not None
+    for watts in (700, 705, 710):
+        await p1(watts)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    run = sp.runs[-1]
+    assert run["status"] == "aborted" and run["reason"] == "load_jump"
+    jump = run["steps"][-1]["jump"]
+    assert jump["house_w"] - jump["house_before_w"] > 200
