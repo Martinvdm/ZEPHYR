@@ -3396,19 +3396,35 @@ var J = class extends k {
     </section>`;
 	}
 	renderEmbedded(e, t) {
-		let n = G(e.quarters), r = n >= 0 ? e.quarters[n] : void 0, i = W(U(e.quarters, 0, this.timeZone)), a = W(U(e.quarters, 1, this.timeZone)), o = (e) => e ? `${F(e.min.buy, this.locale)} – ${F(e.max.buy, this.locale)}` : null, s = this.opts.title ?? this.tr("card.prices_short");
+		let n = G(e.quarters), r = n >= 0 ? e.quarters[n] : void 0, i = W(U(e.quarters, 0, this.timeZone)), a = W(U(e.quarters, 1, this.timeZone)), o = (e) => e ? `${F(e.min.buy, this.locale)} – ${F(e.max.buy, this.locale)}` : null, s = this.opts.title ?? this.tr("card.prices_short"), c = this.opts.buttons ? w`<div
+          class="cbuttons"
+          role="group"
+          aria-label=${this.tr("plan.period")}
+        >
+          ${yt.map(([e, t]) => w`<button
+                type="button"
+                class=${this.period === e ? "on" : ""}
+                aria-pressed=${this.period === e ? "true" : "false"}
+                @click=${() => this.pick(e)}
+              >
+                ${this.tr(t)}
+              </button>`)}
+        </div>` : E;
 		return w`<section
       class="card embedded compact"
       aria-label=${s || this.tr("card.prices_short")}
     >
       <div class="chead">
-        <span
-          >${s ? w`<b class="ctitle">${s}</b>` : E}
-          <span class="cmuted">${this.tr("card.now_short")}</span>
-          <b class="cnow"
-            >${r?.buy == null ? "–" : F(r.buy, this.locale)}</b
-          ></span
-        >
+        <div class="ctop">
+          <span
+            >${s ? w`<b class="ctitle">${s}</b>` : E}
+            <span class="cmuted">${this.tr("card.now_short")}</span>
+            <b class="cnow"
+              >${r?.buy == null ? "–" : F(r.buy, this.locale)}</b
+            ></span
+          >
+          ${c}
+        </div>
         <span class="cmuted cranges"
           >${i ? w`${this.tr("card.today_short")} <b>${o(i)}</b>` : E}
           ${i ? " · " : ""}${this.tr("card.tomorrow_short")}
@@ -3416,20 +3432,6 @@ var J = class extends k {
         >
       </div>
       ${t.length ? this.chart(t) : w`<p class="empty">${this.tr("plan.no_quarters")}</p>`}
-      ${this.opts.buttons ? w`<div
-              class="cbuttons"
-              role="group"
-              aria-label=${this.tr("plan.period")}
-            >
-              ${yt.map(([e, t]) => w`<button
-                    type="button"
-                    class=${this.period === e ? "on" : ""}
-                    aria-pressed=${this.period === e ? "true" : "false"}
-                    @click=${() => this.pick(e)}
-                  >
-                    ${this.tr(t)}
-                  </button>`)}
-            </div>` : E}
     </section>`;
 	}
 	spreadText(e) {
@@ -3790,15 +3792,23 @@ var J = class extends k {
       .chart.compact .ticks span {
         font-size: 10px;
       }
-      .cbuttons {
+      /* Period buttons in the header, right of the price now (mock A, 04-12). */
+      .ctop {
         display: flex;
-        justify-content: center;
-        gap: 4px;
-        margin-top: 2px;
+        justify-content: space-between;
+        align-items: center;
+        gap: 6px 8px;
+        flex-wrap: wrap;
+      }
+      .cbuttons {
+        display: inline-flex;
+        padding: 2px;
+        border-radius: 999px;
+        background: var(--z-track);
       }
       .cbuttons button {
-        min-height: 28px;
-        padding: 0 12px;
+        min-height: 26px;
+        padding: 0 10px;
         border: 0;
         border-radius: 999px;
         background: none;
@@ -3808,16 +3818,14 @@ var J = class extends k {
         cursor: pointer;
       }
       .cbuttons button.on {
-        background: var(--z-track);
-        color: var(--z-text);
+        background: var(--z-text);
+        color: var(--z-on-text, #111);
         font-weight: 600;
       }
       .chead {
         display: flex;
-        flex-wrap: wrap;
-        justify-content: space-between;
-        align-items: baseline;
-        gap: 2px 12px;
+        flex-direction: column;
+        gap: 2px;
       }
       .ctitle {
         font-size: 14px;

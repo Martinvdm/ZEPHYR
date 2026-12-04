@@ -194,8 +194,8 @@ export class ZephyrPricesPlan extends LitElement {
     </section>`;
   }
 
-  /** The dashboard card (mock 04-12): one header line, a low chart without axes, a thin lane,
-   * and optionally the buttons today / tomorrow / 48 h underneath. */
+  /** The dashboard card (mock 04-12): a header with the price now (and optionally the buttons
+   * today / tomorrow / 48 h on the right), a low chart without axes, a thin lane. */
   private renderEmbedded(view: PlanView, quarters: Quarter[]): TemplateResult {
     const now = currentIndex(view.quarters);
     const nowQ = now >= 0 ? view.quarters[now] : undefined;
@@ -206,18 +206,40 @@ export class ZephyrPricesPlan extends LitElement {
         ? `${euro(st.min.buy as number, this.locale)} – ${euro(st.max.buy as number, this.locale)}`
         : null;
     const title = this.opts.title ?? this.tr("card.prices_short");
+    const buttons = this.opts.buttons
+      ? html`<div
+          class="cbuttons"
+          role="group"
+          aria-label=${this.tr("plan.period")}
+        >
+          ${PERIODS.map(
+            ([period, key]) =>
+              html`<button
+                type="button"
+                class=${this.period === period ? "on" : ""}
+                aria-pressed=${this.period === period ? "true" : "false"}
+                @click=${() => this.pick(period)}
+              >
+                ${this.tr(key)}
+              </button>`,
+          )}
+        </div>`
+      : nothing;
     return html`<section
       class="card embedded compact"
       aria-label=${title || this.tr("card.prices_short")}
     >
       <div class="chead">
-        <span
-          >${title ? html`<b class="ctitle">${title}</b>` : nothing}
-          <span class="cmuted">${this.tr("card.now_short")}</span>
-          <b class="cnow"
-            >${nowQ?.buy != null ? euro(nowQ.buy, this.locale) : "–"}</b
-          ></span
-        >
+        <div class="ctop">
+          <span
+            >${title ? html`<b class="ctitle">${title}</b>` : nothing}
+            <span class="cmuted">${this.tr("card.now_short")}</span>
+            <b class="cnow"
+              >${nowQ?.buy != null ? euro(nowQ.buy, this.locale) : "–"}</b
+            ></span
+          >
+          ${buttons}
+        </div>
         <span class="cmuted cranges"
           >${today ? html`${this.tr("card.today_short")} <b>${range(today)}</b>` : nothing}
           ${today ? " · " : ""}${this.tr("card.tomorrow_short")}
@@ -225,27 +247,6 @@ export class ZephyrPricesPlan extends LitElement {
         >
       </div>
       ${quarters.length ? this.chart(quarters) : html`<p class="empty">${this.tr("plan.no_quarters")}</p>`}
-      ${
-        this.opts.buttons
-          ? html`<div
-              class="cbuttons"
-              role="group"
-              aria-label=${this.tr("plan.period")}
-            >
-              ${PERIODS.map(
-                ([period, key]) =>
-                  html`<button
-                    type="button"
-                    class=${this.period === period ? "on" : ""}
-                    aria-pressed=${this.period === period ? "true" : "false"}
-                    @click=${() => this.pick(period)}
-                  >
-                    ${this.tr(key)}
-                  </button>`,
-              )}
-            </div>`
-          : nothing
-      }
     </section>`;
   }
 
@@ -777,15 +778,23 @@ export class ZephyrPricesPlan extends LitElement {
       .chart.compact .ticks span {
         font-size: 10px;
       }
-      .cbuttons {
+      /* Period buttons in the header, right of the price now (mock A, 04-12). */
+      .ctop {
         display: flex;
-        justify-content: center;
-        gap: 4px;
-        margin-top: 2px;
+        justify-content: space-between;
+        align-items: center;
+        gap: 6px 8px;
+        flex-wrap: wrap;
+      }
+      .cbuttons {
+        display: inline-flex;
+        padding: 2px;
+        border-radius: 999px;
+        background: var(--z-track);
       }
       .cbuttons button {
-        min-height: 28px;
-        padding: 0 12px;
+        min-height: 26px;
+        padding: 0 10px;
         border: 0;
         border-radius: 999px;
         background: none;
@@ -795,16 +804,14 @@ export class ZephyrPricesPlan extends LitElement {
         cursor: pointer;
       }
       .cbuttons button.on {
-        background: var(--z-track);
-        color: var(--z-text);
+        background: var(--z-text);
+        color: var(--z-on-text, #111);
         font-weight: 600;
       }
       .chead {
         display: flex;
-        flex-wrap: wrap;
-        justify-content: space-between;
-        align-items: baseline;
-        gap: 2px 12px;
+        flex-direction: column;
+        gap: 2px;
       }
       .ctitle {
         font-size: 14px;
