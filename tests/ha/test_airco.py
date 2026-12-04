@@ -388,3 +388,28 @@ async def test_the_shared_modes_may_be_empty(hass: HomeAssistant, fake_sets: Fak
     assert not (reply["result"].get("errors") or {}).get("excluded_hvac_modes"), reply
     await hass.async_block_till_done()
     assert entry.options.get("excluded_hvac_modes") == []
+
+
+async def test_shared_meter_without_modes_still_counts_once(
+    hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory, hass_ws_client: WebSocketGenerator
+) -> None:
+    """Two air conditioners on one meter, both without blocked modes: ordinary consumers, still one meter."""
+    from custom_components.zephyr.stroom_devices import known_today_kwh
+    from custom_components.zephyr.websocket_api import stroom_view
+
+    _energy(hass, 115.0)
+    _climate(hass, "heat", "heating")
+    hass.states.async_set("climate.slaap", "off", {"hvac_action": "off"})
+    entry = await _install_with_p1(hass, fake_sets)
+    client = await hass_ws_client(hass)
+    first = {"name": "Woonkamer", "energy_entity": ENERGY, "climate_entity": CLIMATE, "excluded_modes": []}
+    second = {"name": "Slaapkamer", "energy_entity": ENERGY, "climate_entity": "climate.slaap", "excluded_modes": []}
+    await client.send_json_auto_id({"type": "zephyr/aircos/update", "aircos": [first, second]})
+    assert (await client.receive_json())["result"]["ok"]
+    await hass.async_block_till_done()
+
+    devices = [d for d in stroom_view(entry)["devices"] if d["kind"] == "airco"]
+    assert {d["id"]: d["shared_with"] for d in devices} == {"airco": ["airco_2"], "airco_2": ["airco"]}
+    assert {d["id"]: d["hvac"]["mode"] for d in devices} == {"airco": "heat", "airco_2": "off"}
+    same = [{**d, "today_kwh": 0.7} for d in devices]
+    assert known_today_kwh(same) == pytest.approx(0.7)
