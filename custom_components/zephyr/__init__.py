@@ -319,7 +319,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ZephyrConfigEntry) -> bo
     runtime.prices = CoreNordPool(
         hass,
         entry.options.get(CONF_PRICE_ENTITY),
-        lambda: runtime.planner.async_request() if runtime.planner is not None else None,
+        lambda: runtime.planner.async_request("prices") if runtime.planner is not None else None,
     )
     entry.async_on_unload(await runtime.prices.async_start())
     lap("prices")
@@ -334,7 +334,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ZephyrConfigEntry) -> bo
     runtime.vacation = VacationManager(hass, entry.entry_id, dict(entry.options))
     entry.async_on_unload(await runtime.vacation.async_start())
     if runtime.planner is not None:
-        entry.async_on_unload(runtime.vacation.async_add_listener(runtime.planner.async_request))
+        entry.async_on_unload(
+            runtime.vacation.async_add_listener(lambda: runtime.planner.async_request("settings") if runtime.planner is not None else None)
+        )
     lap("vacation")
     from .appliances import ApplianceManager
 

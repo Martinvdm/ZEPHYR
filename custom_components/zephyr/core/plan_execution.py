@@ -33,6 +33,20 @@ EXECUTING: Final[dict[str, frozenset[str]]] = {
 IDLE_KWH: Final = 0.01
 """A plan step that moves less than this (N or X with an empty battery, L with a full one) expects nothing."""
 NOT_EXECUTED_SHARE: Final = 0.5
+
+# Why a plan ran, strongest first: a run asked for twice keeps the strongest reason.
+# settings: a setting, the mode or the maximum power changed; prices: new prices; forecast: a
+# new solar forecast; start: the first plan after a (re)start; replan: the quarter or minute run.
+CHANGE_REASONS: Final = ("settings", "prices", "forecast", "start", "replan")
+
+
+def stronger(a: str | None, b: str) -> str:
+    """The stronger of two plan-run reasons (``CHANGE_REASONS`` order)."""
+    if a is None or a not in CHANGE_REASONS:
+        return b
+    return a if CHANGE_REASONS.index(a) <= CHANGE_REASONS.index(b) else b
+
+
 """A quarter counts as not executed when the engine did something else this share of the time or more."""
 
 
@@ -100,11 +114,13 @@ def add_to_day(day: dict[str, float], record: Mapping[str, Any]) -> None:
     """Per action: quarters, quarters not executed and, for those, the seconds per other reason.
 
     Also ``plan_changed``: quarters whose action at the start of the quarter differs from the
-    day-ahead plan (a new plan changed it: settings, prices, a replan)."""
+    day-ahead plan, and why the last plan that changed it ran (``plan_why_<reason>``, see
+    ``CHANGE_REASONS``)."""
     ahead, start = record.get("ahead_action"), record.get("plan_start_action")
     if ahead and start and ahead != start:
         _add(day, "plan_changed", 1)
         _add(day, f"plan_changed_{ahead}_{start}", 1)
+        _add(day, f"plan_why_{record.get('plan_changed_why') or 'unknown'}", 1)
     action = record.get("plan_action")
     if not action or not record.get("plan_seconds"):
         return
@@ -126,7 +142,11 @@ def day_changes(total: Mapping[str, Any]) -> dict[str, Any] | None:
         return None
     prefix = "plan_changed_"
     how = {k.removeprefix(prefix).replace("_", "→"): int(v) for k, v in total.items() if k.startswith(prefix)}
-    return {"quarters": changed, "how": dict(sorted(how.items(), key=lambda kv: -kv[1]))}
+    out: dict[str, Any] = {"quarters": changed, "how": dict(sorted(how.items(), key=lambda kv: -kv[1]))}
+    why = {k.removeprefix("plan_why_"): int(v) for k, v in total.items() if k.startswith("plan_why_")}
+    if why:
+        out["why"] = dict(sorted(why.items(), key=lambda kv: -kv[1]))
+    return out
 
 
 def day_actions(total: Mapping[str, Any]) -> dict[str, Any]:

@@ -175,6 +175,12 @@ def summary(items: list[Mapping[str, Any]]) -> dict[str, Any]:
     changed = sum(int((i.get("plan_changed") or {}).get("quarters", 0)) for i in items)
     if changed:
         out["plan_changed"] = changed
+        why: dict[str, int] = {}
+        for item in items:
+            for reason, n in ((item.get("plan_changed") or {}).get("why") or {}).items():
+                why[reason] = why.get(reason, 0) + int(n)
+        if why:
+            out["plan_changed_why"] = dict(sorted(why.items(), key=lambda kv: -kv[1]))
     actions: dict[str, Any] = {}
     for item in items:
         for action, a in (item.get("actions") or {}).items():
