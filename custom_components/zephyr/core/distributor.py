@@ -47,6 +47,8 @@ PATIENT_MAX: Final = 120.0
 BLOCK_FIRST_FAIL: Final = 60.0
 """The first failed start within an hour blocks shorter."""
 SWAP_SOC: Final = 5.0
+SWAP_KWH: Final = 0.4
+"""Default of ``Distributor.swap_kwh``; small sets (1.92 kWh) swapped every ~25 min at 200 W with 5 % alone."""
 EQUAL_SOC: Final = 1.0
 BALANCE_K: Final = 2.0
 MIN_SHARE_W: Final = 100
@@ -137,6 +139,8 @@ class Distributor:
         self._swap_out: str | None = None
         self._last_add: float | None = None
         self._at: float | None = None
+        self.swap_kwh = SWAP_KWH
+        """A swap also needs this many kWh difference (OPDRACHT-verdeler-opties §2); 0 = points only."""
         self.counts: dict[str, int] = {
             "added": 0,
             "added_fast": 0,
@@ -459,9 +463,11 @@ class Distributor:
         if candidate is not None and self._swap_out is None:
             order = [k for k in self._rank_keys(by_key, direction) if k in self.active]
             worst = by_key[order[-1]]
-            better = (candidate.soc - worst.soc) * (1 if direction < 0 else -1)
+            sign = 1 if direction < 0 else -1
+            better = (candidate.soc - worst.soc) * sign
+            more_kwh = (candidate.soc * candidate.capacity_kwh - worst.soc * worst.capacity_kwh) / 100 * sign
             on = self._state(worst.key).on_since
-            if better >= SWAP_SOC and (on is None or now - on >= MIN_ON):
+            if better >= SWAP_SOC and more_kwh >= self.swap_kwh and (on is None or now - on >= MIN_ON):
                 if self._follow:
                     # Shadow mode: the other controller chooses the sets; count what ZEPHYR would do.
                     pair = (worst.key, candidate.key)

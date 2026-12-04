@@ -723,6 +723,11 @@
         "help": "Optional, in W: the total import ZEPHYR does not exceed while charging from the grid. Empty = no limit.",
         "more": "While charging from the grid ZEPHYR keeps the total import (house + battery) below this value by charging less. ZEPHYR only lowers its own charging: what the house or a charge point draws itself, it cannot limit. The main fuse is always guarded (empty = 35 A on one phase, 25 A on three, × the margin); the lowest limit counts. With a capacity tariff this keeps the battery from raising your peak; it does not lower the peak. Example: 1 × 35 A ≈ 7,000 W with margin; if your car charges at 7.4 kW, fill in e.g. 7,000 W."
       },
+      "swap_kwh": {
+        "label": "Swap between sets at",
+        "help": "Several sets: another set takes over only when it holds this many kWh more (delivering) or less (charging), and at least 5 points.",
+        "more": "At low demand one set delivers. Swapping often keeps the sets equal, but each swap is a start from 0 W (~17 s for an 800 Plus). With 0.4 kWh, three sets of 1.92 kWh at 200 W at night swap about 3 times a night instead of ~19; they drift up to 0.4 kWh apart and charge back together. 0 = only the 5 points."
+      },
       "group_fuse": {
         "label": "Circuit of the sets",
         "help": "Optional: the circuit (A) the sets share, e.g. 16. Empty = no limit.",

@@ -32,6 +32,9 @@ class Settings:
     """% of the fuse the grid guard allows."""
     max_grid_import: int | None = None
     """W of grid import the grid guard allows while charging from the grid (B25); None: no limit."""
+    swap_kwh: float = 0.4
+    """Several sets: a waiting set takes over when it holds this much more (delivering) or less
+    (charging) than the worst active one, and at least ``SWAP_SOC`` points (OPDRACHT-verdeler-opties §2)."""
     group_fuse: float | None = None
     """A of the circuit the sets share (e.g. B16): their total power stays within
     ``group_fuse × 230 V × fuse_margin``, both directions; None: no limit."""
@@ -186,6 +189,8 @@ class Settings:
             raise SettingsError(f"main_fuse={self.main_fuse} outside 6–100")
         if not 50 <= self.fuse_margin <= 100:
             raise SettingsError(f"fuse_margin={self.fuse_margin} outside 50–100")
+        if not 0 <= self.swap_kwh <= 5:
+            raise SettingsError(f"swap_kwh={self.swap_kwh} outside 0–5")
         if self.group_fuse is not None and not 6 <= self.group_fuse <= 63:
             raise SettingsError(f"group_fuse={self.group_fuse} outside 6–63")
         if self.max_grid_import is not None and not 1000 <= self.max_grid_import <= 50000:

@@ -85,6 +85,7 @@ from .const import (
     CONF_SOLAR_START_POWER,
     CONF_SOLAR_START_WINDOW,
     CONF_SOLAR_STOP_DELAY,
+    CONF_SWAP_KWH,
     CONF_TARGET_GRID_CHARGE,
     CONF_TARGET_GRID_DELIVER,
     CONF_TARIFF_ADVANCE_MONTH,
@@ -740,6 +741,7 @@ class ZephyrOptionsFlow(OptionsFlow):
                     vol.Optional(key, description={"suggested_value": options.get(key)}): _box(0, 10000, 10, "W")
                     for key in (CONF_MAX_CHARGE_POWER, CONF_MAX_DELIVER_POWER)
                 },
+                vol.Required(CONF_SWAP_KWH, default=options.get(CONF_SWAP_KWH, defaults.swap_kwh)): _box(0, 5, 0.1, "kWh"),
                 vol.Required(CONF_SOLAR_START_POWER, default=options.get(CONF_SOLAR_START_POWER, defaults.solar_start_power)): _box(
                     0, 1000, 10, "W"
                 ),
