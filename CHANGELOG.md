@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### 0.8.284 — Several sets: start times from 0 W kept over a restart
+- The learned start times per set (from 0 W and while awake) are kept over a restart of Home Assistant. Until a set has its own, an SF800 Plus counts 17 s from 0 W (measured live) instead of 5 s.
+- A set that shows power while it starts gets 15 s more from that moment (missed in the previous version).
+
 ### 0.8.283 — Prices card: period buttons in the header
 - With *Buttons today/tomorrow/48 h* on, the buttons sit in the card's header, right of the price now, instead of under the chart. On a narrow card they move to the line below the price.
 
