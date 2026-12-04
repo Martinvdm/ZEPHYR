@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### 0.8.261 — Tekort van een set blijft bewaard over een herstart
+- De tekortperiodes per set (de set levert of laadt minder dan zijn eigen limiet, bijv. door warmte) gingen bij een herstart van HA verloren, net als `shortfall_24h`. Ze worden nu elke 5 minuten en bij het stoppen bewaard, en na de start teruggezet.
+- Een periode die nog liep bij het stoppen, komt terug als afgesloten op het moment van stoppen.
+- Bij herladen (een instelling opslaan) gaat de lopende periode gewoon door.
+
 ### 0.8.260 — Diagnose: waarom het plan bijgesteld werd; grote verbruikers verwacht tegen gemeten
 - *Uitvoering per dag*: achter "Plan bijgesteld" staat waardoor (nieuwe prijzen, instelling, zonverwachting, herstart, herberekening).
 - *Plan tegen werkelijkheid*: nieuw blok *Grote verbruikers: verwacht en gemeten* voor verbruikers op buitentemperatuur, met per verbruiker de totalen, het verschil en de gemiddelde afwijking per dag, en per dag verwacht, gemeten en graaddagen.
