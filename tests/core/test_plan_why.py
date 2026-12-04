@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from test_forecast_plan import TZ, _horizon, _midnight, _raw
 
 from zephyr_core.forecast_plan import BatteryInput, horizon_markets, make_plan, market_slots
-from zephyr_core.plan_why import explain
+from zephyr_core.plan_why import explain, room_days
 from zephyr_core.planner import Action, PlannerSettings
 
 SETTINGS = PlannerSettings(wear_cost=0.03)
@@ -136,3 +136,81 @@ def test_little_sun_goes_to_the_house() -> None:
     outcome = _sunny(0.03)  # 120 W: less than the house uses
     day = next(n for n in outcome.why_notes if n["code"] == "solar_day")
     assert day["kwh"] > 0 and day["to_battery_kwh"] == 0 and day["to_house_kwh"] == day["kwh"]
+
+
+# --- OPDRACHT-waarom-ruimte-maken: tariffs of 2027 (no netting): buy = market + 0.15, sell = market ---
+
+SPRING = [0.10] * 6 + [0.22] * 3 + [0.12] * 2 + [0.01] * 4 + [0.10] * 2 + [0.30] * 4 + [0.15] * 3
+NEGATIVE = [0.10] * 6 + [0.22] * 3 + [0.12] * 4 + [-0.25] * 2 + [0.10] * 2 + [0.30] * 4 + [0.15] * 3
+
+
+def _spring(day: list[float], solar_kw: float, allow_export: bool = False, soc: float = 90.0):  # type: ignore[no-untyped-def]
+    from zephyr_core.forecast_plan import build_horizon
+
+    today = _midnight(2027, 4, 15)
+    slots = market_slots({"raw_today": _raw(today, day), "raw_tomorrow": _raw(_midnight(2027, 4, 16), day)})
+    now = today + timedelta(hours=6)
+    horizon = build_horizon(
+        horizon_markets(slots, now, TZ),
+        now,
+        buy=lambda t, m: m + 0.15,
+        sell=lambda t, m, d: m,
+        load=lambda t, ahead: 0.12,
+        solar=lambda t: solar_kw / 4 if 11 <= t.astimezone(TZ).hour < 15 else 0.0,
+        daylight=lambda t: 7 <= t.astimezone(TZ).hour < 19,
+    )
+    bat = BatteryInput(capacity_kwh=11.0, soc=soc, min_soc=10.0, max_soc=100.0, charge_kw=2.4, deliver_kw=2.4)
+    settings = PlannerSettings(wear_cost=0.02, allow_export=allow_export)
+    outcome = make_plan(horizon, bat, now, settings)
+    explain(outcome, settings, TZ)
+    return outcome
+
+
+def _codes(outcome) -> list[str]:  # type: ignore[no-untyped-def]
+    return [(b.why or {}).get("code", "") for b in outcome.blocks]
+
+
+def test_deliver_to_make_room_for_the_sun() -> None:
+    """April, 90 % at 06:00, 2 kW of sun 11–15 h (±6 kWh surplus): the morning delivery makes room."""
+    outcome = _spring(SPRING, 2.0)
+    first = outcome.blocks[0]
+    assert first.action is Action.DELIVER and first.why is not None
+    why = first.why
+    assert why["code"] == "deliver_room_solar"
+    assert why["surplus_kwh"] > 0 and 0.1 <= why["room_kwh"] <= first.kwh
+    full = datetime.fromisoformat(why["full_at"]).astimezone(TZ)
+    assert 11 <= full.hour < 15 and full.date().isoformat() == "2027-04-15"
+    assert why["sell_then"] < 0.05 and "cost_in_battery" in why  # the deliver fields stay
+    note = next(n for n in outcome.why_notes if n["code"] == "make_room")
+    assert note["reason"] == "solar" and note["by"] == why["full_at"] and note["kwh"] == why["room_kwh"]
+    assert room_days(outcome, TZ)["2027-04-15"]["blocks"] >= 1
+
+
+def test_export_to_make_room_for_the_sun() -> None:
+    """With export on and a morning price above the midday price ÷ η: export_room_solar with a gain."""
+    outcome = _spring(SPRING, 2.0, allow_export=True)
+    export = next(b for b in outcome.blocks if b.action is Action.EXPORT)
+    assert export.why is not None and export.why["code"] == "export_room_solar"
+    assert export.why["gain"] > 0 and export.why["sell_now"] > export.why["sell_then"]
+
+
+def test_deliver_to_make_room_for_negative_prices() -> None:
+    """Negative buy price 13–15 h, battery full in the morning: deliver_room_negative."""
+    outcome = _spring(NEGATIVE, 0.0, soc=95.0)
+    first = outcome.blocks[0]
+    assert first.why is not None and first.why["code"] == "deliver_room_negative"
+    start = datetime.fromisoformat(first.why["neg_from"]).astimezone(TZ)
+    end = datetime.fromisoformat(first.why["neg_to"]).astimezone(TZ)
+    assert (start.hour, end.hour) == (13, 15) and first.why["buy_min"] < 0
+    note = next(n for n in outcome.why_notes if n["code"] == "make_room")
+    assert note["reason"] == "negative" and note["at"] == first.why["neg_from"]
+
+
+def test_no_room_code_on_a_winter_day_or_a_tiny_surplus() -> None:
+    outcome = _plan(NIGHT_EVENING, EMPTY)
+    assert not [c for c in _codes(outcome) if "_room_" in c]
+    assert not [n for n in outcome.why_notes if n["code"] == "make_room"]
+    # Sun just above the house (0.12 kWh per quarter): 16 quarters × 0.003 = ±0.05 kWh surplus a day,
+    # from a battery at 99 %: under 0.1 kWh that does not fit, so no room code.
+    small = _spring(SPRING, (0.12 + 0.05 / 16) * 4, soc=99.0)
+    assert not [c for c in _codes(small) if "_room_" in c]
