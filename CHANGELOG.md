@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### 0.8.278 — Dashboard cards: texts up to date
+- The dashboard cards' bundle is rebuilt from the current sources, so it has the latest texts (it was built before another merge added a text, which made the panel check fail for later pull requests).
+
+### 0.8.277 — Beta channel for HACS
+- New versions can come out as a pre-release first (beta); HACS offers them only to users who turned on *Show beta versions*. A chosen version is then made the stable one. As long as the beta channel is not switched on in the repository, every version is a normal release, as before.
+
 ### 0.8.276 — Energy counters: efficiency per power band and day balance
 - Per set the counters learn the efficiency of charging (DC/AC) and delivering (AC/DC) per power band (< 500, 500–1 500, > 1 500 W), from measured time without solar, over the last 14 days. Filling a gap from the SOC uses the learned efficiency instead of the fixed 0.92/0.88.
 - Per day and set: the day balance, AC charged × η_in − AC delivered ÷ η_out against the change of the energy in the packs, in kWh and %. Both in the diagnostics (`energy_counters.sets[].efficiency`, `day_balance`).
