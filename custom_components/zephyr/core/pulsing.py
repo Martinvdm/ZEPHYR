@@ -146,6 +146,15 @@ class PulseDetector:
 
     # --- day tally --------------------------------------------------------
 
+    def count_export(self, seconds: float, current_w: float, zephyr_w: float) -> None:
+        """Shadow mode, while the pattern runs: battery power that went into the grid (W) with the
+        current control (measured) and with ZEPHYR (the twin), for the day tally (§A.3)."""
+        if not self.active or self._day is None or not 0 < seconds <= 60:
+            return
+        today = self._today()
+        today["export_current_wh"] = today.get("export_current_wh", 0.0) + max(0.0, current_w) * seconds / 3600
+        today["export_zephyr_wh"] = today.get("export_zephyr_wh", 0.0) + max(0.0, zephyr_w) * seconds / 3600
+
     def _today(self) -> dict[str, float]:
         assert self._day is not None
         return self.days.setdefault(self._day, {"episodes": 0, "seconds": 0.0})
@@ -172,6 +181,21 @@ class PulseDetector:
             "high_w": round(self.high_w) if self.period_s else None,
             "released": self.released,
             "days": [
-                {"day": d, "episodes": int(v["episodes"]), "minutes": round(v["seconds"] / 60, 1)} for d, v in sorted(self.days.items())
+                {
+                    "day": d,
+                    "episodes": int(v["episodes"]),
+                    "minutes": round(v["seconds"] / 60, 1),
+                    # Shadow: battery into the grid during the episodes, current control against ZEPHYR.
+                    **(
+                        {
+                            "export_current_kwh": round(v["export_current_wh"] / 1000, 3),
+                            "export_zephyr_kwh": round(v.get("export_zephyr_wh", 0.0) / 1000, 3),
+                            "avoided_kwh": round((v["export_current_wh"] - v.get("export_zephyr_wh", 0.0)) / 1000, 3),
+                        }
+                        if "export_current_wh" in v
+                        else {}
+                    ),
+                }
+                for d, v in sorted(self.days.items())
             ],
         }

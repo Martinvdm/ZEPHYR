@@ -71,6 +71,8 @@ class Action(StrEnum):
     CALIBRATION = "calibration"
 
 
+TWIN_ADOPT_W: Final = 50.0
+"""A real set running at least this much: a fresh twin starts at its power."""
 KEEP_AWAKE_WINDOW: Final = 60.0
 """The house load of this last minute decides whether the battery may stay awake."""
 KEEP_AWAKE_MARGIN: Final = 50.0
@@ -312,6 +314,7 @@ class ZephyrEngine:
         self.pulsing = PulseDetector(self.settings.step_threshold)
         """Pulsing load (OPDRACHT-accu-naar-net §3.3): hold the base load instead of following."""
         self._pulse_seq: int | None = None
+        self._pulse_at: float | None = None
         self._house: deque[tuple[float, float]] = deque()
         """House load (P1 − battery) per meter sample, last ``KEEP_AWAKE_WINDOW`` s."""
         self._delivered_at: float | None = None
@@ -835,11 +838,20 @@ class ZephyrEngine:
         while self._battery_history and now - self._battery_history[0][0] > BATTERY_HISTORY_FOR:
             self._battery_history.popleft()
         out: list[SetView] = []
+        adopted = 0.0
         for v in sets:
             if v.report is None or not v.online:
                 out.append(v)
                 continue
-            twin = self._twins.setdefault(v.key, TwinSet(self.settings))
+            twin = self._twins.get(v.key)
+            if twin is None:
+                twin = self._twins[v.key] = TwinSet(self.settings)
+                # A fresh twin (start, restart, back to shadow) runs as the real set does now,
+                # like live takes over (B35): before it stood at 0 W and waited for a start while
+                # the house used 2 kW (4-12, 14 s after a restart).
+                if abs(v.report.battery_power_ac) >= TWIN_ADOPT_W:
+                    twin.adopt(now, v.report.battery_power_ac)
+                    adopted += v.report.battery_power_ac
             twin.settings = self.settings
             twin.capacity_kwh = v.capacity_kwh
             twin.self_use_w = self.twin_self_use_w / max(1, len(sets))
@@ -847,6 +859,8 @@ class ZephyrEngine:
                 self._twin_numbers[v.key] = v.number
             twin.startup_time = startup_time(v.report.product)
             out.append(replace(v, report=twin.view(v.report, now, self.clock())))
+        if adopted and self.controller.setpoint == 0:
+            self.controller.take_over(round(adopted), now)
         # The controller waits as long as the slowest twin takes to start (same model as the twin).
         measured = [t for v in sets if v.report is not None and (t := startup_time(v.report.product)) is not None]
         self.controller.startup_time = max(measured) if measured else None
@@ -1363,6 +1377,12 @@ class ZephyrEngine:
         if self._p1_seq != self._pulse_seq:
             self._pulse_seq = self._p1_seq
             detector.update(now, self._p1_value - battery, self.day_of(now))
+            if self._twins is not None and self._p1_measured is not None and self._real_battery is not None and self._pulse_at is not None:
+                # Battery into the grid = min(export, delivering), for the real set and for the twin.
+                current = min(max(-self._p1_measured, 0.0), max(-self._real_battery, 0.0))
+                zephyr = min(max(-self._p1_value, 0.0), max(-battery, 0.0))
+                detector.count_export(now - self._pulse_at, current, zephyr)
+            self._pulse_at = now
             self._house.append((now, self._p1_value - battery))
             while self._house and now - self._house[0][0] > KEEP_AWAKE_WINDOW:
                 self._house.popleft()
