@@ -5,6 +5,8 @@ name: Release
 #    version per note, CHANGELOG and manifest.json updated, one commit pushed to main;
 # 2. if the version in manifest.json has no release yet, create release v<version> with
 #    its CHANGELOG section as notes. HACS then shows "0.6.2" instead of a commit hash.
+#    With the repository variable BETA_CHANNEL=true it is a pre-release (beta); promote.yaml
+#    makes a version stable.
 
 on:
   push:
@@ -42,6 +44,7 @@ jobs:
       - name: Create the release if the version is new
         env:
           GH_TOKEN: ${{ github.token }}
+          BETA_CHANNEL: ${{ vars.BETA_CHANNEL }}
         run: |
           version=$(python3 -c "import json; print(json.load(open('custom_components/zephyr/manifest.json'))['version'])")
           tag="v${version}"
@@ -58,4 +61,12 @@ jobs:
           print(m.group(1).strip() if m else f"Version {version}.")
           EOF
           title=$(grep -m1 -E "^### ${version//./\\.}\b" CHANGELOG.md | sed 's/^### //')
-          gh release create "$tag" --target "$SHA" --title "${title:-$tag}" --notes-file notes.md
+          # Beta channel (OPEN 6.5): with the repository variable BETA_CHANNEL=true every merge is a
+          # pre-release; HACS shows it only to users who turned on beta versions. The workflow
+          # "Promote release" then makes a chosen version the stable one. Without the variable:
+          # every merge is a normal release, as before.
+          flags=()
+          if [ "${BETA_CHANNEL}" = "true" ]; then
+            flags+=(--prerelease)
+          fi
+          gh release create "$tag" --target "$SHA" --title "${title:-$tag}" --notes-file notes.md "${flags[@]}"
