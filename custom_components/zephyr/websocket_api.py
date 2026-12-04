@@ -75,6 +75,9 @@ def async_setup(hass: HomeAssistant) -> None:
     async_register_command(hass, ws_self_use)
     async_register_command(hass, ws_self_use_start)
     async_register_command(hass, ws_self_use_stop)
+    async_register_command(hass, ws_small_power)
+    async_register_command(hass, ws_small_power_start)
+    async_register_command(hass, ws_small_power_stop)
 
 
 def _entry(hass: HomeAssistant) -> ZephyrConfigEntry | None:
@@ -1554,6 +1557,54 @@ async def ws_self_use_stop(hass: HomeAssistant, connection: ActiveConnection, ms
         return
     await control.async_self_use_stop()
     connection.send_result(msg["id"], control.self_use_view())
+
+
+@websocket_command({vol.Required("type"): "zephyr/small_power"})
+@callback
+def ws_small_power(hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]) -> None:
+    """The small-power measurement (OPDRACHT-meting-klein-vermogen): why it cannot start, progress,
+    the last runs with their proposal, and the passive count per set."""
+    entry = _entry(hass)
+    control = entry.runtime_data.control if entry is not None else None
+    if entry is None or control is None:
+        connection.send_error(msg["id"], "not_loaded", "ZEPHYR is not loaded")
+        return
+    connection.send_result(msg["id"], _small_power_view(entry, control))
+
+
+def _small_power_view(entry: ZephyrConfigEntry, control: Any) -> dict[str, Any]:
+    passive = [
+        {"set": c.number, "bands": control.small_power.passive_view(key)}
+        for key, c in sorted(entry.runtime_data.coordinators.items(), key=lambda kv: kv[1].number)
+    ]
+    return {**control.small_power.view(), "passive": passive}
+
+
+@websocket_command({vol.Required("type"): "zephyr/measure_small_power/start"})
+@require_admin
+@async_response
+async def ws_small_power_start(hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]) -> None:
+    """Start the measurement; only in shadow mode (``refused`` lists why not, with values)."""
+    entry = _entry(hass)
+    control = entry.runtime_data.control if entry is not None else None
+    if entry is None or control is None:
+        connection.send_error(msg["id"], "not_loaded", "ZEPHYR is not loaded")
+        return
+    refused = await control.small_power.async_start()
+    connection.send_result(msg["id"], {"ok": not refused, "refused": refused, **_small_power_view(entry, control)})
+
+
+@websocket_command({vol.Required("type"): "zephyr/measure_small_power/stop"})
+@require_admin
+@async_response
+async def ws_small_power_stop(hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]) -> None:
+    entry = _entry(hass)
+    control = entry.runtime_data.control if entry is not None else None
+    if entry is None or control is None:
+        connection.send_error(msg["id"], "not_loaded", "ZEPHYR is not loaded")
+        return
+    await control.small_power.async_stop()
+    connection.send_result(msg["id"], _small_power_view(entry, control))
 
 
 @websocket_command({vol.Required("type"): "zephyr/appliances"})

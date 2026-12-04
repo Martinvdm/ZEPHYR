@@ -64,3 +64,5 @@ clear_appliance:
       required: true
       selector:
         text:
+
+measure_small_power:

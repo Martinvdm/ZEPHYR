@@ -264,6 +264,10 @@ class ZephyrControl:
         self.self_use_last: dict[str, Any] | None = None
         self._self_use_task: asyncio.Task[None] | None = None
         self._self_use_store: Store[dict[str, Any]] = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}.self_use")
+        from .small_power import SmallPower
+
+        self.small_power = SmallPower(hass, self, entry.entry_id)
+        """OPDRACHT-meting-klein-vermogen: the measurement with one button, and the passive count."""
         self._leftover: dict[str, Any] | None = None
         self.leftover_stopped: list[dict[str, Any]] = []
         """Commands that kept running after a restart in shadow mode and were stopped (diagnostics)."""
@@ -431,6 +435,11 @@ class ZephyrControl:
         unsubs.append(self.hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, self._on_stop))
         self.hass.async_create_task(self._restore_zero(), "zephyr: restore the zero score")
         self.hass.async_create_task(self._restore_self_use(), "zephyr: restore the own-use measurement")
+
+        async def small_power_setup() -> None:
+            unsubs.extend(await self.small_power.async_setup())
+
+        self.hass.async_create_task(small_power_setup(), "zephyr: restore the small-power measurement")
         if not self.handed_over:  # handed over: the engine still has its counters and history
             self.hass.async_create_task(self._restore_writes(), "zephyr: restore the write counters")
         self.hass.async_create_task(self.log_file.async_restore(), "zephyr: restore the log")
@@ -464,6 +473,10 @@ class ZephyrControl:
                 self._test_task.cancel()
             if self._self_use_task is not None and not self._self_use_task.done():
                 self._self_use_task.cancel()
+            task = self.small_power._task
+            if task is not None and not task.done():
+                self.small_power._stop_reason = "reload"
+                task.cancel()
 
         return stop
 
@@ -1138,6 +1151,8 @@ class ZephyrControl:
             raise HomeAssistantError(translation_domain=DOMAIN, translation_key="test_live")
         if self.engine.mode is not Mode.STANDBY:
             raise HomeAssistantError(translation_domain=DOMAIN, translation_key="test_not_standby")
+        if self.small_power.running is not None:
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="small_power_busy")
         if self._test_task is not None and not self._test_task.done():
             self._test_task.cancel()
             await asyncio.wait([self._test_task])
@@ -1191,7 +1206,11 @@ class ZephyrControl:
             return "live"
         if self.engine.mode is not Mode.STANDBY:
             return "mode"
-        if (self._test_task is not None and not self._test_task.done()) or self.self_use is not None:
+        if (
+            (self._test_task is not None and not self._test_task.done())
+            or self.self_use is not None
+            or self.small_power.running is not None
+        ):
             return "busy"
         if not any(self._online(key) for key in self.writers):
             return "no_sets"
