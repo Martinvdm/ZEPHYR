@@ -217,3 +217,56 @@ def test_unknown_pack_capacity_leaves_a_long_gap_empty() -> None:
     c.observe("A", _charging(), 0.0, good=True)
     gap = c.observe("A", _charging(600.0), 3600.0, good=True)
     assert gap is not None and gap["method"] == "none" and gap["kwh"] == {}
+
+
+# --- T4 (SPEC-tellers §8): efficiency per power band and day balance ------------------------------
+
+
+def _ac_dc(ac: float, dc: float, charging: bool = True) -> SetReport:
+    if charging:
+        return _report(charge_power_ac=ac, deliver_power_ac=0.0, battery_power_dc=dc, solar_power=0.0, solar_power_inputs=())
+    return _report(charge_power_ac=0.0, deliver_power_ac=ac, battery_power_dc=-dc, solar_power=0.0, solar_power_inputs=())
+
+
+def test_efficiency_is_learned_per_band() -> None:
+    c = EnergyCounters()
+    _run(c, "A", _ac_dc(1000.0, 940.0), 0.0, 3600.0)  # mid band, 1 kWh: η_in 0.94
+    _run(c, "A", _ac_dc(300.0, 240.0, charging=False), 3700.0, 3700.0 + 6 * 3600)  # low band out: 1.8 kWh, η_out 1.25 → too high
+    counter = c.sets["A"]
+    assert counter.eta("in", "mid") == pytest.approx(0.94, abs=0.001)
+    assert counter.eta("in", "high") is None  # nothing measured there
+    assert counter.eta("out") is None  # outside the plausible range
+    _run(c, "A", _ac_dc(2000.0, 2300.0, charging=False), 30000.0, 33600.0)  # high band out: η_out 0.87
+    assert counter.eta("out", "high") == pytest.approx(2000 / 2300, abs=0.001)
+    view = c.diagnostics()["sets"][0]["efficiency"]
+    assert view["in"]["mid"] == pytest.approx(0.94, abs=0.001) and view["kwh"]["mid"][0] == pytest.approx(
+        1.0, abs=0.02
+    )  # + the hold after the last report
+
+
+def test_solar_time_is_not_learned() -> None:
+    c = EnergyCounters()
+    report = dataclasses.replace(_ac_dc(1000.0, 940.0), solar_power=300.0)
+    _run(c, "A", report, 0.0, 7200.0)
+    assert c.sets["A"].bands == {}
+
+
+def test_day_balance_against_the_packs() -> None:
+    c = EnergyCounters()
+    c.day_of = lambda epoch: "d1" if epoch < 86400 else "d2"
+    start = _with_soc(_ac_dc(1000.0, 920.0), 40.0)
+    t = 82800.0
+    while t < 86400.0:
+        c.observe("A", start, t, good=True, capacities=_caps(start))
+        t += 5.0
+    # 1 kWh AC in at η 0.92 → 0.92 kWh in the packs; the packs show that at the first report of d2.
+    gained = 0.92 / sum(_caps(start).values()) * 100
+    end = _with_soc(_ac_dc(0.0, 0.0), 40.0 + gained)
+    c.observe("A", end, 86400.0, good=True, capacities=_caps(end))
+    balance = c.sets["A"].balances[-1]
+    assert balance["day"] == "d1" and balance["charged_kwh"] == pytest.approx(1.0, abs=0.01)
+    assert balance["learned"] == {"in": True, "out": False} and balance["eta_in"] == pytest.approx(0.92, abs=0.001)
+    assert abs(balance["diff_pct"]) < 2.0
+    kept = EnergyCounters()
+    kept.restore(c.as_dict())
+    assert kept.sets["A"].balances[-1]["day"] == "d1" and kept.sets["A"].eta("in") == pytest.approx(0.92, abs=0.001)

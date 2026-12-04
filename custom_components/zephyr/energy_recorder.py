@@ -46,6 +46,7 @@ class EnergyRecorder:
         self.hass = hass
         self.runtime = runtime
         self.counters = EnergyCounters()
+        self.counters.day_of = lambda epoch: dt_util.as_local(datetime.fromtimestamp(epoch, UTC)).date().isoformat()
         self._store: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry_id}.counters")
         self._seen: dict[str, float | None] = {}
         self._gaps: list[dict[str, Any]] = []
