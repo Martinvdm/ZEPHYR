@@ -1185,7 +1185,21 @@
       "plan_hold_export": "vasthouden",
       "reserve_charge": "reserve"
     },
-    "exec_changed": "Plan bijgesteld: {n} kwartieren anders dan het dagplan"
+    "exec_changed": "Plan bijgesteld: {n} kwartieren anders dan het dagplan",
+    "changed_by": "door {why}",
+    "changed_why": {
+      "settings": "instelling",
+      "prices": "nieuwe prijzen",
+      "forecast": "zonverwachting",
+      "start": "herstart",
+      "replan": "herberekening"
+    },
+    "cons_title": "Grote verbruikers: verwacht en gemeten",
+    "cons_intro": "Verbruikers op buitentemperatuur: wat ZEPHYR voor de dag verwachtte tegen wat de tellers maten.",
+    "cons_days": "{n} dagen",
+    "cons_per_day": "Per dag",
+    "cons_row": "verwacht {exp}, gemeten {act}",
+    "cons_dd": "{n} graaddagen"
   },
   "savings": {
     "title": "Besparing door de accu",

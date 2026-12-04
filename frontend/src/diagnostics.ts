@@ -1025,9 +1025,117 @@ export class ZephyrDiagnostics extends LitElement {
                   ><i class="sw act"></i>${this.tr("diag.check_actual")}</span
                 >
               </div>
-              ${this.renderExecution(pc, dayLabel)}`
+              ${this.renderExecution(pc, dayLabel)}
+              ${this.renderConsumers(pc, dayLabel)}`
       }
     </section>`;
+  }
+
+  /** Consumers on the outdoor temperature: forecast against measured (OPDRACHT-verbruikers-temperatuur 5). */
+  private renderConsumers(
+    pc: PlanCheckView,
+    dayLabel: (iso: string) => string,
+  ): TemplateResult | typeof nothing {
+    const sum = pc.summary.consumers ?? {};
+    const ids = [
+      ...new Set([
+        ...Object.keys(sum),
+        ...pc.days.flatMap((d) => (d.consumers ?? []).map((c) => c.id)),
+      ]),
+    ];
+    if (!ids.length) return nothing;
+    const kwh = (v: number | null | undefined, sign = false) =>
+      v === null || v === undefined
+        ? "–"
+        : `${sign && v > 0 ? "+" : v < 0 ? "−" : ""}${new Intl.NumberFormat(
+            this.locale,
+            { minimumFractionDigits: 1, maximumFractionDigits: 1 },
+          ).format(Math.abs(v))} kWh`;
+    const kindOf = (id: string) =>
+      pc.days.flatMap((d) => d.consumers ?? []).find((c) => c.id === id)
+        ?.kind ?? "airco";
+    const name = (id: string) =>
+      pc.summary.consumer_names?.[id] || this.tr(`aircos.kinds.${kindOf(id)}`);
+    const days = pc.days
+      .filter((d) => d.consumers?.length)
+      .slice(-7)
+      .reverse();
+    return html`<h3>${this.tr("diag.cons_title")}</h3>
+      <p class="muted small">${this.tr("diag.cons_intro")}</p>
+      <table class="ctable">
+        <thead>
+          <tr>
+            <th scope="col"></th>
+            <th scope="col">${this.tr("diag.check_expected")}</th>
+            <th scope="col">${this.tr("diag.check_actual")}</th>
+            <th scope="col">${this.tr("diag.check_diff")}</th>
+            <th scope="col">${this.tr("diag.check_daily")}</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${ids.map((id) => {
+            const t = sum[id];
+            const rel =
+              t && Math.abs(t.expected) >= 0.05 ? t.diff / t.expected : null;
+            return html`<tr>
+              <th scope="row">
+                ${name(id)}${
+                  t
+                    ? html` <small class="muted"
+                        >${this.tr("diag.cons_days", { n: t.days })}</small
+                      >`
+                    : nothing
+                }
+              </th>
+              <td>${kwh(t?.expected)}</td>
+              <td>${kwh(t?.actual)}</td>
+              <td class=${rel !== null && Math.abs(rel) > 0.15 ? "warnc" : ""}>
+                ${t ? kwh(t.diff, true) : "–"}${
+                  rel !== null
+                    ? html` <small
+                        >(${rel > 0 ? "+" : "−"}${Math.round(Math.abs(rel) * 100)}
+                        %)</small
+                      >`
+                    : nothing
+                }
+              </td>
+              <td>${t ? kwh(t.mean_abs_day) : "–"}</td>
+            </tr>`;
+          })}
+        </tbody>
+      </table>
+      ${
+        days.length
+          ? html`<details class="suparts">
+              <summary>${this.tr("diag.cons_per_day")}</summary>
+              <ul>
+                ${days.flatMap((d) =>
+                  (d.consumers ?? []).map(
+                    (c) =>
+                      html`<li>
+                        <b>${dayLabel(d.date)}</b> ·
+                        ${ids.length > 1 ? html`${name(c.id)} · ` : nothing}
+                        ${this.tr("diag.cons_row", {
+                          exp: kwh(c.expected),
+                          act: kwh(c.actual),
+                        })}${
+                          c.degree_days !== undefined
+                            ? html` <small
+                                >${this.tr("diag.cons_dd", {
+                                  n: new Intl.NumberFormat(this.locale, {
+                                    maximumFractionDigits: 1,
+                                  }).format(c.degree_days),
+                                })}</small
+                              >`
+                            : nothing
+                        }
+                      </li>`,
+                  ),
+                )}
+              </ul>
+            </details>`
+          : nothing
+      }`;
   }
 
   /** Per day: the plan's actions, how many quarters were not carried out and why (scan #10, 0.8.195). */
@@ -1099,6 +1207,19 @@ export class ZephyrDiagnostics extends LitElement {
                           })
                           .join(", ");
                         return how ? ` (${how})` : "";
+                      })()}${(() => {
+                        const why = Object.entries(d.plan_changed.why ?? {})
+                          .filter(([k]) => k !== "unknown")
+                          .slice(0, 3)
+                          .map(([k, n]) => {
+                            const key = `diag.changed_why.${k}`;
+                            const t = this.tr(key);
+                            return `${t === key ? k : t} ${n}`;
+                          })
+                          .join(", ");
+                        return why
+                          ? ` · ${this.tr("diag.changed_by", { why })}`
+                          : "";
                       })()}</span
                     >`
                   : nothing

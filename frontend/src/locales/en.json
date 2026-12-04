@@ -1185,7 +1185,21 @@
       "plan_hold_export": "holding",
       "reserve_charge": "reserve"
     },
-    "exec_changed": "Plan adjusted: {n} quarters different from the day plan"
+    "exec_changed": "Plan adjusted: {n} quarters different from the day plan",
+    "changed_by": "by {why}",
+    "changed_why": {
+      "settings": "setting",
+      "prices": "new prices",
+      "forecast": "solar forecast",
+      "start": "restart",
+      "replan": "recalculation"
+    },
+    "cons_title": "Large consumers: expected and measured",
+    "cons_intro": "Consumers on the outdoor temperature: what ZEPHYR expected for the day against what the counters measured.",
+    "cons_days": "{n} days",
+    "cons_per_day": "Per day",
+    "cons_row": "expected {exp}, measured {act}",
+    "cons_dd": "{n} degree days"
   },
   "savings": {
     "title": "Savings from the battery",

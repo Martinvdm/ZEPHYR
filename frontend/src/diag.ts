@@ -363,7 +363,14 @@ export interface CheckDay extends Partial<Record<CheckMetric, CheckPair>> {
   date: string;
   actions?: Partial<Record<string, CheckAction>>;
   /** Quarters a later plan changed against the day-ahead plan, and how ("H→N": count) (0.8.241). */
-  plan_changed?: { quarters: number; how: Record<string, number> };
+  plan_changed?: {
+    quarters: number;
+    how: Record<string, number>;
+    /** Why the plans that changed them were made (0.8.256): settings, prices, forecast, start, replan, unknown. */
+    why?: Record<string, number>;
+  };
+  /** Consumers on the outdoor temperature: forecast against measured (0.8.257). */
+  consumers?: CheckConsumer[];
   /** Quarters compared with what ZEPHYR would have done (the twin, shadow mode). */
   against_twin?: number;
   /** Quarters with an expectation, out of the day's quarters. */
@@ -372,9 +379,31 @@ export interface CheckDay extends Partial<Record<CheckMetric, CheckPair>> {
   soc_end?: { expected: number; actual: number | null };
 }
 
+export interface CheckConsumer {
+  id: string;
+  kind: "airco" | "heat_pump" | "other";
+  expected: number | null;
+  actual: number | null;
+  diff?: number;
+  degree_days?: number;
+}
+
 export interface PlanCheckView {
   days: CheckDay[];
-  summary: Partial<Record<CheckMetric, CheckPair>> & { days: number };
+  summary: Partial<Record<CheckMetric, CheckPair>> & {
+    days: number;
+    consumers?: Record<
+      string,
+      {
+        days: number;
+        expected: number;
+        actual: number;
+        diff: number;
+        mean_abs_day: number;
+      }
+    >;
+    consumer_names?: Record<string, string>;
+  };
 }
 
 /** Difference as a share of what was expected (null when nothing was expected). */

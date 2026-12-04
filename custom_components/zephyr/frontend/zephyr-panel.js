@@ -1266,7 +1266,21 @@ var rt = {
 				plan_hold_export: "vasthouden",
 				reserve_charge: "reserve"
 			},
-			exec_changed: "Plan bijgesteld: {n} kwartieren anders dan het dagplan"
+			exec_changed: "Plan bijgesteld: {n} kwartieren anders dan het dagplan",
+			changed_by: "door {why}",
+			changed_why: {
+				settings: "instelling",
+				prices: "nieuwe prijzen",
+				forecast: "zonverwachting",
+				start: "herstart",
+				replan: "herberekening"
+			},
+			cons_title: "Grote verbruikers: verwacht en gemeten",
+			cons_intro: "Verbruikers op buitentemperatuur: wat ZEPHYR voor de dag verwachtte tegen wat de tellers maten.",
+			cons_days: "{n} dagen",
+			cons_per_day: "Per dag",
+			cons_row: "verwacht {exp}, gemeten {act}",
+			cons_dd: "{n} graaddagen"
 		},
 		savings: {
 			title: "Besparing door de accu",
@@ -2323,7 +2337,21 @@ var rt = {
 				plan_hold_export: "holding",
 				reserve_charge: "reserve"
 			},
-			exec_changed: "Plan adjusted: {n} quarters different from the day plan"
+			exec_changed: "Plan adjusted: {n} quarters different from the day plan",
+			changed_by: "by {why}",
+			changed_why: {
+				settings: "setting",
+				prices: "new prices",
+				forecast: "solar forecast",
+				start: "restart",
+				replan: "recalculation"
+			},
+			cons_title: "Large consumers: expected and measured",
+			cons_intro: "Consumers on the outdoor temperature: what ZEPHYR expected for the day against what the counters measured.",
+			cons_days: "{n} days",
+			cons_per_day: "Per day",
+			cons_row: "expected {exp}, measured {act}",
+			cons_dd: "{n} degree days"
 		},
 		savings: {
 			title: "Savings from the battery",
@@ -11948,8 +11976,66 @@ var Ci = 5, X = class extends w {
                   ><i class="sw act"></i>${this.tr("diag.check_actual")}</span
                 >
               </div>
-              ${this.renderExecution(e, a)}`}
+              ${this.renderExecution(e, a)}
+              ${this.renderConsumers(e, a)}`}
     </section>`;
+	}
+	renderConsumers(e, t) {
+		let n = e.summary.consumers ?? {}, r = [.../* @__PURE__ */ new Set([...Object.keys(n), ...e.days.flatMap((e) => (e.consumers ?? []).map((e) => e.id))])];
+		if (!r.length) return C;
+		let i = (e, t = !1) => e == null ? "–" : `${t && e > 0 ? "+" : e < 0 ? "−" : ""}${new Intl.NumberFormat(this.locale, {
+			minimumFractionDigits: 1,
+			maximumFractionDigits: 1
+		}).format(Math.abs(e))} kWh`, a = (t) => e.days.flatMap((e) => e.consumers ?? []).find((e) => e.id === t)?.kind ?? "airco", o = (t) => e.summary.consumer_names?.[t] || this.tr(`aircos.kinds.${a(t)}`), s = e.days.filter((e) => e.consumers?.length).slice(-7).reverse();
+		return b`<h3>${this.tr("diag.cons_title")}</h3>
+      <p class="muted small">${this.tr("diag.cons_intro")}</p>
+      <table class="ctable">
+        <thead>
+          <tr>
+            <th scope="col"></th>
+            <th scope="col">${this.tr("diag.check_expected")}</th>
+            <th scope="col">${this.tr("diag.check_actual")}</th>
+            <th scope="col">${this.tr("diag.check_diff")}</th>
+            <th scope="col">${this.tr("diag.check_daily")}</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${r.map((e) => {
+			let t = n[e], r = t && Math.abs(t.expected) >= .05 ? t.diff / t.expected : null;
+			return b`<tr>
+              <th scope="row">
+                ${o(e)}${t ? b` <small class="muted"
+                        >${this.tr("diag.cons_days", { n: t.days })}</small
+                      >` : C}
+              </th>
+              <td>${i(t?.expected)}</td>
+              <td>${i(t?.actual)}</td>
+              <td class=${r !== null && Math.abs(r) > .15 ? "warnc" : ""}>
+                ${t ? i(t.diff, !0) : "–"}${r === null ? C : b` <small
+                        >(${r > 0 ? "+" : "−"}${Math.round(Math.abs(r) * 100)}
+                        %)</small
+                      >`}
+              </td>
+              <td>${t ? i(t.mean_abs_day) : "–"}</td>
+            </tr>`;
+		})}
+        </tbody>
+      </table>
+      ${s.length ? b`<details class="suparts">
+              <summary>${this.tr("diag.cons_per_day")}</summary>
+              <ul>
+                ${s.flatMap((e) => (e.consumers ?? []).map((n) => b`<li>
+                        <b>${t(e.date)}</b> ·
+                        ${r.length > 1 ? b`${o(n.id)} · ` : C}
+                        ${this.tr("diag.cons_row", {
+			exp: i(n.expected),
+			act: i(n.actual)
+		})}${n.degree_days === void 0 ? C : b` <small
+                                >${this.tr("diag.cons_dd", { n: new Intl.NumberFormat(this.locale, { maximumFractionDigits: 1 }).format(n.degree_days) })}</small
+                              >`}
+                      </li>`))}
+              </ul>
+            </details>` : C}`;
 	}
 	renderExecution(e, t) {
 		let n = e.days.filter((e) => e.actions || e.plan_changed).slice(-7).reverse();
@@ -11988,6 +12074,12 @@ var Ci = 5, X = class extends w {
 				return `${i(n)} → ${i(r)} ${t}`;
 			}).join(", ");
 			return t ? ` (${t})` : "";
+		})()}${(() => {
+			let t = Object.entries(e.plan_changed.why ?? {}).filter(([e]) => e !== "unknown").slice(0, 3).map(([e, t]) => {
+				let n = `diag.changed_why.${e}`, r = this.tr(n);
+				return `${r === n ? e : r} ${t}`;
+			}).join(", ");
+			return t ? ` · ${this.tr("diag.changed_by", { why: t })}` : "";
 		})()}</span
                     >` : C}
             </li>`)}
