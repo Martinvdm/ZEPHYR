@@ -1054,7 +1054,15 @@ class PlanRunner:
                     share = 1.0
                 else:
                     end_h = begin + timedelta(hours=1)
-                    share = min(1.0, sum(blocked_share(h, begin, end_h, self.excluded_modes) for h in histories if h is not None))
+                    # OPDRACHT-airco-standen: each member with its own modes.
+                    share = min(
+                        1.0,
+                        sum(
+                            blocked_share(h, begin, end_h, a.excluded_modes)
+                            for a, h in zip(group.members, histories, strict=True)
+                            if h is not None
+                        ),
+                    )
                 aside += max(used or 0.0, 0.0) * share
             n = len(imports)
             hours.append(

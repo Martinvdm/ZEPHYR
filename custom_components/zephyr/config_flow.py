@@ -730,7 +730,7 @@ class ZephyrOptionsFlow(OptionsFlow):
                 vol.Optional(CONF_EXCLUDED_CLIMATE, description={"suggested_value": options.get(CONF_EXCLUDED_CLIMATE)}): (
                     selector.EntitySelector(selector.EntitySelectorConfig(domain="climate"))
                 ),
-                vol.Required(
+                vol.Optional(
                     CONF_EXCLUDED_MODES, default=options.get(CONF_EXCLUDED_MODES, DEFAULT_EXCLUDED_MODES)
                 ): selector.SelectSelector(
                     selector.SelectSelectorConfig(options=HVAC_MODE_CHOICES, multiple=True, translation_key="hvac_modes")

@@ -819,7 +819,7 @@
       "not_a_bool": "Ongeldige waarde.",
       "required": "Mag niet leeg zijn.",
       "unknown_choice": "Onbekende keuze.",
-      "choose_one": "Kies minstens één stand. Uitzetten: maak de teller leeg.",
+      "choose_one": "Kies minstens één.",
       "not_an_entity": "Dit soort entiteit past hier niet.",
       "entity_missing": "Entiteit niet gevonden.",
       "unknown_key": "Onbekende instelling.",
