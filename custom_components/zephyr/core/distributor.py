@@ -38,8 +38,12 @@ REMOVE_AFTER: Final = 120.0
 MIN_ON: Final = 300.0
 MIN_OFF: Final = 60.0
 START_TIMEOUT: Final = 15.0
+COLD_TIMEOUT: Final = 45.0
+"""A start from idle (0 W): an 800 Plus needed more than 15 s after a few seconds at 0 W (live, 4-12)."""
 START_SHARE: Final = 0.5
 BLOCK_AFTER_FAIL: Final = 300.0
+BLOCK_FIRST_FAIL: Final = 60.0
+"""The first failed start within an hour blocks shorter."""
 SWAP_SOC: Final = 5.0
 EQUAL_SOC: Final = 1.0
 BALANCE_K: Final = 2.0
@@ -101,6 +105,7 @@ class _State:
     start_cold: bool = False
     model_startup: float | None = None
     failed: int = 0
+    failed_at: list[float] = field(default_factory=list)
 
 
 @dataclass(frozen=True, slots=True)
@@ -123,7 +128,16 @@ class Distributor:
         self._swap_out: str | None = None
         self._last_add: float | None = None
         self._at: float | None = None
-        self.counts: dict[str, int] = {"added": 0, "added_fast": 0, "removed": 0, "swaps": 0, "failed_starts": 0, "violations": 0}
+        self.counts: dict[str, int] = {
+            "added": 0,
+            "added_fast": 0,
+            "removed": 0,
+            "swaps": 0,
+            "failed_starts": 0,
+            "violations": 0,
+            "slow_starts": 0,
+            "unblocked": 0,
+        }
         self.transition_wh = 0.0
         """Grid energy while a set was starting (the started sets could not cover it), Wh."""
         self.last_violation: str | None = None
@@ -184,7 +198,8 @@ class Distributor:
         state.on_since = now
         state.start_at = now
         known = self._by_key.get(key)
-        state.start_cold = known is not None and known.standby
+        # Cold: in standby, or idle at 0 W (the set's own idle state needs as long as standby).
+        state.start_cold = known is not None and (known.standby or abs(known.power) < TAKEOVER_W)
         state.starts = [t for t in state.starts if now - t < 3600] + [now]
         self.active.append(key)
         self._last_add = now
@@ -302,13 +317,29 @@ class Distributor:
                 if self._swap_out is not None:
                     self._stop(self._swap_out, now)
                     self.counts["swaps"] += 1
-            elif now - state.start_at >= START_TIMEOUT:
+            elif now - state.start_at >= (COLD_TIMEOUT if state.start_cold else START_TIMEOUT):
+                others = [o for o in sets if o.key != key and o.key not in self.active and self._available(o, direction, now)]
+                if not others and len(self.active) == 1:
+                    # No other set can take over: keep this one (it may still come) rather than none at all.
+                    self.counts["slow_starts"] += 1
+                    state.start_at = None
+                    continue
                 state.failed += 1
                 self.counts["failed_starts"] += 1
-                state.blocked_until = now + BLOCK_AFTER_FAIL
+                state.failed_at = [t for t in state.failed_at if now - t < 3600] + [now]
+                state.blocked_until = now + (BLOCK_FIRST_FAIL if len(state.failed_at) == 1 else BLOCK_AFTER_FAIL)
                 self._stop(key, now)
 
         ranked = [s for s in self._rank(sets, direction) if self._available(s, direction, now)]
+        if not ranked and not self.active:
+            # Every set that could work is blocked after a failed start: never none at all (live 4-12:
+            # 2.3 kW from the grid for minutes). The one whose block ends first tries again.
+            blocked = [s for s in sets if s.limit(direction) > 0]
+            if blocked:
+                first = min(blocked, key=lambda s: self._state(s.key).blocked_until)
+                self._state(first.key).blocked_until = now
+                self.counts["unblocked"] += 1
+                ranked = [first]
         waiting = [s for s in ranked if s.key not in self.active]
         starting = any(self._state(k).start_at is not None for k in self.active)
 

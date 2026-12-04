@@ -146,12 +146,42 @@ def test_unequal_capacity_falls_evenly() -> None:
 
 
 def test_a_set_that_does_not_start_is_skipped() -> None:
-    """T9 and the cold battery: a command but no power; after 15 s the next set, 5 min blocked."""
+    """T9 and the cold battery: a command but no power; from idle after 45 s the next set, first 60 s blocked."""
     sets = [Model("a", 1, 70.0, refuses=True), Model("b", 2, 60.0)]
-    dist, out = simulate(sets, lambda t: -500, 60)
+    dist, out = simulate(sets, lambda t: -500, 80)
     assert dist.counts["failed_starts"] == 1
     assert out[-1] == {"a": 0, "b": -500}
-    assert dist.diagnostics(60)["sets"]["a"]["blocked_s"] > 200
+    assert 0 < dist.diagnostics(80)["sets"]["a"]["blocked_s"] <= 60
+
+
+def test_a_slow_start_from_idle_is_no_failure() -> None:
+    """Live 4-12: an 800 Plus at 0 W needed more than 15 s to deliver again."""
+    sets = [Model("a", 1, 70.0, start_s=25.0), Model("b", 2, 60.0)]
+    dist, out = simulate(sets, lambda t: -500, 60)
+    assert dist.counts["failed_starts"] == 0
+    assert out[-1]["a"] == -500 and dist.learned_start("a")["cold_s"] == pytest.approx(25.0, abs=1.0)
+
+
+def test_never_all_sets_blocked() -> None:
+    """Live 4-12: three failed starts in a row left no set at all (2.3 kW from the grid for minutes)."""
+    sets = [Model("a", 1, 70.0, refuses=True), Model("b", 2, 60.0, refuses=True), Model("c", 3, 50.0, refuses=True)]
+    dist, out = simulate(sets, lambda t: -500, 200)
+    assert dist.counts["failed_starts"] >= 2
+    assert all(any(step.values()) for step in out)  # at every moment some set has the demand
+    # They come back: the next one tries again as soon as nothing else is left.
+    for m in sets:
+        m.refuses = False
+    simulate(sets, lambda t: -500, 60, dist=dist, start=200.0)
+    assert sum(abs(m.power) for m in sets) == pytest.approx(500, abs=20)
+
+
+def test_the_set_whose_block_ends_first_tries_again() -> None:
+    dist = Distributor()
+    for key in ("a", "b"):
+        dist._state(key).blocked_until = 500.0 if key == "a" else 300.0
+    sets = [Model("a", 1, 70.0), Model("b", 2, 60.0)]
+    result = dist.step(100.0, -500, [m.view() for m in sets], "normal")
+    assert result.active == ("b",) and dist.counts["unblocked"] == 1
 
 
 def test_direction_change_never_runs_sets_against_each_other() -> None:
@@ -276,3 +306,12 @@ def test_shadow_follows_the_other_controller_and_counts_own_swaps() -> None:
         result = dist.step(float(t), -470, better, real=real, follow=True)
     assert result.active == ("3",)  # no own swap in shadow mode
     assert dist.counts["would_swap"] == 1 and dist.would_swap[0]["to"] == "1"
+
+
+def test_a_slow_set_is_kept_when_no_other_can_take_over() -> None:
+    dist = Distributor()
+    dist._state("b").blocked_until = 1000.0
+    sets = [Model("a", 1, 70.0, refuses=True), Model("b", 2, 60.0)]
+    dist, out = simulate(sets, lambda t: -500, 60, dist=dist)
+    assert dist.counts["failed_starts"] == 0 and dist.counts["slow_starts"] == 1
+    assert out[-1] == {"a": -500, "b": 0}
