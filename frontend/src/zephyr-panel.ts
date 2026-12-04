@@ -61,6 +61,7 @@ import type { PlanCheckView } from "./diag";
 import type { BackfillRequest, BackfillResult, SavingsView } from "./savings";
 import type { ExportResult, SelfUseAction } from "./diagnostics";
 import { selfUseShown, type SelfUseView } from "./self-use";
+import type { SmallPowerAction, SmallPowerView } from "./small-power";
 import { actionFill, theme } from "./theme";
 import { flows } from "./flow";
 import {
@@ -119,6 +120,7 @@ export class ZephyrPanel extends LitElement {
   @state() private planView?: PlanView;
   @state() private setsView?: SetsView;
   @state() private selfUse?: SelfUseView;
+  @state() private smallPower?: SmallPowerView;
   @state() private batteryDays?: BatteryDaysView;
   private batteryDaysAt = 0;
   @state() private settingsView?: SettingsView;
@@ -511,7 +513,36 @@ export class ZephyrPanel extends LitElement {
       // Not loaded: the banner says so.
     }
     await this.loadSelfUse();
+    await this.loadSmallPower();
   }
+
+  /** Small power (OPDRACHT-meting-klein-vermogen): no card with an older backend. */
+  private async loadSmallPower(): Promise<void> {
+    if (!this.hass) return;
+    try {
+      this.smallPower = await this.hass.callWS<SmallPowerView>({
+        type: "zephyr/small_power",
+      });
+    } catch {
+      this.smallPower = undefined;
+    }
+    // While it runs: the live power and the step every 3 s.
+    window.clearTimeout(this.smallPowerTimer);
+    if (this.smallPower?.running && this.isConnected)
+      this.smallPowerTimer = window.setTimeout(
+        () => void this.loadSmallPower(),
+        3000,
+      );
+  }
+  private smallPowerTimer: number | undefined;
+
+  private smallPowerAct = async (a: SmallPowerAction): Promise<void> => {
+    if (!this.hass) return;
+    this.smallPower = await this.hass.callWS<SmallPowerView>({
+      type: `zephyr/measure_small_power/${a.kind}`,
+    });
+    if (this.smallPower.running) await this.loadSmallPower();
+  };
 
   /** The own-use measurement (card on Diagnose, shadow mode only); set numbers for its result. */
   private async loadSelfUse(): Promise<void> {
@@ -1171,6 +1202,8 @@ export class ZephyrPanel extends LitElement {
         .setNumbers=${Object.fromEntries((this.setsView?.sets ?? []).map((s) => [s.id, s.number]))}
         .setNames=${setNames(this.setsView)}
         .selfUseAct=${this.selfUseAct}
+        .smallPower=${this.smallPower}
+        .smallPowerAct=${this.smallPowerAct}
       ></zephyr-diagnostics>`;
     }
     return this.renderComing();

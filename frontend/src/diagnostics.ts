@@ -1,6 +1,13 @@
 // Screen "Diagnose" (SPEC-ui §4.5, UI-8): download, cost export, counters, recent events.
 import { element } from "./define";
-import { LitElement, css, html, nothing, type TemplateResult } from "lit";
+import {
+  LitElement,
+  css,
+  html,
+  nothing,
+  type TemplateResult,
+  type PropertyValues,
+} from "lit";
 import { property, state } from "lit/decorators.js";
 
 import {
@@ -45,6 +52,16 @@ import {
   type SelfUseResult,
   type SelfUseView,
 } from "./self-use";
+import {
+  BAND_ORDER,
+  mmss,
+  runningNow,
+  stepReached,
+  type Direction,
+  type SmallPowerAction,
+  type SmallPowerRun,
+  type SmallPowerView,
+} from "./small-power";
 
 export type SelfUseAction =
   { kind: "start"; minutes: number } | { kind: "stop" } | { kind: "standby" };
@@ -79,6 +96,16 @@ export class ZephyrDiagnostics extends LitElement {
   @property({ attribute: false }) selfUseAct?: (
     a: SelfUseAction,
   ) => Promise<void>;
+  /** OPDRACHT-meting-klein-vermogen §C. */
+  @property({ attribute: false }) smallPower?: SmallPowerView;
+  @property({ attribute: false }) smallPowerAct?: (
+    a: SmallPowerAction,
+  ) => Promise<void>;
+  @state() private spBusy = false;
+  /** When ``smallPower`` was read, and a tick every second while it runs (the countdown). */
+  private spReadAt = 0;
+  private spTick: number | undefined;
+  @state() private spNow = 0;
   @state() private selfMinutes = 60;
   @state() private selfBusy = false;
   @state() private selfError: string | null = null;
@@ -173,6 +200,7 @@ export class ZephyrDiagnostics extends LitElement {
         ${view?.energy ? this.renderEnergy(view.energy) : nothing}
         <div class="col">
           ${this.selfUse?.shadow || this.selfUse?.source ? this.renderSelfUse(this.selfUse) : nothing}
+          ${this.smallPower ? this.renderSmallPower(this.smallPower) : nothing}
           ${view?.peaks ? this.renderPeaks(view.peaks) : nothing}
           <section class="card" aria-labelledby="wr-title">
             ${view ? this.renderCounters(view) : html`<div class="skeleton"></div>`}
@@ -194,6 +222,247 @@ export class ZephyrDiagnostics extends LitElement {
         ${view ? this.renderEvents(view) : html`<div class="skeleton"></div>`}
       </section>
     </div>`;
+  }
+
+  protected override willUpdate(changed: PropertyValues<this>): void {
+    super.willUpdate(changed);
+    if (changed.has("smallPower")) {
+      this.spReadAt = Date.now();
+      this.spNow = this.spReadAt;
+      window.clearInterval(this.spTick);
+      if (this.smallPower?.running)
+        this.spTick = window.setInterval(() => (this.spNow = Date.now()), 1000);
+    }
+  }
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    window.clearInterval(this.spTick);
+  }
+
+  private async smallPowerDo(a: SmallPowerAction): Promise<void> {
+    if (this.spBusy || !this.smallPowerAct) return;
+    this.spBusy = true;
+    try {
+      await this.smallPowerAct(a);
+    } finally {
+      this.spBusy = false;
+    }
+  }
+
+  /** Card *Klein vermogen*: the button in shadow mode, the result and the passive table also live. */
+  private renderSmallPower(v: SmallPowerView): TemplateResult | typeof nothing {
+    const last = v.runs[0];
+    const passive =
+      v.passive &&
+      (["deliver", "charge"] as Direction[]).some((d) =>
+        v.passive![d].some((b) => b.samples > 0),
+      );
+    if (!v.shadow && !last && !passive) return nothing;
+    const r = v.running;
+    return html`<section class="card smallp" aria-labelledby="sp-title">
+      <h2 id="sp-title">${this.tr("sp.title")}</h2>
+      ${
+        r
+          ? (() => {
+              const t = runningNow(r, (this.spNow - this.spReadAt) / 1000);
+              return html`<div class="surow spread">
+                  <span>
+                    <b>${this.tr("sp.step", { n: r.step, of: r.of })}</b>
+                    ·
+                    ${r.pause ? this.tr("sp.pause_short") : this.spAsked(r.asked_w)}
+                    ${t.stepLeft !== null ? html` · <b class="spclock">${this.tr("sp.left_step", { t: mmss(t.stepLeft) })}</b>` : nothing}
+                    · ${this.tr("sp.left_total", { t: mmss(t.totalLeft) })}
+                  </span>
+                  ${
+                    this.admin
+                      ? html`<button
+                          type="button"
+                          class="ghost small"
+                          ?disabled=${this.spBusy}
+                          @click=${() => void this.smallPowerDo({ kind: "stop" })}
+                        >
+                          ${this.tr("sp.stop")}
+                        </button>`
+                      : nothing
+                  }
+                </div>
+                <div
+                  class="subar"
+                  role="progressbar"
+                  aria-valuemin="0"
+                  aria-valuemax="100"
+                  aria-valuenow=${Math.round(t.progress * 100)}
+                >
+                  <i style=${`width:${(t.progress * 100).toFixed(1)}%`}></i>
+                </div>
+                <p class="splive">
+                  ${
+                    r.pause
+                      ? this.tr("sp.pause")
+                      : this.tr("sp.live", {
+                          asked: `${Math.abs(r.asked_w)} W`,
+                          got:
+                            r.got_w === null
+                              ? "–"
+                              : `${number(Math.abs(Math.round(r.got_w)), this.locale, 0)} W`,
+                        })
+                  }
+                </p>`;
+            })()
+          : v.shadow
+            ? html`<p class="muted">${this.tr("sp.intro")}</p>
+                ${
+                  v.refused?.length
+                    ? html`<div class="note">
+                        <b>${this.tr("sp.refused")}</b>
+                        <div class="sprefuse">
+                          ${v.refused.map(
+                            (x) =>
+                              html`<p>
+                                ${this.tr(`sp.why.${x.code}`, {
+                                  v:
+                                    x.value === null || x.value === undefined
+                                      ? ""
+                                      : number(
+                                          Math.round(x.value),
+                                          this.locale,
+                                          0,
+                                        ),
+                                })}
+                              </p>`,
+                          )}
+                        </div>
+                      </div>`
+                    : nothing
+                }
+                ${
+                  this.admin
+                    ? html`<div class="surow">
+                        <button
+                          type="button"
+                          class=${last ? "ghost" : "primary"}
+                          ?disabled=${this.spBusy}
+                          @click=${() => void this.smallPowerDo({ kind: "start" })}
+                        >
+                          ${this.tr(last ? "sp.again" : "sp.start")}
+                        </button>
+                        <span class="muted small">${this.tr("sp.cost")}</span>
+                      </div>`
+                    : nothing
+                }`
+            : nothing
+      }
+      ${last && !r ? this.renderSmallPowerRun(last) : nothing}
+      ${passive ? this.renderSmallPowerPassive(v) : nothing}
+    </section>`;
+  }
+
+  private spAsked(w: number): string {
+    return this.tr(w < 0 ? "sp.deliver_w" : "sp.charge_w", {
+      w: Math.abs(w),
+    });
+  }
+
+  private renderSmallPowerRun(run: SmallPowerRun): TemplateResult {
+    const w = (v: number | null) =>
+      v === null ? "–" : `${number(Math.abs(Math.round(v)), this.locale, 0)} W`;
+    const p = run.proposal;
+    const proposal =
+      p && (p.deliver !== null || p.charge !== null)
+        ? [
+            p.deliver !== null
+              ? this.tr("sp.prop_deliver", { w: p.deliver })
+              : this.tr("sp.prop_deliver_none"),
+            p.charge !== null
+              ? this.tr("sp.prop_charge", { w: p.charge })
+              : this.tr("sp.prop_charge_none"),
+          ].join(", ") + "."
+        : null;
+    return html`<h3>
+        ${this.tr("sp.last", { when: this.when(run.end ?? run.start) })}
+        ${
+          run.status === "aborted"
+            ? html`<span class="spbadge warn"
+                >${this.tr(`sp.aborted.${run.reason ?? "stop"}`)}</span
+              >`
+            : html`<span class="spbadge">${this.tr("sp.done")}</span>`
+        }
+      </h3>
+      ${
+        run.steps.length
+          ? html`<table class="sptable">
+              <thead>
+                <tr>
+                  <th scope="col">${this.tr("sp.col_asked")}</th>
+                  <th scope="col">${this.tr("sp.col_got")}</th>
+                  <th scope="col">${this.tr("sp.col_ok")}</th>
+                  <th scope="col">${this.tr("sp.col_eff")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${run.steps.map((s) => {
+                  const ok = stepReached(s);
+                  return html`<tr>
+                    <th scope="row">${this.spAsked(s.asked_w)}</th>
+                    <td>${w(s.ac_w)}</td>
+                    <td class=${ok === false ? "warnc" : ""}>
+                      ${ok === null ? "–" : this.tr(ok ? "sp.yes" : "sp.no")}
+                    </td>
+                    <td>
+                      ${s.efficiency === null ? "–" : percent(s.efficiency * 100, this.locale)}
+                    </td>
+                  </tr>`;
+                })}
+              </tbody>
+            </table>`
+          : nothing
+      }
+      ${
+        proposal
+          ? html`<p class="spprop">
+              <b>${this.tr("sp.proposal")}</b> ${proposal}
+            </p>`
+          : run.status === "done"
+            ? html`<p class="muted small">${this.tr("sp.no_proposal")}</p>`
+            : nothing
+      }`;
+  }
+
+  private renderSmallPowerPassive(v: SmallPowerView): TemplateResult {
+    const cell = (d: Direction, band: string) => {
+      const b = v.passive![d].find((x) => x.band === band);
+      return b && b.samples > 0
+        ? html`<td class=${b.within < 0.8 ? "warnc" : ""}>
+            ${this.tr("sp.band_cell", { n: b.samples, pct: Math.round(b.within * 100) })}
+          </td>`
+        : html`<td class="muted">–</td>`;
+    };
+    const bands = BAND_ORDER.filter((band) =>
+      (["deliver", "charge"] as Direction[]).some((d) =>
+        v.passive![d].some((b) => b.band === band && b.samples > 0),
+      ),
+    );
+    return html`<h3>${this.tr("sp.passive")}</h3>
+      <p class="muted small">${this.tr("sp.passive_intro")}</p>
+      <table class="sptable">
+        <thead>
+          <tr>
+            <th scope="col">${this.tr("sp.col_band")}</th>
+            <th scope="col">${this.tr("sp.dir.deliver")}</th>
+            <th scope="col">${this.tr("sp.dir.charge")}</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${bands.map(
+            (band) =>
+              html`<tr>
+                <th scope="row">${band.replace("-", "–")} W</th>
+                ${cell("deliver", band)} ${cell("charge", band)}
+              </tr>`,
+          )}
+        </tbody>
+      </table>`;
   }
 
   private async selfUseDo(a: SelfUseAction): Promise<void> {
@@ -1542,6 +1811,75 @@ export class ZephyrDiagnostics extends LitElement {
       background: var(--z-info-bg);
       border-color: var(--z-charge);
       color: var(--z-text);
+    }
+    .smallp h3 {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .spbadge {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--z-track);
+    }
+    .spbadge.warn {
+      background: var(--z-warn-bg);
+      color: var(--z-warn-text);
+    }
+    .sptable {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      font-variant-numeric: tabular-nums;
+    }
+    .sptable th,
+    .sptable td {
+      padding: 5px 6px;
+      text-align: right;
+      border-bottom: 1px solid var(--z-border);
+    }
+    .sptable th:first-child {
+      text-align: left;
+      font-weight: 500;
+    }
+    .sptable thead th {
+      color: var(--z-muted);
+      font-weight: 500;
+    }
+    .spprop {
+      margin: 10px 0 0;
+    }
+    .spclock {
+      font-variant-numeric: tabular-nums;
+    }
+    .subar i {
+      transition: width 1s linear;
+    }
+    .splive {
+      margin: 8px 0 0;
+      font-variant-numeric: tabular-nums;
+    }
+    .sprefuse p {
+      margin: 4px 0 0;
+    }
+    .sprefuse p::before {
+      content: "· ";
+    }
+    .smallp h3 {
+      margin-top: 16px;
+    }
+    .sppass {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 8px 16px;
+      font-size: 13px;
+    }
+    .sppass ul {
+      margin: 4px 0 0;
+      padding-left: 18px;
     }
     .subar {
       height: 6px;
