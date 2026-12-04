@@ -87,6 +87,7 @@ class ShadowStore:
                 data["twin"] = twin  # OPDRACHT-tweeling-drift-dagtotalen §B
             grid = control.grid_history
             data["grid"] = {"rows": [list(r) for r in grid.rows], "phases": grid.phases}
+            data["phase_suggest"] = control.phase_suggest.as_dict()
             d = control.engine.distributor
             data["distributor"] = {
                 "counts": dict(d.counts),
@@ -155,6 +156,8 @@ class ShadowStore:
         if control is None:
             return
         control.engine.twin_restore(data.get("twin"))
+        if not control.phase_suggest.counts:
+            control.phase_suggest.restore(data.get("phase_suggest"))
         grid = data.get("grid") or {}
         rows = recent.get(GRID_KEY, [])
         if rows:

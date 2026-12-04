@@ -489,6 +489,8 @@ def sets_view(hass: HomeAssistant, entry: ZephyrConfigEntry) -> dict[str, Any]:
                 "number": coordinator.number,
                 "name": coordinator.name_own,
                 "phase": coordinator.phase,
+                # §5: a suggestion from the set's jumps; the user confirms it (never filled in).
+                "phase_suggestion": control.phase_suggest.suggestion(key) if control is not None else None,
                 "cycles_before": entry.subentries[coordinator.subentry_id].data.get(CONF_SET_CYCLES_BEFORE)
                 if coordinator.subentry_id in entry.subentries
                 else None,

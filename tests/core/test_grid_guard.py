@@ -128,3 +128,53 @@ def test_three_phases_without_readings_only_the_import_limit() -> None:
     for t in range(0, 6):
         cap = g.step(t, unknown, 12000, 2400)
     assert cap == pytest.approx(2400 - 2000 - 200)
+
+
+def _set(key: str, phase: str | None) -> SetView:
+    data = load_fixture("charge_2400")
+    data["properties"]["electricLevel"] = 50
+    data["properties"]["chargeMaxLimit"] = 1200
+    for pack in data["packData"]:
+        pack["socLevel"] = 50
+    return SetView(key, int(key), parse_report(data), True, capacity_kwh=2.4, phase=phase)
+
+
+def _three(l1: float, l2: float, l3: float) -> list[PhaseReading]:
+    return [PhaseReading(current=l1), PhaseReading(current=l2), PhaseReading(current=l3)]
+
+
+def test_only_the_overloaded_phase_charges_less() -> None:
+    """SPEC-meerdere-sets §7.3, sets on different phases: L1 over the limit → only the set on L1 goes down."""
+    e = ZephyrEngine(Settings(main_fuse=25, fuse_margin=90), Mode.FAST_CHARGE)
+    e.enable_twin()
+    e.day_of = lambda _now: "2026-12-04"  # type: ignore[method-assign]
+    views = [_set("1", "L1"), _set("2", "L2"), _set("3", "L3")]
+    result = None
+    for t in range(0, 40, 2):
+        result = e.step(float(t), views, phases=_three(26.0, 10.0, 10.0))  # L1: 3.5 A over 22.5 A
+    assert result is not None and result.reason.params.get("phases") == ["L1"]
+    assert e.grid_guard.view()["phase_caps_w"].keys() == {"L1"}
+    targets = result.targets
+    assert targets["1"] < targets["2"] and targets["2"] >= 1100 and targets["3"] >= 1100
+    assert targets["1"] <= 1200 - 3.5 * 230 - 200 + 10
+
+
+def test_a_set_with_an_unknown_phase_counts_on_the_busiest_phase() -> None:
+    e = ZephyrEngine(Settings(main_fuse=25, fuse_margin=90), Mode.FAST_CHARGE)
+    e.enable_twin()
+    views = [_set("1", "L1"), _set("2", None), _set("3", "L3")]
+    result = None
+    for t in range(0, 40, 2):
+        result = e.step(float(t), views, phases=_three(10.0, 26.0, 10.0))  # L2 is over: only the unknown set is there
+    assert result is not None
+    assert result.targets["2"] < result.targets["1"] and result.targets["3"] >= 1100
+
+
+def test_without_known_phases_the_total_is_guarded() -> None:
+    e = ZephyrEngine(Settings(main_fuse=25, fuse_margin=90), Mode.FAST_CHARGE)
+    e.enable_twin()
+    views = [_set("1", None), _set("2", None)]
+    for t in range(0, 40, 2):
+        result = e.step(float(t), views, phases=_three(26.0, 10.0, 10.0))
+    assert "phases" not in result.reason.params and e.grid_guard.view()["phase_caps_w"] == {}
+    assert e.grid_guard.cap is not None

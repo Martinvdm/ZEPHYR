@@ -68,6 +68,7 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ZephyrC
                 "product": coordinator.product,
                 "config": _set_config(entry.subentries[coordinator.subentry_id].data),
                 "phase": coordinator.phase,
+                "phase_jumps": runtime.control.phase_suggest.view().get(key) if runtime.control is not None else None,
                 "online": data.online if data else False,
                 "status": data.status.value if data else None,
                 "health": {
