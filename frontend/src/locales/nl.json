@@ -1772,8 +1772,14 @@
       "total": "Totaalregel",
       "packs": "Accu's per set",
       "footer": "Cycli en temperatuur",
-      "columns": "Kolommen"
+      "columns": "Kolommen",
+      "compact": "Compact"
     },
-    "soc_line": "Accu %"
+    "soc_line": "Accu %",
+    "prices_short": "Prijzen",
+    "now_short": "nu",
+    "today_short": "vandaag",
+    "tomorrow_short": "morgen",
+    "sets_sub_1": "1 set · {packs} accu's · {kwh} kWh"
   }
 }
