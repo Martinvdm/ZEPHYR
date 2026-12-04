@@ -1184,7 +1184,8 @@
       "plan_export": "terugleveren",
       "plan_hold_export": "vasthouden",
       "reserve_charge": "reserve"
-    }
+    },
+    "exec_changed": "Plan bijgesteld: {n} kwartieren anders dan het dagplan"
   },
   "savings": {
     "title": "Besparing door de accu",
@@ -1535,7 +1536,11 @@
     "period_empty": "tussen lege accu's",
     "day_row": "{kwh} kWh in {h} u",
     "recalibrated": "na kalibratie",
-    "no_data": "De meting gaf alleen nullen; de set meldt zijn eigen verbruik niet. ZEPHYR schat het uit de energiebalans."
+    "no_data": "De meting gaf alleen nullen; de set meldt zijn eigen verbruik niet. ZEPHYR schat het uit de energiebalans.",
+    "how_both": "geschat uit {p} periodes ({a} W) en {d} dagen ({dw} W)",
+    "not_counted": "telt niet",
+    "not_counted_first_day": "telt niet: eerste dag",
+    "not_counted_outlier": "telt niet: uitschieter"
   },
   "aircos": {
     "title": "Grote verbruikers",

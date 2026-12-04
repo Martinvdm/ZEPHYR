@@ -1184,7 +1184,8 @@
       "plan_export": "exporting",
       "plan_hold_export": "holding",
       "reserve_charge": "reserve"
-    }
+    },
+    "exec_changed": "Plan adjusted: {n} quarters different from the day plan"
   },
   "savings": {
     "title": "Savings from the battery",
@@ -1535,7 +1536,11 @@
     "period_empty": "between empty batteries",
     "day_row": "{kwh} kWh in {h} h",
     "recalibrated": "after calibration",
-    "no_data": "The measurement gave only zeros; the set does not report its own use. ZEPHYR estimates it from the energy balance."
+    "no_data": "The measurement gave only zeros; the set does not report its own use. ZEPHYR estimates it from the energy balance.",
+    "how_both": "estimated from {p} periods ({a} W) and {d} days ({dw} W)",
+    "not_counted": "does not count",
+    "not_counted_first_day": "does not count: first day",
+    "not_counted_outlier": "does not count: outlier"
   },
   "aircos": {
     "title": "Large consumers",
