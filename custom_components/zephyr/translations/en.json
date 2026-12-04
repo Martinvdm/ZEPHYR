@@ -457,6 +457,10 @@
       "title": "Price forecast of {entity} cannot be read",
       "description": "The sensor {entity} has a value, but ZEPHYR finds no forecast quarters in its attribute prices (start, end, market, forecast). The planner works without the forecast. Check the sensor of ha-jeroen-nl, or clear the price forecast in the ZEPHYR options."
     },
+    "profile_too_low": {
+      "title": "Consumption profile looks too low",
+      "description": "On the last {days} days the house used {pct} % more than ZEPHYR's consumption profile expected. ZEPHYR adjusts the forecast during the day and learns the profile each hour, so it catches up by itself; until then the plan may hold too little charge. If it stays, check the sources in the ZEPHYR options (P1 meter, solar counter, consumers counted apart). This goes away after a day within 30 % of the profile."
+    },
     "buffer_not_refilled": {
       "title": "Buffer not refilled",
       "description": "The buffer of {buffer} kWh has been used (now {now} kWh, {short} kWh short) and the plan does not refill it: in the coming hours there is no moment where charging is cheaper than buying the shortfall from the grid later, and no solar surplus is expected. ZEPHYR plans again every quarter; this goes away by itself once the buffer is full again or the plan refills it. If you want the buffer full at all times, set a higher minimum SOC instead of a buffer."

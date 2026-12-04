@@ -1167,6 +1167,33 @@ def stroom_view(entry: ZephyrConfigEntry) -> dict[str, Any]:
         "regulation": control.regulation.view(time.monotonic()) if control is not None else None,
         "live": control is not None and not control.shadow,
         "airco_set": control is not None and control.excluded is not None,
+        "shadow_today": _shadow_today(control),
+    }
+
+
+def _shadow_today(control: Any) -> dict[str, Any] | None:
+    """OPDRACHT-tweeling-soc-profiel §2.2: *ZEPHYR tegen huidige regeling, vandaag* (shadow mode,
+    a calculation): import and export of both, and how much more ZEPHYR's twin left in the battery."""
+    if control is None or not control.shadow:
+        return None
+    summary = control.engine.twin_summary()
+    days = (summary or {}).get("days") or []
+    if not days:
+        return None
+    today = days[-1]
+
+    def kwh(key: str) -> float | None:
+        value = today.get(key)
+        return None if value is None else round(float(value) / 1000, 3)
+
+    return {
+        "day": today.get("day"),
+        "import_kwh_current": kwh("import_wh_measured"),
+        "import_kwh_zephyr": kwh("import_wh_zephyr"),
+        "export_kwh_current": kwh("export_wh_measured"),
+        "export_kwh_zephyr": kwh("export_wh_zephyr"),
+        "content_diff_kwh": today.get("content_diff_kwh"),
+        "calculated": True,
     }
 
 

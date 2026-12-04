@@ -120,6 +120,7 @@ PLUG_HISTORY_WAIT = 900.0
 """s the background fill waits for the plugs' recorder history before it fills once more (§4)."""
 ISSUE_PRICE_FORMAT = "price_format"
 ISSUE_BUFFER = "buffer_not_refilled"
+ISSUE_PROFILE_LOW = "profile_too_low"
 BUFFER_ALERT_AFTER = timedelta(minutes=30)
 """B37: the buffer stays short with no refill in the plan this long before the melding."""
 
@@ -165,6 +166,8 @@ class PlanRunner:
         self.curtail_mode: str = options.get(CONF_CURTAIL_MODE, CURTAIL_OFF)
         self.buffer = float(options.get(CONF_PLAN_BUFFER, 0.0))
         self.buffer_alert: dict[str, Any] | None = None
+        self.profile_low = False
+        """§2.3.4: the warning *verbruiksprofiel lijkt te laag* is up."""
         """B37: the melding *buffer niet aangevuld* while it stands (diagnostics, panel)."""
         self._buffer_short_since: datetime | None = None
         self.calibration_days = float(options.get(CONF_CALIBRATION_DAYS, DEFAULT_INTERVAL_DAYS))
@@ -529,7 +532,7 @@ class PlanRunner:
         if self.profile.mean_count == 0:
             return DEFAULT_LOAD_KWH_PER_HOUR * hours
         local = dt_util.as_local(start)
-        house = self.profile.forecast(day_type(local, self.workdays), local.hour, ahead) * hours
+        house = self.profile.forecast(day_type(local, self.workdays), local.hour, ahead, local.date().isoformat()) * hours
         return max(house + self._temperature_part(local)[0], 0.0)
 
     def _excluded(self, start: datetime, ahead: float) -> float:
@@ -765,6 +768,27 @@ class PlanRunner:
         else:
             ir.async_delete_issue(self.hass, DOMAIN, ISSUE_PRICE_FORMAT)
 
+    def _check_profile(self) -> None:
+        """OPDRACHT-tweeling-soc-profiel §2.3.4: 3 days in a row > 30 % above the profile."""
+        low = self.profile.too_low
+        if low and not self.profile_low:
+            days = self.profile.low_days()
+            measured = sum(d["measured_kwh"] for d in days)
+            expected = sum(d["expected_kwh"] for d in days)
+            LOGGER.info("Consumption profile looks too low: %.1f kWh measured, %.1f expected", measured, expected)
+            ir.async_create_issue(
+                self.hass,
+                DOMAIN,
+                ISSUE_PROFILE_LOW,
+                is_fixable=False,
+                severity=ir.IssueSeverity.WARNING,
+                translation_key=ISSUE_PROFILE_LOW,
+                translation_placeholders={"days": str(len(days)), "pct": str(round((measured / expected - 1) * 100)) if expected else "?"},
+            )
+        elif not low and self.profile_low:
+            ir.async_delete_issue(self.hass, DOMAIN, ISSUE_PROFILE_LOW)
+        self.profile_low = low
+
     def _check_buffer(self, outcome: PlanOutcome) -> None:
         """B37: melding *buffer niet aangevuld* when the buffer is short and the plan refills it
         nowhere in the horizon (no moment where charging is cheaper than buying the shortfall
@@ -913,7 +937,8 @@ class PlanRunner:
                 total = self.hour["kwh"] + self.hour.get("excluded_kwh", 0.0) + self.hour.get("appliance_kwh", 0.0)
                 self.vacation_profile.learn(day_type(local, self.workdays), local.hour, total)
             elif self.hour["quarters"] == 4:
-                self.profile.learn(day_type(local, self.workdays), local.hour, self.hour["kwh"])
+                self.profile.learn(day_type(local, self.workdays), local.hour, self.hour["kwh"], local.date().isoformat())
+                self._check_profile()
                 if self.excluded_entity:
                     self.excluded_profile.learn(day_type(local, self.workdays), local.hour, self.hour.get("excluded_kwh", 0.0))
             self.hour = {}
@@ -1159,6 +1184,12 @@ class PlanRunner:
             "timeline": [] if outcome is None else self._private_timeline(outcome.timeline()),
             "snapshots": list(self.snapshots),
             "profile": self.profile.as_dict(),
+            "profile_check": {
+                "too_low": self.profile.too_low,
+                "days": self.profile.low_days(),
+                "day_steering": round(self.profile.day_steering(dt_util.now().date().isoformat()), 3),
+                "steering": round(self.profile.steering(), 3),
+            },
             "excluded_profile": None if not self.excluded_entity else self.excluded_profile.as_dict(),
             "appliance_plugs": self._plugs(),
             "calibration": self.calibration.view(dt_util.utcnow()),

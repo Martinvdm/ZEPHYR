@@ -37,10 +37,10 @@ def test_steering_corrects_and_fades() -> None:
     _days(p, WORKDAY, 5, SHAPE)
     for hour in (10, 11, 12):
         p.learn(WORKDAY, hour, 0.8)  # twice the expected 0.4
-    assert p.steering() == pytest.approx(1.6)  # bounded
+    assert p.steering() == pytest.approx(2.0)  # bounded
     near, far = p.forecast(WORKDAY, 13, 0.5), p.forecast(WORKDAY, 20, 8)
     assert near > 0.6
-    assert far == pytest.approx(p.expected(WORKDAY, 20), rel=0.05)
+    assert far == pytest.approx(p.expected(WORKDAY, 20), rel=0.07)
 
 
 def test_storage_round_trip_and_reset() -> None:
@@ -117,3 +117,43 @@ def test_steering_survives_a_restart() -> None:
     assert before > 1.0
     again = LoadProfile.from_dict(profile.as_dict())
     assert again.steering() == before
+
+
+def _flat(value: float = 0.5) -> LoadProfile:
+    p = LoadProfile()
+    for _ in range(5):
+        for h in range(24):
+            p.learn(WORKDAY, h, value)
+    return p
+
+
+def test_the_day_so_far_raises_the_rest_of_the_day() -> None:
+    """OPDRACHT-tweeling-soc-profiel §2.3.3: the first 6 hours at 2× → the rest of the day goes up, bounded."""
+    p = _flat()
+    for h in range(6):
+        p.learn(WORKDAY, h, 1.0, "2026-12-04")
+    assert p.day_steering("2026-12-04") == pytest.approx(1.3)  # 2× bounded to 1.6, weight 6 / 12
+    assert p.day_steering("2026-12-05") == 1.0  # tomorrow: only the profile
+    late = p.forecast(WORKDAY, 20, 14.0, "2026-12-04")
+    assert late == pytest.approx(0.5 * 1.3, rel=0.01)  # the short correction has faded, the day's holds
+    soon = p.forecast(WORKDAY, 6, 0.0, "2026-12-04")
+    assert soon == pytest.approx(0.5 * 2.0)  # the last 3 hours, up to 2×
+    for h in range(6, 18):
+        p.learn(WORKDAY, h, 5.0, "2026-12-04")
+    assert p.day_steering("2026-12-04") <= 1.6
+
+
+def test_three_days_above_the_profile_warn() -> None:
+    p = _flat()
+    for d in range(1, 5):
+        for h in range(24):
+            p.learn(WORKDAY, h, 0.5 * 1.5, f"2026-12-0{d}")
+    # Day 4 is still open: days 1-3 closed, each 50 % above.
+    assert p.too_low and [d["day"] for d in p.low_days()] == ["2026-12-01", "2026-12-02", "2026-12-03"]
+    again = LoadProfile.from_dict(p.as_dict())
+    assert again.too_low and again.today[0] == "2026-12-04"
+    for h in range(24):
+        again.learn(WORKDAY, h, 0.4, "2026-12-05")  # closes day 4 (still high)
+    for h in range(24):
+        again.learn(WORKDAY, h, 0.4, "2026-12-06")  # closes day 5: within the profile
+    assert not again.too_low

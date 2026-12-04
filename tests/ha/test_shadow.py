@@ -241,3 +241,35 @@ async def test_set_device_hangs_under_the_installation(hass: HomeAssistant, fake
     sets = [d for d in dr.async_entries_for_config_entry(registry, entry.entry_id) if d.id != installation.id]
     assert installation is not None and sets
     assert all(d.via_device_id == installation.id for d in sets)
+
+
+async def test_shadow_today_and_profile_warning(
+    hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory, hass_ws_client: Any
+) -> None:
+    """OPDRACHT-tweeling-soc-profiel: the line *ZEPHYR tegen huidige regeling* for the panel, and the
+    warning after 3 days above the profile."""
+    from custom_components.zephyr.planner_runner import ISSUE_PROFILE_LOW, PlanRunner
+
+    entry = await _install_with_p1(hass, fake_sets)
+    for watts in (300, 320, 310):
+        await _p1(hass, freezer, watts, 5.0)
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id({"type": "zephyr/stroom"})
+    shadow = (await client.receive_json())["result"]["shadow_today"]
+    assert shadow is not None and shadow["calculated"] is True and "import_kwh_zephyr" in shadow
+
+    planner = entry.runtime_data.planner or PlanRunner(hass, entry.entry_id, dict(entry.options), entry.runtime_data)
+    profile = planner.profile
+    for _ in range(5):
+        for h in range(24):
+            profile.learn("workday", h, 0.5)
+    for d in range(1, 5):
+        for h in range(24):
+            profile.learn("workday", h, 0.8, f"2026-12-0{d}")
+    planner._check_profile()
+    assert ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_PROFILE_LOW) is not None
+    for d in (5, 6):
+        for h in range(24):
+            profile.learn("workday", h, 0.5, f"2026-12-0{d}")
+    planner._check_profile()
+    assert ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_PROFILE_LOW) is None
