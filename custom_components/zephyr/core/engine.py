@@ -76,6 +76,7 @@ class ReasonCode(StrEnum):
     P1_LOST = "p1_lost"
     P1_STALE = "p1_stale"
     P1_PROBE = "p1_probe"
+    P1_HOLD_FIXED = "p1_hold_fixed"
     P1_TOO_SLOW = "p1_too_slow"
     NO_SET = "no_set"
     DELIVERING = "delivering"
@@ -119,6 +120,10 @@ REASON_TEXT: dict[ReasonCode, tuple[str, str]] = {
     ReasonCode.P1_PROBE: (
         "P1 silent in balance ({age} s): a step of {step} W to see if the meter answers.",
         "P1 stil in balans ({age} s): een stap van {step} W om te zien of de meter reageert.",
+    ),
+    ReasonCode.P1_HOLD_FIXED: (
+        "P1 silent at a fixed power ({age} s): the set keeps {power} W.",
+        "P1 stil bij een vast vermogen ({age} s): de set houdt {power} W aan.",
     ),
     ReasonCode.P1_TOO_SLOW: (
         "The P1 meter reports too slowly ({interval} s); zero-meter control is paused.",
@@ -255,6 +260,8 @@ class _SetState:
 
 
 PROBE_FOLLOW_W = 50
+FIXED_GRID_MARGIN_W = 500
+"""§2.6: hold a fixed setpoint on a silent P1 only with this much room below the grid limit."""
 """W: the sets do about their setpoint (a condition for a P1 probe)."""
 PROBES_FOR_NOTICE = 5
 """Probes the meter answered in 24 h before the diagnostics say it reports a change only."""
@@ -297,6 +304,10 @@ class ZephyrEngine:
         self._probe: dict[str, Any] | None = None
         """OPDRACHT-p1-stil-in-balans: the running probe (at, the P1 time it started from, setpoint, result)."""
         self._probe_done_for: float | None = None
+        self._fixed: int | None = None
+        self.last_probe_fixed = False
+        """§2.6: the last resolved probe was at a fixed setpoint (for the log)."""
+        """§2.6: the fixed setpoint (W) of plan L or X while it runs, for a silent P1."""
         self._probes: deque[tuple[float, str]] = deque(maxlen=2000)
         """(time, ``alive`` or ``stale``) of the probes, for ``p1_probe_24h``."""
         self.probe_seq = 0
@@ -617,6 +628,8 @@ class ZephyrEngine:
             all_standby = True
             reason = Reason(ReasonCode.P1_LOST, {"age": round(p1_age)})
             self.controller.reset(now)
+        elif not p1_ok and (fixed := self._p1_fixed(now, p1_age, report_age, usable)) is not None:
+            total, reason = fixed
         elif not p1_ok and (probe := self._p1_probe(now, p1_age, report_age, usable)) is not None:
             total, reason = probe
         elif not p1_ok:
@@ -633,17 +646,30 @@ class ZephyrEngine:
         else:
             total, reason = self._zero_meter(now, primary, usable, blocked)
         total, reason = self._guard_grid(now, total, reason, usable, phases or ())
+        if self.mode is Mode.FORECAST and total and reason.code in (ReasonCode.PLAN_CHARGE, ReasonCode.PLAN_EXPORT):
+            self._fixed = total
+        elif reason.code not in (ReasonCode.P1_PROBE, ReasonCode.P1_HOLD_FIXED):
+            self._fixed = None
         if reason.code is not ReasonCode.P1_STALE:
             self._stale = False
         if self._probe is not None and reason.code is not ReasonCode.P1_PROBE:
+            if self._probe.get("result") is None and not p1_ok:  # §2.6: no answer, the fixed setpoint is held on
+                self._probe["result"] = "stale"
+                self._probes.append((now, "stale"))
+                self.probe_seq += 1
             if self._probe.get("result") is None and p1_ok:
                 self._probe["result"] = "alive"
                 self._probes.append((now, "alive"))
                 self.probe_seq += 1
+            self.last_probe_fixed = bool(self._probe.get("fixed"))
             self._probe = None
-        if self.mode is not Mode.FORECAST or total <= 0 or reason.code is not ReasonCode.PLAN_CHARGE:
+        # §2.6: holding plan L or X on a silent P1 (or its probe) goes on with the same block.
+        held = self._fixed is not None and (reason.code is ReasonCode.P1_HOLD_FIXED or bool(reason.params.get("fixed")))
+        charge_code = ReasonCode.PLAN_CHARGE if not held else reason.code
+        export_code = ReasonCode.PLAN_EXPORT if not (held and total < 0) else reason.code
+        if self.mode is not Mode.FORECAST or total <= 0 or reason.code is not charge_code:
             self._stop_grid_charge(now)
-        if self.mode is not Mode.FORECAST or reason.code is not ReasonCode.PLAN_EXPORT:
+        if self.mode is not Mode.FORECAST or reason.code is not export_code:
             if self._exporting:
                 self._export_stopped = now  # scan #15: L waits after X too
             self._exporting = False
@@ -693,7 +719,8 @@ class ZephyrEngine:
         """While charging from the grid (plan L, fast charging): stay below the main fuse (and the
         grid import limit); the grid guard lowers the charging power (OPDRACHT-max-vermogen-en-netgrens B)."""
         guard = self.grid_guard
-        if total <= 0 or reason.code not in (ReasonCode.PLAN_CHARGE, ReasonCode.FAST_CHARGE):
+        fixed = reason.code is ReasonCode.P1_HOLD_FIXED or bool(reason.params.get("fixed"))  # §2.6
+        if total <= 0 or (reason.code not in (ReasonCode.PLAN_CHARGE, ReasonCode.FAST_CHARGE) and not fixed):
             guard.reset()
             return total, reason
         charging = sum(max(v.report.battery_power_ac, 0.0) for v in usable if v.report is not None)
@@ -933,6 +960,42 @@ class ZephyrEngine:
             # M7c §6: empty with more than one set = 16 A.
             charge, deliver = min(charge, group), min(deliver, group)
         return charge, deliver, why
+
+    def _p1_fixed(self, now: float, p1_age: float, report_age: float | None, usable: Sequence[SetView]) -> tuple[int, Reason] | None:
+        """OPDRACHT-p1-stil-in-balans §2.6: at a fixed setpoint (plan L or X) ZEPHYR does not control
+        on the P1, so a silent meter (one that only reports a change) is no reason for 0 W. Hold the
+        setpoint until ``p1_lost_after`` (the branch before this one), with one probe step towards
+        less grid load first. None: the normal rules (probe in balance, ``p1_stale``).
+
+        Only while the sets' report is fresh, they do about their setpoint (50 W or 5 %), and the
+        last P1 leaves 500 W below the grid limit."""
+        s = self.settings
+        fixed = self._fixed
+        if fixed is None or self.mode is not Mode.FORECAST or self._p1_measured is None:
+            return None
+        if report_age is None or report_age >= s.p1_stale_after:
+            return None
+        battery = sum(v.report.battery_power_ac for v in usable if v.report is not None)
+        probe = self._probe
+        expected = probe["setpoint"] if probe is not None and probe.get("fixed") else fixed
+        if abs(battery - expected) >= max(PROBE_FOLLOW_W, 0.05 * abs(expected)):
+            return None
+        guard = self.grid_guard
+        limit = guard.limit_a * NOMINAL_V
+        if guard.max_import_w is not None:
+            limit = min(limit, guard.max_import_w)
+        if abs(self._p1_measured) + FIXED_GRID_MARGIN_W > limit:
+            return None
+        step = s.p1_probe_step
+        if probe is not None and probe.get("fixed"):
+            if now - probe["at"] < s.p1_probe_timeout:
+                return probe["setpoint"], Reason(ReasonCode.P1_PROBE, {"age": round(p1_age), "step": step, "fixed": True})
+        elif self._probe_done_for != self._p1_at:
+            new = fixed - step if fixed > 0 else fixed + step
+            self._probe = {"at": now, "p1_at": self._p1_at, "setpoint": new, "result": None, "fixed": True}
+            self._probe_done_for = self._p1_at
+            return new, Reason(ReasonCode.P1_PROBE, {"age": round(p1_age), "step": step, "fixed": True})
+        return fixed, Reason(ReasonCode.P1_HOLD_FIXED, {"age": round(p1_age), "power": abs(fixed)})
 
     def _p1_probe(self, now: float, p1_age: float, report_age: float | None, usable: Sequence[SetView]) -> tuple[int, Reason] | None:
         """OPDRACHT-p1-stil-in-balans: a meter that only reports a change stays silent when the

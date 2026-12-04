@@ -205,6 +205,7 @@
           "p1_lost": "P1 lost",
           "p1_stale": "P1 not fresh",
           "p1_probe": "P1 silent: probing",
+          "p1_hold_fixed": "P1 silent: fixed power held",
           "p1_too_slow": "P1 too slow",
           "no_set": "No usable set",
           "delivering": "Delivering",
