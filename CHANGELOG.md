@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### 0.8.266 — Nu: P1 blijft naast de titel
+- In een smalle Nu-kaart (bijv. in schaduwmodus met "Berekend · gemeten …") viel het P1-blok onder de titel. Het blijft nu rechts; de titel breekt zo nodig over twee regels, en het vermogen ("744 W") blijft bij elkaar.
+
 ### 0.8.265 — Set bewerken: cycli vóór ZEPHYR
 OPDRACHT-sensoren-pack-cycli §2 (backend #317).
 - Veld *Cycli vóór ZEPHYR* in *Set bewerken*, met uitleg: ZEPHYR telt vanaf de installatie; vul in wat de set al had (bijv. uit de Zendure-app) om het totaal te zien. Een andere integratie kan anders tellen. Leeg = 0, komma of punt mag, 0–100.000.
