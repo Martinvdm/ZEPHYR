@@ -51,8 +51,24 @@ export interface BlockWhy {
     | "hold_calibration"
     | "hold_export"
     | "deliver"
-    | "export";
+    | "export"
+    | "deliver_room_solar"
+    | "export_room_solar"
+    | "deliver_room_negative"
+    | "export_room_negative";
   cost_in_battery?: number;
+  /** Making room (OPDRACHT-waarom-ruimte-maken): kWh this block frees before the window. */
+  room_kwh?: number;
+  /** Solar: when the battery would otherwise be full, the sun that would not fit, and its sell price then. */
+  full_at?: string;
+  solar_from?: string;
+  surplus_kwh?: number;
+  sell_then?: number;
+  sell_now?: number;
+  /** Negative price: the window and its lowest buy price. */
+  neg_from?: string;
+  neg_to?: string;
+  buy_min?: number;
   value_later?: number;
   later_from?: string;
   later_to?: string;
@@ -88,7 +104,14 @@ export type WhyNote =
       to_house_kwh: number;
       to_grid_kwh: number;
     }
-  | { code: "day_saving"; day: string; cost: number; cost_no_battery: number };
+  | { code: "day_saving"; day: string; cost: number; cost_no_battery: number }
+  | {
+      code: "make_room";
+      reason: "solar" | "negative";
+      kwh: number | null;
+      by: string | null;
+      at: string | null;
+    };
 
 export interface PlanView {
   now: string;

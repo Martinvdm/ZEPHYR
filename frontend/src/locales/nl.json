@@ -218,7 +218,14 @@
       "sun_to_battery": "{kwh} de accu in",
       "sun_to_house": "{kwh} direct naar het huis",
       "sun_to_grid": "{kwh} naar het net",
-      "sun_no_battery": "{parts}; niets over voor de accu."
+      "sun_no_battery": "{parts}; niets over voor de accu.",
+      "room_solar": "Ruimte maken voor de zon: vanaf {time} zou de accu vol zijn en past {kwh} zon niet meer (die gaat dan het net op tegen {price}).",
+      "room_export_solar": "Nu terugleveren levert {now} op, later zou dezelfde zon {then} opbrengen.",
+      "room_gain": "Scheelt ± {gain}.",
+      "room_negative": "Ruimte maken voor negatieve prijzen: {from}–{to} kost laden geld terug (laagste {price}), en dan is er {kwh} ruimte nodig.",
+      "room_negative_short": "Ruimte maken voor negatieve prijzen ({from}–{to}, laagste {price}).",
+      "room_foot_solar": "Het plan maakt vóór {time} {kwh} ruimte voor de zon.",
+      "room_foot_negative": "Het plan maakt vóór {time} {kwh} ruimte voor negatieve prijzen."
     }
   },
   "sets": {

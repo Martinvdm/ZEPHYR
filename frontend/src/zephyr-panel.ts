@@ -1393,6 +1393,43 @@ export class ZephyrPanel extends LitElement {
       case "hold_export":
         out.push(this.tr("why.b.hold_export", { price: e(w.value_later) }));
         break;
+      case "deliver_room_solar":
+      case "export_room_solar":
+        out.push(
+          this.tr("why.b.room_solar", {
+            time: this.when(w.full_at ?? w.solar_from ?? b.end),
+            kwh: kwh(w.surplus_kwh ?? w.room_kwh ?? 0, this.locale, 1),
+            price: e(w.sell_then),
+          }),
+        );
+        if (w.code === "export_room_solar")
+          out.push(
+            this.tr("why.b.room_export_solar", {
+              now: e(w.sell_now ?? b.price),
+              then: e(w.sell_then),
+            }),
+          );
+        if (w.code === "export_room_solar" && (w.gain ?? 0) >= 0.05)
+          out.push(this.tr("why.b.room_gain", { gain: e(w.gain) }));
+        break;
+      case "deliver_room_negative":
+      case "export_room_negative":
+        out.push(
+          this.tr(
+            w.code === "deliver_room_negative"
+              ? "why.b.room_negative"
+              : "why.b.room_negative_short",
+            {
+              from: this.when(w.neg_from ?? b.end),
+              to: clock(w.neg_to ?? b.end, this.locale, this.timeZone),
+              price: e(w.buy_min),
+              kwh: kwh(w.room_kwh ?? 0, this.locale, 1),
+            },
+          ),
+        );
+        if (w.code === "export_room_negative" && (w.gain ?? 0) >= 0.05)
+          out.push(this.tr("why.b.room_gain", { gain: e(w.gain) }));
+        break;
       default:
         out.push(this.tr(`why.b.${w.code}`));
     }
@@ -1505,6 +1542,27 @@ export class ZephyrPanel extends LitElement {
           </div>
         </li>`,
       );
+    // Making room (OPDRACHT-waarom-ruimte-maken): one line per reason for the shown days.
+    const room = new Map<string, { kwh: number; by: string | null }>();
+    for (const n of notes) {
+      if (n.code !== "make_room" || !n.kwh) continue;
+      if (n.by && !shownDays.has(dayOf(n.by))) continue;
+      const r = room.get(n.reason) ?? { kwh: 0, by: null };
+      r.kwh += n.kwh;
+      if (n.by && (!r.by || n.by < r.by)) r.by = n.by;
+      room.set(n.reason, r);
+    }
+    const roomLines = [...room.entries()]
+      .filter(([, r]) => r.kwh >= 0.1)
+      .map(
+        ([reason, r]) =>
+          html`<p class="why-foot">
+            ${this.tr(`why.b.room_foot_${reason}`, {
+              kwh: kwh(r.kwh, this.locale, 1),
+              time: r.by ? this.when(r.by) : "",
+            })}
+          </p>`,
+      );
     const savings = notes.filter(
       (n): n is Extract<WhyNote, { code: "day_saving" }> =>
         n.code === "day_saving" && shownDays.has(n.day),
@@ -1519,6 +1577,7 @@ export class ZephyrPanel extends LitElement {
       <ul class="why wbs">
         ${items}
       </ul>
+      ${roomLines}
       ${savings.map(
         (n) =>
           html`<p class="why-foot">
