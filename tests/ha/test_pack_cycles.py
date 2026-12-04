@@ -88,6 +88,8 @@ async def test_cycles_per_set_and_in_total(
     assert state.attributes["offset"] == 10
     assert float(state.state) == pytest.approx(10 + state.attributes["delivered_kwh"] / state.attributes["usable_kwh"], abs=0.01)
     await client.send_json_auto_id({"type": "zephyr/sets"})
-    assert (await client.receive_json())["result"]["sets"][0]["cycles_before"] == 10
+    listed = (await client.receive_json())["result"]["sets"][0]
+    assert listed["cycles_before"] == 10
+    assert listed["cycles"] == pytest.approx(float(state.state), abs=0.05)
     diag = json.dumps(await async_get_config_entry_diagnostics(hass, entry))
     assert "EXAMPLE0001" not in diag

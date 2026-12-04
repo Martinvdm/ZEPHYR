@@ -23,6 +23,8 @@ STATIC_URL: Final = "/zephyr_static"
 WEBCOMPONENT: Final = "zephyr-panel"
 SIDEBAR_ICON: Final = "zephyr:logo"
 ICONS_JS: Final = "zephyr-icons.js"
+CARDS_JS: Final = "zephyr-cards.js"
+"""Small loader of the dashboard cards; the cards themselves load only when a dashboard uses one."""
 FRONTEND_DIR: Final = Path(__file__).parent / "frontend"
 _DATA: Final = f"{DOMAIN}_panel"
 
@@ -43,6 +45,7 @@ async def async_register_panel(hass: HomeAssistant, entry_id: str) -> bool:
 
         version = (await async_get_integration(hass, DOMAIN)).version
         add_extra_js_url(hass, f"{STATIC_URL}/{ICONS_JS}?v={version}")
+        add_extra_js_url(hass, f"{STATIC_URL}/{CARDS_JS}?v={version}")
         data["static"] = True
     if not data["registered"]:
         from homeassistant.components import panel_custom

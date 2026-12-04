@@ -73,6 +73,15 @@ export class ZephyrPricesPlan extends LitElement {
   /** Planned appliance runs, drawn as bars under the solar lane (B36). */
   @property({ attribute: false }) runs: RunInput[] = [];
 
+  /** Dashboard card (zephyr-prices-card): compact, without the panel's notes and day cells. */
+  @property({ type: Boolean }) embedded = false;
+  @property({ attribute: false }) opts: {
+    title?: string;
+    tabs?: boolean;
+    stats?: boolean;
+    lane?: boolean;
+    legend?: boolean;
+  } = {};
   /** Chosen period; the panel keeps it, so the cards below follow it too. */
   @property({ attribute: false }) period: Period = storedPeriod();
   @state() private sel: number | null = null;
@@ -148,6 +157,7 @@ export class ZephyrPricesPlan extends LitElement {
         : this.period === "tomorrow"
           ? "plan.title_tomorrow"
           : "plan.title_both";
+    if (this.embedded) return this.renderEmbedded(view, quarters, title);
     return html`<section class="card" aria-label=${this.tr("plan.title")}>
       <div class="head">
         <h2>${this.tr("plan.title")} · ${this.tr(title)}</h2>
@@ -183,6 +193,91 @@ export class ZephyrPricesPlan extends LitElement {
       ${this.legend(quarters)}
       <slot></slot>
     </section>`;
+  }
+
+  /** The dashboard card: title and tabs, one line of prices, the chart, the legend (mock 04-12). */
+  private renderEmbedded(
+    view: PlanView,
+    quarters: Quarter[],
+    title: string,
+  ): TemplateResult {
+    const o = this.opts;
+    const now = currentIndex(view.quarters);
+    const nowQ = now >= 0 ? view.quarters[now] : undefined;
+    const today = stats(dayOf(view.quarters, 0, this.timeZone));
+    const tomorrow = stats(dayOf(view.quarters, 1, this.timeZone));
+    const range = (st: PriceStats | null) =>
+      st
+        ? `${euro(st.min.buy as number, this.locale)} – ${euro(st.max.buy as number, this.locale)}`
+        : null;
+    const heading =
+      o.title ?? `${this.tr("card.prices_title")} · ${this.tr(title)}`;
+    return html`<section class="card embedded" aria-label=${heading}>
+      ${
+        heading || o.tabs !== false
+          ? html`<div class="head">
+              ${heading ? html`<h2>${heading}</h2>` : html`<span></span>`}
+              ${
+                o.tabs !== false
+                  ? html`<div
+                      class="tabs"
+                      role="group"
+                      aria-label=${this.tr("plan.period")}
+                    >
+                      ${PERIODS.map(
+                        ([period, key]) =>
+                          html`<button
+                            type="button"
+                            class=${this.period === period ? "on" : ""}
+                            aria-pressed=${this.period === period ? "true" : "false"}
+                            @click=${() => this.pick(period)}
+                          >
+                            ${this.tr(key)}
+                          </button>`,
+                      )}
+                    </div>`
+                  : nothing
+              }
+            </div>`
+          : nothing
+      }
+      ${
+        o.stats !== false
+          ? html`<div class="estats">
+              <span
+                >${this.tr("card.now")}
+                <b
+                  >${nowQ?.buy != null ? euro(nowQ.buy, this.locale) : "–"}</b
+                ></span
+              >
+              ${today ? html`<span>${this.tr("plan.today")} <b>${range(today)}</b></span>` : nothing}
+              <span
+                >${this.tr("plan.tomorrow")}
+                <b>${range(tomorrow) ?? this.tr("card.tomorrow_at")}</b></span
+              >
+            </div>`
+          : nothing
+      }
+      ${quarters.length ? this.chart(quarters) : html`<p class="empty">${this.tr("plan.no_quarters")}</p>`}
+      ${o.legend !== false ? this.shortLegend() : nothing}
+    </section>`;
+  }
+
+  /** The card's legend: the actions and the SoC line (the panel's long legend stays in the panel). */
+  private shortLegend(): TemplateResult {
+    const items: [string, string][] = [
+      ["var(--z-charge)", "action.charge"],
+      ["var(--z-hold)", "action.hold"],
+      ["var(--z-deliver)", "action.deliver"],
+      ["var(--z-export)", "action.export"],
+    ];
+    return html`<div class="elegend">
+      ${items.map(
+        ([c, k]) =>
+          html`<span><i style=${`background:${c}`}></i>${this.tr(k)}</span>`,
+      )}
+      <span><i class="line"></i>${this.tr("card.soc_line")}</span>
+    </div>`;
   }
 
   private spreadText(s: PriceStats): string {
@@ -469,7 +564,11 @@ export class ZephyrPricesPlan extends LitElement {
           }
           ${focus !== null ? this.tooltip(quarters[focus], focus, n) : nothing}
         </div>
-        <div class="band" aria-hidden="true">
+        <div
+          class="band"
+          aria-hidden="true"
+          ?hidden=${this.embedded && this.opts.lane === false}
+        >
           ${bands(quarters).map(
             (b) =>
               html`<div
@@ -478,7 +577,7 @@ export class ZephyrPricesPlan extends LitElement {
               ></div>`,
           )}
         </div>
-        ${this.sun(quarters)} ${this.runLane(quarters)}
+        ${this.embedded ? nothing : html`${this.sun(quarters)} ${this.runLane(quarters)}`}
         <div class="ticks" aria-hidden="true">
           ${tickIdx.map((i) => html`<span style="left:${pct(i)}">${clock(quarters[i].start, this.locale, this.timeZone)}</span>`)}
         </div>
@@ -688,6 +787,49 @@ export class ZephyrPricesPlan extends LitElement {
         vertical-align: middle;
         white-space: nowrap;
       }
+      .card.embedded {
+        background: none;
+        border: 0;
+        border-radius: 0;
+        padding: 0;
+        gap: 10px;
+      }
+      .band[hidden] {
+        display: none;
+      }
+      .elegend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 14px;
+        font-size: 12px;
+        color: var(--z-muted);
+      }
+      .elegend i {
+        display: inline-block;
+        width: 10px;
+        height: 10px;
+        border-radius: 3px;
+        margin-right: 5px;
+        vertical-align: -1px;
+      }
+      .elegend i.line {
+        height: 3px;
+        border-radius: 2px;
+        background: var(--z-text);
+        vertical-align: 2px;
+      }
+      .estats {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 22px;
+        font-size: 13px;
+        color: var(--z-muted);
+      }
+      .estats b {
+        color: var(--z-text);
+        font-size: 15px;
+        font-variant-numeric: tabular-nums;
+      }
       .skeleton {
         height: 320px;
         border-radius: 12px;
@@ -802,7 +944,7 @@ export class ZephyrPricesPlan extends LitElement {
       .axis {
         position: absolute;
         top: 26px;
-        height: 220px;
+        height: var(--z-plot-h, 220px);
         display: flex;
         flex-direction: column;
         justify-content: space-between;
@@ -822,7 +964,7 @@ export class ZephyrPricesPlan extends LitElement {
       }
       .plot {
         position: relative;
-        height: 220px;
+        height: var(--z-plot-h, 220px);
         border-bottom: 1px solid var(--z-border);
         touch-action: pan-x;
       }

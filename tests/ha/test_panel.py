@@ -17,7 +17,7 @@ from pytest_homeassistant_custom_component.common import async_fire_time_changed
 from pytest_homeassistant_custom_component.typing import WebSocketGenerator
 
 from custom_components.zephyr.const import DOMAIN
-from custom_components.zephyr.panel import FRONTEND_DIR, ICONS_JS, PANEL_URL, WEBCOMPONENT
+from custom_components.zephyr.panel import CARDS_JS, FRONTEND_DIR, ICONS_JS, PANEL_URL, WEBCOMPONENT
 
 from .conftest import FakeSets
 from .test_planner import PRICE, _set_prices
@@ -67,8 +67,12 @@ async def test_panel_registered_while_loaded(hass: HomeAssistant, fake_sets: Fak
     assert kwargs["require_admin"] is False
     assert kwargs["module_url"].startswith("/zephyr_static/zephyr-panel.js?v=")
     assert kwargs["sidebar_icon"] == "zephyr:logo"
-    frontend["extra_js"].assert_called_once()
-    assert frontend["extra_js"].call_args.args[1].startswith("/zephyr_static/zephyr-icons.js?v=")
+    # The sidebar icon and the small loader of the dashboard cards, once each.
+    urls = [c.args[1] for c in frontend["extra_js"].call_args_list]
+    assert len(urls) == 2
+    assert urls[0].startswith("/zephyr_static/zephyr-icons.js?v=")
+    assert urls[1].startswith("/zephyr_static/zephyr-cards.js?v=")
+    assert (FRONTEND_DIR / CARDS_JS).is_file() and (FRONTEND_DIR / "zephyr-cards-impl.js").is_file()
 
     await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done()
