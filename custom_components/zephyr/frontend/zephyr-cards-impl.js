@@ -29,11 +29,11 @@ var e = globalThis, t = e.ShadowRoot && (e.ShadyCSS === void 0 || e.ShadyCSS.nat
 	let t = "";
 	for (let n of e.cssRules) t += n.cssText;
 	return a(t);
-})(e) : e, { is: l, defineProperty: u, getOwnPropertyDescriptor: d, getOwnPropertyNames: ee, getOwnPropertySymbols: f, getPrototypeOf: te } = Object, p = globalThis, ne = p.trustedTypes, re = ne ? ne.emptyScript : "", ie = p.reactiveElementPolyfillSupport, m = (e, t) => e, h = {
+})(e) : e, { is: l, defineProperty: u, getOwnPropertyDescriptor: d, getOwnPropertyNames: f, getOwnPropertySymbols: ee, getPrototypeOf: p } = Object, m = globalThis, te = m.trustedTypes, ne = te ? te.emptyScript : "", re = m.reactiveElementPolyfillSupport, h = (e, t) => e, g = {
 	toAttribute(e, t) {
 		switch (t) {
 			case Boolean:
-				e = e ? re : null;
+				e = e ? ne : null;
 				break;
 			case Object:
 			case Array: e = e == null ? e : JSON.stringify(e);
@@ -58,23 +58,23 @@ var e = globalThis, t = e.ShadowRoot && (e.ShadyCSS === void 0 || e.ShadyCSS.nat
 		}
 		return n;
 	}
-}, ae = (e, t) => !l(e, t), oe = {
+}, ie = (e, t) => !l(e, t), ae = {
 	attribute: !0,
 	type: String,
-	converter: h,
+	converter: g,
 	reflect: !1,
 	useDefault: !1,
-	hasChanged: ae
+	hasChanged: ie
 };
-Symbol.metadata ??= Symbol("metadata"), p.litPropertyMetadata ??= /* @__PURE__ */ new WeakMap();
-var g = class extends HTMLElement {
+Symbol.metadata ??= Symbol("metadata"), m.litPropertyMetadata ??= /* @__PURE__ */ new WeakMap();
+var _ = class extends HTMLElement {
 	static addInitializer(e) {
 		this._$Ei(), (this.l ??= []).push(e);
 	}
 	static get observedAttributes() {
 		return this.finalize(), this._$Eh && [...this._$Eh.keys()];
 	}
-	static createProperty(e, t = oe) {
+	static createProperty(e, t = ae) {
 		if (t.state && (t.attribute = !1), this._$Ei(), this.prototype.hasOwnProperty(e) && ((t = Object.create(t)).wrapped = !0), this.elementProperties.set(e, t), !t.noAccessor) {
 			let n = Symbol(), r = this.getPropertyDescriptor(e, n, t);
 			r !== void 0 && u(this.prototype, e, r);
@@ -100,17 +100,17 @@ var g = class extends HTMLElement {
 		};
 	}
 	static getPropertyOptions(e) {
-		return this.elementProperties.get(e) ?? oe;
+		return this.elementProperties.get(e) ?? ae;
 	}
 	static _$Ei() {
-		if (this.hasOwnProperty(m("elementProperties"))) return;
-		let e = te(this);
+		if (this.hasOwnProperty(h("elementProperties"))) return;
+		let e = p(this);
 		e.finalize(), e.l !== void 0 && (this.l = [...e.l]), this.elementProperties = new Map(e.elementProperties);
 	}
 	static finalize() {
-		if (this.hasOwnProperty(m("finalized"))) return;
-		if (this.finalized = !0, this._$Ei(), this.hasOwnProperty(m("properties"))) {
-			let e = this.properties, t = [...ee(e), ...f(e)];
+		if (this.hasOwnProperty(h("finalized"))) return;
+		if (this.finalized = !0, this._$Ei(), this.hasOwnProperty(h("properties"))) {
+			let e = this.properties, t = [...f(e), ...ee(e)];
 			for (let n of t) this.createProperty(n, e[n]);
 		}
 		let e = this[Symbol.metadata];
@@ -171,14 +171,14 @@ var g = class extends HTMLElement {
 	_$ET(e, t) {
 		let n = this.constructor.elementProperties.get(e), r = this.constructor._$Eu(e, n);
 		if (r !== void 0 && !0 === n.reflect) {
-			let i = (n.converter?.toAttribute === void 0 ? h : n.converter).toAttribute(t, n.type);
+			let i = (n.converter?.toAttribute === void 0 ? g : n.converter).toAttribute(t, n.type);
 			this._$Em = e, i == null ? this.removeAttribute(r) : this.setAttribute(r, i), this._$Em = null;
 		}
 	}
 	_$AK(e, t) {
 		let n = this.constructor, r = n._$Eh.get(e);
 		if (r !== void 0 && this._$Em !== r) {
-			let e = n.getPropertyOptions(r), i = typeof e.converter == "function" ? { fromAttribute: e.converter } : e.converter?.fromAttribute === void 0 ? h : e.converter;
+			let e = n.getPropertyOptions(r), i = typeof e.converter == "function" ? { fromAttribute: e.converter } : e.converter?.fromAttribute === void 0 ? g : e.converter;
 			this._$Em = r;
 			let a = i.fromAttribute(t, e.type);
 			this[r] = a ?? this._$Ej?.get(r) ?? a, this._$Em = null;
@@ -187,7 +187,7 @@ var g = class extends HTMLElement {
 	requestUpdate(e, t, n, r = !1, i) {
 		if (e !== void 0) {
 			let a = this.constructor;
-			if (!1 === r && (i = this[e]), n ??= a.getPropertyOptions(e), !((n.hasChanged ?? ae)(i, t) || n.useDefault && n.reflect && i === this._$Ej?.get(e) && !this.hasAttribute(a._$Eu(e, n)))) return;
+			if (!1 === r && (i = this[e]), n ??= a.getPropertyOptions(e), !((n.hasChanged ?? ie)(i, t) || n.useDefault && n.reflect && i === this._$Ej?.get(e) && !this.hasAttribute(a._$Eu(e, n)))) return;
 			this.C(e, t, n);
 		}
 		!1 === this.isUpdatePending && (this._$ES = this._$EP());
@@ -251,9 +251,9 @@ var g = class extends HTMLElement {
 	updated(e) {}
 	firstUpdated(e) {}
 };
-g.elementStyles = [], g.shadowRootOptions = { mode: "open" }, g[m("elementProperties")] = /* @__PURE__ */ new Map(), g[m("finalized")] = /* @__PURE__ */ new Map(), ie?.({ ReactiveElement: g }), (p.reactiveElementVersions ??= []).push("2.1.2");
+_.elementStyles = [], _.shadowRootOptions = { mode: "open" }, _[h("elementProperties")] = /* @__PURE__ */ new Map(), _[h("finalized")] = /* @__PURE__ */ new Map(), re?.({ ReactiveElement: _ }), (m.reactiveElementVersions ??= []).push("2.1.2");
 // node_modules/lit-html/lit-html.js
-var se = globalThis, ce = (e) => e, _ = se.trustedTypes, le = _ ? _.createPolicy("lit-html", { createHTML: (e) => e }) : void 0, ue = "$lit$", v = `lit$${Math.random().toFixed(9).slice(2)}$`, de = "?" + v, fe = `<${de}>`, y = document, b = () => y.createComment(""), x = (e) => e === null || typeof e != "object" && typeof e != "function", pe = Array.isArray, me = (e) => pe(e) || typeof e?.[Symbol.iterator] == "function", he = "[ 	\n\f\r]", S = /<(?:(!--|\/[^a-zA-Z])|(\/?[a-zA-Z][^>\s]*)|(\/?$))/g, ge = /-->/g, _e = />/g, C = RegExp(`>|${he}(?:([^\\s"'>=/]+)(${he}*=${he}*(?:[^ \t\n\f\r"'\`<>=]|("|')|))|$)`, "g"), ve = /'/g, ye = /"/g, be = /^(?:script|style|textarea|title)$/i, xe = (e) => (t, ...n) => ({
+var oe = globalThis, se = (e) => e, ce = oe.trustedTypes, le = ce ? ce.createPolicy("lit-html", { createHTML: (e) => e }) : void 0, ue = "$lit$", v = `lit$${Math.random().toFixed(9).slice(2)}$`, de = "?" + v, fe = `<${de}>`, y = document, b = () => y.createComment(""), x = (e) => e === null || typeof e != "object" && typeof e != "function", pe = Array.isArray, me = (e) => pe(e) || typeof e?.[Symbol.iterator] == "function", he = "[ 	\n\f\r]", S = /<(?:(!--|\/[^a-zA-Z])|(\/?[a-zA-Z][^>\s]*)|(\/?$))/g, ge = /-->/g, _e = />/g, C = RegExp(`>|${he}(?:([^\\s"'>=/]+)(${he}*=${he}*(?:[^ \t\n\f\r"'\`<>=]|("|')|))|$)`, "g"), ve = /'/g, ye = /"/g, be = /^(?:script|style|textarea|title)$/i, xe = (e) => (t, ...n) => ({
 	_$litType$: e,
 	strings: t,
 	values: n
@@ -298,7 +298,7 @@ var Te = (e, t) => {
 				if (be.test(i.tagName)) {
 					let e = i.textContent.split(v), t = e.length - 1;
 					if (t > 0) {
-						i.textContent = _ ? _.emptyScript : "";
+						i.textContent = ce ? ce.emptyScript : "";
 						for (let n = 0; n < t; n++) i.append(e[n], b()), D.nextNode(), c.push({
 							type: 2,
 							index: ++a
@@ -408,8 +408,8 @@ var De = class {
 	}
 	_$AR(e = this._$AA.nextSibling, t) {
 		for (this._$AP?.(!1, !0, t); e !== this._$AB;) {
-			let t = ce(e).nextSibling;
-			ce(e).remove(), e = t;
+			let t = se(e).nextSibling;
+			se(e).remove(), e = t;
 		}
 	}
 	setConnected(e) {
@@ -473,8 +473,8 @@ var De = class {
 	_$AI(e) {
 		O(this, e);
 	}
-}, Pe = se.litHtmlPolyfillSupport;
-Pe?.(Ee, Oe), (se.litHtmlVersions ??= []).push("3.3.3");
+}, Pe = oe.litHtmlPolyfillSupport;
+Pe?.(Ee, Oe), (oe.litHtmlVersions ??= []).push("3.3.3");
 var Fe = (e, t, n) => {
 	let r = n?.renderBefore ?? t, i = r._$litPart$;
 	if (i === void 0) {
@@ -482,7 +482,7 @@ var Fe = (e, t, n) => {
 		r._$litPart$ = i = new Oe(t.insertBefore(b(), e), e, void 0, n ?? {});
 	}
 	return i._$AI(e), i;
-}, Ie = globalThis, k = class extends g {
+}, Ie = globalThis, k = class extends _ {
 	constructor() {
 		super(...arguments), this.renderOptions = { host: this }, this._$Do = void 0;
 	}
@@ -511,9 +511,9 @@ Le?.({ LitElement: k }), (Ie.litElementVersions ??= []).push("4.2.2");
 var Re = {
 	attribute: !0,
 	type: String,
-	converter: h,
+	converter: g,
 	reflect: !1,
-	hasChanged: ae
+	hasChanged: ie
 }, ze = (e = Re, t, n) => {
 	let { kind: r, metadata: i } = n, a = globalThis.litPropertyMetadata.get(i);
 	if (a === void 0 && globalThis.litPropertyMetadata.set(i, a = /* @__PURE__ */ new Map()), r === "setter" && ((e = Object.create(e)).wrapped = !0), a.set(n.name, e), r === "accessor") {
@@ -1796,9 +1796,15 @@ var Ke = {
 				total: "Totaalregel",
 				packs: "Accu's per set",
 				footer: "Cycli en temperatuur",
-				columns: "Kolommen"
+				columns: "Kolommen",
+				compact: "Compact"
 			},
-			soc_line: "Accu %"
+			soc_line: "Accu %",
+			prices_short: "Prijzen",
+			now_short: "nu",
+			today_short: "vandaag",
+			tomorrow_short: "morgen",
+			sets_sub_1: "1 set · {packs} accu's · {kwh} kWh"
 		}
 	},
 	en: {
@@ -2978,9 +2984,15 @@ var Ke = {
 				total: "Total line",
 				packs: "Batteries per set",
 				footer: "Cycles and temperature",
-				columns: "Columns"
+				columns: "Columns",
+				compact: "Compact"
 			},
-			soc_line: "Battery %"
+			soc_line: "Battery %",
+			prices_short: "Prices",
+			now_short: "now",
+			today_short: "today",
+			tomorrow_short: "tomorrow",
+			sets_sub_1: "1 set · {packs} batteries · {kwh} kWh"
 		}
 	}
 };
@@ -3406,7 +3418,9 @@ var J = class extends k {
     </section>`;
 	}
 	renderEmbedded(e, t, n) {
-		let r = this.opts, i = G(e.quarters), a = i >= 0 ? e.quarters[i] : void 0, o = W(U(e.quarters, 0, this.timeZone)), s = W(U(e.quarters, 1, this.timeZone)), c = (e) => e ? `${P(e.min.buy, this.locale)} – ${P(e.max.buy, this.locale)}` : null, l = r.title ?? `${this.tr("card.prices_title")} · ${this.tr(n)}`;
+		let r = this.opts, i = G(e.quarters), a = i >= 0 ? e.quarters[i] : void 0, o = W(U(e.quarters, 0, this.timeZone)), s = W(U(e.quarters, 1, this.timeZone)), c = (e) => e ? `${P(e.min.buy, this.locale)} – ${P(e.max.buy, this.locale)}` : null;
+		if (r.compact) return this.renderCompact(e, t, o, s, c);
+		let l = r.title ?? `${this.tr("card.prices_title")} · ${this.tr(n)}`;
 		return w`<section class="card embedded" aria-label=${l}>
       ${l || r.tabs !== !1 ? w`<div class="head">
               ${l ? w`<h2>${l}</h2>` : w`<span></span>`}
@@ -3440,6 +3454,26 @@ var J = class extends k {
             </div>`}
       ${t.length ? this.chart(t) : w`<p class="empty">${this.tr("plan.no_quarters")}</p>`}
       ${r.legend === !1 ? E : this.shortLegend()}
+    </section>`;
+	}
+	renderCompact(e, t, n, r, i) {
+		let a = G(e.quarters), o = a >= 0 ? e.quarters[a] : void 0, s = this.opts.title ?? this.tr("card.prices_short");
+		return w`<section class="card embedded compact" aria-label=${s}>
+      <div class="chead">
+        <span
+          >${s ? w`<b class="ctitle">${s}</b>` : E}
+          <span class="cmuted">${this.tr("card.now_short")}</span>
+          <b class="cnow"
+            >${o?.buy == null ? "–" : P(o.buy, this.locale)}</b
+          ></span
+        >
+        <span class="cmuted cranges"
+          >${n ? w`${this.tr("card.today_short")} <b>${i(n)}</b>` : E}
+          ${n ? " · " : ""}${this.tr("card.tomorrow_short")}
+          <b>${i(r) ?? this.tr("card.tomorrow_at")}</b></span
+        >
+      </div>
+      ${t.length ? this.chart(t) : w`<p class="empty">${this.tr("plan.no_quarters")}</p>`}
     </section>`;
 	}
 	shortLegend() {
@@ -3559,9 +3593,9 @@ var J = class extends k {
 				kind: "plan.highest"
 			}));
 		}
-		let ee = rt(e, this.period === "both" ? 6 : 3, this.timeZone), f = this.sel !== null && this.sel < t ? this.sel : null, te = it(e, this.view?.soc_now ?? null), p = at(e, this.view?.soc_now ?? null), ne = r.lo < 0 ? (0 - r.lo) / (r.hi - r.lo) * 100 : null;
+		let f = this.embedded && !!this.opts.compact, ee = rt(e, f ? this.period === "both" ? 12 : 6 : this.period === "both" ? 6 : 3, this.timeZone), p = this.sel !== null && this.sel < t ? this.sel : null, m = it(e, this.view?.soc_now ?? null), te = at(e, this.view?.soc_now ?? null), ne = r.lo < 0 ? (0 - r.lo) / (r.hi - r.lo) * 100 : null;
 		return w`<div class="scroll">
-      <div class="chart ${t > 100 ? "wide" : ""}">
+      <div class="chart ${t > 100 ? "wide" : ""} ${f ? "compact" : ""}">
         <div class="axis left" aria-hidden="true">
           <span>${P(r.hi, this.locale)}</span
           ><span>${P((r.hi + r.lo) / 2, this.locale)}</span
@@ -3585,7 +3619,7 @@ var J = class extends k {
           ${ne === null ? E : w`<div class="zero" style="bottom:${ne}%"></div>`}
           ${e.map((e, t) => {
 			if (e.buy === null) return E;
-			let i = nt(e.buy, r), a = `bar${e.past ? " past" : ""}${e.indicative ? " ind" : ""}${t === o ? " cur" : ""}${t === f ? " focus" : ""}`, c = t === o || t === f ? null : mt(n.get(e.start)), l = e.sell !== null && e.sell < 0 ? nt(e.sell, r) : null;
+			let i = nt(e.buy, r), a = `bar${e.past ? " past" : ""}${e.indicative ? " ind" : ""}${t === o ? " cur" : ""}${t === p ? " focus" : ""}`, c = t === o || t === p ? null : mt(n.get(e.start)), l = e.sell !== null && e.sell < 0 ? nt(e.sell, r) : null;
 			return w`<div
                 class=${a}
                 style="left:${s(t)};width:${s(1)};bottom:${i.bottom}%;height:${i.height}%${c ? `;--bar:${c}` : ""}"
@@ -3599,8 +3633,8 @@ var J = class extends k {
             aria-hidden="true"
           >
             ${Ye(e, this.view?.price_forecast?.slots, r).map((e) => Se`<polygon class="fband" points=${e.band}></polygon><polyline class="fline" points=${e.line}></polyline>`)}
-            ${p.map((e) => Se`<polyline class="halo" points=${e}></polyline><polyline class="soc measured" points=${e}></polyline>`)}
-            ${te ? Se`<polyline class="halo" points=${te}></polyline><polyline class="soc" points=${te}></polyline>` : E}
+            ${te.map((e) => Se`<polyline class="halo" points=${e}></polyline><polyline class="soc measured" points=${e}></polyline>`)}
+            ${m ? Se`<polyline class="halo" points=${m}></polyline><polyline class="soc" points=${m}></polyline>` : E}
           </svg>
           ${u > 0 ? w`<div class="split" style="left:${s(u)}"></div>
                   <span class="dayname" style="left:calc(${s(u)} + 6px)"
@@ -3619,7 +3653,7 @@ var J = class extends k {
                   <span class="nowpill" style="left:${s(o)}"
                     >${this.tr("plan.now_short")}</span
                   >` : E}
-          ${f === null ? E : this.tooltip(e[f], f, t)}
+          ${p === null ? E : this.tooltip(e[p], p, t)}
         </div>
         <div
           class="band"
@@ -3796,6 +3830,43 @@ var J = class extends k {
         font-weight: 600;
         vertical-align: middle;
         white-space: nowrap;
+      }
+      .chart.compact {
+        padding: 20px 0 0 0;
+      }
+      .chart.compact .axis,
+      .chart.compact .nowpill {
+        display: none;
+      }
+      .chart.compact .band {
+        height: 5px;
+        margin-top: 4px;
+      }
+      .chart.compact .ticks span {
+        font-size: 10px;
+      }
+      .chead {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 2px 12px;
+      }
+      .ctitle {
+        font-size: 14px;
+        margin-right: 6px;
+      }
+      .cmuted {
+        color: var(--z-muted);
+        font-size: 12px;
+      }
+      .cmuted b {
+        color: var(--z-text);
+      }
+      .cnow {
+        font-family: var(--z-font-head);
+        font-size: 20px;
+        font-variant-numeric: tabular-nums;
       }
       .card.embedded {
         background: none;
@@ -4287,6 +4358,11 @@ var J = class extends k {
         }
         .chart.wide {
           min-width: 1300px;
+        }
+        /* A dashboard card fits its column: no scrolling. */
+        .card.embedded .chart,
+        .card.embedded .chart.wide {
+          min-width: 0;
         }
       }
     `];
@@ -4795,11 +4871,11 @@ function Pt(e) {
 		]) n != null && c.push(n);
 		t?.max_mv !== null && t?.max_mv !== void 0 && (l = Math.max(l ?? 0, t.max_mv));
 	}
-	let u = i?.mv ?? null, d = l === null && u === null ? null : Math.max(l ?? 0, u ?? 0), ee = c.length ? {
+	let u = i?.mv ?? null, d = l === null && u === null ? null : Math.max(l ?? 0, u ?? 0), f = c.length ? {
 		low: Math.min(...c),
 		high: Math.max(...c),
 		status: d === null ? null : Nt(d)
-	} : null, f = t.some((e) => e.history.some((e) => e.max_mv !== null));
+	} : null, ee = t.some((e) => e.history.some((e) => e.max_mv !== null));
 	return {
 		packs: t.length,
 		online: e.every((e) => e.online),
@@ -4809,8 +4885,8 @@ function Pt(e) {
 		now: i,
 		lastDay: a,
 		imbalance: s,
-		today: ee,
-		notFull: !i && !f,
+		today: f,
+		notFull: !i && !ee,
 		offline: e.filter((e) => !e.online)
 	};
 }
@@ -6141,7 +6217,7 @@ var Q = class extends Z {
 		this.view = await this.hass.callWS({ type: "zephyr/plan" });
 	}
 	render() {
-		let e = this.config, t = Math.min(480, Math.max(120, Number(e.height) || 220));
+		let e = this.config, t = Math.min(480, Math.max(e.compact ? 60 : 120, Number(e.height) || (e.compact ? 96 : 220)));
 		return w`<ha-card>
       ${this.error && !this.view ? w`<p class="err">${this.error}</p>` : E}
       <zephyr-prices-plan
@@ -6157,7 +6233,8 @@ var Q = class extends Z {
 			tabs: e.tabs,
 			stats: e.stats,
 			lane: e.lane,
-			legend: e.legend
+			legend: e.legend,
+			compact: e.compact
 		}}
         @zephyr-period=${(e) => {
 			e.stopPropagation(), this.period = e.detail;
@@ -6185,6 +6262,19 @@ function Lt(e, t) {
 	};
 }
 function Rt(e) {
+	let t = e.filter((e) => e.soc != null && (e.capacity_kwh ?? 0) > 0), n = t.reduce((e, t) => e + t.capacity_kwh, 0);
+	return {
+		total: e.reduce((e, t) => e + (t.power_w ?? 0), 0),
+		cap: e.reduce((e, t) => e + (t.capacity_kwh ?? 0), 0),
+		packs: e.reduce((e, t) => e + t.packs.length, 0),
+		soc: n ? t.reduce((e, t) => e + t.soc * t.capacity_kwh, 0) / n : null,
+		cycles: e.map((e) => e.cycles).filter((e) => e != null)
+	};
+}
+function zt(e) {
+	return Array.from({ length: e }, (e, t) => t + 1);
+}
+function Bt(e) {
 	let t = e.power_limits, n = t?.charge?.model ?? t?.charge?.reported ?? null, r = t?.deliver?.model ?? t?.deliver?.reported ?? null;
 	return Math.max(n ?? 0, r ?? 0) || 800;
 }
@@ -6215,14 +6305,14 @@ var $ = class extends Z {
 		if (!t) return w`<ha-card
         >${this.error ? w`<p class="err">${this.error}</p>` : w`<div class="skel"></div>`}</ha-card
       >`;
-		let n = t.sets, r = wt(t), i = (e) => r[e.number] ?? this.tr("sets.set", { n: e.number }), a = n.reduce((e, t) => e + (t.power_w ?? 0), 0), o = n.reduce((e, t) => e + (t.capacity_kwh ?? 0), 0), s = n.filter((e) => e.soc != null && (e.capacity_kwh ?? 0) > 0), c = s.reduce((e, t) => e + t.capacity_kwh, 0), l = c ? s.reduce((e, t) => e + t.soc * t.capacity_kwh, 0) / c : null, u = n.reduce((e, t) => e + t.packs.length, 0), d = n.map((e) => e.cycles).filter((e) => e != null), ee = Math.min(4, Math.max(1, Number(e.columns) || Math.min(3, n.length))), f = (e) => e === null || Math.abs(e) < 5 ? "idle" : e < 0 ? "del" : "chg";
-		return w`<ha-card>
+		let n = t.sets, r = wt(t), i = (e) => r[e.number] ?? this.tr("sets.set", { n: e.number }), { total: a, cap: o, packs: s, soc: c, cycles: l } = Rt(n), u = Math.min(4, Math.max(1, Number(e.columns) || Math.min(3, n.length))), d = (e) => e === null || Math.abs(e) < 5 ? "idle" : e < 0 ? "del" : "chg";
+		return e.compact ? this.renderCompact(n, i, a, c, o, s, l, d) : w`<ha-card>
       <div class="head">
         <h2>${e.title ?? this.tr("card.sets_title")}</h2>
         <span class="muted small"
-          >${this.tr("card.sets_sub", {
+          >${this.tr(n.length === 1 ? "card.sets_sub_1" : "card.sets_sub", {
 			sets: n.length,
-			packs: u,
+			packs: s,
 			kwh: this.n(o)
 		})}</span
         >
@@ -6230,18 +6320,18 @@ var $ = class extends Z {
       ${e.total === !1 ? E : w`<div class="tot">
               <span
                 >${this.tr("card.together")}
-                <b class=${f(a)}>${this.w(a)}</b>
+                <b class=${d(a)}>${this.w(a)}</b>
                 ${Math.abs(a) >= 5 ? this.tr(a < 0 ? "card.delivering" : "card.charging") : this.tr("card.idle")}</span
               >
-              ${l === null ? E : w`<span>SoC <b>${this.n(l)} %</b></span>`}
-              ${d.length ? w`<span>${this.tr("card.cycles")} <b>${this.n(d.reduce((e, t) => e + t, 0))}</b></span>` : E}
+              ${c === null ? E : w`<span>SoC <b>${this.n(c)} %</b></span>`}
+              ${l.length ? w`<span>${this.tr("card.cycles")} <b>${this.n(l.reduce((e, t) => e + t, 0))}</b></span>` : E}
             </div>`}
       <div
         class="sets"
-        style=${`grid-template-columns:repeat(${ee},minmax(0,1fr))`}
+        style=${`grid-template-columns:repeat(${u},minmax(0,1fr))`}
       >
         ${n.map((t) => {
-			let n = Rt(t), r = Lt(t.power_w, n), a = f(t.power_w), o = new Intl.NumberFormat(this.locale).format(n);
+			let n = Bt(t), r = Lt(t.power_w, n), a = d(t.power_w), o = new Intl.NumberFormat(this.locale).format(n);
 			return w`<button
             type="button"
             class="set"
@@ -6290,8 +6380,139 @@ var $ = class extends Z {
       </p>
     </ha-card>`;
 	}
+	renderCompact(e, t, n, r, i, a, o, s) {
+		let c = this.config, l = e.map((e) => e.enclosure_temp).filter((e) => e != null), u = [o.length ? this.tr("card.cycles_n", { n: this.n(o.reduce((e, t) => e + t, 0)) }) : "", l.length ? `${Math.round(Math.max(...l))} °C` : ""].filter(Boolean).join(" · "), d = (e) => Math.abs(e) >= 5 ? this.tr(e < 0 ? "card.delivering" : "card.charging") : this.tr("card.idle"), f = (e) => e < 20 ? "var(--z-soc-low,#e06c6c)" : e < 50 ? "var(--z-soc-mid,#e3c45a)" : "var(--z-soc-good,#5fb37f)";
+		return w`<ha-card class="compact">
+      <div class="crow">
+        <b class="ctitle">${c.title ?? this.tr("card.sets_title")}</b>
+        <span class="muted small"
+          >${r === null ? E : w`SoC <b class="csoc">${this.n(r, 0)} %</b> · `}<b
+            class=${s(n)}
+            >${this.w(n)}</b
+          >
+          ${d(n)}</span
+        >
+      </div>
+      <div class="crow muted small">
+        <span
+          >${this.tr(e.length === 1 ? "card.sets_sub_1" : "card.sets_sub", {
+			sets: e.length,
+			packs: a,
+			kwh: this.n(i)
+		})}</span
+        >
+        <span>${u}</span>
+      </div>
+      ${e.map((e) => {
+			let n = Lt(e.power_w, Bt(e)), r = s(e.power_w);
+			return w`<button
+          type="button"
+          class="cset"
+          @click=${() => this.openPanel()}
+        >
+          <span class="cname"
+            >${t(e)}
+            <span class="muted small"
+              >·
+              ${e.online ? this.tr(`card.state_${r}`).toLowerCase() : this.tr("card.offline")}</span
+            ></span
+          >
+          <span class="cpw ${r}"
+            >${e.power_w === null ? "–" : this.w(e.power_w)}</span
+          >
+          <span class="pbar thin" aria-hidden="true">
+            <span class="mid"></span>
+            ${n.dir ? w`<span class="f ${n.dir}" style=${`left:${n.left}%;width:${n.width}%`}></span>` : E}
+          </span>
+          ${c.packs !== !1 && e.packs.length ? w`<span class="chips">
+                  ${e.packs.map((t, n) => w`<span class="chip"
+                        ><i style=${`background:${f(t.soc)}`}></i
+                        >${this.tr("card.pack", { n: zt(e.packs.length)[n] })}
+                        <b>${Math.round(t.soc)} %</b></span
+                      >`)}
+                </span>` : E}
+        </button>`;
+		})}
+    </ha-card>`;
+	}
 	static {
 		this.styles = [...Z.styles, o`
+      ha-card.compact {
+        padding: 12px 14px;
+      }
+      .crow {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 4px 12px;
+        flex-wrap: wrap;
+      }
+      .ctitle {
+        font-size: 14px;
+      }
+      .csoc {
+        font-family: var(--z-font-head);
+        font-size: 16px;
+        color: var(--z-text);
+      }
+      .cset {
+        all: unset;
+        cursor: pointer;
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 4px 10px;
+        align-items: center;
+        padding: 8px 0 2px;
+        margin-top: 6px;
+        border-top: 1px solid var(--z-border);
+        width: 100%;
+      }
+      .cset:focus-visible {
+        outline: 2px solid var(--z-charge);
+      }
+      .cname {
+        font-weight: 600;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .cname .muted {
+        font-weight: 400;
+      }
+      .cpw {
+        font-family: var(--z-font-head);
+        font-size: 16px;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+      }
+      .pbar.thin {
+        grid-column: 1 / -1;
+        display: block;
+        height: 5px;
+        margin: 0;
+      }
+      .chips {
+        grid-column: 1 / -1;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-top: 2px;
+      }
+      .chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        font-size: 12px;
+        padding: 3px 8px;
+        border-radius: 999px;
+        background: var(--z-track);
+      }
+      .chip i {
+        width: 8px;
+        height: 8px;
+        border-radius: 2px;
+      }
       .head {
         display: flex;
         justify-content: space-between;
@@ -6466,7 +6687,7 @@ var $ = class extends Z {
 	}
 };
 q([A({ attribute: !1 })], $.prototype, "config", void 0), q([j()], $.prototype, "view", void 0), $ = q([M("zephyr-sets-card-body")], $);
-var zt = class extends k {
+var Vt = class extends k {
 	get uiLang() {
 		return qe(this.hass?.locale?.language ?? this.hass?.language);
 	}
@@ -6484,11 +6705,15 @@ var zt = class extends k {
     ></ha-form>`;
 	}
 };
-q([A({ attribute: !1 })], zt.prototype, "hass", void 0), q([A({ attribute: !1 })], zt.prototype, "config", void 0);
-var Bt = class extends zt {
+q([A({ attribute: !1 })], Vt.prototype, "hass", void 0), q([A({ attribute: !1 })], Vt.prototype, "config", void 0);
+var Ht = class extends Vt {
 	schema() {
 		let e = (e) => V(this.uiLang, e);
 		return [
+			{
+				name: "compact",
+				selector: { boolean: {} }
+			},
 			{
 				name: "title",
 				selector: { text: {} }
@@ -6544,10 +6769,14 @@ var Bt = class extends zt {
 		return V(this.uiLang, `card.opt.${e}`);
 	}
 };
-Bt = q([M("zephyr-prices-card-editor-body")], Bt);
-var Vt = class extends zt {
+Ht = q([M("zephyr-prices-card-editor-body")], Ht);
+var Ut = class extends Vt {
 	schema() {
 		return [
+			{
+				name: "compact",
+				selector: { boolean: {} }
+			},
 			{
 				name: "title",
 				selector: { text: {} }
@@ -6579,5 +6808,5 @@ var Vt = class extends zt {
 		return V(this.uiLang, `card.opt.${e}`);
 	}
 };
-Vt = q([M("zephyr-sets-card-editor-body")], Vt);
-export { Q as ZephyrPricesCardBody, Bt as ZephyrPricesCardEditorBody, $ as ZephyrSetsCardBody, Vt as ZephyrSetsCardEditorBody, Lt as powerBar };
+Ut = q([M("zephyr-sets-card-editor-body")], Ut);
+export { Q as ZephyrPricesCardBody, Ht as ZephyrPricesCardEditorBody, $ as ZephyrSetsCardBody, Ut as ZephyrSetsCardEditorBody, zt as packNumbers, Lt as powerBar, Rt as setsSummary };

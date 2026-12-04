@@ -1772,8 +1772,14 @@
       "total": "Total line",
       "packs": "Batteries per set",
       "footer": "Cycles and temperature",
-      "columns": "Columns"
+      "columns": "Columns",
+      "compact": "Compact"
     },
-    "soc_line": "Battery %"
+    "soc_line": "Battery %",
+    "prices_short": "Prices",
+    "now_short": "now",
+    "today_short": "today",
+    "tomorrow_short": "tomorrow",
+    "sets_sub_1": "1 set · {packs} batteries · {kwh} kWh"
   }
 }

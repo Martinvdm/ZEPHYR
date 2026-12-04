@@ -20,6 +20,7 @@ export interface PricesCardConfig {
   lane?: boolean;
   legend?: boolean;
   height?: number;
+  compact?: boolean;
 }
 
 export interface SetsCardConfig {
@@ -29,6 +30,7 @@ export interface SetsCardConfig {
   packs?: boolean;
   footer?: boolean;
   columns?: number;
+  compact?: boolean;
 }
 
 const REFRESH_MS = 60_000;
@@ -142,7 +144,13 @@ export class ZephyrPricesCardBody extends ZephyrCardBase {
 
   protected override render(): TemplateResult {
     const c = this.config;
-    const height = Math.min(480, Math.max(120, Number(c.height) || 220));
+    const height = Math.min(
+      480,
+      Math.max(
+        c.compact ? 60 : 120,
+        Number(c.height) || (c.compact ? 96 : 220),
+      ),
+    );
     return html`<ha-card>
       ${this.error && !this.view ? html`<p class="err">${this.error}</p>` : nothing}
       <zephyr-prices-plan
@@ -159,6 +167,7 @@ export class ZephyrPricesCardBody extends ZephyrCardBase {
           stats: c.stats,
           lane: c.lane,
           legend: c.legend,
+          compact: c.compact,
         }}
         @zephyr-period=${(e: CustomEvent<Period>) => {
           e.stopPropagation();
@@ -181,6 +190,37 @@ export function powerBar(
   return powerW < 0
     ? { left: 50, width: w, dir: "deliver" }
     : { left: 50 - w, width: w, dir: "charge" };
+}
+
+/** The header of the sets card: total power, capacity, batteries, SoC weighted by capacity, cycles per set. */
+export function setsSummary(sets: SetInfo[]): {
+  total: number;
+  cap: number;
+  packs: number;
+  soc: number | null;
+  cycles: number[];
+} {
+  const weighted = sets.filter(
+    (s) => s.soc != null && (s.capacity_kwh ?? 0) > 0,
+  );
+  const wCap = weighted.reduce((a, s) => a + (s.capacity_kwh as number), 0);
+  return {
+    total: sets.reduce((a, s) => a + (s.power_w ?? 0), 0),
+    cap: sets.reduce((a, s) => a + (s.capacity_kwh ?? 0), 0),
+    packs: sets.reduce((a, s) => a + s.packs.length, 0),
+    soc: wCap
+      ? weighted.reduce(
+          (a, s) => a + (s.soc as number) * (s.capacity_kwh as number),
+          0,
+        ) / wCap
+      : null,
+    cycles: sets.map((s) => s.cycles).filter((x): x is number => x != null),
+  };
+}
+
+/** "Battery 1", "Battery 2", … in the order of the set (pack.number repeats for a built-in battery). */
+export function packNumbers(count: number): number[] {
+  return Array.from({ length: count }, (_, i) => i + 1);
 }
 
 function setMax(s: SetInfo): number {
@@ -230,34 +270,29 @@ export class ZephyrSetsCardBody extends ZephyrCardBase {
     const own = setNames(v);
     const label = (s: SetInfo) =>
       own[s.number] ?? this.tr("sets.set", { n: s.number });
-    const total = sets.reduce((a, s) => a + (s.power_w ?? 0), 0);
-    const cap = sets.reduce((a, s) => a + (s.capacity_kwh ?? 0), 0);
-    // SoC of the whole battery: per set weighted by its capacity.
-    const weighted = sets.filter(
-      (s) => s.soc != null && (s.capacity_kwh ?? 0) > 0,
-    );
-    const wCap = weighted.reduce((a, s) => a + (s.capacity_kwh as number), 0);
-    const soc = wCap
-      ? weighted.reduce(
-          (a, s) => a + (s.soc as number) * (s.capacity_kwh as number),
-          0,
-        ) / wCap
-      : null;
-    const packs = sets.reduce((a, s) => a + s.packs.length, 0);
-    const cycles = sets
-      .map((s) => s.cycles)
-      .filter((x): x is number => x != null);
+    const { total, cap, packs, soc, cycles } = setsSummary(sets);
     const cols = Math.min(
       4,
       Math.max(1, Number(c.columns) || Math.min(3, sets.length)),
     );
     const dirClass = (p: number | null) =>
       p === null || Math.abs(p) < 5 ? "idle" : p < 0 ? "del" : "chg";
+    if (c.compact)
+      return this.renderCompact(
+        sets,
+        label,
+        total,
+        soc,
+        cap,
+        packs,
+        cycles,
+        dirClass,
+      );
     return html`<ha-card>
       <div class="head">
         <h2>${c.title ?? this.tr("card.sets_title")}</h2>
         <span class="muted small"
-          >${this.tr("card.sets_sub", { sets: sets.length, packs, kwh: this.n(cap) })}</span
+          >${this.tr(sets.length === 1 ? "card.sets_sub_1" : "card.sets_sub", { sets: sets.length, packs, kwh: this.n(cap) })}</span
         >
       </div>
       ${
@@ -343,9 +378,178 @@ export class ZephyrSetsCardBody extends ZephyrCardBase {
     </ha-card>`;
   }
 
+  /** Compact (mock 04-12): header with SoC and power, per set one line, the batteries as chips. */
+  private renderCompact(
+    sets: SetInfo[],
+    label: (s: SetInfo) => string,
+    total: number,
+    soc: number | null,
+    cap: number,
+    packs: number,
+    cycles: number[],
+    dirClass: (p: number | null) => string,
+  ): TemplateResult {
+    const c = this.config;
+    const temps = sets
+      .map((s) => s.enclosure_temp)
+      .filter((x): x is number => x != null);
+    const sub = [
+      cycles.length
+        ? this.tr("card.cycles_n", {
+            n: this.n(cycles.reduce((a, x) => a + x, 0)),
+          })
+        : "",
+      temps.length ? `${Math.round(Math.max(...temps))} °C` : "",
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    const state = (p: number) =>
+      Math.abs(p) >= 5
+        ? this.tr(p < 0 ? "card.delivering" : "card.charging")
+        : this.tr("card.idle");
+    const socColor = (v: number) =>
+      v < 20
+        ? "var(--z-soc-low,#e06c6c)"
+        : v < 50
+          ? "var(--z-soc-mid,#e3c45a)"
+          : "var(--z-soc-good,#5fb37f)";
+    return html`<ha-card class="compact">
+      <div class="crow">
+        <b class="ctitle">${c.title ?? this.tr("card.sets_title")}</b>
+        <span class="muted small"
+          >${soc !== null ? html`SoC <b class="csoc">${this.n(soc, 0)} %</b> · ` : nothing}<b
+            class=${dirClass(total)}
+            >${this.w(total)}</b
+          >
+          ${state(total)}</span
+        >
+      </div>
+      <div class="crow muted small">
+        <span
+          >${this.tr(sets.length === 1 ? "card.sets_sub_1" : "card.sets_sub", { sets: sets.length, packs, kwh: this.n(cap) })}</span
+        >
+        <span>${sub}</span>
+      </div>
+      ${sets.map((s) => {
+        const bar = powerBar(s.power_w, setMax(s));
+        const dir = dirClass(s.power_w);
+        return html`<button
+          type="button"
+          class="cset"
+          @click=${() => this.openPanel()}
+        >
+          <span class="cname"
+            >${label(s)}
+            <span class="muted small"
+              >·
+              ${s.online ? this.tr(`card.state_${dir}`).toLowerCase() : this.tr("card.offline")}</span
+            ></span
+          >
+          <span class="cpw ${dir}"
+            >${s.power_w === null ? "–" : this.w(s.power_w)}</span
+          >
+          <span class="pbar thin" aria-hidden="true">
+            <span class="mid"></span>
+            ${bar.dir ? html`<span class="f ${bar.dir}" style=${`left:${bar.left}%;width:${bar.width}%`}></span>` : nothing}
+          </span>
+          ${
+            c.packs !== false && s.packs.length
+              ? html`<span class="chips">
+                  ${s.packs.map(
+                    (p, i) =>
+                      html`<span class="chip"
+                        ><i style=${`background:${socColor(p.soc)}`}></i
+                        >${this.tr("card.pack", { n: packNumbers(s.packs.length)[i] })}
+                        <b>${Math.round(p.soc)} %</b></span
+                      >`,
+                  )}
+                </span>`
+              : nothing
+          }
+        </button>`;
+      })}
+    </ha-card>`;
+  }
+
   static override styles = [
     ...ZephyrCardBase.styles,
     css`
+      ha-card.compact {
+        padding: 12px 14px;
+      }
+      .crow {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 4px 12px;
+        flex-wrap: wrap;
+      }
+      .ctitle {
+        font-size: 14px;
+      }
+      .csoc {
+        font-family: var(--z-font-head);
+        font-size: 16px;
+        color: var(--z-text);
+      }
+      .cset {
+        all: unset;
+        cursor: pointer;
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 4px 10px;
+        align-items: center;
+        padding: 8px 0 2px;
+        margin-top: 6px;
+        border-top: 1px solid var(--z-border);
+        width: 100%;
+      }
+      .cset:focus-visible {
+        outline: 2px solid var(--z-charge);
+      }
+      .cname {
+        font-weight: 600;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .cname .muted {
+        font-weight: 400;
+      }
+      .cpw {
+        font-family: var(--z-font-head);
+        font-size: 16px;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+      }
+      .pbar.thin {
+        grid-column: 1 / -1;
+        display: block;
+        height: 5px;
+        margin: 0;
+      }
+      .chips {
+        grid-column: 1 / -1;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-top: 2px;
+      }
+      .chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        font-size: 12px;
+        padding: 3px 8px;
+        border-radius: 999px;
+        background: var(--z-track);
+      }
+      .chip i {
+        width: 8px;
+        height: 8px;
+        border-radius: 2px;
+      }
       .head {
         display: flex;
         justify-content: space-between;
@@ -558,6 +762,7 @@ export class ZephyrPricesCardEditorBody extends ZephyrEditorBase<PricesCardConfi
   protected schema(): Schema {
     const L = (k: string) => t(this.uiLang, k);
     return [
+      { name: "compact", selector: { boolean: {} } },
       { name: "title", selector: { text: {} } },
       {
         name: "period",
@@ -593,6 +798,7 @@ export class ZephyrPricesCardEditorBody extends ZephyrEditorBase<PricesCardConfi
 export class ZephyrSetsCardEditorBody extends ZephyrEditorBase<SetsCardConfig> {
   protected schema(): Schema {
     return [
+      { name: "compact", selector: { boolean: {} } },
       { name: "title", selector: { text: {} } },
       { name: "total", selector: { boolean: {} } },
       { name: "packs", selector: { boolean: {} } },

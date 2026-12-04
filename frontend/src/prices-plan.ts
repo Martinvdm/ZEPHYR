@@ -81,6 +81,7 @@ export class ZephyrPricesPlan extends LitElement {
     stats?: boolean;
     lane?: boolean;
     legend?: boolean;
+    compact?: boolean;
   } = {};
   /** Chosen period; the panel keeps it, so the cards below follow it too. */
   @property({ attribute: false }) period: Period = storedPeriod();
@@ -210,6 +211,8 @@ export class ZephyrPricesPlan extends LitElement {
       st
         ? `${euro(st.min.buy as number, this.locale)} – ${euro(st.max.buy as number, this.locale)}`
         : null;
+    if (o.compact)
+      return this.renderCompact(view, quarters, today, tomorrow, range);
     const heading =
       o.title ?? `${this.tr("card.prices_title")} · ${this.tr(title)}`;
     return html`<section class="card embedded" aria-label=${heading}>
@@ -260,6 +263,36 @@ export class ZephyrPricesPlan extends LitElement {
       }
       ${quarters.length ? this.chart(quarters) : html`<p class="empty">${this.tr("plan.no_quarters")}</p>`}
       ${o.legend !== false ? this.shortLegend() : nothing}
+    </section>`;
+  }
+
+  /** Compact card (mock 04-12): one header line, a low chart without axes, a thin lane. */
+  private renderCompact(
+    view: PlanView,
+    quarters: Quarter[],
+    today: PriceStats | null,
+    tomorrow: PriceStats | null,
+    range: (st: PriceStats | null) => string | null,
+  ): TemplateResult {
+    const now = currentIndex(view.quarters);
+    const nowQ = now >= 0 ? view.quarters[now] : undefined;
+    const title = this.opts.title ?? this.tr("card.prices_short");
+    return html`<section class="card embedded compact" aria-label=${title}>
+      <div class="chead">
+        <span
+          >${title ? html`<b class="ctitle">${title}</b>` : nothing}
+          <span class="cmuted">${this.tr("card.now_short")}</span>
+          <b class="cnow"
+            >${nowQ?.buy != null ? euro(nowQ.buy, this.locale) : "–"}</b
+          ></span
+        >
+        <span class="cmuted cranges"
+          >${today ? html`${this.tr("card.today_short")} <b>${range(today)}</b>` : nothing}
+          ${today ? " · " : ""}${this.tr("card.tomorrow_short")}
+          <b>${range(tomorrow) ?? this.tr("card.tomorrow_at")}</b></span
+        >
+      </div>
+      ${quarters.length ? this.chart(quarters) : html`<p class="empty">${this.tr("plan.no_quarters")}</p>`}
     </section>`;
   }
 
@@ -479,9 +512,16 @@ export class ZephyrPricesPlan extends LitElement {
         kind: "plan.highest",
       });
     }
+    const compact = this.embedded && Boolean(this.opts.compact);
     const tickIdx = ticks(
       quarters,
-      this.period === "both" ? 6 : 3,
+      compact
+        ? this.period === "both"
+          ? 12
+          : 6
+        : this.period === "both"
+          ? 6
+          : 3,
       this.timeZone,
     );
     const focus = this.sel !== null && this.sel < n ? this.sel : null;
@@ -489,7 +529,7 @@ export class ZephyrPricesPlan extends LitElement {
     const pastLines = pastSocLines(quarters, this.view?.soc_now ?? null);
     const zero = s.lo < 0 ? ((0 - s.lo) / (s.hi - s.lo)) * 100 : null;
     return html`<div class="scroll">
-      <div class="chart ${n > 100 ? "wide" : ""}">
+      <div class="chart ${n > 100 ? "wide" : ""} ${compact ? "compact" : ""}">
         <div class="axis left" aria-hidden="true">
           <span>${euro(s.hi, this.locale)}</span
           ><span>${euro((s.hi + s.lo) / 2, this.locale)}</span
@@ -786,6 +826,43 @@ export class ZephyrPricesPlan extends LitElement {
         font-weight: 600;
         vertical-align: middle;
         white-space: nowrap;
+      }
+      .chart.compact {
+        padding: 20px 0 0 0;
+      }
+      .chart.compact .axis,
+      .chart.compact .nowpill {
+        display: none;
+      }
+      .chart.compact .band {
+        height: 5px;
+        margin-top: 4px;
+      }
+      .chart.compact .ticks span {
+        font-size: 10px;
+      }
+      .chead {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 2px 12px;
+      }
+      .ctitle {
+        font-size: 14px;
+        margin-right: 6px;
+      }
+      .cmuted {
+        color: var(--z-muted);
+        font-size: 12px;
+      }
+      .cmuted b {
+        color: var(--z-text);
+      }
+      .cnow {
+        font-family: var(--z-font-head);
+        font-size: 20px;
+        font-variant-numeric: tabular-nums;
       }
       .card.embedded {
         background: none;
@@ -1277,6 +1354,11 @@ export class ZephyrPricesPlan extends LitElement {
         }
         .chart.wide {
           min-width: 1300px;
+        }
+        /* A dashboard card fits its column: no scrolling. */
+        .card.embedded .chart,
+        .card.embedded .chart.wide {
+          min-width: 0;
         }
       }
     `,
