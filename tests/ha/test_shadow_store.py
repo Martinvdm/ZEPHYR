@@ -66,3 +66,25 @@ async def test_a_restart_without_unload_still_saves(hass: HomeAssistant, fake_se
     first = next(iter(stored["sets"].values()))
     assert sum(1 for r in first["history"] if r[-1] == -470) == 5
     assert len(stored["grid"]["rows"]) >= 3
+
+
+async def test_twin_days_survive_a_restart_and_setup_does_not_wait(
+    hass: HomeAssistant, fake_sets: FakeSets, hass_storage: dict[str, Any]
+) -> None:
+    """OPDRACHT-tweeling-drift-dagtotalen §B/§C: the twin's days come back; the restore runs as a task."""
+    entry = await _install_with_p1(hass, fake_sets)
+    engine = entry.runtime_data.control.engine
+    assert engine.twin_export() is not None
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()
+    key = f"zephyr.{entry.entry_id}.shadow_data"
+    stored = hass_storage[key]["data"]
+    today = stored["twin"]["today"]["day"]
+    stored["twin"]["today"]["charged_wh_zephyr"] = 5000.0
+    stored["twin"]["days"] = [{"day": "2000-01-01", "complete": True}]
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    summary = entry.runtime_data.control.engine.twin_summary()
+    assert summary is not None and summary["days"][0]["day"] == "2000-01-01"
+    current = summary["days"][-1]
+    assert current["day"] == today and current["restarted"] is True and current["charged_wh_zephyr"] >= 5000.0

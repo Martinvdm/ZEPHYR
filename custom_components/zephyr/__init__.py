@@ -392,7 +392,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ZephyrConfigEntry) -> bo
 
     runtime.shadow_store = ShadowStore(hass, entry.entry_id, runtime)
     # A handed-over engine (reload) keeps its own distributor; after a restart it comes from storage.
-    await runtime.shadow_store.async_restore(distributor_too=not runtime.control.handed_over)
+    # Read back in a task (OPDRACHT-tweeling-drift-dagtotalen §C: 11.8 s of the start-up at one tester).
+    # The first save comes only after SAVE_EVERY, long after the restore.
+    entry.async_create_task(
+        hass, runtime.shadow_store.async_restore(distributor_too=not runtime.control.handed_over), "zephyr: shadow data"
+    )
     entry.async_on_unload(runtime.shadow_store.async_start())
     lap("shadow")
     entry.async_on_unload(await runtime.tariffs.async_start())

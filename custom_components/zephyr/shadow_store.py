@@ -39,6 +39,16 @@ def _to_mono(wall: float | None, now_mono: float, now_wall: float) -> float | No
     return None if wall is None else now_mono - (now_wall - wall)
 
 
+GRID_KEY = "\0grid"
+
+
+def _recent_all(data: dict[str, Any], now: datetime) -> dict[str, list[list[Any]]]:
+    """The recent history rows per set, and of the grid (``GRID_KEY``)."""
+    out = {key: _recent_rows(saved.get("history") or [], now) for key, saved in (data.get("sets") or {}).items()}
+    out[GRID_KEY] = _recent_rows((data.get("grid") or {}).get("rows") or [], now)
+    return out
+
+
 def _recent_rows(rows: list[list[Any]], now: datetime) -> list[list[Any]]:
     out = []
     for row in rows:
@@ -72,6 +82,9 @@ class ShadowStore:
         data: dict[str, Any] = {"saved_at": now_wall, "sets": sets}
         control = self.runtime.control
         if control is not None:
+            twin = control.engine.twin_export()
+            if twin is not None:
+                data["twin"] = twin  # OPDRACHT-tweeling-drift-dagtotalen §B
             grid = control.grid_history
             data["grid"] = {"rows": [list(r) for r in grid.rows], "phases": grid.phases}
             d = control.engine.distributor
@@ -109,13 +122,16 @@ class ShadowStore:
         except Exception as err:
             LOGGER.warning("Stored shadow data ignored: %s", err)
             return
-        now_mono, now_wall, now = time.monotonic(), time.time(), dt_util.utcnow()
+        now = dt_util.utcnow()
+        # Filtering thousands of rows: not on the event loop.
+        recent = await self.hass.async_add_executor_job(_recent_all, data, now)
+        now_mono, now_wall = time.monotonic(), time.time()
         oldest = now_wall - KEEP_S
         for key, saved in (data.get("sets") or {}).items():
             c = self.runtime.coordinators.get(key)
             if c is None:
                 continue
-            rows = _recent_rows(saved.get("history") or [], now)
+            rows = recent.get(key, [])
             if rows and not c.history:
                 c.history.extend(rows)
             elif rows:
@@ -138,8 +154,9 @@ class ShadowStore:
         control = self.runtime.control
         if control is None:
             return
+        control.engine.twin_restore(data.get("twin"))
         grid = data.get("grid") or {}
-        rows = _recent_rows(grid.get("rows") or [], now)
+        rows = recent.get(GRID_KEY, [])
         if rows:
             kept = list(control.grid_history.rows)
             control.grid_history.rows.clear()

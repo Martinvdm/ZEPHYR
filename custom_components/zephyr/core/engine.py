@@ -375,12 +375,18 @@ class ZephyrEngine:
         self._twin_last_totals: dict[str, float] | None = None
         self.twin_days: deque[dict[str, Any]] = deque(maxlen=7)
         """Per local day: measured (current system) against the twin (OPDRACHT-tweeling-soc-profiel §2.2)."""
+        self._twin_carry: dict[str, Any] | None = None
+        """The part of today from before a restart (OPDRACHT-tweeling-drift-dagtotalen §B): sums and content at 00:00."""
+        self._twin_resyncs_kept: list[dict[str, Any]] = []
+        self.twin_self_use_w = 0.0
+        """Own use of all sets together (W), shared over the twins (§A)."""
         self._twin_empty: deque[tuple[float, float]] = deque()
         """(time, seconds) the twin was empty while the house asked for power, the last 24 h."""
 
     def enable_twin(self) -> None:
         """Shadow mode: work with a virtual set that follows ZEPHYR's commands (core/twin.py)."""
         self._twins = {}
+        self._twin_numbers: dict[str, int] = {}
         self.controller.trust_commands = True
 
     def set_live(self, live: bool, now: float, sets: Sequence[SetView]) -> None:
@@ -759,6 +765,9 @@ class ZephyrEngine:
             twin = self._twins.setdefault(v.key, TwinSet(self.settings))
             twin.settings = self.settings
             twin.capacity_kwh = v.capacity_kwh
+            twin.self_use_w = self.twin_self_use_w / max(1, len(sets))
+            if hasattr(self, "_twin_numbers"):
+                self._twin_numbers[v.key] = v.number
             twin.startup_time = startup_time(v.report.product)
             out.append(replace(v, report=twin.view(v.report, now, self.clock())))
         # The controller waits as long as the slowest twin takes to start (same model as the twin).
@@ -811,10 +820,16 @@ class ZephyrEngine:
         self._twin_last_totals = totals
         if self._twin_day is None:
             self._twin_day, self._twin_day_start = day, totals
+            carry = self._twin_carry
+            if carry is not None and carry.get("day") != day:  # stopped on an earlier day: keep it as it was
+                if all(d.get("day") != carry.get("day") for d in self.twin_days):
+                    self.twin_days.append({**carry, "complete": False, "restarted": True})
+                self._twin_carry = None
             return
         if day == self._twin_day:
             return
         self.twin_days.append(self._twin_day_view(self._twin_day, totals, complete=True))
+        self._twin_carry = None
         assert self._twins is not None
         reports = {v.key: v.report for v in sets if v.report is not None and v.online}
         for key, twin in self._twins.items():
@@ -826,13 +841,18 @@ class ZephyrEngine:
 
     def _twin_day_view(self, day: str, end: Mapping[str, float], complete: bool) -> dict[str, Any]:
         start = self._twin_day_start or end
+        carry = self._twin_carry if self._twin_carry is not None and self._twin_carry.get("day") == day else None
         out: dict[str, Any] = {"day": day, "complete": complete}
         for key, value in end.items():
             if key.startswith("content_"):
-                out[f"{key}_start"] = round(start[key], 3)
+                first = carry.get(f"{key}_start") if carry is not None else None
+                out[f"{key}_start"] = round(first if isinstance(first, int | float) else start[key], 3)
                 out[f"{key}_end"] = round(value, 3)
             else:
-                out[key] = round(value - start[key], 1)
+                before = float(carry.get(key) or 0.0) if carry is not None else 0.0
+                out[key] = round(value - start[key] + before, 1)
+        if carry is not None:
+            out["restarted"] = True
         # A twin that ends emptier "wins" on import: the difference in content, to correct for.
         out["content_diff_kwh"] = round(
             (out["content_kwh_zephyr_end"] - out["content_kwh_zephyr_start"])
@@ -841,7 +861,7 @@ class ZephyrEngine:
         )
         return out
 
-    def twin_summary(self) -> dict[str, float] | None:
+    def twin_summary(self) -> dict[str, Any] | None:
         """Grid import/export since the start: measured (current system) and virtual (ZEPHYR)."""
         if self._twins is None:
             return None
@@ -861,7 +881,7 @@ class ZephyrEngine:
         known = [t for t in self._twins.values() if t.soc is not None]
         capacity = sum(t.capacity_kwh for t in known)
         energy = sum(t.energy_kwh or 0.0 for t in known)
-        resyncs = sorted((r for t in self._twins.values() for r in t.resyncs), key=lambda r: str(r.get("at")))
+        resyncs = sorted([*self._twin_resyncs_kept, *(r for t in self._twins.values() for r in t.resyncs)], key=lambda r: str(r.get("at")))
         days = list(self.twin_days)
         if self._twin_day is not None and self._twin_last_totals is not None:
             days.append(self._twin_day_view(self._twin_day, self._twin_last_totals, complete=False))
@@ -871,7 +891,35 @@ class ZephyrEngine:
             "empty_s_24h": round(sum(s for _, s in self._twin_empty)),
             "resyncs": resyncs[-10:],
             "days": days,
+            "sets": [
+                {"set": self._twin_numbers.get(key), **t.efficiency(self._real_at or 0.0)}
+                for key, t in sorted(self._twins.items(), key=lambda kv: self._twin_numbers.get(kv[0], 0))
+            ],
         }
+
+    def twin_export(self) -> dict[str, Any] | None:
+        """What a restart should keep of the twin (§B): the closed days, the resyncs and today so far."""
+        if self._twins is None:
+            return None
+        today = None
+        if self._twin_day is not None and self._twin_last_totals is not None:
+            today = self._twin_day_view(self._twin_day, self._twin_last_totals, complete=False)
+        resyncs = sorted([*self._twin_resyncs_kept, *(r for t in self._twins.values() for r in t.resyncs)], key=lambda r: str(r.get("at")))
+        return {"days": list(self.twin_days), "today": today, "resyncs": resyncs[-20:]}
+
+    def twin_restore(self, data: Any) -> None:
+        """After a restart: the closed days, the resyncs, and today continues where it was (§B)."""
+        if self._twins is None or not isinstance(data, Mapping):
+            return
+        days = [d for d in data.get("days") or [] if isinstance(d, Mapping) and d.get("day")]
+        known = {d["day"] for d in self.twin_days}
+        merged = sorted([*[dict(d) for d in days if d["day"] not in known], *self.twin_days], key=lambda d: d["day"])
+        self.twin_days.clear()
+        self.twin_days.extend(merged[-7:])
+        self._twin_resyncs_kept = [dict(r) for r in data.get("resyncs") or [] if isinstance(r, Mapping)][-20:]
+        today = data.get("today")
+        if isinstance(today, Mapping) and today.get("day"):
+            self._twin_carry = dict(today)
 
     # --- parts --------------------------------------------------------------
 

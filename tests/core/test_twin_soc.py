@@ -131,3 +131,94 @@ def test_without_capacity_the_real_soc_stays() -> None:
     assert view.soc == 42.0
     assert twin.soc is None
     assert ETA_IN > 0
+
+
+# --- OPDRACHT-tweeling-drift-dagtotalen ---------------------------------------------------------
+
+
+def test_the_twin_learns_the_real_efficiency_and_stays_with_the_real_soc() -> None:
+    """Real set: 8 h 700 W out, its SOC (whole %) drops as if η_out were 1.0. The twin learns that."""
+    learning = TwinSet(Settings(), capacity_kwh=CAP)
+
+    def run(twin: TwinSet, start: float, hours: float) -> tuple[float, float]:
+        exact = 95.0
+        twin.view(_real(exact), start)
+        _deliver(twin, start, 700)
+        t = start
+        while t < start + hours * 3600:
+            t += 10
+            exact -= 700 * 10 / 3600 / 1000 / 1.0 / CAP * 100
+            twin.view(_real(float(round(exact)), -700), t)
+        return t, exact
+
+    run(learning, 0.0, 8)  # an earlier evening: the learner sees the set
+    twin = TwinSet(Settings(), capacity_kwh=CAP, learner=learning.learner)
+    t, exact = run(twin, 86400.0, 8)
+    eff = twin.efficiency(t)
+    assert eff["eta_deliver_source"] == "measured" and eff["eta_deliver"] == pytest.approx(1.0, abs=0.05)
+    assert twin.soc == pytest.approx(exact, abs=2.0)  # the requirement: within 2 %-points
+    assert eff["eta_charge_source"] == "default" and eff["eta_charge"] == ETA_IN
+
+
+def test_drift_is_followed_while_both_do_the_same() -> None:
+    """The real SOC stands still (unknown efficiency, no learning) while both deliver 700 W."""
+    twin = TwinSet(Settings(), capacity_kwh=CAP)
+    twin.view(_real(80.0, -700), 0.0)
+    _deliver(twin, 0.0, 700)
+    t = 0.0
+    while t < 2 * 3600:
+        t += 10
+        twin.view(_real(80.0, -700), t)
+    assert twin.drift_pct_per_h is None  # under 3 h of the same
+    while t < 4 * 3600:
+        t += 10
+        twin.view(_real(80.0, -700), t)
+    assert twin.drift_pct_per_h == pytest.approx(-0.7 / ETA_OUT / CAP * 100, rel=0.05)
+
+
+def test_the_twin_drains_the_own_use() -> None:
+    twin = TwinSet(Settings(), capacity_kwh=CAP, self_use_w=20.0)
+    twin.view(_real(50.0), 0.0)
+    t = 0.0
+    while t < 10 * 3600:
+        t += 60
+        twin.view(_real(50.0), t)
+    assert twin.energy_kwh == pytest.approx(0.5 * CAP - 0.2, abs=0.005)
+
+
+def test_today_continues_after_a_restart() -> None:
+    """§B: the day keeps its content at 00:00 and what happened before the restart."""
+    e = ZephyrEngine(Settings(min_soc=10, max_soc=100), mode=Mode.ZERO_METER)
+    e.enable_twin()
+    e.day_of = lambda _now: "2026-12-04"
+    real = SetView("a", 1, _real(50.0), True, capacity_kwh=CAP)
+    e.p1_reported(0.0, 0.0)
+    e.step(0.0, [real])
+    kept = e.twin_export()
+    assert kept is not None and kept["today"]["day"] == "2026-12-04"
+    kept["today"].update(content_kwh_measured_start=8.0, content_kwh_zephyr_start=8.0, charged_wh_zephyr=5000.0)
+    kept["days"] = [{"day": "2026-12-03", "complete": True, "import_wh_measured": 1.0}]
+    kept["resyncs"] = [{"at": "2026-12-04T05:15:00+00:00", "reason": "full", "twin_kwh": 7.9, "real_kwh": 8.0}]
+    again = ZephyrEngine(Settings(min_soc=10, max_soc=100), mode=Mode.ZERO_METER)
+    again.enable_twin()
+    again.day_of = lambda _now: "2026-12-04"
+    again.twin_restore(kept)
+    again.p1_reported(0.0, 0.0)
+    again.step(1.0, [real])
+    summary = again.twin_summary()
+    assert summary is not None
+    today = summary["days"][-1]
+    assert today["day"] == "2026-12-04" and today["restarted"] is True
+    assert today["content_kwh_zephyr_start"] == 8.0 and today["charged_wh_zephyr"] == pytest.approx(5000.0, abs=1.0)
+    assert summary["days"][0]["day"] == "2026-12-03"
+    assert summary["resyncs"][0]["reason"] == "full"
+    assert summary["sets"][0]["set"] == 1 and summary["sets"][0]["eta_deliver_source"] == "default"
+    # The restart was on an earlier day: that day is kept as it was.
+    later = ZephyrEngine(Settings(min_soc=10, max_soc=100), mode=Mode.ZERO_METER)
+    later.enable_twin()
+    later.day_of = lambda _now: "2026-12-05"
+    later.twin_restore(kept)
+    later.p1_reported(0.0, 0.0)
+    later.step(1.0, [real])
+    days = later.twin_summary()["days"]  # type: ignore[index]
+    assert [d["day"] for d in days] == ["2026-12-03", "2026-12-04", "2026-12-05"] and days[1]["restarted"] is True
