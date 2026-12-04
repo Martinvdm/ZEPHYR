@@ -106,6 +106,8 @@ class _State:
     model_startup: float | None = None
     failed: int = 0
     failed_at: list[float] = field(default_factory=list)
+    woke_at: float | None = None
+    """While starting: when the set first showed power (progress: 15 s more from here)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -200,6 +202,7 @@ class Distributor:
         known = self._by_key.get(key)
         # Cold: in standby, or idle at 0 W (the set's own idle state needs as long as standby).
         state.start_cold = known is not None and (known.standby or abs(known.power) < TAKEOVER_W)
+        state.woke_at = None
         state.starts = [t for t in state.starts if now - t < 3600] + [now]
         self.active.append(key)
         self._last_add = now
@@ -317,7 +320,13 @@ class Distributor:
                 if self._swap_out is not None:
                     self._stop(self._swap_out, now)
                     self.counts["swaps"] += 1
-            elif now - state.start_at >= (COLD_TIMEOUT if state.start_cold else START_TIMEOUT):
+                continue
+            if state.woke_at is None and s.power * direction >= TAKEOVER_W:
+                state.woke_at = now  # progress: it shows power, give it 15 s more from here
+            limit = COLD_TIMEOUT if state.start_cold else START_TIMEOUT
+            if state.woke_at is not None:
+                limit = max(limit, state.woke_at - state.start_at + START_TIMEOUT)
+            if now - state.start_at >= limit:
                 others = [o for o in sets if o.key != key and o.key not in self.active and self._available(o, direction, now)]
                 if not others and len(self.active) == 1:
                     # No other set can take over: keep this one (it may still come) rather than none at all.

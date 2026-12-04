@@ -315,3 +315,18 @@ def test_a_slow_set_is_kept_when_no_other_can_take_over() -> None:
     dist, out = simulate(sets, lambda t: -500, 60, dist=dist)
     assert dist.counts["failed_starts"] == 0 and dist.counts["slow_starts"] == 1
     assert out[-1] == {"a": -500, "b": 0}
+
+
+def test_a_set_that_shows_power_gets_more_time() -> None:
+    """A start counts as progress once the set shows power: 15 s more from there, also past 45 s."""
+    dist = Distributor()
+    a = Model("a", 1, 70.0)
+    b = Model("b", 2, 60.0)
+    for t in range(80):
+        now = float(t)
+        result = dist.step(now, -500, [a.view(), b.view()], "normal")
+        sp = result.setpoints["a"]
+        a.setpoint = sp
+        a.power = 0.0 if t < 40 else (-100.0 if t < 55 else float(sp))  # trickles from 40 s, full at 55 s
+        b.run(now, result.setpoints["b"], 1.0)
+    assert dist.counts["failed_starts"] == 0 and a.power == -500
