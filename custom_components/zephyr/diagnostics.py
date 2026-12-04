@@ -81,6 +81,7 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ZephyrC
                 "history": {"columns": list(HISTORY_COLUMNS), "rows": list(coordinator.history)},
                 "temp_days": {"columns": ["inv_temp_max_c", "pack_temp_max_c"], "days": dict(coordinator.temp_days)},
                 "shortfall": runtime.control.shortfall_view(key) if runtime.control is not None else None,
+                "small_power_passive": runtime.control.small_power.passive_view(key) if runtime.control is not None else None,
                 # Limits, start times (reached after_s), standby; as [ago_s, kind, details].
                 "events": _events(coordinator.events),
                 "power_limits": coordinator.power_limits(),
@@ -164,6 +165,7 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ZephyrC
                 "voltage_sensors": sum(1 for e in control.voltage_entities if e),
             },
             "self_use": control.self_use_view(),
+            "small_power": control.small_power.diagnostics(),
             "leftover_stopped": control.leftover_stopped,
             "excluded_load": None
             if control.excluded is None

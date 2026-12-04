@@ -737,6 +737,36 @@
     },
     "no_appliance": {
       "message": "No planned appliance named {name}."
+    },
+    "small_power_live": {
+      "message": "Only in shadow mode."
+    },
+    "small_power_fault": {
+      "message": "The set reports a fault."
+    },
+    "small_power_soc": {
+      "message": "The battery must be between 30 and 80 % (now {soc} %)."
+    },
+    "small_power_solar": {
+      "message": "Solar is coming in on the set ({solar_w} W); measure after sunset."
+    },
+    "small_power_low_load": {
+      "message": "The consumption is too low ({house_w} W); the test would feed into the grid."
+    },
+    "small_power_p1": {
+      "message": "The P1 meter does not report."
+    },
+    "small_power_foreign": {
+      "message": "Something else is still controlling the set. Switch that off first (Zendure app/HEMS or an automation)."
+    },
+    "small_power_busy": {
+      "message": "A test is already running."
+    },
+    "small_power_flash": {
+      "message": "Too many flash writes in the last hour; try again later."
+    },
+    "small_power_no_sets": {
+      "message": "No set is online."
     }
   },
   "services": {
@@ -821,6 +851,10 @@
           "description": "Name of the appliance as set up in ZEPHYR."
         }
       }
+    },
+    "measure_small_power": {
+      "name": "Measure small power",
+      "description": "Tests in about 10 minutes whether the set(s) reach small powers (150 to 30 W delivering, 100 and 50 W charging), and proposes the smallest sensible power. Only in shadow mode; switch off any other controller first. The mode goes to Standby during the test and back afterwards."
     }
   },
   "device": {

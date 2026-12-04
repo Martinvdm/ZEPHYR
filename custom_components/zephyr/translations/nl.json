@@ -737,6 +737,36 @@
     },
     "no_appliance": {
       "message": "Geen gepland apparaat met de naam {name}."
+    },
+    "small_power_live": {
+      "message": "Alleen in de schaduwmodus."
+    },
+    "small_power_fault": {
+      "message": "De set meldt een fout."
+    },
+    "small_power_soc": {
+      "message": "De accu moet tussen 30 en 80 % staan (nu {soc} %)."
+    },
+    "small_power_solar": {
+      "message": "Er komt zon binnen op de set ({solar_w} W); meet na zonsondergang."
+    },
+    "small_power_low_load": {
+      "message": "Het verbruik is te laag ({house_w} W); er zou teruggeleverd worden."
+    },
+    "small_power_p1": {
+      "message": "De P1-meter meldt niet."
+    },
+    "small_power_foreign": {
+      "message": "Er stuurt nog iets anders de set aan. Zet dat eerst uit (Zendure-app/HEMS of een automatisering)."
+    },
+    "small_power_busy": {
+      "message": "Er loopt al een test."
+    },
+    "small_power_flash": {
+      "message": "Te veel flash-schrijfacties het afgelopen uur; probeer later."
+    },
+    "small_power_no_sets": {
+      "message": "Geen set online."
     }
   },
   "services": {
@@ -821,6 +851,10 @@
           "description": "Naam van het apparaat zoals ingesteld in ZEPHYR."
         }
       }
+    },
+    "measure_small_power": {
+      "name": "Klein vermogen meten",
+      "description": "Test in ongeveer 10 minuten of de set(s) kleine vermogens halen (150 tot 30 W leveren, 100 en 50 W laden) en stelt het kleinste zinvolle vermogen voor. Alleen in de schaduwmodus; zet eerst een andere regelaar uit. De modus staat tijdens de test op Standby en gaat daarna terug."
     }
   },
   "device": {

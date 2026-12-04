@@ -15,7 +15,7 @@ import voluptuous as vol
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse
-from homeassistant.exceptions import ServiceValidationError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import issue_registry as ir
@@ -118,6 +118,7 @@ type ZephyrConfigEntry = ConfigEntry[ZephyrRuntime]
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 SERVICE_TEST_COMMAND = "test_command"
+SERVICE_MEASURE_SMALL_POWER = "measure_small_power"
 TEST_COMMAND_SCHEMA = vol.Schema(
     {
         vol.Required("power"): vol.All(vol.Coerce(int), vol.Range(min=-2400, max=2400)),
@@ -167,6 +168,25 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             await control.async_test_command(call.data["power"], call.data["duration"])
 
     hass.services.async_register(DOMAIN, SERVICE_TEST_COMMAND, test_command, schema=TEST_COMMAND_SCHEMA)
+
+    async def measure_small_power(call: ServiceCall) -> None:
+        """OPDRACHT-meting-klein-vermogen: the series of small powers with one call (shadow mode only)."""
+        entries = [e for e in hass.config_entries.async_loaded_entries(DOMAIN) if e.runtime_data.control is not None]
+        if not entries:
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="not_loaded")
+        for entry in entries:
+            control = entry.runtime_data.control
+            assert control is not None
+            refused = await control.small_power.async_start()
+            if refused:
+                first = refused[0]
+                raise HomeAssistantError(
+                    translation_domain=DOMAIN,
+                    translation_key=f"small_power_{first['code']}",
+                    translation_placeholders={k: str(v) for k, v in first.items() if k != "code"},
+                )
+
+    hass.services.async_register(DOMAIN, SERVICE_MEASURE_SMALL_POWER, measure_small_power)
 
     async def export_costs(call: ServiceCall) -> ServiceResponse:
         """All stored quarters of the period as CSV in config/zephyr/ (default: this month)."""
