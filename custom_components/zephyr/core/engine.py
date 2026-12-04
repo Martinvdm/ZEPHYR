@@ -370,6 +370,7 @@ class ZephyrEngine:
         self._p1_measured: float | None = None
         self._twins: dict[str, TwinSet] | None = None
         self.distributor = Distributor()
+        self.distributor.swap_kwh = self.settings.swap_kwh
         self._group: list[SetView] | None = None
         self._real_power: dict[str, float] = {}
         self._real_reports: dict[str, SetReport] = {}
@@ -521,6 +522,7 @@ class ZephyrEngine:
         self.grid_guard.configure(self.settings.main_fuse, self.settings.fuse_margin, self.settings.max_grid_import)
         self.controller.settings = self.settings
         self.grid_filter.settings = self.settings
+        self.distributor.swap_kwh = self.settings.swap_kwh
         self.pulsing.step_threshold = self.settings.step_threshold
         for state in self._sets.values():
             state.limits_checked = False

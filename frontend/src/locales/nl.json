@@ -723,6 +723,11 @@
         "help": "Optioneel, in W: de totale afname die ZEPHYR niet overschrijdt tijdens laden uit het net. Leeg = geen grens.",
         "more": "Tijdens laden uit het net houdt ZEPHYR de totale afname (huis + accu) onder deze waarde door minder te laden. ZEPHYR verlaagt alleen het eigen laden: wat het huis of een laadpaal zelf trekt, kan het niet begrenzen. De hoofdzekering wordt altijd bewaakt (leeg = 35 A bij 1 fase, 25 A bij 3 fasen, × de marge); de laagste grens telt. Bij een capaciteitstarief voorkomt dit dat de accu je piek verhoogt; het verlaagt de piek niet. Voorbeeld: 1 × 35 A ≈ 7.000 W met marge; laadt je auto met 7,4 kW, vul dan bijv. 7.000 W in."
       },
+      "swap_kwh": {
+        "label": "Wisselen tussen sets bij",
+        "help": "Meerdere sets: een andere set neemt het pas over als hij zoveel kWh voller is (leveren) of leger (laden), en minstens 5 %-punt.",
+        "more": "Bij weinig vraag levert één set. Steeds wisselen houdt de sets gelijk, maar elke wissel is een start vanaf 0 W (bij een 800 Plus ~17 s). Met 0,4 kWh wisselen drie sets van 1,92 kWh bij 200 W nachtverbruik ongeveer 3 keer per nacht in plaats van ~19 keer; ze lopen dan tot 0,4 kWh uit elkaar en laden weer gelijk. 0 = alleen de 5 %-punt."
+      },
       "group_fuse": {
         "label": "Groep van de sets",
         "help": "Optioneel: de groep (A) waarop de sets samen zitten, bijv. 16. Leeg = geen grens.",

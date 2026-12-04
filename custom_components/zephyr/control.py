@@ -58,6 +58,7 @@ from .const import (
     CONF_SOLAR_START_POWER,
     CONF_SOLAR_START_WINDOW,
     CONF_SOLAR_STOP_DELAY,
+    CONF_SWAP_KWH,
     CONF_TARGET_GRID_CHARGE,
     CONF_TARGET_GRID_DELIVER,
     DEFAULT_EXCLUDED_MODES,
@@ -1925,6 +1926,8 @@ def settings_from_options(options: Mapping[str, Any]) -> Settings:
     for key in (CONF_MAX_CHARGE_POWER, CONF_MAX_DELIVER_POWER):
         changes[key] = _total(options.get(key))
     changes.update(_solar(options))
+    if options.get(CONF_SWAP_KWH) is not None:
+        changes[CONF_SWAP_KWH] = float(options[CONF_SWAP_KWH])
     changes.update(
         {k: v for k, v in _limits(options).items() if k in (CONF_MAIN_FUSE, CONF_FUSE_MARGIN, CONF_MAX_GRID_IMPORT, CONF_GROUP_FUSE)}
     )

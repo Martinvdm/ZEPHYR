@@ -42,6 +42,7 @@ CONF_MAIN_FUSE: Final = "main_fuse"
 CONF_FUSE_MARGIN: Final = "fuse_margin"
 CONF_MAX_GRID_IMPORT: Final = "max_grid_import"
 CONF_GROUP_FUSE: Final = "group_fuse"
+CONF_SWAP_KWH: Final = "swap_kwh"
 """Optional power per phase: signed (one P1 sensor) or the import part (two P1 sensors)."""
 CONF_P1_PHASE_EXPORT: Final = ("p1_l1_export_entity", "p1_l2_export_entity", "p1_l3_export_entity")
 """Optional export power per phase, only with two P1 sensors (import and export)."""

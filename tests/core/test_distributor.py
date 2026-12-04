@@ -85,7 +85,9 @@ def test_one_set_is_a_pass_through() -> None:
 def test_low_demand_keeps_one_set_and_swaps_at_five_points() -> None:
     """T2: one set at a time; a swap when the SOC gap reaches 5 points, first on then off."""
     sets = [Model("a", 1, 62.0, capacity_kwh=1.0), Model("b", 2, 60.0, capacity_kwh=1.0)]
-    dist, out = simulate(sets, lambda t: -300, 3 * 3600)
+    dist = Distributor()
+    dist.swap_kwh = 0.0  # the 5-point rule alone
+    dist, out = simulate(sets, lambda t: -300, 3 * 3600, dist=dist)
     assert dist.counts["violations"] == 0
     assert dist.counts["swaps"] >= 1
     assert max(sum(1 for v in o.values() if v) for o in out[-600:]) <= 2
@@ -177,6 +179,7 @@ def test_never_all_sets_blocked() -> None:
 
 def test_the_set_whose_block_ends_first_tries_again() -> None:
     dist = Distributor()
+    dist.swap_kwh = 0.0  # the 5-point rule alone
     for key in ("a", "b"):
         dist._state(key).blocked_until = 500.0 if key == "a" else 300.0
     sets = [Model("a", 1, 70.0), Model("b", 2, 60.0)]
@@ -272,6 +275,7 @@ def test_takeover_keeps_the_set_that_runs() -> None:
 def test_takeover_then_a_swap_by_the_rules_not_at_once() -> None:
     """SOC 75/68/69 (7 points): first the takeover; the swap waits for the minimum on-time."""
     dist = Distributor()
+    dist.swap_kwh = 0.0  # the 5-point rule alone
     sets = _three((75.0, 68.0, 69.0))
     assert dist.step(0.0, -470, sets).active == ("2",)
     for t in range(1, 299):
@@ -294,6 +298,7 @@ def test_shadow_follows_the_other_controller_and_counts_own_swaps() -> None:
     """Shadow mode: the other controller moves from set 2 to set 3 → follow, not a would-swap.
     Later ZEPHYR itself would prefer set 1 (7 points better) → would_swap +1, but it keeps following."""
     dist = Distributor()
+    dist.swap_kwh = 0.0  # the 5-point rule alone
     twins = _three((70.0, 68.0, 69.0), power2=0.0)
     real = {"1": 0.0, "2": -470.0, "3": 0.0}
     assert dist.step(0.0, -470, twins, real=real, follow=True).active == ("2",)
@@ -365,3 +370,58 @@ def test_failed_starts_of_the_last_hour() -> None:
     dist._state("a").failed_at = [100.0, 3000.0]
     dist._state("b").failed_at = [3500.0]
     assert dist.failed_last_hour(3800.0) == {"a": 1, "b": 1}
+
+
+def _night(swap_kwh: float) -> tuple[Distributor, list[Model]]:
+    """OPDRACHT-verdeler-opties §2: 3 × 1.92 kWh at 60 %, 200 W for 8 hours."""
+    sets = [Model(k, n, 60.0, capacity_kwh=1.92) for k, n in (("a", 1), ("b", 2), ("c", 3))]
+    dist = Distributor()
+    dist.swap_kwh = swap_kwh
+    dist, _ = simulate(sets, lambda t: -200, 8 * 3600, dist=dist)
+    return dist, sets
+
+
+def test_small_sets_swap_by_kwh_at_night() -> None:
+    by_points, sets_p = _night(0.0)
+    by_kwh, sets_k = _night(0.4)
+    assert by_points.counts["swaps"] >= 10
+    assert by_kwh.counts["swaps"] <= 4
+    spread = max(m.soc for m in sets_k) - min(m.soc for m in sets_k)
+    assert spread <= 0.4 / 1.92 * 100 + 2
+    # The same energy out in total.
+    assert sum(m.soc for m in sets_k) == pytest.approx(sum(m.soc for m in sets_p), abs=1.0)
+
+
+def test_large_sets_unchanged_by_the_kwh_rule() -> None:
+    """2 × 11 kWh: 5 % is 0.55 kWh, more than 0.4 kWh: the points decide as before."""
+
+    def run(swap_kwh: float) -> int:
+        sets = [Model("a", 1, 62.0, capacity_kwh=11.0, max_w=2400), Model("b", 2, 60.0, capacity_kwh=11.0, max_w=2400)]
+        dist = Distributor()
+        dist.swap_kwh = swap_kwh
+        dist, _ = simulate(sets, lambda t: -1000, 6 * 3600, dist=dist)
+        return dist.counts["swaps"]
+
+    assert run(0.4) == run(0.0)
+
+
+def test_charging_after_an_uneven_night_ends_together() -> None:
+    """§3: 0.540 / 0.752 / 0.352 kWh, grid charging 2 400 W to 80 %: all three close to 80 % together."""
+    caps = 1.92
+    sets = [
+        Model(k, n, kwh / caps * 100, capacity_kwh=caps, max_w=1000.0) for k, n, kwh in (("a", 1, 0.540), ("b", 2, 0.752), ("c", 3, 0.352))
+    ]
+    dist = Distributor()
+    full_at: dict[str, int] = {}
+    for t in range(3 * 3600):
+        views = [replace(m.view(max_soc=80.0)) for m in sets]
+        result = dist.step(float(t), 2400, views, "planned")
+        for m in sets:
+            m.run(float(t), result.setpoints[m.key], 1.0)
+            if m.soc >= 79.5 and m.key not in full_at:
+                full_at[m.key] = t
+        if len(full_at) == 3:
+            break
+    assert len(full_at) == 3
+    # Without the pull towards equal SOC set 2 would be full ~25 min before set 3.
+    assert max(full_at.values()) - min(full_at.values()) <= 10 * 60
