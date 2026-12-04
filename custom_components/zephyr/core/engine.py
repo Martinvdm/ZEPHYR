@@ -29,6 +29,7 @@ from .grid_guard import NOMINAL_V, GridGuard, PhaseReading
 from .models import AcMode, GridReverse, SetReport
 from .p1_profile import P1Profile
 from .planner import Action as PlanAction
+from .pulsing import PulseDetector
 from .settings import Settings
 from .twin import GridTally, TwinSet
 from .zensdk import grid_reverse_command, power_command, soc_limits_command, standby_command
@@ -103,6 +104,7 @@ class ReasonCode(StrEnum):
     PLAN_HOLD = "plan_hold"
     PLAN_HOLD_EXPORT = "plan_hold_export"
     PLAN_EXPORT = "plan_export"
+    PULSING_LOAD = "pulsing_load"
 
 
 DELIBERATE_CHARGE = frozenset({ReasonCode.FAST_CHARGE, ReasonCode.RECHARGE_MIN, ReasonCode.RESERVE_CHARGE, ReasonCode.PLAN_CHARGE})
@@ -169,6 +171,10 @@ REASON_TEXT: dict[ReasonCode, tuple[str, str]] = {
         "Plan: vasthouden, het zon-overschot gaat naar het net (nu terugleveren levert meer op dan opslaan).",
     ),
     ReasonCode.PLAN_EXPORT: ("Plan: exporting {power} W from the battery.", "Plan: levert {power} W terug uit de accu."),
+    ReasonCode.PULSING_LOAD: (
+        "Pulsing load (every {period} s, {low}-{high} W): the battery holds the base load, {power} W.",
+        "Pulserende belasting (elke {period} s, {low}-{high} W): de accu houdt de basislast aan, {power} W.",
+    ),
 }
 
 
@@ -289,6 +295,9 @@ class ZephyrEngine:
         self.controller = ZeroMeterController(self.settings)
         self.grid_guard = GridGuard(self.settings.main_fuse, self.settings.fuse_margin, self.settings.max_grid_import)
         self.grid_filter = GridFilter(self.settings)
+        self.pulsing = PulseDetector(self.settings.step_threshold)
+        """Pulsing load (OPDRACHT-accu-naar-net §3.3): hold the base load instead of following."""
+        self._pulse_seq: int | None = None
         self._sets: dict[str, _SetState] = {}
         self._p1_value: float | None = None
         self._p1_at: float | None = None
@@ -490,6 +499,7 @@ class ZephyrEngine:
         self.grid_guard.configure(self.settings.main_fuse, self.settings.fuse_margin, self.settings.max_grid_import)
         self.controller.settings = self.settings
         self.grid_filter.settings = self.settings
+        self.pulsing.step_threshold = self.settings.step_threshold
         for state in self._sets.values():
             state.limits_checked = False
 
@@ -1205,6 +1215,9 @@ class ZephyrEngine:
         # B41: the part of the excluded load the battery would deliver for stays on the grid.
         excluded = exclusion_for_controller(self._excluded_load, grid, battery)
         self._excluded_now = excluded
+        pulsing = self._pulsing(now, battery, deliver, solar_to_grid)
+        if pulsing is not None:
+            return pulsing
         out = self.controller.step(
             ControllerInput(
                 now=now,
@@ -1249,6 +1262,25 @@ class ZephyrEngine:
             # plan_hold and idle_small right after a charge block (29-11 07:00).
             return 0, self._price_block
         return 0, Reason(ReasonCode.IDLE_SMALL, {"power": round(abs(out.demand))})
+
+    def _pulsing(self, now: float, battery: float, deliver: float, solar_to_grid: bool) -> tuple[int, Reason] | None:
+        """§3.3: while a pulsing load runs, hold the base load (no following, no step filter)."""
+        assert self._p1_value is not None
+        detector = self.pulsing
+        if self._p1_seq != self._pulse_seq:
+            self._pulse_seq = self._p1_seq
+            detector.update(now, self._p1_value - battery, self.day_of(now))
+        self.grid_filter.step_enabled = self.p1_profile.step_filter and not detector.active
+        if not detector.active or deliver <= 0 or solar_to_grid:
+            return None
+        s = self.settings
+        want = min(max(0.0, detector.base_w - s.target_grid_deliver), deliver)
+        target = -int(round(want / 10) * 10) if want >= s.min_power else 0
+        if abs(self.controller.setpoint - target) > s.deadband:
+            self.controller.hold(target, now)
+        power = -self.controller.setpoint
+        params = {"period": round(detector.period_s), "low": round(detector.base_w), "high": round(detector.high_w), "power": power}
+        return self.controller.setpoint, Reason(ReasonCode.PULSING_LOAD, params)
 
     def _distribute(self, now: float, total: int, group: Sequence[SetView], reason: Reason, blocked: bool) -> dict[str, int]:
         """Share ``total`` over the sets: in shadow mode the twins follow their own setpoint (M7b),

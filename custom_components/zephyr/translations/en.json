@@ -228,7 +228,8 @@
           "plan_charge_wait": "Plan: charging soon",
           "plan_hold": "Plan: holding",
           "plan_hold_export": "Plan: holding, solar to the grid",
-          "plan_export": "Plan: delivering to the grid"
+          "plan_export": "Plan: delivering to the grid",
+          "pulsing_load": "Pulsing load: base load held"
         },
         "state_attributes": {
           "text": {

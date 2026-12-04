@@ -151,6 +151,7 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ZephyrC
                 **control.p1_gaps_view(time.monotonic()),
                 "dsmr_version": _dsmr_version(hass, control, list(entry.options.get(CONF_COST_IMPORT_COUNTERS, []))),
             },
+            "pulsing_load": control.engine.pulsing.view(time.monotonic()),
             "p1_filter": {
                 "step_holds": control.engine.grid_filter.holds,
                 "peak_kwh": round(control.engine.peak_kwh, 4),

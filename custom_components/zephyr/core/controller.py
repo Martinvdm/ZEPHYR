@@ -132,6 +132,17 @@ class ZeroMeterController:
         # no stop delay); with import on the meter it is not solar charging at all.
         self._adopted_charge = follow > 0
 
+    def hold(self, power: int, now: float) -> None:
+        """A fixed setpoint chosen outside the controller (pulsing load): continue from it later."""
+        if power == self.setpoint:
+            return
+        self._prev_setpoint, self.setpoint = self.setpoint, power
+        self._setpoint_at = self._last_step = now
+        self._pending, self._pending_since, self._start_count = Direction.NONE, None, 0
+        if power:
+            self._last_direction = Direction.CHARGE if power > 0 else Direction.DELIVER
+            self._active_at = now
+
     def reset(self, now: float) -> None:
         """Start from zero (mode change, restart, safety stop)."""
         self.setpoint = 0
