@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### 0.8.276 — Energy counters: efficiency per power band and day balance
+- Per set the counters learn the efficiency of charging (DC/AC) and delivering (AC/DC) per power band (< 500, 500–1 500, > 1 500 W), from measured time without solar, over the last 14 days. Filling a gap from the SOC uses the learned efficiency instead of the fixed 0.92/0.88.
+- Per day and set: the day balance, AC charged × η_in − AC delivered ÷ η_out against the change of the energy in the packs, in kWh and %. Both in the diagnostics (`energy_counters.sets[].efficiency`, `day_balance`).
+
 ### 0.8.275 — Sets on different phases: guard per phase, and a phase suggestion
 - Charging from the grid with sets on different phases: when one phase goes over the fuse limit, only the sets on that phase charge less; the others keep their power. Sets with an unknown phase count on the busiest phase. Without phases per set the total is guarded as before.
 - With power per phase from the P1 meter, ZEPHYR watches which phase changes when a set jumps; after 10 clear jumps with 80 % on one phase, the sets view shows `phase_suggestion`. It is never filled in automatically.
