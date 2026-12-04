@@ -21,8 +21,12 @@ from .const import (
     CONF_NUMBER,
     CONF_PRODUCT,
     CONF_SERIAL,
+    CONF_SET_MAX_CHARGE,
+    CONF_SET_MAX_DELIVER,
+    CONF_SET_MIN_SOC,
     CONF_SET_NAME,
     CONF_SET_PHASE,
+    CONF_SET_USE,
     DOMAIN,
     LOGGER,
     SCAN_INTERVAL_IDLE,
@@ -63,6 +67,34 @@ REACHED_MIN_W: Final = 50
 """Limits below this are 'off': no start to time."""
 REACHED_WAIT_S: Final = 60.0
 """After this long without reaching the limit: a 'not_reached' event."""
+
+
+@dataclass(frozen=True, slots=True)
+class SetOwn:
+    """The settings of one set (subentry data)."""
+
+    use: bool = True
+    max_charge: int | None = None
+    max_deliver: int | None = None
+    min_soc: float | None = None
+
+    @classmethod
+    def from_data(cls, data: Mapping[str, Any]) -> SetOwn:
+        def watts(key: str) -> int | None:
+            try:
+                value = int(float(data[key]))
+            except (KeyError, TypeError, ValueError):
+                return None
+            return value if value > 0 else None
+
+        try:
+            min_soc = float(data[CONF_SET_MIN_SOC]) if data.get(CONF_SET_MIN_SOC) is not None else None
+        except (TypeError, ValueError):
+            min_soc = None
+        return cls(bool(data.get(CONF_SET_USE, True)), watts(CONF_SET_MAX_CHARGE), watts(CONF_SET_MAX_DELIVER), min_soc)
+
+    def view(self) -> dict[str, Any]:
+        return {"use": self.use, "max_charge": self.max_charge, "max_deliver": self.max_deliver, "min_soc": self.min_soc}
 
 
 @dataclass(frozen=True, slots=True)
@@ -108,6 +140,8 @@ class SetCoordinator(DataUpdateCoordinator[SetData]):
         """Per local day the highest inverter and pack temperature (°C), the last ``TEMP_DAYS`` days."""
         self.name_own: str | None = subentry.data.get(CONF_SET_NAME) or None
         self.phase: str | None = subentry.data.get(CONF_SET_PHASE) or None
+        self.own: SetOwn = SetOwn.from_data(subentry.data)
+        """Per set: *Set gebruiken*, own maximum and own minimum SOC (OPDRACHT-verdeler-opties §1)."""
         self.events: deque[list[Any]] = deque(maxlen=EVENTS_KEPT)
         """Per set, as it happens: [monotonic time, kind, details]. Kinds: ``limit`` (inputLimit,
         outputLimit or acMode changed: the commands of whoever steers), ``reached`` (first read
@@ -389,6 +423,7 @@ class SetCoordinator(DataUpdateCoordinator[SetData]):
             report=data.report,
             capacity_kwh=data.capacity.capacity_kwh if data.capacity else 0.0,
             online=data.online,
+            enabled=self.own.use,
             offline_since=self.health.offline_since,
             last_success=self.health.last_success,
         )

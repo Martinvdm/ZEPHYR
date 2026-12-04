@@ -216,6 +216,11 @@ class SetView:
     """Usable capacity (kWh); the twin keeps its own SOC with it (0: the real SOC)."""
     phase: str | None = None
     """``L1``/``L2``/``L3`` as the user set it; None: unknown (OPDRACHT-sets-naam-fase §2)."""
+    own_max_charge: int | None = None
+    own_max_deliver: int | None = None
+    """Own maximum of this set (W), the user's setting; None = the device's (OPDRACHT-verdeler-opties §1)."""
+    own_min_soc: float | None = None
+    """Own minimum SOC (%, B24), above the general one: the set counts as empty there."""
     cap: tuple[int, float] | None = None
     """OPDRACHT-set-vermogen-temperatuur: during a shortfall (+1 charging, −1 delivering) the W
     the set can do now; the controller and the distributor do not ask more."""
@@ -1067,6 +1072,12 @@ class ZephyrEngine:
             charge = 0.0
         if state.empty:
             deliver = 0.0
+        if view.own_max_charge is not None:
+            charge = min(charge, float(view.own_max_charge))
+        if view.own_max_deliver is not None:
+            deliver = min(deliver, float(view.own_max_deliver))
+        if view.own_min_soc is not None and r.soc <= view.own_min_soc:
+            deliver = 0.0  # B24: empty at its own limit; the other sets take over
         if blocked:
             deliver = 0.0
         if view.cap is not None:

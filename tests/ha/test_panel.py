@@ -405,3 +405,35 @@ async def test_set_name_and_phase(hass: HomeAssistant, fake_sets: FakeSets, hass
     assert entry.runtime_data is runtime
     assert coordinator.display_name == "Set 1" and coordinator.phase is None
     assert entry.subentries[coordinator.subentry_id].title.startswith("Set 1 · ")
+
+
+async def test_settings_per_set(hass: HomeAssistant, fake_sets: FakeSets, hass_ws_client: WebSocketGenerator) -> None:
+    """OPDRACHT-verdeler-opties §1: Set gebruiken, own maximum, own minimum SOC and capacity per set, live."""
+    entry = await _install_with_p1(hass, fake_sets)
+    runtime = entry.runtime_data
+    key, coordinator = next(iter(runtime.coordinators.items()))
+    client = await hass_ws_client(hass)
+    # The only set cannot be switched off, and the own minimum must be above the general one.
+    await client.send_json_auto_id({"type": "zephyr/sets/update", "sets": [{"id": key, "use": False}]})
+    assert (await client.receive_json())["success"] is False
+    await client.send_json_auto_id({"type": "zephyr/sets/update", "sets": [{"id": key, "min_soc": 5}]})
+    assert (await client.receive_json())["success"] is False
+    update = {"id": key, "max_charge": 600, "max_deliver": 500, "min_soc": 30, "capacity_kwh": 2.5}
+    await client.send_json_auto_id({"type": "zephyr/sets/update", "sets": [update]})
+    msg = await client.receive_json()
+    assert msg["success"] is True and msg["result"]["reload"] is False
+    await hass.async_block_till_done()
+    assert coordinator.own.max_deliver == 500 and coordinator.own.min_soc == 30 and coordinator.capacity_override == 2.5
+    subentry = entry.subentries[coordinator.subentry_id]
+    assert subentry.data["max_deliver"] == 500 and subentry.data["capacity_override"] == 2.5
+    await client.send_json_auto_id({"type": "zephyr/sets"})
+    shown = (await client.receive_json())["result"]["sets"][0]
+    assert shown["use"] is True and shown["max_charge"] == 600 and shown["min_soc"] == 30 and shown["capacity_override_kwh"] == 2.5
+    view = next(v for v in runtime.control._views() if v.key == key)
+    assert (view.own_max_charge, view.own_max_deliver, view.own_min_soc, view.enabled) == (600, 500, 30.0, True)
+    # Emptied: back to the device's own values.
+    clear = {"id": key, "max_charge": None, "max_deliver": None, "min_soc": None, "capacity_kwh": None}
+    await client.send_json_auto_id({"type": "zephyr/sets/update", "sets": [clear]})
+    assert (await client.receive_json())["success"] is True
+    assert coordinator.own.max_charge is None and coordinator.capacity_override is None
+    assert "max_charge" not in entry.subentries[coordinator.subentry_id].data
