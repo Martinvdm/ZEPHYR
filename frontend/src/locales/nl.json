@@ -1545,7 +1545,7 @@
   "aircos": {
     "title": "Grote verbruikers",
     "title_many": "Grote verbruikers",
-    "sub": "Grote verbruikers met een eigen teller rekent ZEPHYR los van het huisprofiel. Een airco wordt in de standen hieronder uit zon of net gevoed, nooit uit de accu.",
+    "sub": "Grote verbruikers met een eigen teller rekent ZEPHYR los van het huisprofiel. Wat niet uit de accu mag, voedt ZEPHYR uit zon of net; ZEPHYR stuurt de verbruikers zelf niet aan.",
     "name": "Naam",
     "energy_entity": "Energieteller (kWh)",
     "power_entity": "Vermogen (W) of stroom (A)",
@@ -1567,8 +1567,48 @@
       "not_found": "Entiteit niet gevonden.",
       "not_climate": "Kies een climate-entiteit.",
       "entity_missing": "Entiteit niet gevonden.",
-      "entity_domain": "Verkeerd soort entiteit."
-    }
+      "entity_domain": "Verkeerd soort entiteit.",
+      "heating_limit": "Tussen {min} en {max} °C.",
+      "not_weather": "Kies een weer-entiteit."
+    },
+    "temperature": "Op buitentemperatuur",
+    "temperature_hint": "Leert het verbruik tegen de buitentemperatuur, om het te kunnen voorspellen.",
+    "heating_limit": "Stookgrens",
+    "heating_limit_hint": "Boven deze buitentemperatuur wordt niet meer gestookt (10–22 °C).",
+    "outdoor_entity": "Buitentemperatuur",
+    "learn_after_save": "ZEPHYR leert na het opslaan, elke nacht uit de teller en de buitentemperatuur. Na 10 koude dagen is er een voorspelling.",
+    "learned": "Geleerd: {a} kWh per graaddag, sluimer {w} W",
+    "learned_days": "uit {n} koude dagen",
+    "learning": "Leert nog: {n} van {of} koude dagen.",
+    "learning_spread": "Leert nog: te weinig verschil in buitentemperatuur ({n} koude dagen).",
+    "learning_no_slope": "Geen verband met de buitentemperatuur gevonden; het verbruik blijft in het huisprofiel.",
+    "yesterday": "Gisteren {exp} kWh verwacht, {meas} kWh gemeten",
+    "today": "vandaag verwacht {kwh} kWh",
+    "not_in_plan_yet": "Tot dan rekent het plan met het gewone huisprofiel.",
+    "weather": "Weerverwachting",
+    "weather_auto": "Automatisch ({name})",
+    "weather_hint": "Voor de verwachte buitentemperatuur, en zonder eigen sensor ook voor het leren.",
+    "yesterday_measured": "Gisteren {meas} kWh gemeten",
+    "outdoor_hint": "Leeg: de temperatuur uit de weerverwachting.",
+    "kind": "Soort",
+    "kinds": {
+      "airco": "Airco",
+      "heat_pump": "Warmtepomp",
+      "other": "Anders"
+    },
+    "kinds_head": {
+      "heat_pump": "Warmtepompen",
+      "airco": "Airco's",
+      "other": "Overige"
+    },
+    "not_from_battery": "Niet uit de accu",
+    "nfb_on_airco": "In de standen hieronder nooit uit de accu; zon of net vult aan.",
+    "nfb_on": "Nooit uit de accu; zon of net vult aan.",
+    "nfb_off": "Mag uit de accu; ZEPHYR voorspelt het verbruik alleen apart.",
+    "extra_counter": "Teller {n} (kWh)",
+    "add_counter": "teller toevoegen",
+    "add_consumer": "Verbruiker toevoegen",
+    "in_plan": "Het plan rekent hiermee: meer verbruik op een koude dag, minder op een zachte."
   },
   "bill": {
     "title": "Energierekening · {period}",

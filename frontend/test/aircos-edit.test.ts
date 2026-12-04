@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   aircoName,
+  displayOrder,
   draftErrors,
   draftMeterKind,
   draftsChanged,
@@ -108,6 +109,12 @@ describe("form", () => {
         voltage_entity: null,
         climate_entity: "climate.woonkamer",
         floor: "ground",
+        kind: "airco",
+        not_from_battery: true,
+        energy_entities: ["sensor.e1"],
+        temperature: false,
+        heating_limit_c: 16,
+        outdoor_entity: null,
       },
       {
         name: "Slaapkamer",
@@ -116,6 +123,12 @@ describe("form", () => {
         voltage_entity: "sensor.v",
         climate_entity: null,
         floor: "first",
+        kind: "airco",
+        not_from_battery: true,
+        energy_entities: ["sensor.e2"],
+        temperature: false,
+        heating_limit_c: 16,
+        outdoor_entity: null,
       },
     ]);
   });
@@ -135,5 +148,77 @@ describe("form", () => {
     expect(aircoName(" Woonkamer ", 0, 3, "Airco")).toBe("Woonkamer");
     expect(aircoName("", 0, 1, "Airco")).toBe("Airco");
     expect(aircoName(null, 1, 3, "Airco")).toBe("Airco 2");
+  });
+});
+
+describe("outdoor temperature (OPDRACHT-verbruikers-temperatuur)", () => {
+  it("keeps the saved fields and sends them back", () => {
+    const d = toDrafts([
+      {
+        ...saved[0],
+        temperature: true,
+        heating_limit_c: 17.5,
+        outdoor_entity: "sensor.buiten",
+      },
+    ])[0];
+    expect(d).toMatchObject({
+      temperature: true,
+      heating_limit_c: "17.5",
+      outdoor_entity: "sensor.buiten",
+    });
+    expect(
+      toPayload([{ ...d, heating_limit_c: "18,5" }], states)[0],
+    ).toMatchObject({
+      temperature: true,
+      heating_limit_c: 18.5,
+      outdoor_entity: "sensor.buiten",
+    });
+  });
+  it("checks the heating limit only when the switch is on", () => {
+    const d = { ...toDrafts(saved)[0], heating_limit_c: "30" };
+    expect(draftErrors([d], states)).toEqual({});
+    expect(draftErrors([{ ...d, temperature: true }], states)).toEqual({
+      "0.heating_limit_c": "heating_limit",
+    });
+  });
+});
+
+describe("kinds of consumers (0.8.246)", () => {
+  it("reads an old entry as an airco not from the battery", () => {
+    expect(toDrafts(saved)[0]).toMatchObject({
+      kind: "airco",
+      not_from_battery: true,
+      extra_energy: [],
+    });
+  });
+  it("a new heat pump may use the battery and is on the outdoor temperature", () => {
+    expect(newDraft("heat_pump")).toMatchObject({
+      kind: "heat_pump",
+      not_from_battery: false,
+      temperature: true,
+    });
+  });
+  it("sends all counters and no climate entity for a heat pump", () => {
+    const d = {
+      ...newDraft("heat_pump"),
+      energy_entity: "sensor.wp_heat",
+      extra_energy: ["sensor.wp_unit", "", "sensor.wp_heat"],
+      climate_entity: "climate.x",
+    };
+    expect(toPayload([d], states)[0]).toMatchObject({
+      kind: "heat_pump",
+      not_from_battery: false,
+      climate_entity: null,
+      energy_entities: ["sensor.wp_heat", "sensor.wp_unit"],
+    });
+  });
+  it("lists heat pumps first, then air conditioners, then the rest", () => {
+    const list = [
+      newDraft("airco"),
+      newDraft("other"),
+      newDraft("heat_pump"),
+      newDraft("airco"),
+    ];
+    expect(displayOrder(list)).toEqual([2, 0, 3, 1]);
   });
 });

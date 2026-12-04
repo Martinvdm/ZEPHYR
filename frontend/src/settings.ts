@@ -33,12 +33,17 @@ import {
   draftErrors,
   draftMeterKind,
   draftsChanged,
+  HEATING_LIMIT,
+  KIND_ORDER,
+  displayOrder,
+  kindDefaults,
   newDraft,
   suggestedFirst,
   toDrafts,
   toPayload,
   type AircoDraft,
   type AircoField,
+  type ConsumerKind,
   type AircoSetting,
 } from "./aircos-edit";
 import {
@@ -343,6 +348,8 @@ export interface SettingsView {
   vacation?: VacationView | null;
   /** The air conditioners not from the battery (0.8.116); absent with an older backend. */
   aircos?: AircoSetting[];
+  /** Weather forecast for the outdoor temperature: chosen (null = automatic) and the one in use. */
+  weather?: { chosen: string | null; used: string | null } | null;
   supplier: string;
   tariffs_source: string | null;
   /** The P1 sensor reports a change only (OPDRACHT-p1-stil-in-balans §2.3, 0.8.228). */
@@ -988,6 +995,8 @@ export class ZephyrSettings extends LitElement {
   @state() private aircoBusy = false;
   @state() private aircoErrors: Record<string, string> = {};
   @state() private aircoNote: string | null = null;
+  /** Weather entity being edited; null = unchanged, "" = automatic. */
+  @state() private weatherDraft: string | null = null;
 
   private aircoList(): AircoDraft[] {
     return this.aircoDraft ?? toDrafts(this.view?.aircos ?? []);
@@ -1022,7 +1031,9 @@ export class ZephyrSettings extends LitElement {
             ? "power|current"
             : key === "voltage_entity"
               ? "voltage"
-              : null,
+              : key === "outdoor_entity"
+                ? "temperature"
+                : null,
       optional: key !== "energy_entity",
       reload: true,
       tariff: false,
@@ -1081,7 +1092,243 @@ export class ZephyrSettings extends LitElement {
         </span>
         ${err ? html`<span class="error" role="alert">${this.tr(`aircos.errors.${err}`)}</span>` : nothing}
         ${key === "power_entity" ? this.aircoMeterHint(i) : nothing}
+        ${key === "outdoor_entity" && !value ? html`<span class="hint">${this.tr("aircos.outdoor_hint")}</span>` : nothing}
       </div>`;
+  }
+
+  /** More counters for one consumer (a heat pump often has several); added up for learning. */
+  private renderExtraCounters(
+    i: number,
+    canEdit: boolean,
+  ): TemplateResult | typeof nothing {
+    const d = this.aircoList()[i];
+    if (d.kind === "airco" && !d.extra_energy.length) return nothing;
+    const f = this.aircoField(i, "energy_entity");
+    return html`${d.extra_energy.map((value, n) => {
+      const id = `a-${i}-extra-${n}`;
+      const field = { ...f, key: `airco.${i}.extra.${n}`, optional: true };
+      const current = value
+        ? (this.choices(field).find((c) => c.id === value) ?? {
+            id: value,
+            name: this.friendlyName(value) ?? value,
+          })
+        : null;
+      const err = this.aircoErrors[`${i}.energy_entities.${n + 1}`];
+      const set = (v: string) =>
+        this.setAirco(i, {
+          extra_energy: d.extra_energy.map((x, k) => (k === n ? v : x)),
+        });
+      return html`<label for=${id}
+          >${this.tr("aircos.extra_counter", { n: n + 2 })}</label
+        >
+        <div class="afield">
+          <span class="entityrow">
+            ${this.picker(
+              field,
+              id,
+              current ? choiceLabel(current) : "",
+              !canEdit || this.aircoBusy,
+              (entityId, raw) => {
+                if (entityId) set(entityId);
+                else if (!raw.trim()) set("");
+                else this.localError(field, "entity_missing");
+              },
+            )}
+            ${
+              canEdit
+                ? html`<button
+                    type="button"
+                    class="clear"
+                    aria-label=${this.tr("settings.clear")}
+                    @click=${() =>
+                      this.setAirco(i, {
+                        extra_energy: d.extra_energy.filter((_, k) => k !== n),
+                      })}
+                  >
+                    ×
+                  </button>`
+                : nothing
+            }
+          </span>
+          ${err ? html`<span class="error" role="alert">${this.tr(`aircos.errors.${err}`)}</span>` : nothing}
+        </div>`;
+    })}
+    ${
+      canEdit && d.kind !== "airco"
+        ? html`<span></span>
+            <div class="afield">
+              <button
+                type="button"
+                class="link addcounter"
+                ?disabled=${this.aircoBusy}
+                @click=${() =>
+                  this.setAirco(i, { extra_energy: [...d.extra_energy, ""] })}
+              >
+                + ${this.tr("aircos.add_counter")}
+              </button>
+            </div>`
+        : nothing
+    }`;
+  }
+
+  /** *Op buitentemperatuur* with heating limit, outdoor sensor and what was learned (OPDRACHT-verbruikers-temperatuur). */
+  private renderAircoTemp(i: number, canEdit: boolean): TemplateResult {
+    const d = this.aircoList()[i];
+    const id = `a-${i}-temperature`;
+    const err = this.aircoErrors[`${i}.heating_limit_c`];
+    return html`<label for=${id}>${this.tr("aircos.temperature")}</label>
+      <div class="afield">
+        <button
+          id=${id}
+          type="button"
+          role="switch"
+          class="switch"
+          aria-checked=${d.temperature ? "true" : "false"}
+          ?disabled=${!canEdit || this.aircoBusy}
+          @click=${() => this.setAirco(i, { temperature: !d.temperature })}
+        >
+          <span></span>
+        </button>
+        ${d.temperature ? nothing : html`<span class="hint">${this.tr("aircos.temperature_hint")}</span>`}
+      </div>
+      ${
+        d.temperature
+          ? html`<div class="tbox">
+              <div class="agrid">
+                <label for=${`a-${i}-limit`}
+                  >${this.tr("aircos.heating_limit")}</label
+                >
+                <div class="afield">
+                  <span class="num">
+                    <input
+                      id=${`a-${i}-limit`}
+                      type="text"
+                      inputmode="decimal"
+                      placeholder=${String(HEATING_LIMIT.default)}
+                      .value=${live(d.heating_limit_c)}
+                      ?disabled=${!canEdit || this.aircoBusy}
+                      @input=${(e: Event) =>
+                        this.setAirco(i, {
+                          heating_limit_c: (e.target as HTMLInputElement).value,
+                        })}
+                    />
+                    <span class="unit">°C</span>
+                  </span>
+                  ${
+                    err
+                      ? html`<span class="error" role="alert"
+                          >${this.tr(`aircos.errors.${err}`, { min: HEATING_LIMIT.min, max: HEATING_LIMIT.max })}</span
+                        >`
+                      : html`<span class="hint"
+                          >${this.tr("aircos.heating_limit_hint")}</span
+                        >`
+                  }
+                </div>
+                ${this.aircoEntity(i, "outdoor_entity", canEdit)}
+              </div>
+              ${this.renderLearned(d)}
+            </div>`
+          : nothing
+      }`;
+  }
+
+  private renderLearned(d: AircoDraft): TemplateResult {
+    const saved = this.view?.aircos?.find((a) => a.id === d.id);
+    const l = saved?.temperature ? saved.learned : null;
+    const nf = (v: number | null, digits = 1) =>
+      v === null
+        ? "–"
+        : new Intl.NumberFormat(this.locale, {
+            minimumFractionDigits: digits,
+            maximumFractionDigits: digits,
+          }).format(v);
+    const lines: TemplateResult[] = [];
+    if (!l) lines.push(html`<p>${this.tr("aircos.learn_after_save")}</p>`);
+    else if (l.active)
+      lines.push(
+        html`<p>
+          <b
+            >${this.tr("aircos.learned", {
+              a: nf(l.kwh_per_degree_day, 2),
+              w: nf(l.standby_w, 0),
+            })}</b
+          >
+          · ${this.tr("aircos.learned_days", { n: l.days ?? 0 })}
+        </p>`,
+      );
+    else
+      lines.push(
+        html`<p>
+          ${
+            l.reason === "too_little_spread"
+              ? this.tr("aircos.learning_spread", { n: l.days ?? 0 })
+              : l.reason === "no_slope"
+                ? this.tr("aircos.learning_no_slope")
+                : this.tr("aircos.learning", {
+                    n: l.days ?? 0,
+                    of: l.needed_days ?? 10,
+                  })
+          }
+        </p>`,
+      );
+    if (l?.yesterday_measured != null || l?.yesterday_expected != null)
+      lines.push(
+        html`<p>
+          ${
+            l.yesterday_expected == null
+              ? this.tr("aircos.yesterday_measured", {
+                  meas: nf(l.yesterday_measured ?? null),
+                })
+              : this.tr("aircos.yesterday", {
+                  exp: nf(l.yesterday_expected),
+                  meas: nf(l.yesterday_measured ?? null),
+                })
+          }${l.today_kwh != null ? ` · ${this.tr("aircos.today", { kwh: nf(l.today_kwh) })}` : ""}
+        </p>`,
+      );
+    lines.push(
+      html`<p class="muted">
+        ${this.tr(l?.active ? "aircos.in_plan" : "aircos.not_in_plan_yet")}
+      </p>`,
+    );
+    return html`<div class="tlearn">${lines}</div>`;
+  }
+
+  /** The weather forecast used for the outdoor temperature (one for all). */
+  private renderWeather(canEdit: boolean): TemplateResult {
+    const w = this.view?.weather;
+    const value = this.weatherDraft ?? w?.chosen ?? "";
+    const options = Object.keys(this.states ?? {})
+      .filter((e) => e.startsWith("weather."))
+      .sort();
+    const auto = w?.used && !w.chosen ? w.used : options[0];
+    return html`<div class="agrid weather">
+      <label for="a-weather">${this.tr("aircos.weather")}</label>
+      <div class="afield">
+        <select
+          id="a-weather"
+          .value=${live(value)}
+          ?disabled=${!canEdit || this.aircoBusy}
+          @change=${(e: Event) =>
+            (this.weatherDraft = (e.target as HTMLSelectElement).value)}
+        >
+          <option value="">
+            ${this.tr("aircos.weather_auto", { name: auto ? (this.friendlyName(auto) ?? auto) : "–" })}
+          </option>
+          ${options.map(
+            (o) =>
+              html`<option value=${o}>${this.friendlyName(o) ?? o}</option>`,
+          )}
+        </select>
+        ${
+          this.aircoErrors.weather_entity
+            ? html`<span class="error" role="alert"
+                >${this.tr(`aircos.errors.${this.aircoErrors.weather_entity}`)}</span
+              >`
+            : html`<span class="hint">${this.tr("aircos.weather_hint")}</span>`
+        }
+      </div>
+    </div>`;
   }
 
   /** What the chosen meter is: power, or current × voltage × power factor (OPDRACHT §1b). */
@@ -1130,9 +1377,13 @@ export class ZephyrSettings extends LitElement {
     const floors = twoStoreys
       ? ["first", "ground", "shed", "outside"]
       : ["attic", "first", "ground", "shed", "outside"];
+    const weatherChanged =
+      this.weatherDraft !== null &&
+      this.weatherDraft !== (this.view?.weather?.chosen ?? "");
     const changed =
-      this.aircoDraft !== null &&
-      draftsChanged(this.aircoDraft, toDrafts(this.view?.aircos ?? []));
+      (this.aircoDraft !== null &&
+        draftsChanged(this.aircoDraft, toDrafts(this.view?.aircos ?? []))) ||
+      weatherChanged;
     const save = async () => {
       const errors = draftErrors(list, this.states);
       this.aircoErrors = errors;
@@ -1142,6 +1393,9 @@ export class ZephyrSettings extends LitElement {
         const r = (await this.houseCall({
           type: "zephyr/aircos/update",
           aircos: toPayload(list, this.states),
+          ...(weatherChanged
+            ? { weather_entity: this.weatherDraft || null }
+            : {}),
         })) as {
           ok: boolean;
           errors?: Record<string, string>;
@@ -1152,6 +1406,7 @@ export class ZephyrSettings extends LitElement {
           return;
         }
         this.aircoDraft = null;
+        this.weatherDraft = null;
         this.aircoNote = this.tr(
           r.reload ? "settings.restarting" : "settings.saved",
         );
@@ -1173,68 +1428,132 @@ export class ZephyrSettings extends LitElement {
       aria-label=${this.tr(many ? "aircos.title_many" : "aircos.title")}
     >
       <p class="muted">${this.tr("aircos.sub")}</p>
-      ${list.map((d, i) => {
+      ${displayOrder(list).map((i, pos, order) => {
+        const d = list[i];
         const kind = draftMeterKind(d, this.states);
+        const same = order.filter((j) => list[j].kind === d.kind);
+        const kinds = new Set(list.map((x) => x.kind));
+        const head =
+          kinds.size > 1 && (pos === 0 || list[order[pos - 1]].kind !== d.kind)
+            ? html`<h3 class="kindhead">
+                ${this.tr(`aircos.kinds_head.${d.kind}`)}
+              </h3>`
+            : nothing;
         const fallback = aircoName(
           null,
-          i,
-          list.length,
-          this.tr("stroom.kind_airco"),
+          same.indexOf(i),
+          same.length,
+          this.tr(`aircos.kinds.${d.kind}`),
         );
-        return html`<div class="ac">
-          <div class="achead">
-            <input
-              class="aname"
-              type="text"
-              aria-label=${this.tr("aircos.name")}
-              placeholder=${fallback}
-              .value=${d.name}
-              ?disabled=${!canEdit || this.aircoBusy}
-              @input=${(e: Event) => this.setAirco(i, { name: (e.target as HTMLInputElement).value })}
-            />
-            ${
-              canEdit
-                ? html`<button
-                    type="button"
-                    class="link"
-                    ?disabled=${this.aircoBusy}
-                    @click=${() => {
-                      this.aircoDraft = list.filter((_, j) => j !== i);
-                      this.aircoErrors = {};
-                    }}
-                  >
-                    ${this.tr("aircos.remove")}
-                  </button>`
-                : nothing
-            }
-          </div>
-          <div class="agrid">
-            ${this.aircoEntity(i, "energy_entity", canEdit)}
-            ${this.aircoEntity(i, "power_entity", canEdit)}
-            ${kind === "current" ? this.aircoEntity(i, "voltage_entity", canEdit) : nothing}
-            ${this.aircoEntity(i, "climate_entity", canEdit)}
-            <span class="alabel">${this.tr("settings.house_floor")}</span>
-            <div
-              class="chips"
-              role="group"
-              aria-label=${this.tr("settings.house_floor")}
-            >
-              ${floors.map((f) => {
-                const on =
-                  (twoStoreys && d.floor === "attic" ? "first" : d.floor) === f;
-                return html`<button
-                  type="button"
-                  class=${on ? "chip on" : "chip"}
-                  aria-pressed=${on ? "true" : "false"}
-                  ?disabled=${!canEdit || this.aircoBusy}
-                  @click=${() => this.setAirco(i, { floor: on ? "" : f })}
-                >
-                  ${this.tr(`settings.floors.${f}`)}
-                </button>`;
-              })}
+        return html`${head}
+          <div class="ac">
+            <div class="achead">
+              <input
+                class="aname"
+                type="text"
+                aria-label=${this.tr("aircos.name")}
+                placeholder=${fallback}
+                .value=${d.name}
+                ?disabled=${!canEdit || this.aircoBusy}
+                @input=${(e: Event) => this.setAirco(i, { name: (e.target as HTMLInputElement).value })}
+              />
+              ${
+                canEdit
+                  ? html`<button
+                      type="button"
+                      class="link"
+                      ?disabled=${this.aircoBusy}
+                      @click=${() => {
+                        this.aircoDraft = list.filter((_, j) => j !== i);
+                        this.aircoErrors = {};
+                      }}
+                    >
+                      ${this.tr("aircos.remove")}
+                    </button>`
+                  : nothing
+              }
             </div>
-          </div>
-        </div>`;
+            <div class="agrid">
+              <span class="alabel">${this.tr("aircos.kind")}</span>
+              <div
+                class="chips"
+                role="group"
+                aria-label=${this.tr("aircos.kind")}
+              >
+                ${KIND_ORDER.map(
+                  (k: ConsumerKind) =>
+                    html`<button
+                      type="button"
+                      class=${d.kind === k ? "chip on" : "chip"}
+                      aria-pressed=${d.kind === k ? "true" : "false"}
+                      ?disabled=${!canEdit || this.aircoBusy}
+                      @click=${() =>
+                        d.kind !== k &&
+                        this.setAirco(
+                          i,
+                          d.id
+                            ? { kind: k, not_from_battery: k === "airco" }
+                            : kindDefaults(k),
+                        )}
+                    >
+                      ${this.tr(`aircos.kinds.${k}`)}
+                    </button>`,
+                )}
+              </div>
+              ${this.aircoEntity(i, "energy_entity", canEdit)}
+              ${this.renderExtraCounters(i, canEdit)}
+              ${this.aircoEntity(i, "power_entity", canEdit)}
+              ${kind === "current" ? this.aircoEntity(i, "voltage_entity", canEdit) : nothing}
+              ${d.kind === "airco" ? this.aircoEntity(i, "climate_entity", canEdit) : nothing}
+              <span class="alabel">${this.tr("settings.house_floor")}</span>
+              <div
+                class="chips"
+                role="group"
+                aria-label=${this.tr("settings.house_floor")}
+              >
+                ${floors.map((f) => {
+                  const on =
+                    (twoStoreys && d.floor === "attic" ? "first" : d.floor) ===
+                    f;
+                  return html`<button
+                    type="button"
+                    class=${on ? "chip on" : "chip"}
+                    aria-pressed=${on ? "true" : "false"}
+                    ?disabled=${!canEdit || this.aircoBusy}
+                    @click=${() => this.setAirco(i, { floor: on ? "" : f })}
+                  >
+                    ${this.tr(`settings.floors.${f}`)}
+                  </button>`;
+                })}
+              </div>
+              <label for=${`a-${i}-nfb`}
+                >${this.tr("aircos.not_from_battery")}</label
+              >
+              <div class="afield">
+                <button
+                  id=${`a-${i}-nfb`}
+                  type="button"
+                  role="switch"
+                  class="switch"
+                  aria-checked=${d.not_from_battery ? "true" : "false"}
+                  ?disabled=${!canEdit || this.aircoBusy}
+                  @click=${() => this.setAirco(i, { not_from_battery: !d.not_from_battery })}
+                >
+                  <span></span>
+                </button>
+                <span class="hint"
+                  >${this.tr(
+                    d.not_from_battery
+                      ? d.kind === "airco"
+                        ? "aircos.nfb_on_airco"
+                        : "aircos.nfb_on"
+                      : "aircos.nfb_off",
+                  )}</span
+                >
+              </div>
+              ${this.renderAircoTemp(i, canEdit)}
+            </div>
+          </div>`;
       })}
       ${
         canEdit
@@ -1244,11 +1563,12 @@ export class ZephyrSettings extends LitElement {
               ?disabled=${this.aircoBusy}
               @click=${() => (this.aircoDraft = [...list, newDraft()])}
             >
-              + ${this.tr("aircos.add")}
+              + ${this.tr("aircos.add_consumer")}
             </button>`
           : nothing
       }
-      <p class="muted small">${this.tr("aircos.modes_note")}</p>
+      ${list.some((d) => d.temperature) ? this.renderWeather(canEdit) : nothing}
+      ${list.some((d) => d.kind === "airco") ? html`<p class="muted small">${this.tr("aircos.modes_note")}</p>` : nothing}
       ${this.aircoErrors.base ? html`<p class="error" role="alert">${this.aircoErrors.base}</p>` : nothing}
       ${this.aircoNote ? html`<p class="note" role="status">${this.aircoNote}</p>` : nothing}
       ${
@@ -3410,6 +3730,41 @@ export class ZephyrSettings extends LitElement {
       color: var(--z-muted);
       font-size: 13px;
       font-weight: 500;
+    }
+    .kindhead {
+      margin: 8px 0 -4px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--z-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .addcounter {
+      font-size: 13px;
+      padding: 0;
+      align-self: flex-start;
+      text-align: left;
+    }
+    .tbox {
+      grid-column: 1 / -1;
+      margin-top: 4px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: color-mix(in srgb, var(--z-charge) 12%, transparent);
+      border: 1px solid color-mix(in srgb, var(--z-charge) 35%, transparent);
+      display: grid;
+      gap: 10px;
+    }
+    .tlearn p {
+      margin: 0;
+      font-size: 13px;
+    }
+    .tlearn {
+      display: grid;
+      gap: 4px;
+    }
+    .agrid.weather {
+      margin-top: 4px;
     }
     .agrid .chips {
       justify-content: flex-start;
