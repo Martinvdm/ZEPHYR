@@ -142,7 +142,9 @@ FAILED_START_W: Final = 50
 """A set blocked after a failed start that does (almost) nothing is not a second controller; one that runs is."""
 LAST_LIMITS_KEY: Final = "_last_limits"
 P1_QUALITY_KEY: Final = "_p1_quality"
-SHORTFALL_KEY: Final = "_shortfall"  # the shortfall periods per set, over a restart
+SHORTFALL_KEY: Final = "_shortfall"
+TWIN_DRIFT_LOG: Final = 0.5
+"""%-points per hour (over at least 3 h) before a drifting twin is logged."""  # the shortfall periods per set, over a restart
 """Key in the writes store with the P1 stale and invalid events of the last 24 h."""
 """Key in the writes store with the last own limits per set (scan #17)."""
 
@@ -264,6 +266,8 @@ class ZephyrControl:
         self.self_use_last: dict[str, Any] | None = None
         self._self_use_task: asyncio.Task[None] | None = None
         self._self_use_store: Store[dict[str, Any]] = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}.self_use")
+        self._twin_checked = -1e9
+        self._twin_drift_logged: dict[Any, float] = {}
         from .small_power import SmallPower
 
         self.small_power = SmallPower(hass, self, entry.entry_id)
@@ -812,6 +816,24 @@ class ZephyrControl:
             )
             for key, c in self.runtime.coordinators.items()
         ]
+
+    def _watch_twin(self, now: float) -> None:
+        """Shadow mode, every 10 min: the twin drains the sets' own use, and a drifting twin is logged (§A)."""
+        if now - self._twin_checked < 600:
+            return
+        self._twin_checked = now
+        costs = self.runtime.costs
+        if costs is not None:
+            try:
+                self.engine.twin_self_use_w = float(costs.self_use_w()[0] or 0.0)
+            except Exception:  # never let a missing estimate stop the controller
+                self.engine.twin_self_use_w = 0.0
+        summary = self.engine.twin_summary() or {}
+        for item in summary.get("sets") or []:
+            drift = item.get("drift_pct_per_h")
+            if drift is not None and abs(drift) > TWIN_DRIFT_LOG and now - self._twin_drift_logged.get(item.get("set"), -1e9) > 3600:
+                self._twin_drift_logged[item.get("set")] = now
+                self._log_event("twin_drift", set=item.get("set"), drift_pct_per_h=drift)
 
     def _watch_shortfalls(self, now: float) -> None:
         """Every new report: does the set do less than its own limit (heat)? Log start and end."""
@@ -1406,6 +1428,7 @@ class ZephyrControl:
         now = time.monotonic()
         if self.shadow:
             self._watch_limits_in_shadow(now)
+            self._watch_twin(now)
         self._watch_shortfalls(now)
         views = self._views()
         plan_action = None

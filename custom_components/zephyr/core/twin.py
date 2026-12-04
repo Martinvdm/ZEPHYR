@@ -29,7 +29,14 @@ started from the real set and changed by its own power (in × η_in, out ÷ η_o
 follow that content, not the real SOC: a twin that delivers while the real set stands still runs
 empty, as a live set would. It is set equal to the real set again at local midnight and whenever
 the real set becomes full or empty (``resyncs``: how far the twin had drifted). The planner keeps
-using the real SOC. No own use in standby (V16: not measurable, < ~7 W).
+using the real SOC.
+
+Efficiency and own use (OPDRACHT-tweeling-drift-dagtotalen §A): the twin learns per set how much
+the real set's SOC moves per kWh at the AC side (``EtaLearner``: stretches of one direction without
+solar on the set, from one SOC step to another at least 8 %-points further, median of the last
+7 days), and drains the set's own use (W) all the time. Until 3 stretches are measured it uses
+``ETA_IN``/``ETA_OUT``. While twin and real set do the same, the drift of the twin's SOC against the
+real SOC is followed (``drift_pct_per_h``).
 
 Known limits: the delay is an estimate (the real poll age varies); the set's
 own PV inputs are counted with the real set.
@@ -47,6 +54,65 @@ from .settings import Settings
 
 RAMP_DOWN = 2000.0
 """W/s a set needs to ramp down (measured: much faster than up)."""
+
+LEARN_MIN_STEP = 8.0
+"""%-points of real SOC one stretch must cover before it counts."""
+LEARN_MIN_W = 50.0
+LEARN_KEEP_S = 7 * 86400
+LEARN_MIN_SAMPLES = 3
+ETA_RANGE = (0.6, 1.1)
+"""Apparent efficiencies outside this range are not taken (a jump in SOC, solar not seen)."""
+DRIFT_SAME_W = 50.0
+DRIFT_WINDOW_S = 6 * 3600
+DRIFT_MIN_S = 3 * 3600
+
+
+@dataclass(slots=True)
+class EtaLearner:
+    """Apparent efficiency of a real set: AC energy against the change of its SOC (BMS)."""
+
+    samples: dict[str, deque[tuple[float, float]]] = field(
+        default_factory=lambda: {"charge": deque(maxlen=50), "deliver": deque(maxlen=50)}
+    )
+    _sign: int = 0
+    _soc0: float | None = None
+    _wh: float = 0.0
+    _at: float | None = None
+    _soc: float | None = None
+
+    def update(self, now: float, soc: float, power: float, solar: float, capacity_kwh: float) -> None:
+        sign = 1 if power > LEARN_MIN_W else -1 if power < -LEARN_MIN_W else 0
+        last = self._at
+        if last is None or not 0 < now - last < 120 or sign == 0 or solar >= 10 or capacity_kwh <= 0 or sign != self._sign:
+            self._sign = sign if solar < 10 else 0
+            self._soc0, self._wh, self._soc = None, 0.0, soc
+            self._at = now
+            return
+        self._wh += power * (now - last) / 3600
+        self._at = now
+        if self._soc0 is None:
+            if self._soc is not None and soc != self._soc:
+                self._soc0, self._wh = soc, 0.0  # start on a SOC step: both ends on an edge
+            self._soc = soc
+            return
+        self._soc = soc
+        step = abs(soc - self._soc0)
+        if step < LEARN_MIN_STEP or soc == self._soc0:
+            return
+        content = step / 100 * capacity_kwh
+        ac = abs(self._wh) / 1000
+        if ac > 0:
+            eta = content / ac if sign > 0 else ac / content
+            if ETA_RANGE[0] <= eta <= ETA_RANGE[1]:
+                self.samples["charge" if sign > 0 else "deliver"].append((now, eta))
+        self._soc0, self._wh = soc, 0.0
+
+    def eta(self, direction: str, now: float) -> float | None:
+        recent = sorted(e for t, e in self.samples[direction] if now - t <= LEARN_KEEP_S)
+        if len(recent) < LEARN_MIN_SAMPLES:
+            return None
+        mid = len(recent) // 2
+        return recent[mid] if len(recent) % 2 else (recent[mid - 1] + recent[mid]) / 2
 
 
 @dataclass(slots=True)
@@ -73,6 +139,13 @@ class TwinSet:
     resyncs: deque[dict[str, Any]] = field(default_factory=lambda: deque(maxlen=20))
     startup_time: float | None = None
     """The model's measured start time (s); None = ``settings.startup_time`` (M7b toets 2-12)."""
+    self_use_w: float = 0.0
+    """Own use of the set (W), drained all the time (from the own-use estimate)."""
+    learner: EtaLearner = field(default_factory=EtaLearner)
+    _eta_in: float = ETA_IN
+    _eta_out: float = ETA_OUT
+    _drift: deque[tuple[float, float, float]] = field(default_factory=deque)
+    _drift_prev: tuple[float, float] | None = None
     _real_edge: str | None = None
     """``full`` / ``empty`` while the real set is there (a resync happens on the way in)."""
     _wake_at: float | None = None
@@ -143,7 +216,8 @@ class TwinSet:
         wh = self.power * dt / 3600
         if self.energy_kwh is not None and self.capacity_kwh > 0:
             kwh = wh / 1000
-            change = kwh * ETA_IN if kwh > 0 else kwh / ETA_OUT
+            change = kwh * self._eta_in if kwh > 0 else kwh / self._eta_out
+            change -= self.self_use_w * dt / 3600 / 1000
             room = self.capacity_kwh - self.energy_kwh if change > 0 else self.energy_kwh
             if abs(change) > room:
                 wh *= room / abs(change) if change else 0.0
@@ -178,6 +252,7 @@ class TwinSet:
         if self.energy_kwh is not None:
             self.resyncs.append({"at": at, "reason": reason, "twin_kwh": round(self.energy_kwh, 3), "real_kwh": round(real_kwh, 3)})
         self.energy_kwh = real_kwh
+        self._drift_prev = None  # a jump, not drift
 
     def _check_real(self, real: SetReport, at: str | None) -> None:
         """Start from the real set; resync when it becomes full or empty."""
@@ -214,10 +289,50 @@ class TwinSet:
         """The power as the set would report it (``report_lag`` behind)."""
         return self.power_at(now, now - self.settings.report_lag)
 
+    def efficiency(self, now: float) -> dict[str, Any]:
+        """The efficiencies and own use the twin works with, and where they come from."""
+        charge, deliver = self.learner.eta("charge", now), self.learner.eta("deliver", now)
+        return {
+            "eta_charge": round(self._eta_in, 3),
+            "eta_charge_source": "measured" if charge is not None else "default",
+            "eta_deliver": round(self._eta_out, 3),
+            "eta_deliver_source": "measured" if deliver is not None else "default",
+            "self_use_w": round(self.self_use_w, 1),
+            "drift_pct_per_h": self.drift_pct_per_h,
+        }
+
+    @property
+    def drift_pct_per_h(self) -> float | None:
+        """How fast the twin's SOC moves away from the real SOC while both do the same (%-points/h)."""
+        seconds = sum(dt for _, _, dt in self._drift)
+        if seconds < DRIFT_MIN_S:
+            return None
+        return round(sum(dd for _, dd, _ in self._drift) / seconds * 3600, 2)
+
+    def _follow(self, real: SetReport, now: float) -> None:
+        """Learn the real set's efficiency and follow the drift (§A)."""
+        if self.capacity_kwh > 0:
+            self.learner.update(now, real.soc, real.battery_power_ac, real.solar_power, self.capacity_kwh)
+            charge, deliver = self.learner.eta("charge", now), self.learner.eta("deliver", now)
+            self._eta_in = charge if charge is not None else ETA_IN
+            self._eta_out = deliver if deliver is not None else ETA_OUT
+        soc = self.soc
+        if soc is None or abs(self.power - real.battery_power_ac) >= DRIFT_SAME_W:
+            self._drift_prev = None
+        else:
+            d = soc - real.soc
+            prev = self._drift_prev
+            if prev is not None and 0 < now - prev[0] < 120:
+                self._drift.append((now, d - prev[1], now - prev[0]))
+            self._drift_prev = (now, d)
+        while self._drift and now - self._drift[0][0] > DRIFT_WINDOW_S:
+            self._drift.popleft()
+
     def view(self, real: SetReport, now: float, at: str | None = None) -> SetReport:
         """The real report with the battery (power and, with a capacity, SOC) swapped for the twin."""
         self.advance(now)
         self._check_real(real, at)
+        self._follow(real, now)
         soc = self.soc
         p = self.reported(now)
         charge, deliver = max(p, 0.0), max(-p, 0.0)
