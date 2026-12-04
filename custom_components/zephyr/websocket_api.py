@@ -426,6 +426,16 @@ DIST_FIELDS = ("starts_1h", "failed_starts", "blocked_s", "learned_start_s")
 """The distributor's figures per set that the panel gets (M7c §11)."""
 
 
+def _set_cycles_value(coordinator: Any, runtime: Any, entry: ZephyrConfigEntry) -> float | None:
+    """Cycles of a set as the sensor shows them (OPDRACHT-sensoren-pack-cycli §2)."""
+    from .sensor import _cycles_of
+
+    if getattr(runtime, "energy", None) is None:
+        return None
+    cycles = _cycles_of(coordinator, runtime, runtime.energy, entry)
+    return None if cycles is None or cycles.value is None else round(cycles.value, 1)
+
+
 def sets_view(hass: HomeAssistant, entry: ZephyrConfigEntry) -> dict[str, Any]:
     """Sets with their packs, cell balance and history (SPEC-ui §3.3).
 
@@ -482,6 +492,8 @@ def sets_view(hass: HomeAssistant, entry: ZephyrConfigEntry) -> dict[str, Any]:
                 "cycles_before": entry.subentries[coordinator.subentry_id].data.get(CONF_SET_CYCLES_BEFORE)
                 if coordinator.subentry_id in entry.subentries
                 else None,
+                # The running count of the sensor, for the dashboard card (sets card).
+                "cycles": _set_cycles_value(coordinator, runtime, entry),
                 "host": coordinator.host,
                 "serial": coordinator.serial,
                 "model": coordinator.model_name,

@@ -1815,6 +1815,46 @@ var rt = {
 			left_step: "nog {t}",
 			left_total: "totaal nog {t}",
 			pause_short: "pauze op 0 W"
+		},
+		card: {
+			prices_title: "Prijzen en plan",
+			now: "Nu",
+			tomorrow_at: "na 13:00",
+			not_loaded: "ZEPHYR is niet geladen.",
+			sets_title: "Accu",
+			sets_sub: "{sets} sets · {packs} accu's · {kwh} kWh",
+			together: "Samen",
+			delivering: "leveren",
+			charging: "laden",
+			idle: "stil",
+			cycles: "Cycli",
+			cycles_n: "{n} cycli",
+			state_del: "Leveren",
+			state_chg: "Laden",
+			state_idle: "Stil",
+			offline: "Offline",
+			charge_max: "laden {w}",
+			deliver_max: "{w} leveren",
+			pack: "Accu {n}",
+			updated: "Bijgewerkt {time}",
+			name_prices: "ZEPHYR prijzen en plan",
+			desc_prices: "Prijzen, plan en accu-lading, zoals in het ZEPHYR-paneel.",
+			name_sets: "ZEPHYR sets",
+			desc_sets: "Vermogen, lading per accu en cycli per set.",
+			opt: {
+				title: "Titel (leeg = standaard)",
+				period: "Periode",
+				tabs: "Tabs vandaag/morgen/48 u",
+				stats: "Regel met prijzen",
+				lane: "Strook met acties",
+				legend: "Legenda",
+				height: "Hoogte van de grafiek",
+				total: "Totaalregel",
+				packs: "Accu's per set",
+				footer: "Cycli en temperatuur",
+				columns: "Kolommen"
+			},
+			soc_line: "Accu %"
 		}
 	},
 	en: {
@@ -2956,6 +2996,46 @@ var rt = {
 			left_step: "{t} left",
 			left_total: "{t} left in total",
 			pause_short: "pause at 0 W"
+		},
+		card: {
+			prices_title: "Prices and plan",
+			now: "Now",
+			tomorrow_at: "after 13:00",
+			not_loaded: "ZEPHYR is not loaded.",
+			sets_title: "Battery",
+			sets_sub: "{sets} sets · {packs} batteries · {kwh} kWh",
+			together: "Together",
+			delivering: "delivering",
+			charging: "charging",
+			idle: "idle",
+			cycles: "Cycles",
+			cycles_n: "{n} cycles",
+			state_del: "Delivering",
+			state_chg: "Charging",
+			state_idle: "Idle",
+			offline: "Offline",
+			charge_max: "charge {w}",
+			deliver_max: "{w} deliver",
+			pack: "Battery {n}",
+			updated: "Updated {time}",
+			name_prices: "ZEPHYR prices and plan",
+			desc_prices: "Prices, plan and battery charge, as in the ZEPHYR panel.",
+			name_sets: "ZEPHYR sets",
+			desc_sets: "Power, charge per battery and cycles per set.",
+			opt: {
+				title: "Title (empty = default)",
+				period: "Period",
+				tabs: "Tabs today/tomorrow/48 h",
+				stats: "Line with prices",
+				lane: "Lane with actions",
+				legend: "Legend",
+				height: "Chart height",
+				total: "Total line",
+				packs: "Batteries per set",
+				footer: "Cycles and temperature",
+				columns: "Columns"
+			},
+			soc_line: "Battery %"
 		}
 	}
 };
@@ -3380,7 +3460,7 @@ function Ut() {
 }
 var z = class extends w {
 	constructor(...e) {
-		super(...e), this.uiLang = "en", this.locale = "en", this.timeZone = "UTC", this.narrow = !1, this.runs = [], this.period = Ut(), this.sel = null, this.scrolledFor = "";
+		super(...e), this.uiLang = "en", this.locale = "en", this.timeZone = "UTC", this.narrow = !1, this.runs = [], this.embedded = !1, this.opts = {}, this.period = Ut(), this.sel = null, this.scrolledFor = "";
 	}
 	tr(e, t = {}) {
 		return F(this.uiLang, e, t);
@@ -3411,7 +3491,7 @@ var z = class extends w {
         <div class="skeleton" aria-hidden="true"></div>
       </section>`;
 		let t = this.visible(), n = gt(e.quarters, 0, this.timeZone), r = gt(e.quarters, 1, this.timeZone), i = _t(n), a = _t(r), o = vt(e.quarters), s = o >= 0 ? e.quarters[o] : void 0, c = this.period === "today" ? "plan.title_today" : this.period === "tomorrow" ? "plan.title_tomorrow" : "plan.title_both";
-		return b`<section class="card" aria-label=${this.tr("plan.title")}>
+		return this.embedded ? this.renderEmbedded(e, t, c) : b`<section class="card" aria-label=${this.tr("plan.title")}>
       <div class="head">
         <h2>${this.tr("plan.title")} · ${this.tr(c)}</h2>
         <div class="tabs" role="group" aria-label=${this.tr("plan.period")}>
@@ -3443,6 +3523,54 @@ var z = class extends w {
       ${this.legend(t)}
       <slot></slot>
     </section>`;
+	}
+	renderEmbedded(e, t, n) {
+		let r = this.opts, i = vt(e.quarters), a = i >= 0 ? e.quarters[i] : void 0, o = _t(gt(e.quarters, 0, this.timeZone)), s = _t(gt(e.quarters, 1, this.timeZone)), c = (e) => e ? `${O(e.min.buy, this.locale)} – ${O(e.max.buy, this.locale)}` : null, l = r.title ?? `${this.tr("card.prices_title")} · ${this.tr(n)}`;
+		return b`<section class="card embedded" aria-label=${l}>
+      ${l || r.tabs !== !1 ? b`<div class="head">
+              ${l ? b`<h2>${l}</h2>` : b`<span></span>`}
+              ${r.tabs === !1 ? C : b`<div
+                      class="tabs"
+                      role="group"
+                      aria-label=${this.tr("plan.period")}
+                    >
+                      ${Ht.map(([e, t]) => b`<button
+                            type="button"
+                            class=${this.period === e ? "on" : ""}
+                            aria-pressed=${this.period === e ? "true" : "false"}
+                            @click=${() => this.pick(e)}
+                          >
+                            ${this.tr(t)}
+                          </button>`)}
+                    </div>`}
+            </div>` : C}
+      ${r.stats === !1 ? C : b`<div class="estats">
+              <span
+                >${this.tr("card.now")}
+                <b
+                  >${a?.buy == null ? "–" : O(a.buy, this.locale)}</b
+                ></span
+              >
+              ${o ? b`<span>${this.tr("plan.today")} <b>${c(o)}</b></span>` : C}
+              <span
+                >${this.tr("plan.tomorrow")}
+                <b>${c(s) ?? this.tr("card.tomorrow_at")}</b></span
+              >
+            </div>`}
+      ${t.length ? this.chart(t) : b`<p class="empty">${this.tr("plan.no_quarters")}</p>`}
+      ${r.legend === !1 ? C : this.shortLegend()}
+    </section>`;
+	}
+	shortLegend() {
+		return b`<div class="elegend">
+      ${[
+			["var(--z-charge)", "action.charge"],
+			["var(--z-hold)", "action.hold"],
+			["var(--z-deliver)", "action.deliver"],
+			["var(--z-export)", "action.export"]
+		].map(([e, t]) => b`<span><i style=${`background:${e}`}></i>${this.tr(t)}</span>`)}
+      <span><i class="line"></i>${this.tr("card.soc_line")}</span>
+    </div>`;
 	}
 	spreadText(e) {
 		let t = e.max.buy, n = Ot(e.avg, t);
@@ -3612,13 +3740,17 @@ var z = class extends w {
                   >` : C}
           ${p === null ? C : this.tooltip(e[p], p, t)}
         </div>
-        <div class="band" aria-hidden="true">
+        <div
+          class="band"
+          aria-hidden="true"
+          ?hidden=${this.embedded && this.opts.lane === !1}
+        >
           ${yt(e).map((e) => b`<div
                 class=${e.past ? "seg past" : "seg"}
                 style="flex:${e.count} 1 0;background:${e.action ? L(e.action) : "transparent"}"
               ></div>`)}
         </div>
-        ${this.sun(e)} ${this.runLane(e)}
+        ${this.embedded ? C : b`${this.sun(e)} ${this.runLane(e)}`}
         <div class="ticks" aria-hidden="true">
           ${f.map((t) => b`<span style="left:${s(t)}">${M(e[t].start, this.locale, this.timeZone)}</span>`)}
         </div>
@@ -3784,6 +3916,49 @@ var z = class extends w {
         vertical-align: middle;
         white-space: nowrap;
       }
+      .card.embedded {
+        background: none;
+        border: 0;
+        border-radius: 0;
+        padding: 0;
+        gap: 10px;
+      }
+      .band[hidden] {
+        display: none;
+      }
+      .elegend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 14px;
+        font-size: 12px;
+        color: var(--z-muted);
+      }
+      .elegend i {
+        display: inline-block;
+        width: 10px;
+        height: 10px;
+        border-radius: 3px;
+        margin-right: 5px;
+        vertical-align: -1px;
+      }
+      .elegend i.line {
+        height: 3px;
+        border-radius: 2px;
+        background: var(--z-text);
+        vertical-align: 2px;
+      }
+      .estats {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 22px;
+        font-size: 13px;
+        color: var(--z-muted);
+      }
+      .estats b {
+        color: var(--z-text);
+        font-size: 15px;
+        font-variant-numeric: tabular-nums;
+      }
       .skeleton {
         height: 320px;
         border-radius: 12px;
@@ -3898,7 +4073,7 @@ var z = class extends w {
       .axis {
         position: absolute;
         top: 26px;
-        height: 220px;
+        height: var(--z-plot-h, 220px);
         display: flex;
         flex-direction: column;
         justify-content: space-between;
@@ -3918,7 +4093,7 @@ var z = class extends w {
       }
       .plot {
         position: relative;
-        height: 220px;
+        height: var(--z-plot-h, 220px);
         border-bottom: 1px solid var(--z-border);
         touch-action: pan-x;
       }
@@ -4236,7 +4411,7 @@ var z = class extends w {
     `];
 	}
 };
-R([T({ attribute: !1 })], z.prototype, "view", void 0), R([T({ attribute: !1 })], z.prototype, "uiLang", void 0), R([T()], z.prototype, "locale", void 0), R([T()], z.prototype, "timeZone", void 0), R([T({ type: Boolean })], z.prototype, "narrow", void 0), R([T({ attribute: !1 })], z.prototype, "runs", void 0), R([T({ attribute: !1 })], z.prototype, "period", void 0), R([E()], z.prototype, "sel", void 0), z = R([r("zephyr-prices-plan")], z);
+R([T({ attribute: !1 })], z.prototype, "view", void 0), R([T({ attribute: !1 })], z.prototype, "uiLang", void 0), R([T()], z.prototype, "locale", void 0), R([T()], z.prototype, "timeZone", void 0), R([T({ type: Boolean })], z.prototype, "narrow", void 0), R([T({ attribute: !1 })], z.prototype, "runs", void 0), R([T({ type: Boolean })], z.prototype, "embedded", void 0), R([T({ attribute: !1 })], z.prototype, "opts", void 0), R([T({ attribute: !1 })], z.prototype, "period", void 0), R([E()], z.prototype, "sel", void 0), z = R([r("zephyr-prices-plan")], z);
 // src/set-edit.ts
 var B = class extends w {
 	constructor(...e) {

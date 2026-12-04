@@ -6,7 +6,7 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "build": "vite build && node scripts/copy-assets.mjs",
+    "build": "vite build && vite build -c vite.cards.config.ts && node scripts/copy-assets.mjs",
     "check": "tsc --noEmit",
     "test": "vitest run"
   },
