@@ -1545,7 +1545,7 @@
   "aircos": {
     "title": "Large consumers",
     "title_many": "Large consumers",
-    "sub": "ZEPHYR counts large consumers with their own counter apart from the house profile. In the modes below an air conditioner is fed from sun or grid, never from the battery.",
+    "sub": "ZEPHYR counts large consumers with their own counter apart from the house profile. What may not use the battery is supplied from solar or grid; ZEPHYR does not control the consumers themselves.",
     "name": "Name",
     "energy_entity": "Energy counter (kWh)",
     "power_entity": "Power (W) or current (A)",
@@ -1567,8 +1567,48 @@
       "not_found": "Entity not found.",
       "not_climate": "Choose a climate entity.",
       "entity_missing": "Entity not found.",
-      "entity_domain": "Wrong kind of entity."
-    }
+      "entity_domain": "Wrong kind of entity.",
+      "heating_limit": "Between {min} and {max} °C.",
+      "not_weather": "Choose a weather entity."
+    },
+    "temperature": "On outdoor temperature",
+    "temperature_hint": "Learns the use against the outdoor temperature, to forecast it.",
+    "heating_limit": "Heating limit",
+    "heating_limit_hint": "Above this outdoor temperature there is no more heating (10–22 °C).",
+    "outdoor_entity": "Outdoor temperature",
+    "learn_after_save": "ZEPHYR learns after saving, every night, from the counter and the outdoor temperature. After 10 cold days there is a forecast.",
+    "learned": "Learned: {a} kWh per degree day, standby {w} W",
+    "learned_days": "from {n} cold days",
+    "learning": "Still learning: {n} of {of} cold days.",
+    "learning_spread": "Still learning: too little difference in outdoor temperature ({n} cold days).",
+    "learning_no_slope": "No link with the outdoor temperature found; the use stays in the house profile.",
+    "yesterday": "Yesterday {exp} kWh expected, {meas} kWh measured",
+    "today": "today expected {kwh} kWh",
+    "not_in_plan_yet": "Until then the plan uses the normal house profile.",
+    "weather": "Weather forecast",
+    "weather_auto": "Automatic ({name})",
+    "weather_hint": "For the expected outdoor temperature, and without an own sensor also for learning.",
+    "yesterday_measured": "Yesterday {meas} kWh measured",
+    "outdoor_hint": "Empty: the temperature from the weather forecast.",
+    "kind": "Kind",
+    "kinds": {
+      "airco": "Air conditioner",
+      "heat_pump": "Heat pump",
+      "other": "Other"
+    },
+    "kinds_head": {
+      "heat_pump": "Heat pumps",
+      "airco": "Air conditioners",
+      "other": "Other"
+    },
+    "not_from_battery": "Not from the battery",
+    "nfb_on_airco": "In the modes below never from the battery; solar or grid supplies it.",
+    "nfb_on": "Never from the battery; solar or grid supplies it.",
+    "nfb_off": "May use the battery; ZEPHYR only forecasts its use apart.",
+    "extra_counter": "Counter {n} (kWh)",
+    "add_counter": "add a counter",
+    "add_consumer": "Add a consumer",
+    "in_plan": "The plan uses this: more use on a cold day, less on a mild one."
   },
   "bill": {
     "title": "Energy bill · {period}",

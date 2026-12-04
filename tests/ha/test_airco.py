@@ -209,8 +209,10 @@ async def test_more_air_conditioners_from_the_panel(
     assert [(d["id"], d["floor"]) for d in aircos] == [("airco", "ground"), ("airco_2", "first")]
 
     await client.send_json_auto_id({"type": "zephyr/settings/get"})
-    listed = (await client.receive_json())["result"]["aircos"]
+    result = (await client.receive_json())["result"]
+    listed = result["aircos"]
     assert [a["meter_kind"] for a in listed] == [None, "current"] and listed[1]["power_factor"] == 0.95
+    assert result["weather"]["chosen"] is None
     assert "sensor.l1_v" in listed[1]["suggestions"]["voltage"]
 
     # Cost log: the total and per air conditioner.

@@ -235,6 +235,14 @@ def _aircos_view(hass: HomeAssistant, entry: ZephyrConfigEntry) -> list[dict[str
     return out
 
 
+def _weather_view(hass: HomeAssistant, entry: ZephyrConfigEntry) -> dict[str, str | None]:
+    from .const import CONF_WEATHER_ENTITY
+
+    chosen = entry.options.get(CONF_WEATHER_ENTITY) or None
+    states = hass.states.async_all("weather")
+    return {"chosen": chosen, "used": chosen or (states[0].entity_id if states else None)}
+
+
 def _control_entities(hass: HomeAssistant, entry: ZephyrConfigEntry) -> dict[str, str | None]:
     """Entity ids of the mode select and the live switch: the panel controls ZEPHYR through them (SPEC-ui §3)."""
     from homeassistant.helpers import entity_registry as er
@@ -717,6 +725,8 @@ def settings_view(hass: HomeAssistant, entry: ZephyrConfigEntry) -> dict[str, An
         "house": runtime.house.view() if runtime.house is not None else [],
         "house_picture": runtime.house.picture_view() if runtime.house is not None else None,
         "aircos": _aircos_view(hass, entry),
+        # OPDRACHT-verbruikers-temperatuur: the forecast for the outdoor temperature (chosen, or the first weather.*).
+        "weather": _weather_view(hass, entry),
         # OPDRACHT-zonneladen-instelbaar: for the hint below the solar thresholds.
         "min_power": runtime.control.engine.settings.min_power if runtime.control is not None else None,
         # The panel hides the markup within saldering once it has ended (as in zephyr/savings).

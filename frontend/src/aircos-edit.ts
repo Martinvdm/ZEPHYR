@@ -17,7 +17,40 @@ export interface AircoSetting {
   power_factor?: number | null;
   meter_measures_more?: boolean;
   suggestions?: { meter: string[]; voltage: string[] };
+  /** Forecast on the outdoor temperature (OPDRACHT-verbruikers-temperatuur, 0.8.242). */
+  temperature?: boolean;
+  heating_limit_c?: number;
+  outdoor_entity?: string | null;
+  learned?: AircoLearned | null;
+  /** Heat pump and other large consumers (0.8.246); missing = airco. */
+  kind?: ConsumerKind;
+  /** Never from the battery (airco: in the blocked modes). Default: on for an airco, off otherwise. */
+  not_from_battery?: boolean;
+  /** All counters; the first is ``energy_entity``. */
+  energy_entities?: string[];
 }
+
+export type ConsumerKind = "airco" | "heat_pump" | "other";
+/** The order of the kinds in the list: heat pumps first, then air conditioners, then the rest. */
+export const KIND_ORDER: ConsumerKind[] = ["heat_pump", "airco", "other"];
+
+/** What ZEPHYR learned against the outdoor temperature (``learned`` in ``settings/get``). */
+export interface AircoLearned {
+  kwh_per_degree_day: number | null;
+  standby_w: number | null;
+  /** Cold days seen (degree days > 1) and how many are needed. */
+  days: number | null;
+  needed_days: number | null;
+  active: boolean | null;
+  /** Why not active: too_few_cold_days | too_little_spread | no_slope. */
+  reason: string | null;
+  yesterday_expected: number | null;
+  yesterday_measured: number | null;
+  today_kwh: number | null;
+}
+
+/** Default heating limit (°C) and its range, as the backend. */
+export const HEATING_LIMIT = { default: 16, min: 10, max: 22 } as const;
 
 /** What the form edits; ``id`` empty for a new one (the backend gives it one). */
 export interface AircoDraft {
@@ -28,6 +61,14 @@ export interface AircoDraft {
   voltage_entity: string;
   climate_entity: string;
   floor: string;
+  kind: ConsumerKind;
+  not_from_battery: boolean;
+  /** Counters after the first (heat pump: often more, e.g. heating and indoor unit). */
+  extra_energy: string[];
+  temperature: boolean;
+  /** As typed (comma or point); empty = the default. */
+  heating_limit_c: string;
+  outdoor_entity: string;
 }
 
 export const AIRCO_FIELDS = [
@@ -36,7 +77,7 @@ export const AIRCO_FIELDS = [
   "voltage_entity",
   "climate_entity",
 ] as const;
-export type AircoField = (typeof AIRCO_FIELDS)[number];
+export type AircoField = (typeof AIRCO_FIELDS)[number] | "outdoor_entity";
 
 export function toDrafts(list: AircoSetting[]): AircoDraft[] {
   return list.map((a) => ({
@@ -47,10 +88,20 @@ export function toDrafts(list: AircoSetting[]): AircoDraft[] {
     voltage_entity: a.voltage_entity ?? "",
     climate_entity: a.climate_entity ?? "",
     floor: a.floor ?? "",
+    kind: a.kind ?? "airco",
+    not_from_battery: a.not_from_battery ?? (a.kind ?? "airco") === "airco",
+    extra_energy: (a.energy_entities ?? []).slice(1),
+    temperature: Boolean(a.temperature),
+    heating_limit_c:
+      a.heating_limit_c === undefined ||
+      a.heating_limit_c === HEATING_LIMIT.default
+        ? ""
+        : String(a.heating_limit_c),
+    outdoor_entity: a.outdoor_entity ?? "",
   }));
 }
 
-export function newDraft(): AircoDraft {
+export function newDraft(kind: ConsumerKind = "airco"): AircoDraft {
   return {
     id: "",
     name: "",
@@ -59,7 +110,42 @@ export function newDraft(): AircoDraft {
     voltage_entity: "",
     climate_entity: "",
     floor: "",
+    ...kindDefaults(kind),
+    extra_energy: [],
+    heating_limit_c: "",
+    outdoor_entity: "",
   };
+}
+
+/** Defaults that go with a kind: an airco not from the battery; a heat pump on the outdoor temperature. */
+export function kindDefaults(
+  kind: ConsumerKind,
+): Pick<AircoDraft, "kind" | "not_from_battery" | "temperature"> {
+  return {
+    kind,
+    not_from_battery: kind === "airco",
+    temperature: kind === "heat_pump",
+  };
+}
+
+/** Indices of the drafts in display order: by kind (KIND_ORDER), then as added. */
+export function displayOrder(drafts: AircoDraft[]): number[] {
+  return drafts
+    .map((_, i) => i)
+    .sort(
+      (a, b) =>
+        KIND_ORDER.indexOf(drafts[a].kind) -
+          KIND_ORDER.indexOf(drafts[b].kind) || a - b,
+    );
+}
+
+/** The heating limit of a draft as a number, or null when it is not a number in range. */
+export function heatingLimit(d: AircoDraft): number | null {
+  if (!d.heating_limit_c.trim()) return HEATING_LIMIT.default;
+  const v = Number(d.heating_limit_c.replace(",", "."));
+  return Number.isFinite(v) && v >= HEATING_LIMIT.min && v <= HEATING_LIMIT.max
+    ? v
+    : null;
 }
 
 const POWER_UNITS = new Set(["W", "kW"]);
@@ -104,6 +190,8 @@ export function draftErrors(
     if (!d.energy_entity) out[`${i}.energy_entity`] = "required";
     if (draftMeterKind(d, states) === "bad")
       out[`${i}.power_entity`] = "bad_unit";
+    if (d.temperature && heatingLimit(d) === null)
+      out[`${i}.heating_limit_c`] = "heating_limit";
   });
   return out;
 }
@@ -121,8 +209,17 @@ export function toPayload(
       energy_entity: d.energy_entity,
       power_entity: d.power_entity || null,
       voltage_entity: current ? d.voltage_entity || null : null,
-      climate_entity: d.climate_entity || null,
+      climate_entity: d.kind === "airco" ? d.climate_entity || null : null,
       floor: d.floor || null,
+      kind: d.kind,
+      not_from_battery: d.not_from_battery,
+      energy_entities: [
+        d.energy_entity,
+        ...d.extra_energy.filter((e) => e && e !== d.energy_entity),
+      ],
+      temperature: d.temperature,
+      heating_limit_c: heatingLimit(d) ?? HEATING_LIMIT.default,
+      outdoor_entity: d.outdoor_entity || null,
     };
   });
 }
