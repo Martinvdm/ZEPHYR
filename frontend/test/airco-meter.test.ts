@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { aircoExcludedToday, perMeter, type HouseDevice } from "../src/stroom";
+import {
+  aircoExcludedToday,
+  commonLead,
+  hvacState,
+  perMeter,
+  type HouseDevice,
+} from "../src/stroom";
+import { sharedMeters } from "../src/aircos-edit";
 
 const airco = (
   id: string,
@@ -43,5 +50,74 @@ describe("airco measured use (OPDRACHT-ui-verzameld-3-12 §1)", () => {
       ]),
     ).toBeCloseTo(4.6);
     expect(aircoExcludedToday([])).toBeNull();
+  });
+});
+
+describe("shared meter per indoor unit", () => {
+  it("keeps each unit's own climate state on the joined row", () => {
+    const rows = perMeter(
+      [
+        airco("a", "Werkkamer", {
+          shared_with: ["b"],
+          hvac: { mode: "heat", action: "heating" },
+        }),
+        airco("b", "Logeerkamer", {
+          shared_with: ["a"],
+          hvac: { mode: "off", action: "off" },
+        }),
+        airco("c", "Zolder"),
+      ],
+      (k) => k,
+    );
+    expect(rows[0].units).toEqual([
+      { name: "Werkkamer", state: "heating" },
+      { name: "Logeerkamer", state: "off" },
+    ]);
+    expect(rows[1].units).toBeUndefined();
+  });
+
+  it("names a shared meter once with the common start", () => {
+    expect(
+      perMeter(
+        [
+          airco("a", "Airco woonkamer", { shared_with: ["b"] }),
+          airco("b", "Airco slaapkamer", { shared_with: ["a"] }),
+        ],
+        (k) => k,
+      )[0],
+    ).toMatchObject({
+      name: "Airco woonkamer + slaapkamer",
+      units: [
+        { name: "woonkamer", state: null },
+        { name: "slaapkamer", state: null },
+      ],
+    });
+  });
+
+  it("keeps a name whole when nothing is shared", () => {
+    expect(commonLead(["Airco", "Airco 2"])).toEqual({
+      lead: "",
+      rest: ["Airco", "Airco 2"],
+    });
+  });
+
+  it("reads the climate state, action first", () => {
+    expect(hvacState(null)).toBeNull();
+    expect(hvacState({ mode: "heat", action: "idle" })).toBe("idle");
+    expect(hvacState({ mode: "cool", action: null })).toBe("cooling");
+    expect(hvacState({ mode: "fan_only", action: null })).toBe("on");
+    expect(hvacState({ mode: "off", action: null })).toBe("off");
+  });
+
+  it("finds units on the same power meter with another counter", () => {
+    const d = (energy: string, power: string) =>
+      ({ energy_entity: energy, power_entity: power }) as never;
+    const out = sharedMeters([
+      d("sensor.e1", "sensor.p1"),
+      d("sensor.e2", "sensor.p1"),
+      d("sensor.e3", "sensor.p3"),
+    ]);
+    expect(out[0]).toEqual({ mates: [1], counterDiffers: true });
+    expect(out[2]).toEqual({ mates: [], counterDiffers: false });
   });
 });

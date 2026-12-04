@@ -1366,7 +1366,13 @@ var Be = {
 			idle_small: "Stil door kleine vraag (24 u)",
 			idle_small_v: "{d}, {kwh} van het net, {n}×",
 			hm: "{h} u {m} min",
-			min: "{n} min"
+			min: "{n} min",
+			one_meter: "één meter",
+			unit_heating: "{name} verwarmt",
+			unit_cooling: "{name} koelt",
+			unit_on: "{name} aan",
+			unit_idle: "{name} rust",
+			unit_off: "{name} uit"
 		},
 		appl: {
 			title: "Apparaten plannen",
@@ -1597,7 +1603,10 @@ var Be = {
 			extra_counter: "Teller {n} (kWh)",
 			add_counter: "teller toevoegen",
 			add_consumer: "Verbruiker toevoegen",
-			in_plan: "Het plan rekent hiermee: meer verbruik op een koude dag, minder op een zachte."
+			in_plan: "Het plan rekent hiermee: meer verbruik op een koude dag, minder op een zachte.",
+			shared_ok: "Deelt de meter met {names}. ZEPHYR telt deze meter één keer, en kijkt per airco naar de eigen klimaat-entiteit.",
+			shared_differs: "Zelfde vermogensmeter als {names}, maar een andere energieteller. Kies bij allebei dezelfde teller, anders telt ZEPHYR het verbruik dubbel.",
+			shared_take: "Teller van {name} gebruiken"
 		},
 		bill: {
 			title: "Energierekening · {period}",
@@ -2548,7 +2557,13 @@ var Be = {
 			idle_small: "Quiet by small demand (24 h)",
 			idle_small_v: "{d}, {kwh} from the grid, {n}×",
 			hm: "{h} h {m} min",
-			min: "{n} min"
+			min: "{n} min",
+			one_meter: "one meter",
+			unit_heating: "{name} heating",
+			unit_cooling: "{name} cooling",
+			unit_on: "{name} on",
+			unit_idle: "{name} idle",
+			unit_off: "{name} off"
 		},
 		appl: {
 			title: "Plan appliances",
@@ -2779,7 +2794,10 @@ var Be = {
 			extra_counter: "Counter {n} (kWh)",
 			add_counter: "add a counter",
 			add_consumer: "Add a consumer",
-			in_plan: "The plan uses this: more use on a cold day, less on a mild one."
+			in_plan: "The plan uses this: more use on a cold day, less on a mild one.",
+			shared_ok: "Shares the meter with {names}. ZEPHYR counts this meter once and looks at each air conditioner's own climate entity.",
+			shared_differs: "Same power meter as {names}, but a different energy counter. Choose the same counter for both, otherwise ZEPHYR counts the use twice.",
+			shared_take: "Use the counter of {name}"
 		},
 		bill: {
 			title: "Energy bill · {period}",
