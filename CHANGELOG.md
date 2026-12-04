@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### 0.8.288 — Several sets: swap at a difference in kWh
+- With several sets at low demand one set delivers, and another takes over once it holds more. That swap now also needs a difference in energy: new setting *Swap between sets at* (default 0.4 kWh), on top of the 5 points as before. Three SF800 Plus sets (1.92 kWh) at 200 W at night now swap about 3 times instead of ~19; large sets (11 kWh) behave as before. 0 = only the 5 points.
+
 ### 0.8.287 — Several sets: start times learned per set, and a warning when sets do not start
 - How long a start from 0 W may take now grows with what the set has learned: twice its own cold start time, at least 45 s. A slower model gets more room by itself instead of being blocked again and again.
 - A set that is kept running because no other set can take over still has its start time learned when it comes.
