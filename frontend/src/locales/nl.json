@@ -787,6 +787,21 @@
         "label": "Terugleverkosten (incl. btw)",
         "help": "Optioneel: kosten per teruggeleverde kWh. Leeg = 0.",
         "more": "Rekent je leverancier terugleverkosten als vast bedrag per maand of per staffel, laat dit veld dan leeg."
+      },
+      "min_power_deliver": {
+        "label": "Kleinste leververmogen",
+        "help": "Optioneel, in W: hieronder stopt de set met leveren. Leeg = de standaard van het model.",
+        "more": "Een set levert pas stabiel boven een bepaald vermogen. Daaronder stopt ZEPHYR de set in plaats van te blijven zweven. De standaard komt uit het model (2400 AC+: 50 W leveren, 100 W laden; onbekend: 100 W). Lager dan de bodem van het model wordt geweigerd."
+      },
+      "min_power_charge": {
+        "label": "Kleinste laadvermogen",
+        "help": "Optioneel, in W: hieronder stopt de set met laden. Leeg = de standaard van het model.",
+        "more": "Laden heeft vaak meer nodig dan leveren voor het stabiel loopt. De standaard komt uit het model (2400 AC+: 100 W). Lager dan de bodem van het model wordt geweigerd."
+      },
+      "min_power_restart_margin": {
+        "label": "Herstartmarge",
+        "help": "In W: na een stop moet de vraag zoveel boven het kleinste vermogen liggen voor de set weer start.",
+        "more": "Voorkomt aan-uit schakelen rond het kleinste vermogen. Met 100 W kleinste vermogen en 50 W marge start de set weer bij 150 W. 0 = geen marge."
       }
     },
     "restarting": "ZEPHYR start opnieuw met de nieuwe instellingen…",
@@ -820,6 +835,7 @@
       "required": "Mag niet leeg zijn.",
       "unknown_choice": "Onbekende keuze.",
       "choose_one": "Kies minstens één.",
+      "below_model_floor": "Lager dan dit model stabiel haalt.",
       "not_an_entity": "Dit soort entiteit past hier niet.",
       "entity_missing": "Entiteit niet gevonden.",
       "unknown_key": "Onbekende instelling.",

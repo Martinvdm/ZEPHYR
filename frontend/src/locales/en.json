@@ -787,6 +787,21 @@
         "label": "Export costs (incl. VAT)",
         "help": "Optional: costs per exported kWh. Empty = 0.",
         "more": "If your supplier charges export costs as a fixed amount per month or per bracket, leave this field empty."
+      },
+      "min_power_deliver": {
+        "label": "Smallest delivering power",
+        "help": "Optional, in W: below this the set stops delivering. Empty = the standard of the model.",
+        "more": "A set delivers stably only above a certain power. Below it ZEPHYR stops the set instead of hovering. The standard comes from the model (2400 AC+: 50 W delivering, 100 W charging; unknown: 100 W). Lower than the floor of the model is refused."
+      },
+      "min_power_charge": {
+        "label": "Smallest charging power",
+        "help": "Optional, in W: below this the set stops charging. Empty = the standard of the model.",
+        "more": "Charging often needs more than delivering before it runs stably. The standard comes from the model (2400 AC+: 100 W). Lower than the floor of the model is refused."
+      },
+      "min_power_restart_margin": {
+        "label": "Restart margin",
+        "help": "In W: after a stop the demand must be this much above the smallest power before the set starts again.",
+        "more": "Prevents switching on and off around the smallest power. With 100 W smallest power and 50 W margin the set starts again at 150 W. 0 = no margin."
       }
     },
     "restarting": "ZEPHYR is restarting with the new settings…",
@@ -820,6 +835,7 @@
       "required": "May not be empty.",
       "unknown_choice": "Unknown choice.",
       "choose_one": "Choose at least one.",
+      "below_model_floor": "Lower than this model reaches stably.",
       "not_an_entity": "This kind of entity does not fit here.",
       "entity_missing": "Entity not found.",
       "unknown_key": "Unknown setting.",

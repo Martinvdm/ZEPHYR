@@ -31,6 +31,10 @@ class ModelInfo:
     """Measured time from a power command to power (s); None = not measured, the setting's value."""
     cold_startup_s: float | None = None
     """The same from 0 W (standby or idle); None = ``startup_s``."""
+    min_power: tuple[int, int] | None = None
+    """MEET-W9 §7/§8: the standard smallest power (deliver, charge) in W; None = not measured (100 W)."""
+    min_floor: tuple[int, int] | None = None
+    """Below this (deliver, charge) the set did not reach the power stably; None = 20 W."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -57,9 +61,16 @@ def _key(product: str) -> str:
 
 
 def _model(
-    product: str, name: str, charge: int, deliver: int, startup_s: float | None = None, cold_startup_s: float | None = None
+    product: str,
+    name: str,
+    charge: int,
+    deliver: int,
+    startup_s: float | None = None,
+    cold_startup_s: float | None = None,
+    min_power: tuple[int, int] | None = None,
+    min_floor: tuple[int, int] | None = None,
 ) -> ModelInfo:
-    return ModelInfo(product, name, charge, deliver, _CHARGE_T, _DELIVER_T, startup_s, cold_startup_s)
+    return ModelInfo(product, name, charge, deliver, _CHARGE_T, _DELIVER_T, startup_s, cold_startup_s, min_power, min_floor)
 
 
 # Models with the local zenSDK API. Keys are the `product` of the report in
@@ -77,7 +88,9 @@ MODELS: Final[dict[str, ModelInfo]] = {
         _model("solarFlow800Pro", "SolarFlow 800 Pro", 1000, 800),
         _model("solarFlow1600AC+", "SolarFlow 1600 AC+", 1600, 1600),
         _model("solarFlow2400AC", "SolarFlow 2400 AC", 2400, 2400),
-        _model("solarFlow2400AC+", "SolarFlow 2400 AC+", 2400, 2400),
+        # MEET-W9 §8.3 (measured 4-12-2026): 30-150 W reached stably both ways; efficiency
+        # delivering 84-89 % from 50 W (70.5 % at 30 W), charging 87 % at 100 W (63 % at 50 W).
+        _model("solarFlow2400AC+", "SolarFlow 2400 AC+", 2400, 2400, min_power=(50, 100), min_floor=(30, 50)),
         _model("solarFlow2400Pro", "SolarFlow 2400 Pro", 2400, 2400, startup_s=10.0),  # measured
         _model("solarFlow4000AC+", "SolarFlow 4000 AC+", 2400, 2400),
     )
@@ -101,6 +114,26 @@ TEMPERATURE_MARGIN: Final = 2.0
 def model_info(product: str) -> ModelInfo | None:
     """Limits of a known model, or None."""
     return MODELS.get(_key(product))
+
+
+DEFAULT_MIN_POWER: Final = 100
+MIN_POWER_FLOOR: Final = 20
+
+
+def min_power_of(product: str) -> tuple[int, int, str]:
+    """(deliver, charge, source) the model's standard smallest power: ``model`` when measured, else 100 W ``default``."""
+    info = model_info(product)
+    if info is None or info.min_power is None:
+        return DEFAULT_MIN_POWER, DEFAULT_MIN_POWER, "default"
+    return info.min_power[0], info.min_power[1], "model"
+
+
+def min_power_floor(product: str) -> tuple[int, int]:
+    """(deliver, charge): below this the model did not reach the power stably (at least 20 W)."""
+    info = model_info(product)
+    if info is None or info.min_floor is None:
+        return MIN_POWER_FLOOR, MIN_POWER_FLOOR
+    return max(info.min_floor[0], MIN_POWER_FLOOR), max(info.min_floor[1], MIN_POWER_FLOOR)
 
 
 def startup_time(product: str) -> float | None:

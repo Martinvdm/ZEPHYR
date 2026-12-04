@@ -55,7 +55,13 @@ class Settings:
     waits until the set has settled (simulation, M3); SPEC-basis started at 0.7/0.9."""
     deadband: float = 25.0
     min_power: int = 100
-    """W; smaller setpoints become 0."""
+    """W; smaller setpoints become 0. Delivering; charging uses ``min_power_charge`` when set
+    (MEET-W9 §7: per model and per direction)."""
+    min_power_charge: int | None = None
+    """W for charging; None = ``min_power``."""
+    min_power_restart_margin: int = 0
+    """MEET-W9 §7.1.3: from 0 W the battery starts only when the demand is this much above the
+    minimum (two meter readings); it stops below the minimum. Spares the relay."""
     switch_threshold: float = 50.0
     """W the new direction must exceed ..."""
     switch_delay: float = 10.0
@@ -147,6 +153,12 @@ class Settings:
     noise_window: float = 3.0
     """s over which the mean is taken."""
 
+    def min_for(self, direction: float) -> int:
+        """The minimum power for a direction: + charging, − (or 0) delivering."""
+        if direction > 0 and self.min_power_charge is not None:
+            return self.min_power_charge
+        return self.min_power
+
     def validated(self) -> Settings:
         """Return self when every value is in range; raise otherwise."""
         checks: dict[str, tuple[float, float]] = {
@@ -160,6 +172,7 @@ class Settings:
             "gain_export": (0.1, 1.0),
             "deadband": (0, 300),
             "min_power": (0, 500),
+            "min_power_restart_margin": (0, 200),
             "switch_threshold": (0, 500),
             "switch_delay": (0, 120),
             "reverse_min_power": (0, 1000),

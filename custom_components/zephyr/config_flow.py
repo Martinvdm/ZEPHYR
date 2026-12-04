@@ -54,6 +54,9 @@ from .const import (
     CONF_MAX_DELIVER_POWER,
     CONF_MAX_GRID_IMPORT,
     CONF_MAX_SOC,
+    CONF_MIN_POWER_CHARGE,
+    CONF_MIN_POWER_DELIVER,
+    CONF_MIN_POWER_RESTART_MARGIN,
     CONF_MIN_SOC,
     CONF_NUMBER,
     CONF_P1_CURRENT,
@@ -104,6 +107,7 @@ from .const import (
     CURTAIL_MODES,
     CURTAIL_OFF,
     DEFAULT_EXCLUDED_MODES,
+    DEFAULT_MIN_POWER_RESTART_MARGIN,
     DEFAULT_PLAN_BUFFER_RELEASE,
     DEFAULT_PLAN_CHARGE_START_COST,
     DEFAULT_PLAN_GRID_CHARGE_COST,
@@ -638,6 +642,8 @@ class ZephyrOptionsFlow(OptionsFlow):
                     if not user_input.get(key):
                         data.pop(key, None)
                 for key in (
+                    CONF_MIN_POWER_DELIVER,
+                    CONF_MIN_POWER_CHARGE,
                     CONF_MAX_CHARGE_POWER,
                     CONF_MAX_DELIVER_POWER,
                     CONF_MAX_GRID_IMPORT,
@@ -742,6 +748,13 @@ class ZephyrOptionsFlow(OptionsFlow):
                     for key in (CONF_MAX_CHARGE_POWER, CONF_MAX_DELIVER_POWER)
                 },
                 vol.Required(CONF_SWAP_KWH, default=options.get(CONF_SWAP_KWH, defaults.swap_kwh)): _box(0, 5, 0.1, "kWh"),
+                **{
+                    vol.Optional(key, description={"suggested_value": options.get(key)}): _box(20, 300, 5, "W")
+                    for key in (CONF_MIN_POWER_DELIVER, CONF_MIN_POWER_CHARGE)
+                },
+                vol.Required(
+                    CONF_MIN_POWER_RESTART_MARGIN, default=options.get(CONF_MIN_POWER_RESTART_MARGIN, DEFAULT_MIN_POWER_RESTART_MARGIN)
+                ): _box(0, 200, 5, "W"),
                 vol.Required(CONF_SOLAR_START_POWER, default=options.get(CONF_SOLAR_START_POWER, defaults.solar_start_power)): _box(
                     0, 1000, 10, "W"
                 ),

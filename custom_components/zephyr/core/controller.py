@@ -120,7 +120,7 @@ class ZeroMeterController:
         """Continue from what the set does now (going live, B35): no step to 0 W."""
         self.reset(now)
         follow = round(power / 10) * 10
-        if abs(follow) < self.settings.min_power:
+        if abs(follow) < self.settings.min_for(follow):
             follow = 0
         self.setpoint = follow
         self._prev_setpoint = follow
@@ -291,8 +291,11 @@ class ZeroMeterController:
 
         # Minimum power with start hysteresis: start only after two samples above it.
         wanted = _sign_direction(demand_limited, s.switch_threshold)
-        small = abs(demand_limited) < s.min_power
-        if small and (abs(demand_limited) < 0.8 * s.min_power or self.setpoint == 0):
+        least = s.min_for(demand_limited)
+        # MEET-W9 §7.1.3: from 0 W a start needs the minimum plus the restart margin; running, the
+        # set stops below the minimum (80 % of it, as before).
+        small = abs(demand_limited) < least + (s.min_power_restart_margin if self.setpoint == 0 else 0)
+        if small and (abs(demand_limited) < 0.8 * least or self.setpoint == 0):
             raw = 0.0
             wanted = Direction.NONE
 
@@ -315,7 +318,7 @@ class ZeroMeterController:
         # must reach solar_start_power. A cloudy day's 100-200 W no longer starts and stops the set.
         self.solar_waiting = None
         # Not when the set already charges (another controller started it, shadow): that is no start.
-        if self.setpoint == 0 and wanted is Direction.CHARGE and s.solar_start_power > 0 and battery < s.min_power:
+        if self.setpoint == 0 and wanted is Direction.CHARGE and s.solar_start_power > 0 and battery < s.min_for(1):
             self._surplus.append((inp.now, demand_limited))
             while self._surplus and inp.now - self._surplus[0][0] > s.solar_start_window:
                 self._surplus.popleft()
@@ -358,13 +361,13 @@ class ZeroMeterController:
         if start_hold:
             raw = 0.0
         elif self.setpoint == 0 and wanted is not Direction.NONE and not waiting:
-            raw = max(abs(raw), s.min_power) * (1 if raw > 0 else -1)
+            raw = max(abs(raw), s.min_for(raw)) * (1 if raw > 0 else -1)
 
         new = _round10(raw)
-        if 0 < abs(new) < s.min_power:
+        if 0 < abs(new) < s.min_for(new):
             # Hysteresis: an active set stays at the minimum while demand ≥ 80 % of it.
-            keep = self.setpoint != 0 and abs(demand_limited) >= 0.8 * s.min_power
-            new = s.min_power * (1 if new > 0 else -1) if keep else 0
+            keep = self.setpoint != 0 and abs(demand_limited) >= 0.8 * s.min_for(new)
+            new = s.min_for(new) * (1 if new > 0 else -1) if keep else 0
         new = self._hold_solar_charge(inp, new, demand_limited)
         self._last_step = inp.now
         if new != self.setpoint:
@@ -391,7 +394,7 @@ class ZeroMeterController:
         if self.setpoint <= 0 or new > 0 or self._adopted_charge:
             self._import_since = None
             return new
-        if inp.max_charge < s.min_power or demand_limited <= -max(s.reverse_min_power, s.min_power):
+        if inp.max_charge < s.min_for(1) or demand_limited <= -max(s.reverse_min_power, s.min_for(-1)):
             self._import_since = None
             return new
         importing = inp.grid_power > 50  # import from the meter itself, not against the target
@@ -402,7 +405,7 @@ class ZeroMeterController:
         within_min_on = inp.now - self._charge_on_at < s.solar_min_on
         long_import = self._import_since is not None and inp.now - self._import_since >= s.solar_stop_delay
         if within_min_on or not long_import:
-            return s.min_power
+            return s.min_for(1)
         self._import_since = None
         return new
 
@@ -411,7 +414,7 @@ class ZeroMeterController:
         system), so that is what ZEPHYR would ask too. Without this the setpoint of an earlier
         step stayed visible (seen: -410 W while the set delivered 150 W with the grid at +25 W)."""
         follow = round(battery / 10) * 10
-        if abs(follow) < self.settings.min_power:
+        if abs(follow) < self.settings.min_for(follow):
             follow = 0
         if follow != 0:
             self._active_at = now
@@ -428,7 +431,7 @@ class ZeroMeterController:
             limited = int(inp.max_charge) // 10 * 10
         if limited < -inp.max_deliver:
             limited = -(int(inp.max_deliver) // 10 * 10)
-        if 0 < abs(limited) < self.settings.min_power:
+        if 0 < abs(limited) < self.settings.min_for(limited):
             limited = 0
         if limited != self.setpoint:
             self._prev_setpoint = self.setpoint

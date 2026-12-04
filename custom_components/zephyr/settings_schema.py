@@ -38,6 +38,9 @@ from .const import (
     CONF_MAX_DELIVER_POWER,
     CONF_MAX_GRID_IMPORT,
     CONF_MAX_SOC,
+    CONF_MIN_POWER_CHARGE,
+    CONF_MIN_POWER_DELIVER,
+    CONF_MIN_POWER_RESTART_MARGIN,
     CONF_MIN_SOC,
     CONF_P1_CURRENT,
     CONF_P1_ENTITY,
@@ -86,6 +89,7 @@ from .const import (
     CURTAIL_OFF,
     CURTAIL_ZEPHYR,
     DEFAULT_EXCLUDED_MODES,
+    DEFAULT_MIN_POWER_RESTART_MARGIN,
     DEFAULT_PLAN_CHARGE_START_COST,
     DEFAULT_PLAN_GRID_CHARGE_COST,
     DEFAULT_PLAN_WEAR_COST,
@@ -172,6 +176,10 @@ FIELDS: Final[tuple[Field, ...]] = (
     # OPDRACHT-max-vermogen-en-netgrens A: total of all sets, empty = what the sets report.
     Field(CONF_MAX_CHARGE_POWER, "battery", "number", None, "W", 0, 10000, 10, optional=True),
     Field(CONF_MAX_DELIVER_POWER, "battery", "number", None, "W", 0, 10000, 10, optional=True),
+    # MEET-W9 §7.1: smallest power per direction (empty = the model's standard), and the restart margin. Live.
+    Field(CONF_MIN_POWER_DELIVER, "battery", "number", None, "W", 20, 300, 5, optional=True),
+    Field(CONF_MIN_POWER_CHARGE, "battery", "number", None, "W", 20, 300, 5, optional=True),
+    Field(CONF_MIN_POWER_RESTART_MARGIN, "battery", "number", DEFAULT_MIN_POWER_RESTART_MARGIN, "W", 0, 200, 5),
     # OPDRACHT-verdeler-opties §2: several sets swap only at this difference in kWh (and ≥ 5 points).
     Field(CONF_SWAP_KWH, "battery", "number", _S.swap_kwh, "kWh", 0, 5, 0.1),
     Field(CONF_P1_SOURCE, "sources", "select", P1_SOURCE_SINGLE, options=(P1_SOURCE_SINGLE, P1_SOURCE_PAIR), reload=True, section="meter"),

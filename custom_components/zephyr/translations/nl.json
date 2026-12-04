@@ -418,6 +418,12 @@
       },
       "max_deliver_power": {
         "name": "Max leververmogen (totaal)"
+      },
+      "min_power_deliver": {
+        "name": "Kleinste leververmogen"
+      },
+      "min_power_charge": {
+        "name": "Kleinste laadvermogen"
       }
     }
   },
@@ -576,7 +582,10 @@
           "tariff_fixed_supply_offpeak": "Daltarief (incl. btw)",
           "tariff_offpeak_from": "Daluren",
           "tariff_fixed_feed_in": "Terugleververgoeding",
-          "tariff_fixed_feed_in_cost": "Terugleverkosten (incl. btw)"
+          "tariff_fixed_feed_in_cost": "Terugleverkosten (incl. btw)",
+          "min_power_deliver": "Kleinste leververmogen (W)",
+          "min_power_charge": "Kleinste laadvermogen (W)",
+          "min_power_restart_margin": "Herstartmarge (W)"
         },
         "data_description": {
           "p1_entity": "Een meter die elke seconde meldt, regelt het nauwkeurigst. Met correcties (EV, airco) kun je de gecorrigeerde sensor van je huidige systeem kiezen.",
@@ -650,7 +659,10 @@
           "tariff_fixed_supply_offpeak": "Optioneel: per kWh in de daluren. Leeg = enkeltarief.",
           "tariff_offpeak_from": "Wanneer het daltarief geldt op werkdagen; het weekend is altijd dal.",
           "tariff_fixed_feed_in": "Wat je per teruggeleverde kWh ontvangt (buiten de saldering). Leeg = nog onbekend.",
-          "tariff_fixed_feed_in_cost": "Optioneel: kosten per teruggeleverde kWh. Leeg = 0."
+          "tariff_fixed_feed_in_cost": "Optioneel: kosten per teruggeleverde kWh. Leeg = 0.",
+          "min_power_deliver": "Hieronder stopt de set met leveren. Leeg = de standaard van het model.",
+          "min_power_charge": "Hieronder stopt de set met laden. Leeg = de standaard van het model.",
+          "min_power_restart_margin": "Na een stop moet de vraag zoveel boven het kleinste vermogen liggen voor de set weer start."
         }
       }
     },
