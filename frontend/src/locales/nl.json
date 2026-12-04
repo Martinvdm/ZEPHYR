@@ -1494,7 +1494,8 @@
     "roof_box": "Zonnepanelen dak",
     "shed_box": "Zonnepanelen schuur",
     "not_from_battery": "niet uit de accu",
-    "shared_meter": "gedeelde meter"
+    "shared_meter": "gedeelde meter",
+    "shared_with": "samen met {name}"
   },
   "picture": {
     "title": "Plaatje op Stroom",

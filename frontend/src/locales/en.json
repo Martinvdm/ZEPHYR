@@ -1494,7 +1494,8 @@
     "roof_box": "Solar panels roof",
     "shed_box": "Solar panels shed",
     "not_from_battery": "not from the battery",
-    "shared_meter": "shared meter"
+    "shared_meter": "shared meter",
+    "shared_with": "together with {name}"
   },
   "picture": {
     "title": "Picture on Power",

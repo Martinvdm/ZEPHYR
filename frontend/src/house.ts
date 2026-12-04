@@ -10,6 +10,7 @@ import { aircoPending } from "./airco";
 import { flows } from "./flow";
 import { percent, watts } from "./format";
 import { t, type Lang } from "./i18n";
+import { splitMeters } from "./stroom";
 import type { HouseDevice, HousePicture, StroomView } from "./stroom";
 import type { Now } from "./types";
 
@@ -481,13 +482,14 @@ export class ZephyrHouse extends LitElement {
       return html`<i class="soon" title=${this.tr("airco.pending_more")}
         >${this.tr("airco.on_pending")}</i
       >`;
-    // A shared meter: its power once, at the first air conditioner of the meter (no double count).
-    const all = this.view?.devices ?? [];
-    const first = all.find(
-      (x) => x.id === d.id || (d.shared_with ?? []).includes(x.id),
-    );
-    if (first && first.id !== d.id)
+    // A shared meter (splitMeters): its power once, at the unit that runs; a unit that is off
+    // uses nothing; more than one running cannot be split.
+    if (d.meter_note?.kind === "shared")
       return html`<i class="nobat">${this.tr("house.shared_meter")}</i>`;
+    if (d.meter_note?.kind === "with")
+      return html`<i class="nobat"
+        >${this.tr("house.shared_with", { name: d.meter_note.name })}</i
+      >`;
     // A running air conditioner in a blocked mode: its power is not fed from the battery (0.8.219).
     return html`${this.w(d.power_w)}${
       d.kind === "airco" && (d.excluded_w ?? 0) > 0
@@ -499,7 +501,7 @@ export class ZephyrHouse extends LitElement {
   protected override render(): TemplateResult {
     const now = this.now;
     if (!now) return html`<section class="card skeleton"></section>`;
-    const devices = this.view?.devices ?? [];
+    const devices = this.devices();
     const airco = now.excluded?.active ? (now.excluded.power_w ?? 0) : 0;
     const f = flows(now.solar_w, now.grid_w, now.battery_w, airco);
     const ev = devices.find((d) => d.kind === "ev") ?? null;
@@ -518,6 +520,11 @@ export class ZephyrHouse extends LitElement {
       ${this.bar(f, ev)}
       ${this.list(devices, Math.max(0, f.house - this.known(devices)), own || style === "old" ? 3 : storeys)}
     </section>`;
+  }
+
+  /** The consumers with each shared meter's power once (splitMeters). */
+  private devices(): HouseDevice[] {
+    return splitMeters(this.view?.devices ?? [], (k) => this.tr(k));
   }
 
   private known(devices: HouseDevice[]): number {
@@ -772,9 +779,7 @@ export class ZephyrHouse extends LitElement {
     const f = flows(now.solar_w, now.grid_w, now.battery_w, airco);
     const c = this.mainColor(f);
     const bat = f.battery;
-    const devices = (this.view?.devices ?? []).filter(
-      (d) => d.kind !== "ev" && d.shown,
-    );
+    const devices = this.devices().filter((d) => d.kind !== "ev" && d.shown);
     const onFloor = (k: FloorKey) =>
       devices.filter((d) => shownFloor(d.floor, storeys) === k);
     const floorW = (k: FloorKey) =>
