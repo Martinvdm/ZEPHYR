@@ -125,6 +125,7 @@ async def test_learns_the_line_and_forecasts_tomorrow(hass: HomeAssistant, fake_
     row = next(i for i in check["days"] if i["date"] == yesterday)["consumers"][0]
     assert row["id"] == "airco" and row["expected"] == 20.0 and row["actual"] == measured
     assert check["summary"]["consumers"]["airco"]["days"] == 1
+    assert "airco" in check["summary"]["consumer_names"]
     diag = await async_get_config_entry_diagnostics(hass, entry)
     assert diag["temperature_use"]["weather_entity"] == WEATHER
     assert diag["temperature_use"]["consumers"]["airco"]["outdoor"] == "weather"
