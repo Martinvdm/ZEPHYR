@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### 0.8.272 — Heat pump as an ordinary consumer on Stroom and in Plan Nu
+- A large consumer the battery may feed (a heat pump, *Niet uit de accu* off) is shown on *Stroom* as an ordinary consumer: power now and kWh today from its counters (or its own power meter), with `from_battery: true`. Its use counts as known, so *Overig huis* gets smaller.
+- `zephyr/plan` has `consumers`: per such consumer on outdoor temperature the forecast per day and its spread over the hours, for Plan Nu. It is already in the house load of the plan; this shows its part.
+
 ### 0.8.271 — Pulsing load: hold the base load
 - An oven or induction hob that switches ~2 kW on and off every 20-60 s is recognised (at least 3 comparable steps up and down within 5 minutes, each phase 10-120 s). While the pattern runs, the battery holds the base load (the off-phase level) instead of following one pulse behind; the step filter is off meanwhile. Reason `pulsing_load` with the period, both levels and the power.
 - Released after 2 periods without a pulse, or a step that does not fit the pattern.
