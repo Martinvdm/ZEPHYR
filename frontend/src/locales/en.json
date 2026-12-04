@@ -1193,6 +1193,7 @@
       "plan_hold": "holding",
       "plan_charge": "charging",
       "plan_export": "exporting",
+      "pulsing_load": "pulsing load",
       "plan_hold_export": "holding",
       "reserve_charge": "reserve"
     },
