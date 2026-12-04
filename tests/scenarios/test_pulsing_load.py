@@ -112,3 +112,18 @@ def test_the_day_tally() -> None:
         d.update(t, 220.0, "2026-12-04")
         t += 1
     assert not d.active and d.released == "quiet"
+
+
+def test_the_day_counts_the_avoided_export() -> None:
+    """§A.3: per day, battery into the grid during the episodes, current control against ZEPHYR (shadow)."""
+    d = PulseDetector(800)
+    t = 0
+    for _ in range(8):
+        for level, n in ((220.0, 27), (2065.0, 23)):
+            for _ in range(n):
+                d.update(t, level, "2026-12-04")
+                d.count_export(1.0, 900.0 if level < 1000 else 0.0, 0.0)
+                t += 1
+    day = d.view(t)["days"][0]
+    assert day["export_zephyr_kwh"] == 0.0 and day["export_current_kwh"] > 0
+    assert day["avoided_kwh"] == day["export_current_kwh"]

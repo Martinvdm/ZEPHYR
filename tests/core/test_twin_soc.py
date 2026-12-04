@@ -222,3 +222,17 @@ def test_today_continues_after_a_restart() -> None:
     later.step(1.0, [real])
     days = later.twin_summary()["days"]  # type: ignore[index]
     assert [d["day"] for d in days] == ["2026-12-03", "2026-12-04", "2026-12-05"] and days[1]["restarted"] is True
+
+
+def test_a_fresh_twin_runs_as_the_real_set_does() -> None:
+    """After a restart in shadow: the twin starts at the real set's 1 805 W, not at 0 W (4-12: 14 s idle at 2 kW)."""
+    e = ZephyrEngine(Settings(min_soc=10, max_soc=100), mode=Mode.ZERO_METER)
+    e.enable_twin()
+    real = SetView("a", 1, _real(60.0, -1805), True, capacity_kwh=CAP)
+    reasons = []
+    for t in range(15):
+        e.p1_reported(float(t), 300.0 + (t % 2))  # the house takes 2.1 kW, the real set 1.8 kW of it
+        r = e.step(float(t), [real], report_age=0.5)
+        reasons.append((r.setpoint, r.reason.code))
+    assert all(sp <= -1800 for sp, _ in reasons), reasons
+    assert ReasonCode.IDLE_SMALL not in {code for _, code in reasons}
