@@ -425,3 +425,20 @@ def test_charging_after_an_uneven_night_ends_together() -> None:
     assert len(full_at) == 3
     # Without the pull towards equal SOC set 2 would be full ~25 min before set 3.
     assert max(full_at.values()) - min(full_at.values()) <= 10 * 60
+
+
+def test_the_minimum_share_follows_min_power() -> None:
+    # MEET-W9 §7.1.4: with a 50 W minimum two sets may share 150 W (75 W each); with 100 W one takes it.
+    sets = [DistSet(k, i + 1, 50.0, 3.84, 800, 800, -400.0) for i, k in enumerate("ab")]
+
+    def shares(least: float) -> list[float]:
+        dist = Distributor()
+        dist.min_share = (least, least)
+        dist.step(0.0, -150, sets)
+        dist.active = ["a", "b"]
+        for state in dist._states.values():
+            state.start_at = None
+        return sorted(abs(v) for v in dist.step(1.0, -150, sets).setpoints.values())
+
+    assert shares(100) == [0, 150]
+    assert min(shares(50)) >= 50

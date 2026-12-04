@@ -140,6 +140,8 @@ class Distributor:
         self._last_add: float | None = None
         self._at: float | None = None
         self.swap_kwh = SWAP_KWH
+        self.min_share: tuple[float, float] = (MIN_SHARE_W, MIN_SHARE_W)
+        """Smallest share per direction (deliver, charge): the sets' min_power (MEET-W9 §7.1.4)."""
         """A swap also needs this many kWh difference (OPDRACHT-verdeler-opties §2); 0 = points only."""
         self.counts: dict[str, int] = {
             "added": 0,
@@ -523,10 +525,11 @@ class Distributor:
                 free.pop(key, None)
             if handed <= 0.5:
                 break
-        # Minimum share (§4.7): under 100 W, unless it is all there is or own solar passes through.
+        # Minimum share (§4.7): under min_power, unless it is all there is or own solar passes through.
+        least = self.min_share[0] if direction < 0 else self.min_share[1]
         if len(active) > 1:
             for s in sorted(active, key=lambda x: shares[x.key]):
-                if 0 < shares[s.key] < MIN_SHARE_W and not (direction < 0 and s.pv > 0):
+                if 0 < shares[s.key] < least and not (direction < 0 and s.pv > 0):
                     others = [o for o in active if o.key != s.key and shares[o.key] > 0]
                     room = sum(o.limit(direction) - shares[o.key] for o in others)
                     if others and room >= shares[s.key]:
