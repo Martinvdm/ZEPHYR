@@ -142,6 +142,7 @@ FAILED_START_W: Final = 50
 """A set blocked after a failed start that does (almost) nothing is not a second controller; one that runs is."""
 LAST_LIMITS_KEY: Final = "_last_limits"
 P1_QUALITY_KEY: Final = "_p1_quality"
+SHORTFALL_KEY: Final = "_shortfall"  # the shortfall periods per set, over a restart
 """Key in the writes store with the P1 stale and invalid events of the last 24 h."""
 """Key in the writes store with the last own limits per set (scan #17)."""
 
@@ -316,6 +317,7 @@ class ZephyrControl:
             writer.last_ac_mode, writer.ac_mode_at = old.last_ac_mode, old.ac_mode_at
             writer.recent.extend(old.recent)
         self.live_history.extend(handover.live_history)
+        self.shortfalls.update(handover.shortfalls)
         if handover.plan is not None:
             self.inherited_plan = handover.plan
             self.inherited_until = dt_util.utcnow() + INHERITED_PLAN_FOR
@@ -347,6 +349,7 @@ class ZephyrControl:
                 live_history=list(self.live_history),
                 zero=self._all_to_zero,
                 plan=self.runtime.planner.outcome if self.runtime.planner is not None else None,
+                shortfalls=dict(self.shortfalls),
             ),
         )
         self.shadow = True  # this setup writes nothing more
@@ -1058,9 +1061,24 @@ class ZephyrControl:
         data = dict(await self._writes_store.async_load() or {})
         last = data.pop(LAST_LIMITS_KEY, None)
         self._restore_p1_quality(data.pop(P1_QUALITY_KEY, None))
+        self._restore_shortfalls(data.pop(SHORTFALL_KEY, None))
         if isinstance(last, Mapping):
             self._last_own = {str(k): dict(v) for k, v in last.items() if isinstance(v, Mapping)}
         self.engine.counters_restore(data, time.monotonic(), time.time())
+
+    def _restore_shortfalls(self, stored: Any) -> None:
+        """The shortfall periods per set (§2.4 needs three; a restart should not lose them)."""
+        if not isinstance(stored, Mapping):
+            return
+        now, wall = time.monotonic(), time.time()
+        for key, items in stored.items():
+            watch = ShortfallWatch()
+            watch.restore(items, now, wall)
+            current = self.shortfalls.get(str(key))
+            if current is not None:  # a period began before the store was read: keep it after the old ones
+                watch.periods.extend(current.periods)
+                watch.period = current.period
+            self.shortfalls[str(key)] = watch
 
     def _restore_p1_quality(self, stored: Any) -> None:
         """The P1 quality counters (``stale_24h``, ``invalid_24h``) over a restart (OPDRACHT-herstart-standby, klein punt)."""
@@ -1084,7 +1102,13 @@ class ZephyrControl:
             "probes": self.engine.probes_export(now, wall),
             "gaps": [[round(wall - (now - at), 1), length] for at, length in self.p1_gaps if now - at <= 86400],
         }
-        data = {**self.engine.counters_export(now, wall), LAST_LIMITS_KEY: {**self._last_own, **last}, P1_QUALITY_KEY: p1}
+        shortfall = {key: w.export(now, wall) for key, w in self.shortfalls.items() if w.periods or w.period is not None}
+        data = {
+            **self.engine.counters_export(now, wall),
+            LAST_LIMITS_KEY: {**self._last_own, **last},
+            P1_QUALITY_KEY: p1,
+            SHORTFALL_KEY: shortfall,
+        }
         await self._writes_store.async_save(data)
 
     async def _restore_zero(self) -> None:

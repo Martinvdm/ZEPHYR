@@ -98,3 +98,30 @@ def test_backtest_on_the_history_of_3_12() -> None:
     p = watch.periods[0].as_dict()
     assert 120 <= watch.periods[0].start_at <= 420
     assert p["mean_w"] == pytest.approx(1950, abs=80)
+
+
+def test_the_periods_survive_a_restart() -> None:
+    """Diagnose 4-12: two heat periods in the night were gone after a restart (§2.4 needs three)."""
+    watch = ShortfallWatch()
+    for t in range(0, 100, 2):
+        watch.update(_s(t, 2400.0))
+    for t in range(100, 400, 2):
+        watch.update(_s(t, 2000.0, inv=50.0))
+    for t in range(400, 500, 2):
+        watch.update(_s(t, 2400.0, inv=50.0))  # ended: does what it is asked again
+    for t in range(500, 700, 2):
+        watch.update(_s(t, 1900.0, inv=52.0))  # a second one, still running at the stop
+    assert len(watch.periods) == 1 and watch.period is not None
+    # Stop at monotonic 700 (wall 10 000), start again at monotonic 5 (wall 10 600).
+    stored = watch.export(700.0, 10_000.0)
+    again = ShortfallWatch()
+    again.restore(stored, 5.0, 10_600.0)
+    assert len(again.periods) == 2 and again.period is None
+    first, second = again.periods
+    assert first.as_dict() == watch.periods[0].as_dict()
+    assert second.end is not None and second.cause == "heat" and second.as_dict()["mean_w"] == 1900
+    assert first.end_at is not None and abs(first.end_at - (5.0 - 600.0 - (700.0 - watch.periods[0].end_at))) < 0.2
+    assert again.count_24h(5.0) == 2
+    assert again.count_24h(5.0 + 86_400.0) == 0
+    again.restore([{"direction": "x"}, "nonsense"], 5.0, 10_600.0)  # bad items are skipped
+    assert len(again.periods) == 2
