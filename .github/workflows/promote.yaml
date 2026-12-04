@@ -1,0 +1,46 @@
+name: Promote release
+
+# Beta channel (OPEN 6.5): make a pre-release the stable version. HACS offers it to everyone;
+# the users with beta versions on already had it. Run by hand: Actions → Promote release →
+# version (e.g. 0.8.280, empty = the newest pre-release).
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to make stable (empty: the newest pre-release)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Promote
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          if [ -n "$VERSION" ]; then
+            tag="v${VERSION#v}"
+          else
+            tag=$(gh release list --limit 50 --json tagName,isPrerelease --jq '[.[] | select(.isPrerelease)][0].tagName')
+          fi
+          if [ -z "$tag" ] || [ "$tag" = "null" ]; then
+            echo "No pre-release to promote"
+            exit 1
+          fi
+          if [ "$(gh release view "$tag" --json isPrerelease --jq .isPrerelease)" != "true" ]; then
+            echo "$tag is already a stable release"
+            exit 0
+          fi
+          gh release edit "$tag" --prerelease=false --latest
+          echo "Promoted $tag"

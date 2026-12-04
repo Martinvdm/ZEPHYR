@@ -49,6 +49,8 @@
 
 Requirements: HEMS turned off in the Zendure app; Home Assistant 2026.1 or newer.
 
+**Beta versions:** new versions may first come out as a pre-release. To get them, open ZEPHYR in HACS → ⋮ → *Redownload*, and turn on *Show beta versions*. Without that you get only the versions marked stable.
+
 Moving from the Gielz packages or the Forecasting fork: [old entities and what replaces them](docs/migration-en.md).
 
 ## Supported sets and batteries
