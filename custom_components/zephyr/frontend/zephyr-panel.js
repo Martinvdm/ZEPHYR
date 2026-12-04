@@ -1819,26 +1819,18 @@ var rt = {
 			pause_short: "pauze op 0 W"
 		},
 		card: {
-			prices_title: "Prijzen en plan",
 			now: "Nu",
 			tomorrow_at: "na 13:00",
 			not_loaded: "ZEPHYR is niet geladen.",
 			sets_title: "Accu",
 			sets_sub: "{sets} sets · {packs} accu's · {kwh} kWh",
-			together: "Samen",
 			delivering: "leveren",
 			charging: "laden",
 			idle: "stil",
 			cycles: "Cycli",
 			cycles_n: "{n} cycli",
-			state_del: "Leveren",
-			state_chg: "Laden",
-			state_idle: "Stil",
 			offline: "Offline",
-			charge_max: "laden {w}",
-			deliver_max: "{w} leveren",
 			pack: "Accu {n}",
-			updated: "Bijgewerkt {time}",
 			name_prices: "ZEPHYR prijzen en plan",
 			desc_prices: "Prijzen, plan en accu-lading, zoals in het ZEPHYR-paneel.",
 			name_sets: "ZEPHYR sets",
@@ -1846,23 +1838,19 @@ var rt = {
 			opt: {
 				title: "Titel (leeg = standaard)",
 				period: "Periode",
-				tabs: "Tabs vandaag/morgen/48 u",
-				stats: "Regel met prijzen",
 				lane: "Strook met acties",
-				legend: "Legenda",
 				height: "Hoogte van de grafiek",
-				total: "Totaalregel",
 				packs: "Accu's per set",
-				footer: "Cycli en temperatuur",
-				columns: "Kolommen",
-				compact: "Compact"
+				buttons: "Knoppen vandaag/morgen/48 uur"
 			},
-			soc_line: "Accu %",
 			prices_short: "Prijzen",
 			now_short: "nu",
 			today_short: "vandaag",
 			tomorrow_short: "morgen",
-			sets_sub_1: "1 set · {packs} accu's · {kwh} kWh"
+			sets_sub_1: "1 set · {packs} accu's · {kwh} kWh",
+			state_del: "Leveren",
+			state_chg: "Laden",
+			state_idle: "Stil"
 		}
 	},
 	en: {
@@ -3008,26 +2996,18 @@ var rt = {
 			pause_short: "pause at 0 W"
 		},
 		card: {
-			prices_title: "Prices and plan",
 			now: "Now",
 			tomorrow_at: "after 13:00",
 			not_loaded: "ZEPHYR is not loaded.",
 			sets_title: "Battery",
 			sets_sub: "{sets} sets · {packs} batteries · {kwh} kWh",
-			together: "Together",
 			delivering: "delivering",
 			charging: "charging",
 			idle: "idle",
 			cycles: "Cycles",
 			cycles_n: "{n} cycles",
-			state_del: "Delivering",
-			state_chg: "Charging",
-			state_idle: "Idle",
 			offline: "Offline",
-			charge_max: "charge {w}",
-			deliver_max: "{w} deliver",
 			pack: "Battery {n}",
-			updated: "Updated {time}",
 			name_prices: "ZEPHYR prices and plan",
 			desc_prices: "Prices, plan and battery charge, as in the ZEPHYR panel.",
 			name_sets: "ZEPHYR sets",
@@ -3035,23 +3015,19 @@ var rt = {
 			opt: {
 				title: "Title (empty = default)",
 				period: "Period",
-				tabs: "Tabs today/tomorrow/48 h",
-				stats: "Line with prices",
 				lane: "Lane with actions",
-				legend: "Legend",
 				height: "Chart height",
-				total: "Total line",
 				packs: "Batteries per set",
-				footer: "Cycles and temperature",
-				columns: "Columns",
-				compact: "Compact"
+				buttons: "Buttons today/tomorrow/48 h"
 			},
-			soc_line: "Battery %",
 			prices_short: "Prices",
 			now_short: "now",
 			today_short: "today",
 			tomorrow_short: "tomorrow",
-			sets_sub_1: "1 set · {packs} batteries · {kwh} kWh"
+			sets_sub_1: "1 set · {packs} batteries · {kwh} kWh",
+			state_del: "Delivering",
+			state_chg: "Charging",
+			state_idle: "Idle"
 		}
 	}
 };
@@ -3507,7 +3483,7 @@ var z = class extends T {
         <div class="skeleton" aria-hidden="true"></div>
       </section>`;
 		let t = this.visible(), n = gt(e.quarters, 0, this.timeZone), r = gt(e.quarters, 1, this.timeZone), i = _t(n), a = _t(r), o = vt(e.quarters), s = o >= 0 ? e.quarters[o] : void 0, c = this.period === "today" ? "plan.title_today" : this.period === "tomorrow" ? "plan.title_tomorrow" : "plan.title_both";
-		return this.embedded ? this.renderEmbedded(e, t, c) : x`<section class="card" aria-label=${this.tr("plan.title")}>
+		return this.embedded ? this.renderEmbedded(e, t) : x`<section class="card" aria-label=${this.tr("plan.title")}>
       <div class="head">
         <h2>${this.tr("plan.title")} · ${this.tr(c)}</h2>
         <div class="tabs" role="group" aria-label=${this.tr("plan.period")}>
@@ -3540,75 +3516,42 @@ var z = class extends T {
       <slot></slot>
     </section>`;
 	}
-	renderEmbedded(e, t, n) {
-		let r = this.opts, i = vt(e.quarters), a = i >= 0 ? e.quarters[i] : void 0, o = _t(gt(e.quarters, 0, this.timeZone)), s = _t(gt(e.quarters, 1, this.timeZone)), c = (e) => e ? `${k(e.min.buy, this.locale)} – ${k(e.max.buy, this.locale)}` : null;
-		if (r.compact) return this.renderCompact(e, t, o, s, c);
-		let l = r.title ?? `${this.tr("card.prices_title")} · ${this.tr(n)}`;
-		return x`<section class="card embedded" aria-label=${l}>
-      ${l || r.tabs !== !1 ? x`<div class="head">
-              ${l ? x`<h2>${l}</h2>` : x`<span></span>`}
-              ${r.tabs === !1 ? w : x`<div
-                      class="tabs"
-                      role="group"
-                      aria-label=${this.tr("plan.period")}
-                    >
-                      ${Ht.map(([e, t]) => x`<button
-                            type="button"
-                            class=${this.period === e ? "on" : ""}
-                            aria-pressed=${this.period === e ? "true" : "false"}
-                            @click=${() => this.pick(e)}
-                          >
-                            ${this.tr(t)}
-                          </button>`)}
-                    </div>`}
-            </div>` : w}
-      ${r.stats === !1 ? w : x`<div class="estats">
-              <span
-                >${this.tr("card.now")}
-                <b
-                  >${a?.buy == null ? "–" : k(a.buy, this.locale)}</b
-                ></span
-              >
-              ${o ? x`<span>${this.tr("plan.today")} <b>${c(o)}</b></span>` : w}
-              <span
-                >${this.tr("plan.tomorrow")}
-                <b>${c(s) ?? this.tr("card.tomorrow_at")}</b></span
-              >
-            </div>`}
-      ${t.length ? this.chart(t) : x`<p class="empty">${this.tr("plan.no_quarters")}</p>`}
-      ${r.legend === !1 ? w : this.shortLegend()}
-    </section>`;
-	}
-	renderCompact(e, t, n, r, i) {
-		let a = vt(e.quarters), o = a >= 0 ? e.quarters[a] : void 0, s = this.opts.title ?? this.tr("card.prices_short");
-		return x`<section class="card embedded compact" aria-label=${s}>
+	renderEmbedded(e, t) {
+		let n = vt(e.quarters), r = n >= 0 ? e.quarters[n] : void 0, i = _t(gt(e.quarters, 0, this.timeZone)), a = _t(gt(e.quarters, 1, this.timeZone)), o = (e) => e ? `${k(e.min.buy, this.locale)} – ${k(e.max.buy, this.locale)}` : null, s = this.opts.title ?? this.tr("card.prices_short");
+		return x`<section
+      class="card embedded compact"
+      aria-label=${s || this.tr("card.prices_short")}
+    >
       <div class="chead">
         <span
           >${s ? x`<b class="ctitle">${s}</b>` : w}
           <span class="cmuted">${this.tr("card.now_short")}</span>
           <b class="cnow"
-            >${o?.buy == null ? "–" : k(o.buy, this.locale)}</b
+            >${r?.buy == null ? "–" : k(r.buy, this.locale)}</b
           ></span
         >
         <span class="cmuted cranges"
-          >${n ? x`${this.tr("card.today_short")} <b>${i(n)}</b>` : w}
-          ${n ? " · " : ""}${this.tr("card.tomorrow_short")}
-          <b>${i(r) ?? this.tr("card.tomorrow_at")}</b></span
+          >${i ? x`${this.tr("card.today_short")} <b>${o(i)}</b>` : w}
+          ${i ? " · " : ""}${this.tr("card.tomorrow_short")}
+          <b>${o(a) ?? this.tr("card.tomorrow_at")}</b></span
         >
       </div>
       ${t.length ? this.chart(t) : x`<p class="empty">${this.tr("plan.no_quarters")}</p>`}
+      ${this.opts.buttons ? x`<div
+              class="cbuttons"
+              role="group"
+              aria-label=${this.tr("plan.period")}
+            >
+              ${Ht.map(([e, t]) => x`<button
+                    type="button"
+                    class=${this.period === e ? "on" : ""}
+                    aria-pressed=${this.period === e ? "true" : "false"}
+                    @click=${() => this.pick(e)}
+                  >
+                    ${this.tr(t)}
+                  </button>`)}
+            </div>` : w}
     </section>`;
-	}
-	shortLegend() {
-		return x`<div class="elegend">
-      ${[
-			["var(--z-charge)", "action.charge"],
-			["var(--z-hold)", "action.hold"],
-			["var(--z-deliver)", "action.deliver"],
-			["var(--z-export)", "action.export"]
-		].map(([e, t]) => x`<span><i style=${`background:${e}`}></i>${this.tr(t)}</span>`)}
-      <span><i class="line"></i>${this.tr("card.soc_line")}</span>
-    </div>`;
 	}
 	spreadText(e) {
 		let t = e.max.buy, n = Ot(e.avg, t);
@@ -3716,7 +3659,7 @@ var z = class extends T {
 				kind: "plan.highest"
 			}));
 		}
-		let f = this.embedded && !!this.opts.compact, p = St(e, f ? this.period === "both" ? 12 : 6 : this.period === "both" ? 6 : 3, this.timeZone), m = this.sel !== null && this.sel < t ? this.sel : null, h = Ct(e, this.view?.soc_now ?? null), g = wt(e, this.view?.soc_now ?? null), ee = r.lo < 0 ? (0 - r.lo) / (r.hi - r.lo) * 100 : null;
+		let f = this.embedded, p = St(e, f ? this.period === "both" ? 12 : 6 : this.period === "both" ? 6 : 3, this.timeZone), m = this.sel !== null && this.sel < t ? this.sel : null, h = Ct(e, this.view?.soc_now ?? null), g = wt(e, this.view?.soc_now ?? null), ee = r.lo < 0 ? (0 - r.lo) / (r.hi - r.lo) * 100 : null;
 		return x`<div class="scroll">
       <div class="chart ${t > 100 ? "wide" : ""} ${f ? "compact" : ""}">
         <div class="axis left" aria-hidden="true">
@@ -3968,6 +3911,28 @@ var z = class extends T {
       .chart.compact .ticks span {
         font-size: 10px;
       }
+      .cbuttons {
+        display: flex;
+        justify-content: center;
+        gap: 4px;
+        margin-top: 2px;
+      }
+      .cbuttons button {
+        min-height: 28px;
+        padding: 0 12px;
+        border: 0;
+        border-radius: 999px;
+        background: none;
+        color: var(--z-muted);
+        font: inherit;
+        font-size: 12px;
+        cursor: pointer;
+      }
+      .cbuttons button.on {
+        background: var(--z-track);
+        color: var(--z-text);
+        font-weight: 600;
+      }
       .chead {
         display: flex;
         flex-wrap: wrap;
@@ -4000,39 +3965,6 @@ var z = class extends T {
       }
       .band[hidden] {
         display: none;
-      }
-      .elegend {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 4px 14px;
-        font-size: 12px;
-        color: var(--z-muted);
-      }
-      .elegend i {
-        display: inline-block;
-        width: 10px;
-        height: 10px;
-        border-radius: 3px;
-        margin-right: 5px;
-        vertical-align: -1px;
-      }
-      .elegend i.line {
-        height: 3px;
-        border-radius: 2px;
-        background: var(--z-text);
-        vertical-align: 2px;
-      }
-      .estats {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 4px 22px;
-        font-size: 13px;
-        color: var(--z-muted);
-      }
-      .estats b {
-        color: var(--z-text);
-        font-size: 15px;
-        font-variant-numeric: tabular-nums;
       }
       .skeleton {
         height: 320px;

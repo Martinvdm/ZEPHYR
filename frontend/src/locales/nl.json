@@ -1738,26 +1738,18 @@
     "pause_short": "pauze op 0 W"
   },
   "card": {
-    "prices_title": "Prijzen en plan",
     "now": "Nu",
     "tomorrow_at": "na 13:00",
     "not_loaded": "ZEPHYR is niet geladen.",
     "sets_title": "Accu",
     "sets_sub": "{sets} sets · {packs} accu's · {kwh} kWh",
-    "together": "Samen",
     "delivering": "leveren",
     "charging": "laden",
     "idle": "stil",
     "cycles": "Cycli",
     "cycles_n": "{n} cycli",
-    "state_del": "Leveren",
-    "state_chg": "Laden",
-    "state_idle": "Stil",
     "offline": "Offline",
-    "charge_max": "laden {w}",
-    "deliver_max": "{w} leveren",
     "pack": "Accu {n}",
-    "updated": "Bijgewerkt {time}",
     "name_prices": "ZEPHYR prijzen en plan",
     "desc_prices": "Prijzen, plan en accu-lading, zoals in het ZEPHYR-paneel.",
     "name_sets": "ZEPHYR sets",
@@ -1765,22 +1757,18 @@
     "opt": {
       "title": "Titel (leeg = standaard)",
       "period": "Periode",
-      "tabs": "Tabs vandaag/morgen/48 u",
-      "stats": "Regel met prijzen",
       "lane": "Strook met acties",
-      "legend": "Legenda",
       "height": "Hoogte van de grafiek",
-      "total": "Totaalregel",
       "packs": "Accu's per set",
-      "footer": "Cycli en temperatuur",
-      "columns": "Kolommen",
-      "compact": "Compact"
+      "buttons": "Knoppen vandaag/morgen/48 uur"
     },
-    "soc_line": "Accu %",
     "prices_short": "Prijzen",
     "now_short": "nu",
     "today_short": "vandaag",
     "tomorrow_short": "morgen",
-    "sets_sub_1": "1 set · {packs} accu's · {kwh} kWh"
+    "sets_sub_1": "1 set · {packs} accu's · {kwh} kWh",
+    "state_del": "Leveren",
+    "state_chg": "Laden",
+    "state_idle": "Stil"
   }
 }

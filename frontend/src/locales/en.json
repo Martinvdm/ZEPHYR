@@ -1738,26 +1738,18 @@
     "pause_short": "pause at 0 W"
   },
   "card": {
-    "prices_title": "Prices and plan",
     "now": "Now",
     "tomorrow_at": "after 13:00",
     "not_loaded": "ZEPHYR is not loaded.",
     "sets_title": "Battery",
     "sets_sub": "{sets} sets · {packs} batteries · {kwh} kWh",
-    "together": "Together",
     "delivering": "delivering",
     "charging": "charging",
     "idle": "idle",
     "cycles": "Cycles",
     "cycles_n": "{n} cycles",
-    "state_del": "Delivering",
-    "state_chg": "Charging",
-    "state_idle": "Idle",
     "offline": "Offline",
-    "charge_max": "charge {w}",
-    "deliver_max": "{w} deliver",
     "pack": "Battery {n}",
-    "updated": "Updated {time}",
     "name_prices": "ZEPHYR prices and plan",
     "desc_prices": "Prices, plan and battery charge, as in the ZEPHYR panel.",
     "name_sets": "ZEPHYR sets",
@@ -1765,22 +1757,18 @@
     "opt": {
       "title": "Title (empty = default)",
       "period": "Period",
-      "tabs": "Tabs today/tomorrow/48 h",
-      "stats": "Line with prices",
       "lane": "Lane with actions",
-      "legend": "Legend",
       "height": "Chart height",
-      "total": "Total line",
       "packs": "Batteries per set",
-      "footer": "Cycles and temperature",
-      "columns": "Columns",
-      "compact": "Compact"
+      "buttons": "Buttons today/tomorrow/48 h"
     },
-    "soc_line": "Battery %",
     "prices_short": "Prices",
     "now_short": "now",
     "today_short": "today",
     "tomorrow_short": "tomorrow",
-    "sets_sub_1": "1 set · {packs} batteries · {kwh} kWh"
+    "sets_sub_1": "1 set · {packs} batteries · {kwh} kWh",
+    "state_del": "Delivering",
+    "state_chg": "Charging",
+    "state_idle": "Idle"
   }
 }

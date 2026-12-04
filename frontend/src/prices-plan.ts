@@ -77,11 +77,9 @@ export class ZephyrPricesPlan extends LitElement {
   @property({ type: Boolean }) embedded = false;
   @property({ attribute: false }) opts: {
     title?: string;
-    tabs?: boolean;
-    stats?: boolean;
     lane?: boolean;
-    legend?: boolean;
-    compact?: boolean;
+    /** Buttons today / tomorrow / 48 h under the chart. */
+    buttons?: boolean;
   } = {};
   /** Chosen period; the panel keeps it, so the cards below follow it too. */
   @property({ attribute: false }) period: Period = storedPeriod();
@@ -158,7 +156,7 @@ export class ZephyrPricesPlan extends LitElement {
         : this.period === "tomorrow"
           ? "plan.title_tomorrow"
           : "plan.title_both";
-    if (this.embedded) return this.renderEmbedded(view, quarters, title);
+    if (this.embedded) return this.renderEmbedded(view, quarters);
     return html`<section class="card" aria-label=${this.tr("plan.title")}>
       <div class="head">
         <h2>${this.tr("plan.title")} · ${this.tr(title)}</h2>
@@ -196,13 +194,9 @@ export class ZephyrPricesPlan extends LitElement {
     </section>`;
   }
 
-  /** The dashboard card: title and tabs, one line of prices, the chart, the legend (mock 04-12). */
-  private renderEmbedded(
-    view: PlanView,
-    quarters: Quarter[],
-    title: string,
-  ): TemplateResult {
-    const o = this.opts;
+  /** The dashboard card (mock 04-12): one header line, a low chart without axes, a thin lane,
+   * and optionally the buttons today / tomorrow / 48 h underneath. */
+  private renderEmbedded(view: PlanView, quarters: Quarter[]): TemplateResult {
     const now = currentIndex(view.quarters);
     const nowQ = now >= 0 ? view.quarters[now] : undefined;
     const today = stats(dayOf(view.quarters, 0, this.timeZone));
@@ -211,73 +205,11 @@ export class ZephyrPricesPlan extends LitElement {
       st
         ? `${euro(st.min.buy as number, this.locale)} – ${euro(st.max.buy as number, this.locale)}`
         : null;
-    if (o.compact)
-      return this.renderCompact(view, quarters, today, tomorrow, range);
-    const heading =
-      o.title ?? `${this.tr("card.prices_title")} · ${this.tr(title)}`;
-    return html`<section class="card embedded" aria-label=${heading}>
-      ${
-        heading || o.tabs !== false
-          ? html`<div class="head">
-              ${heading ? html`<h2>${heading}</h2>` : html`<span></span>`}
-              ${
-                o.tabs !== false
-                  ? html`<div
-                      class="tabs"
-                      role="group"
-                      aria-label=${this.tr("plan.period")}
-                    >
-                      ${PERIODS.map(
-                        ([period, key]) =>
-                          html`<button
-                            type="button"
-                            class=${this.period === period ? "on" : ""}
-                            aria-pressed=${this.period === period ? "true" : "false"}
-                            @click=${() => this.pick(period)}
-                          >
-                            ${this.tr(key)}
-                          </button>`,
-                      )}
-                    </div>`
-                  : nothing
-              }
-            </div>`
-          : nothing
-      }
-      ${
-        o.stats !== false
-          ? html`<div class="estats">
-              <span
-                >${this.tr("card.now")}
-                <b
-                  >${nowQ?.buy != null ? euro(nowQ.buy, this.locale) : "–"}</b
-                ></span
-              >
-              ${today ? html`<span>${this.tr("plan.today")} <b>${range(today)}</b></span>` : nothing}
-              <span
-                >${this.tr("plan.tomorrow")}
-                <b>${range(tomorrow) ?? this.tr("card.tomorrow_at")}</b></span
-              >
-            </div>`
-          : nothing
-      }
-      ${quarters.length ? this.chart(quarters) : html`<p class="empty">${this.tr("plan.no_quarters")}</p>`}
-      ${o.legend !== false ? this.shortLegend() : nothing}
-    </section>`;
-  }
-
-  /** Compact card (mock 04-12): one header line, a low chart without axes, a thin lane. */
-  private renderCompact(
-    view: PlanView,
-    quarters: Quarter[],
-    today: PriceStats | null,
-    tomorrow: PriceStats | null,
-    range: (st: PriceStats | null) => string | null,
-  ): TemplateResult {
-    const now = currentIndex(view.quarters);
-    const nowQ = now >= 0 ? view.quarters[now] : undefined;
     const title = this.opts.title ?? this.tr("card.prices_short");
-    return html`<section class="card embedded compact" aria-label=${title}>
+    return html`<section
+      class="card embedded compact"
+      aria-label=${title || this.tr("card.prices_short")}
+    >
       <div class="chead">
         <span
           >${title ? html`<b class="ctitle">${title}</b>` : nothing}
@@ -293,24 +225,28 @@ export class ZephyrPricesPlan extends LitElement {
         >
       </div>
       ${quarters.length ? this.chart(quarters) : html`<p class="empty">${this.tr("plan.no_quarters")}</p>`}
+      ${
+        this.opts.buttons
+          ? html`<div
+              class="cbuttons"
+              role="group"
+              aria-label=${this.tr("plan.period")}
+            >
+              ${PERIODS.map(
+                ([period, key]) =>
+                  html`<button
+                    type="button"
+                    class=${this.period === period ? "on" : ""}
+                    aria-pressed=${this.period === period ? "true" : "false"}
+                    @click=${() => this.pick(period)}
+                  >
+                    ${this.tr(key)}
+                  </button>`,
+              )}
+            </div>`
+          : nothing
+      }
     </section>`;
-  }
-
-  /** The card's legend: the actions and the SoC line (the panel's long legend stays in the panel). */
-  private shortLegend(): TemplateResult {
-    const items: [string, string][] = [
-      ["var(--z-charge)", "action.charge"],
-      ["var(--z-hold)", "action.hold"],
-      ["var(--z-deliver)", "action.deliver"],
-      ["var(--z-export)", "action.export"],
-    ];
-    return html`<div class="elegend">
-      ${items.map(
-        ([c, k]) =>
-          html`<span><i style=${`background:${c}`}></i>${this.tr(k)}</span>`,
-      )}
-      <span><i class="line"></i>${this.tr("card.soc_line")}</span>
-    </div>`;
   }
 
   private spreadText(s: PriceStats): string {
@@ -512,7 +448,7 @@ export class ZephyrPricesPlan extends LitElement {
         kind: "plan.highest",
       });
     }
-    const compact = this.embedded && Boolean(this.opts.compact);
+    const compact = this.embedded;
     const tickIdx = ticks(
       quarters,
       compact
@@ -841,6 +777,28 @@ export class ZephyrPricesPlan extends LitElement {
       .chart.compact .ticks span {
         font-size: 10px;
       }
+      .cbuttons {
+        display: flex;
+        justify-content: center;
+        gap: 4px;
+        margin-top: 2px;
+      }
+      .cbuttons button {
+        min-height: 28px;
+        padding: 0 12px;
+        border: 0;
+        border-radius: 999px;
+        background: none;
+        color: var(--z-muted);
+        font: inherit;
+        font-size: 12px;
+        cursor: pointer;
+      }
+      .cbuttons button.on {
+        background: var(--z-track);
+        color: var(--z-text);
+        font-weight: 600;
+      }
       .chead {
         display: flex;
         flex-wrap: wrap;
@@ -873,39 +831,6 @@ export class ZephyrPricesPlan extends LitElement {
       }
       .band[hidden] {
         display: none;
-      }
-      .elegend {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 4px 14px;
-        font-size: 12px;
-        color: var(--z-muted);
-      }
-      .elegend i {
-        display: inline-block;
-        width: 10px;
-        height: 10px;
-        border-radius: 3px;
-        margin-right: 5px;
-        vertical-align: -1px;
-      }
-      .elegend i.line {
-        height: 3px;
-        border-radius: 2px;
-        background: var(--z-text);
-        vertical-align: 2px;
-      }
-      .estats {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 4px 22px;
-        font-size: 13px;
-        color: var(--z-muted);
-      }
-      .estats b {
-        color: var(--z-text);
-        font-size: 15px;
-        font-variant-numeric: tabular-nums;
       }
       .skeleton {
         height: 320px;
