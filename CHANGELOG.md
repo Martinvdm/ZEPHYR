@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### 0.8.271 — Pulsing load: hold the base load
+- An oven or induction hob that switches ~2 kW on and off every 20-60 s is recognised (at least 3 comparable steps up and down within 5 minutes, each phase 10-120 s). While the pattern runs, the battery holds the base load (the off-phase level) instead of following one pulse behind; the step filter is off meanwhile. Reason `pulsing_load` with the period, both levels and the power.
+- Released after 2 periods without a pulse, or a step that does not fit the pattern.
+- Diagnostics: `control.pulsing_load` with the current pattern and per day the episodes and minutes.
+
 ### 0.8.270 — Twin: learned efficiency, own use and days over a restart
 - The twin learns the apparent efficiency of each real set (AC energy against the SOC change, only stretches without solar, median of the last week) and drains the set's own use. Diagnostics show per set the efficiency used, its source (`measured`/`default`) and the drift in %/h; a drift above 0.5 %/h is logged.
 - The twin's closed days, resyncs and today's tally are saved with the shadow data: after a restart today continues with its content at 00:00 (`restarted: true`).
