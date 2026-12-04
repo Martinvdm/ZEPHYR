@@ -251,3 +251,27 @@ export function aircoName(
   if (name && name.trim()) return name.trim();
   return count > 1 ? `${base} ${index + 1}` : base;
 }
+
+/** Per consumer the others on the same meter (same energy counter or same power sensor), and
+ * whether their energy counters differ (then ZEPHYR would count the meter twice). */
+export function sharedMeters(
+  drafts: AircoDraft[],
+): { mates: number[]; counterDiffers: boolean }[] {
+  return drafts.map((d, i) => {
+    const mates = drafts
+      .map((o, j) => ({ o, j }))
+      .filter(
+        ({ o, j }) =>
+          j !== i &&
+          ((d.energy_entity && o.energy_entity === d.energy_entity) ||
+            (d.power_entity && o.power_entity === d.power_entity)),
+      )
+      .map(({ j }) => j);
+    const counterDiffers = mates.some(
+      (j) =>
+        drafts[j].energy_entity !== d.energy_entity &&
+        drafts[j].power_entity === d.power_entity,
+    );
+    return { mates, counterDiffers };
+  });
+}

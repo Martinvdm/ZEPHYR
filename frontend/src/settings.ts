@@ -36,6 +36,7 @@ import {
   HEATING_LIMIT,
   KIND_ORDER,
   displayOrder,
+  sharedMeters,
   kindDefaults,
   newDraft,
   suggestedFirst,
@@ -1098,6 +1099,50 @@ export class ZephyrSettings extends LitElement {
       </div>`;
   }
 
+  private shared: { mates: number[]; counterDiffers: boolean }[] = [];
+  private sharedNames: (j: number) => string = () => "";
+
+  /** "Shares the meter with …": one meter for more units (e.g. a Shelly for two indoor units). */
+  private renderSharedMeter(
+    i: number,
+    canEdit: boolean,
+  ): TemplateResult | typeof nothing {
+    const info = this.shared[i];
+    if (!info?.mates.length) return nothing;
+    const names = info.mates.map((j) => this.sharedNames(j)).join(", ");
+    if (info.counterDiffers) {
+      const j = info.mates.find(
+        (k) =>
+          this.aircoList()[k].energy_entity !==
+          this.aircoList()[i].energy_entity,
+      )!;
+      return html`<span></span>
+        <div class="afield">
+          <p class="snote warn" role="alert">
+            ${this.tr("aircos.shared_differs", { names })}
+          </p>
+          ${
+            canEdit
+              ? html`<button
+                  type="button"
+                  class="link small"
+                  @click=${() =>
+                    this.setAirco(i, {
+                      energy_entity: this.aircoList()[j].energy_entity,
+                    })}
+                >
+                  ${this.tr("aircos.shared_take", { name: this.sharedNames(j) })}
+                </button>`
+              : nothing
+          }
+        </div>`;
+    }
+    return html`<span></span>
+      <div class="afield">
+        <p class="snote">${this.tr("aircos.shared_ok", { names })}</p>
+      </div>`;
+  }
+
   /** More counters for one consumer (a heat pump often has several); added up for learning. */
   private renderExtraCounters(
     i: number,
@@ -1430,6 +1475,22 @@ export class ZephyrSettings extends LitElement {
       aria-label=${this.tr(many ? "aircos.title_many" : "aircos.title")}
     >
       <p class="muted">${this.tr("aircos.sub")}</p>
+      ${(() => {
+        // Names for the "shares the meter with …" line (OPDRACHT-ui-airco-gedeelde-meter, 04-12).
+        const order0 = displayOrder(list);
+        const nameOf = (j: number) => {
+          const same0 = order0.filter((k) => list[k].kind === list[j].kind);
+          return aircoName(
+            list[j].name || null,
+            same0.indexOf(j),
+            same0.length,
+            this.tr(`aircos.kinds.${list[j].kind}`),
+          );
+        };
+        this.sharedNames = nameOf;
+        this.shared = sharedMeters(list);
+        return nothing;
+      })()}
       ${displayOrder(list).map((i, pos, order) => {
         const d = list[i];
         const kind = draftMeterKind(d, this.states);
@@ -1506,6 +1567,7 @@ export class ZephyrSettings extends LitElement {
               ${this.renderExtraCounters(i, canEdit)}
               ${this.aircoEntity(i, "power_entity", canEdit)}
               ${kind === "current" ? this.aircoEntity(i, "voltage_entity", canEdit) : nothing}
+              ${this.renderSharedMeter(i, canEdit)}
               ${d.kind === "airco" ? this.aircoEntity(i, "climate_entity", canEdit) : nothing}
               <span class="alabel">${this.tr("settings.house_floor")}</span>
               <div
@@ -3755,6 +3817,21 @@ export class ZephyrSettings extends LitElement {
       color: var(--z-muted);
       font-size: 13px;
       font-weight: 500;
+    }
+    .snote {
+      margin: 0;
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-size: 13px;
+      background: color-mix(in srgb, var(--z-charge) 12%, transparent);
+    }
+    .snote + .link {
+      align-self: flex-start;
+      padding: 4px 0 0;
+    }
+    .snote.warn {
+      background: var(--z-warn-bg);
+      color: var(--z-warn-text);
     }
     .kindhead {
       margin: 8px 0 -4px;

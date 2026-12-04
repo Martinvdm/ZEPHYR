@@ -282,6 +282,14 @@ class StroomDevices:
             return None
         return watts(state.state, state.attributes.get("unit_of_measurement"))
 
+    def _hvac(self, entity: str | None) -> dict[str, str | None] | None:
+        """Mode and action of a climate entity; None without one or while unavailable."""
+        state = self.hass.states.get(entity) if entity else None
+        if state is None or state.state in ("unavailable", "unknown"):
+            return None
+        action = state.attributes.get("hvac_action")
+        return {"mode": state.state, "action": str(action) if action else None}
+
     def view(
         self,
         aircos_today_kwh: dict[str, float] | None = None,
@@ -355,6 +363,8 @@ class StroomDevices:
                         "blocked_modes": sorted(load.blocked_modes),
                         # A shared meter (multi-split): power and kWh are of the whole meter, once.
                         "shared_with": shared.get(airco.id, []),
+                        # Per indoor unit its own climate state: a shared meter cannot tell them apart.
+                        "hvac": self._hvac(airco.climate_entity),
                     }
                 )
         return out

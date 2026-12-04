@@ -105,6 +105,24 @@ export interface HouseDevice {
   blocked_modes?: string[];
   /** Air conditioners on the same meter: power and kWh are of the whole meter. */
   shared_with?: string[];
+  /** Air conditioner: its own climate state (a shared meter cannot tell the units apart). */
+  hvac?: { mode: string; action: string | null } | null;
+  /** Set by perMeter on a shared meter: each indoor unit with its climate state. */
+  units?: { name: string; state: HvacState | null }[];
+}
+
+export type HvacState = "heating" | "cooling" | "on" | "idle" | "off";
+
+/** What an indoor unit is doing, from its climate entity; null when unknown. */
+export function hvacState(h: HouseDevice["hvac"]): HvacState | null {
+  if (!h) return null;
+  if (h.mode === "off" || h.action === "off") return "off";
+  if (h.action === "heating" || h.action === "preheating") return "heating";
+  if (h.action === "cooling") return "cooling";
+  if (h.action === "idle") return "idle";
+  if (h.mode === "heat") return "heating";
+  if (h.mode === "cool") return "cooling";
+  return "on";
 }
 
 /**
@@ -126,13 +144,27 @@ export function perMeter(
     }
     const group = [d, ...devices.filter((x) => mates.includes(x.id))];
     group.forEach((x) => done.add(x.id));
+    const { lead, rest } = commonLead(group.map((x) => deviceName(x, tr)));
     out.push({
       ...d,
-      name: group.map((x) => deviceName(x, tr)).join(" + "),
+      name: lead + rest.join(" + "),
       shown: group.some((x) => x.shown),
+      units: group.map((x, i) => ({
+        name: rest[i],
+        state: hvacState(x.hvac),
+      })),
     });
   }
   return out;
+}
+
+/** "Airco woonkamer", "Airco slaapkamer" → lead "Airco ", rest ["woonkamer", "slaapkamer"]. */
+export function commonLead(names: string[]): { lead: string; rest: string[] } {
+  const words = names.map((n) => n.split(" "));
+  let k = 0;
+  while (words.every((w) => w.length > k + 1 && w[k] === words[0][k])) k++;
+  const lead = k ? `${words[0].slice(0, k).join(" ")} ` : "";
+  return { lead, rest: words.map((w) => w.slice(k).join(" ")) };
 }
 
 /** The excluded kWh of the air conditioners today, a shared meter once; null without data. */
@@ -625,6 +657,22 @@ export class ZephyrStroom extends LitElement {
     >`;
   }
 
+  /** Under a shared meter: one meter, and per indoor unit what it does. */
+  private renderUnits(
+    units: NonNullable<HouseDevice["units"]>,
+  ): TemplateResult {
+    return html`<div class="units">
+      <span>${this.tr("stroom.one_meter")}</span>
+      ${units.map(
+        (u) =>
+          html`<span
+            ><i class=${u.state && u.state !== "off" ? "dot on" : "dot"}></i
+            >${u.state ? this.tr(`stroom.unit_${u.state}`, { name: u.name }) : u.name}</span
+          >`,
+      )}
+    </div>`;
+  }
+
   private renderDevices(v: StroomView): TemplateResult {
     const tr = (k: string): string => this.tr(k);
     const all = deviceRows(
@@ -658,38 +706,43 @@ export class ZephyrStroom extends LitElement {
       ${rows.map(
         (r) =>
           html`<div class="route dev">
-            <span
-              >${r.device ? deviceName(r.device, tr) : this.tr("stroom.rest")}${
-                r.device?.kind === "airco" &&
-                aircoPending(this.now?.excluded, r.device.id)
-                  ? html` <i class="soon" title=${this.tr("airco.pending_more")}
-                      >${this.tr("airco.on")}</i
-                    >`
-                  : nothing
-              }${
-                r.device && r.device.power_w !== null && r.device.power_w >= 10
-                  ? html` <span class="live"
-                      >${watts(r.device.power_w, this.locale)}</span
-                    >`
-                  : nothing
-              }</span
-            >
-            <div class="bar">
-              <div
-                class=${r.device ? "fill house" : "fill grid"}
-                style=${`width:${Math.min(100, ((r.kwh ?? 0) / max) * 100)}%`}
-              ></div>
+              <span
+                >${r.device ? deviceName(r.device, tr) : this.tr("stroom.rest")}${
+                  r.device?.kind === "airco" &&
+                  aircoPending(this.now?.excluded, r.device.id)
+                    ? html` <i
+                        class="soon"
+                        title=${this.tr("airco.pending_more")}
+                        >${this.tr("airco.on")}</i
+                      >`
+                    : nothing
+                }${
+                  r.device &&
+                  r.device.power_w !== null &&
+                  r.device.power_w >= 10
+                    ? html` <span class="live"
+                        >${watts(r.device.power_w, this.locale)}</span
+                      >`
+                    : nothing
+                }</span
+              >
+              <div class="bar">
+                <div
+                  class=${r.device ? "fill house" : "fill grid"}
+                  style=${`width:${Math.min(100, ((r.kwh ?? 0) / max) * 100)}%`}
+                ></div>
+              </div>
+              <span
+                class=${r.device?.today_complete === false ? "num dim" : "num"}
+                title=${r.device?.today_complete === false ? this.tr("stroom.incomplete_tip") : nothing}
+                >${r.kwh === null ? "–" : kwh(r.kwh, this.locale)}${
+                  r.device?.today_complete === false
+                    ? html`<small> ${this.tr("stroom.incomplete")}</small>`
+                    : nothing
+                }</span
+              >
             </div>
-            <span
-              class=${r.device?.today_complete === false ? "num dim" : "num"}
-              title=${r.device?.today_complete === false ? this.tr("stroom.incomplete_tip") : nothing}
-              >${r.kwh === null ? "–" : kwh(r.kwh, this.locale)}${
-                r.device?.today_complete === false
-                  ? html`<small> ${this.tr("stroom.incomplete")}</small>`
-                  : nothing
-              }</span
-            >
-          </div>`,
+            ${r.device?.units ? this.renderUnits(r.device.units) : nothing}`,
       )}
       ${
         long
@@ -954,6 +1007,29 @@ export class ZephyrStroom extends LitElement {
     }
     .route.dev {
       grid-template-columns: 150px minmax(0, 1fr) 70px;
+    }
+    /* A shared meter: one row, and underneath per unit its climate state. */
+    .units {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 2px 12px;
+      margin: -3px 0 2px;
+      font-size: 11px;
+      color: var(--z-muted);
+    }
+    .units .dot {
+      display: inline-block;
+      width: 6px;
+      height: 6px;
+      margin-right: 5px;
+      border-radius: 50%;
+      background: var(--z-muted);
+      opacity: 0.5;
+      vertical-align: 1px;
+    }
+    .units .dot.on {
+      background: var(--z-charge);
+      opacity: 1;
     }
     /* Energie per route and Verbruikers vandaag: tight, so they line up with the house (28-11). */
     .card.tight {

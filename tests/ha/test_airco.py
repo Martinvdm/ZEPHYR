@@ -267,6 +267,8 @@ async def test_air_conditioners_on_one_meter_count_once(
     assert items["airco"]["shared_with"] == ["airco_2"] and items["airco_2"]["shared_with"] == ["airco"]
     shared = {d["id"]: d["shared_with"] for d in stroom_view(entry)["devices"] if d["kind"] == "airco"}
     assert shared == {"airco": ["airco_2"], "airco_2": ["airco"]}
+    hvac = {d["id"]: d["hvac"] for d in stroom_view(entry)["devices"] if d["kind"] == "airco"}
+    assert hvac == {"airco": {"mode": "off", "action": "off"}, "airco_2": {"mode": "heat", "action": "heating"}}
     await client.send_json_auto_id({"type": "zephyr/settings/get"})
     listed = (await client.receive_json())["result"]["aircos"]
     assert [a["shared_with"] for a in listed] == [["airco_2"], ["airco"]] and [a["meter_warning"] for a in listed] == [None, None]

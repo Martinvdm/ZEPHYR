@@ -1409,7 +1409,13 @@
     "idle_small": "Quiet by small demand (24 h)",
     "idle_small_v": "{d}, {kwh} from the grid, {n}×",
     "hm": "{h} h {m} min",
-    "min": "{n} min"
+    "min": "{n} min",
+    "one_meter": "one meter",
+    "unit_heating": "{name} heating",
+    "unit_cooling": "{name} cooling",
+    "unit_on": "{name} on",
+    "unit_idle": "{name} idle",
+    "unit_off": "{name} off"
   },
   "appl": {
     "title": "Plan appliances",
@@ -1640,7 +1646,10 @@
     "extra_counter": "Counter {n} (kWh)",
     "add_counter": "add a counter",
     "add_consumer": "Add a consumer",
-    "in_plan": "The plan uses this: more use on a cold day, less on a mild one."
+    "in_plan": "The plan uses this: more use on a cold day, less on a mild one.",
+    "shared_ok": "Shares the meter with {names}. ZEPHYR counts this meter once and looks at each air conditioner's own climate entity.",
+    "shared_differs": "Same power meter as {names}, but a different energy counter. Choose the same counter for both, otherwise ZEPHYR counts the use twice.",
+    "shared_take": "Use the counter of {name}"
   },
   "bill": {
     "title": "Energy bill · {period}",
