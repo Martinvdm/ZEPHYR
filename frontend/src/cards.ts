@@ -3,11 +3,10 @@
 import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { property, state } from "lit/decorators.js";
 import { element } from "./define";
-import { clock } from "./format";
 import { language, t, type Lang } from "./i18n";
 import "./prices-plan";
 import type { Period, PlanView } from "./plan";
-import { setNames, socFill, type SetInfo, type SetsView } from "./sets";
+import { setNames, type SetInfo, type SetsView } from "./sets";
 import { theme } from "./theme";
 import type { HomeAssistant } from "./types";
 
@@ -15,22 +14,16 @@ export interface PricesCardConfig {
   type: string;
   title?: string;
   period?: Period;
-  tabs?: boolean;
-  stats?: boolean;
+  /** Buttons today / tomorrow / 48 h under the chart. */
+  buttons?: boolean;
   lane?: boolean;
-  legend?: boolean;
   height?: number;
-  compact?: boolean;
 }
 
 export interface SetsCardConfig {
   type: string;
   title?: string;
-  total?: boolean;
   packs?: boolean;
-  footer?: boolean;
-  columns?: number;
-  compact?: boolean;
 }
 
 const REFRESH_MS = 60_000;
@@ -144,13 +137,7 @@ export class ZephyrPricesCardBody extends ZephyrCardBase {
 
   protected override render(): TemplateResult {
     const c = this.config;
-    const height = Math.min(
-      480,
-      Math.max(
-        c.compact ? 60 : 120,
-        Number(c.height) || (c.compact ? 96 : 220),
-      ),
-    );
+    const height = Math.min(480, Math.max(60, Number(c.height) || 96));
     return html`<ha-card>
       ${this.error && !this.view ? html`<p class="err">${this.error}</p>` : nothing}
       <zephyr-prices-plan
@@ -161,14 +148,7 @@ export class ZephyrPricesCardBody extends ZephyrCardBase {
         .locale=${this.locale}
         .timeZone=${this.timeZone}
         .period=${this.period ?? c.period ?? "today"}
-        .opts=${{
-          title: c.title,
-          tabs: c.tabs,
-          stats: c.stats,
-          lane: c.lane,
-          legend: c.legend,
-          compact: c.compact,
-        }}
+        .opts=${{ title: c.title, lane: c.lane, buttons: c.buttons }}
         @zephyr-period=${(e: CustomEvent<Period>) => {
           e.stopPropagation();
           this.period = e.detail;
@@ -260,10 +240,9 @@ export class ZephyrSetsCardBody extends ZephyrCardBase {
   }
 
   protected override render(): TemplateResult {
-    const c = this.config;
     const v = this.view;
     if (!v)
-      return html`<ha-card
+      return html`<ha-card class="compact"
         >${this.error ? html`<p class="err">${this.error}</p>` : html`<div class="skel"></div>`}</ha-card
       >`;
     const sets = v.sets;
@@ -271,111 +250,18 @@ export class ZephyrSetsCardBody extends ZephyrCardBase {
     const label = (s: SetInfo) =>
       own[s.number] ?? this.tr("sets.set", { n: s.number });
     const { total, cap, packs, soc, cycles } = setsSummary(sets);
-    const cols = Math.min(
-      4,
-      Math.max(1, Number(c.columns) || Math.min(3, sets.length)),
-    );
     const dirClass = (p: number | null) =>
       p === null || Math.abs(p) < 5 ? "idle" : p < 0 ? "del" : "chg";
-    if (c.compact)
-      return this.renderCompact(
-        sets,
-        label,
-        total,
-        soc,
-        cap,
-        packs,
-        cycles,
-        dirClass,
-      );
-    return html`<ha-card>
-      <div class="head">
-        <h2>${c.title ?? this.tr("card.sets_title")}</h2>
-        <span class="muted small"
-          >${this.tr(sets.length === 1 ? "card.sets_sub_1" : "card.sets_sub", { sets: sets.length, packs, kwh: this.n(cap) })}</span
-        >
-      </div>
-      ${
-        c.total !== false
-          ? html`<div class="tot">
-              <span
-                >${this.tr("card.together")}
-                <b class=${dirClass(total)}>${this.w(total)}</b>
-                ${Math.abs(total) >= 5 ? this.tr(total < 0 ? "card.delivering" : "card.charging") : this.tr("card.idle")}</span
-              >
-              ${soc !== null ? html`<span>SoC <b>${this.n(soc)} %</b></span>` : nothing}
-              ${cycles.length ? html`<span>${this.tr("card.cycles")} <b>${this.n(cycles.reduce((a, x) => a + x, 0))}</b></span>` : nothing}
-            </div>`
-          : nothing
-      }
-      <div
-        class="sets"
-        style=${`grid-template-columns:repeat(${cols},minmax(0,1fr))`}
-      >
-        ${sets.map((s) => {
-          const max = setMax(s);
-          const bar = powerBar(s.power_w, max);
-          const dir = dirClass(s.power_w);
-          const kmax = new Intl.NumberFormat(this.locale).format(max);
-          return html`<button
-            type="button"
-            class="set"
-            @click=${() => this.openPanel()}
-          >
-            <div class="sethead">
-              <span class="setname">${label(s)}</span>
-              <span class="state"
-                >${s.online ? this.tr(`card.state_${dir}`) : this.tr("card.offline")}</span
-              >
-            </div>
-            <div class="big ${dir}">
-              ${s.power_w === null ? "–" : this.w(s.power_w)}
-            </div>
-            <div class="pbar" aria-hidden="true">
-              <span class="mid"></span>
-              ${bar.dir ? html`<span class="f ${bar.dir}" style=${`left:${bar.left}%;width:${bar.width}%`}></span>` : nothing}
-            </div>
-            <div class="scale">
-              <span>${this.tr("card.charge_max", { w: kmax })}</span
-              ><span>0</span
-              ><span>${this.tr("card.deliver_max", { w: kmax })}</span>
-            </div>
-            ${
-              c.packs !== false && s.packs.length
-                ? html`<div class="packs">
-                    ${s.packs.map(
-                      (p) =>
-                        html`<div class="pack">
-                          <span class="muted"
-                            >${this.tr("card.pack", { n: p.number })}</span
-                          >
-                          <span class="t"><i style=${socFill(p.soc)}></i></span>
-                          <b>${Math.round(p.soc)} %</b>
-                        </div>`,
-                    )}
-                  </div>`
-                : nothing
-            }
-            ${
-              c.footer !== false &&
-              (s.cycles != null || s.enclosure_temp != null)
-                ? html`<div class="foot">
-                    <span
-                      >${s.cycles != null ? this.tr("card.cycles_n", { n: this.n(s.cycles) }) : ""}</span
-                    >
-                    <span
-                      >${s.enclosure_temp != null ? `${Math.round(s.enclosure_temp)} °C` : ""}</span
-                    >
-                  </div>`
-                : nothing
-            }
-          </button>`;
-        })}
-      </div>
-      <p class="upd muted">
-        ${this.tr("card.updated", { time: clock(v.now, this.locale, this.timeZone) })}
-      </p>
-    </ha-card>`;
+    return this.renderCompact(
+      sets,
+      label,
+      total,
+      soc,
+      cap,
+      packs,
+      cycles,
+      dirClass,
+    );
   }
 
   /** Compact (mock 04-12): header with SoC and power, per set one line, the batteries as chips. */
@@ -550,86 +436,8 @@ export class ZephyrSetsCardBody extends ZephyrCardBase {
         height: 8px;
         border-radius: 2px;
       }
-      .head {
-        display: flex;
-        justify-content: space-between;
-        align-items: baseline;
-        gap: 12px;
-        flex-wrap: wrap;
-      }
       .small {
         font-size: 13px;
-      }
-      .tot {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 4px 22px;
-        align-items: baseline;
-        margin: 6px 0 12px;
-        font-size: 13px;
-        color: var(--z-muted);
-      }
-      .tot b {
-        font-family: var(--z-font-head);
-        font-size: 18px;
-        color: var(--z-text);
-        font-variant-numeric: tabular-nums;
-      }
-      .tot b.del {
-        color: var(--z-deliver);
-      }
-      .tot b.chg {
-        color: var(--z-charge);
-      }
-      .tot b.idle {
-        color: var(--z-muted);
-      }
-      .sets {
-        display: grid;
-        gap: 10px;
-      }
-      /* On a phone or in a narrow column: the sets under each other. */
-      @container (max-width: 560px) {
-        .sets {
-          grid-template-columns: minmax(0, 1fr) !important;
-        }
-      }
-      .set {
-        all: unset;
-        cursor: pointer;
-        display: block;
-        border: 1px solid var(--z-border);
-        border-radius: 12px;
-        padding: 12px 14px;
-        background: color-mix(in srgb, var(--z-track) 35%, transparent);
-        min-width: 0;
-      }
-      .set:focus-visible {
-        outline: 2px solid var(--z-charge);
-      }
-      .sethead {
-        display: flex;
-        justify-content: space-between;
-        align-items: baseline;
-        gap: 8px;
-      }
-      .setname {
-        font-weight: 600;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-      }
-      .state {
-        font-size: 12px;
-        color: var(--z-muted);
-        white-space: nowrap;
-      }
-      .big {
-        font-family: var(--z-font-head);
-        font-size: 26px;
-        font-weight: 700;
-        margin: 6px 0 4px;
-        font-variant-numeric: tabular-nums;
       }
       .del {
         color: var(--z-deliver);
@@ -642,16 +450,14 @@ export class ZephyrSetsCardBody extends ZephyrCardBase {
       }
       .pbar {
         position: relative;
-        height: 8px;
         background: var(--z-track);
         border-radius: 999px;
-        margin: 2px 0 4px;
       }
       .pbar .mid {
         position: absolute;
         left: 50%;
-        top: -3px;
-        bottom: -3px;
+        top: -2px;
+        bottom: -2px;
         width: 2px;
         background: var(--z-muted);
         opacity: 0.6;
@@ -667,53 +473,6 @@ export class ZephyrSetsCardBody extends ZephyrCardBase {
       }
       .pbar .f.charge {
         background: var(--z-charge);
-      }
-      .scale {
-        display: flex;
-        justify-content: space-between;
-        font-size: 11px;
-        color: var(--z-muted);
-      }
-      .packs {
-        display: grid;
-        gap: 7px;
-        margin-top: 12px;
-      }
-      .pack {
-        display: grid;
-        grid-template-columns: 64px 1fr 44px;
-        align-items: center;
-        gap: 8px;
-        font-size: 13px;
-      }
-      .pack .t {
-        height: 8px;
-        background: var(--z-track);
-        border-radius: 999px;
-        overflow: hidden;
-      }
-      .pack .t i {
-        display: block;
-        height: 100%;
-        border-radius: 999px;
-      }
-      .pack b {
-        text-align: right;
-        font-variant-numeric: tabular-nums;
-      }
-      .foot {
-        display: flex;
-        justify-content: space-between;
-        margin-top: 10px;
-        padding-top: 8px;
-        border-top: 1px solid var(--z-border);
-        font-size: 12px;
-        color: var(--z-muted);
-      }
-      .upd {
-        margin: 10px 0 0;
-        font-size: 11px;
-        text-align: right;
       }
       .skel {
         height: 180px;
@@ -762,7 +521,6 @@ export class ZephyrPricesCardEditorBody extends ZephyrEditorBase<PricesCardConfi
   protected schema(): Schema {
     const L = (k: string) => t(this.uiLang, k);
     return [
-      { name: "compact", selector: { boolean: {} } },
       { name: "title", selector: { text: {} } },
       {
         name: "period",
@@ -777,14 +535,12 @@ export class ZephyrPricesCardEditorBody extends ZephyrEditorBase<PricesCardConfi
           },
         },
       },
-      { name: "tabs", selector: { boolean: {} } },
-      { name: "stats", selector: { boolean: {} } },
+      { name: "buttons", selector: { boolean: {} } },
       { name: "lane", selector: { boolean: {} } },
-      { name: "legend", selector: { boolean: {} } },
       {
         name: "height",
         selector: {
-          number: { min: 120, max: 480, step: 10, unit_of_measurement: "px" },
+          number: { min: 60, max: 480, step: 10, unit_of_measurement: "px" },
         },
       },
     ];
@@ -798,15 +554,8 @@ export class ZephyrPricesCardEditorBody extends ZephyrEditorBase<PricesCardConfi
 export class ZephyrSetsCardEditorBody extends ZephyrEditorBase<SetsCardConfig> {
   protected schema(): Schema {
     return [
-      { name: "compact", selector: { boolean: {} } },
       { name: "title", selector: { text: {} } },
-      { name: "total", selector: { boolean: {} } },
       { name: "packs", selector: { boolean: {} } },
-      { name: "footer", selector: { boolean: {} } },
-      {
-        name: "columns",
-        selector: { number: { min: 1, max: 4, step: 1, mode: "box" } },
-      },
     ];
   }
   protected label(name: string): string {
