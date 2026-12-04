@@ -249,6 +249,17 @@ def test_charge_with_a_full_battery_is_shown_as_hold() -> None:
     assert outcome.action is not Action.CHARGE
 
 
+def test_topping_up_the_own_use_at_full_is_shown_as_hold() -> None:
+    """4-12: with 40 W own use a full battery under L takes ±10 Wh a quarter from the grid: still H."""
+    markets, now = _night_and_evening()
+    full = BatteryInput(capacity_kwh=11.04, soc=95.0, min_soc=10.0, max_soc=95.0, charge_kw=2.4, deliver_kw=2.4, drain_kw=0.040)
+    outcome = make_plan(_horizon(markets, now, load=0.05), full, now, PlannerSettings(wear_cost=0.03))
+    top_up = 0.040 * 0.25 / 0.93 * 1.5
+    for action, grid in zip(outcome.plan.actions, outcome.grid_kwh, strict=True):
+        assert action is not Action.CHARGE or grid >= 0.01 + top_up
+    assert outcome.action is not Action.CHARGE
+
+
 def test_buffer_status_in_the_outcome() -> None:
     """B37: short buffer, refilled in a cheap hour or not at all (reason)."""
     markets, now = _night_and_evening()
