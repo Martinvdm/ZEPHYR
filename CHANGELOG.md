@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### 0.8.298 — House picture: a shared meter's power at the unit that runs
+- Air conditioners on one meter: the power now shows at the unit that is on; a unit that is off shows 0 W. With all off, the standby stays at the first; with more than one on, the second says which unit it shares the meter with.
+- Floor lines and *Rest of the house* in the picture count a shared meter once.
+
 ### 0.8.297 — Smaller shares with several sets
 - With several sets a set may now run at a share down to the smallest power of the model (2400 AC+: 50 W delivering) instead of a fixed 100 W.
 
