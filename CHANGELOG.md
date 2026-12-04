@@ -2,6 +2,30 @@
 
 ## Unreleased
 
+### 0.8.257 — Plan tegen werkelijkheid: verwacht tegenover gemeten per verbruiker
+- *Plan tegen werkelijkheid* (`plan_check`, ook in de diagnose) heeft per dag `consumers`: per verbruiker op buitentemperatuur (`id`, `kind`) de verwachting voor die dag (de laatste voorspelling vóór het einde van de dag), wat de tellers maten, het verschil en de graaddagen. Het gemeten verbruik komt 's nachts binnen, dus vanaf de dag erna.
+- Het overzicht over meerdere dagen heeft `consumers`: per verbruiker het aantal dagen met beide waarden, de totalen, het verschil en de gemiddelde afwijking per dag.
+- De regel *gisteren x verwacht, y gemeten* in de instellingen stond al in `settings/get` (`learned.yesterday_expected`, `learned.yesterday_measured`).
+
+### 0.8.256 — Plan tegen werkelijkheid: waarom een kwartier veranderde
+- Elk plan weet nu waarom het berekend werd: `settings` (een instelling, de stand, het maximale vermogen of de vakantie veranderde), `prices` (nieuwe prijzen), `forecast` (een nieuwe zonneverwachting), `start` (het eerste plan na een (her)start) of `replan` (de gewone herberekening elk kwartier). Komen er twee verzoeken tegelijk, dan telt de sterkste reden.
+- Per kwartier onthoudt de planner de reden van het laatste plan dat de actie van dat kwartier veranderde. Het kostenlogboek krijgt die als `plan_changed_why`.
+- *Plan tegen werkelijkheid* (`plan_check`): per dag bij `plan_changed` nu ook `why` (aantal kwartieren per reden; `unknown` voor kwartieren van vóór deze versie). Het overzicht over meerdere dagen heeft `plan_changed_why`.
+
+### 0.8.255 — Bronnen: ENTSO-e als prijssensor en DynTarNL als voorspelling in de teksten
+- *Prijssensor* noemt ENTSO-e naast Nord Pool (met de sensor *Average electricity price*, kaal: btw 0, geen prijssjabloon).
+- *Prijsvoorspelling* heet niet meer "(jeroen.nl)": kies een sensor van jeroen.nl of DynTarNL; met DynTarNL rekent de planner met die verwachting. Ook in de HA-opties.
+- De melding in Plan over morgen noemt de bron van de voorspelling (jeroen.nl of DynTarNL) in plaats van altijd jeroen.nl.
+
+### 0.8.254 — Plan: "Laden" with a full battery shows as holding, also with the set's own use
+- A full battery under L only tops up the set's own use (±10 Wh a quarter at 40 W). That was above the old threshold of 10 Wh, so the plan kept showing *Laden* for hours at 100 % (3-12, 06:15–08:00). Now L counts as H when it takes no more than 10 Wh plus 1.5 × the own use of the quarter: shown and carried out as holding, as before for a full battery without own use.
+
+### 0.8.253 — Diagnose: uitvoering per dag weer zichtbaar; plan bijgesteld; eigenverbruik uit beide
+OPDRACHT-herstart-standby-eigenverbruik-runs (§3.5, plan tegen werkelijkheid).
+- **Uitvoering per dag:** de backend geeft de acties met de letters van de planner (L, H, H0, N, X); het paneel zocht op namen en toonde daardoor alleen de datums. Nu staan Laden, Vasthouden, Leveren enz. er weer, met wat niet is uitgevoerd en waarom.
+- **Plan bijgesteld:** per dag "Plan bijgesteld: n kwartieren anders dan het dagplan (Vasthouden → Leveren 5, …)" (`plan_changed`).
+- **Eigenverbruik `both`:** "geschat uit 3 periodes (13 W) en 3 dagen (12 W)", met beide lijsten. Dagen die niet tellen staan grijs met de reden (eerste dag, uitschieter).
+
 ### 0.8.252 — Off-grid socket: switch it from the panel
 OPDRACHT-offgrid-paneel-data (with the backend parts of OPDRACHT-offgrid-stopcontact).
 - The set's report gives `gridOffMode` (0 on, 1 economic, 2 off). `zephyr/sets` has per set `offgrid`: `mode` (as the set reports it, also when changed in the Zendure app), `power_w`, `pending` (written, not reported yet), `failed_at` (not taken after the one retry; cleared when the set reports another mode itself) and `shadow`. `null` for a set without a socket.

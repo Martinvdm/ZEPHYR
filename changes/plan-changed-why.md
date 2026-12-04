@@ -1,4 +1,0 @@
-### Plan tegen werkelijkheid: waarom een kwartier veranderde
-- Elk plan weet nu waarom het berekend werd: `settings` (een instelling, de stand, het maximale vermogen of de vakantie veranderde), `prices` (nieuwe prijzen), `forecast` (een nieuwe zonneverwachting), `start` (het eerste plan na een (her)start) of `replan` (de gewone herberekening elk kwartier). Komen er twee verzoeken tegelijk, dan telt de sterkste reden.
-- Per kwartier onthoudt de planner de reden van het laatste plan dat de actie van dat kwartier veranderde. Het kostenlogboek krijgt die als `plan_changed_why`.
-- *Plan tegen werkelijkheid* (`plan_check`): per dag bij `plan_changed` nu ook `why` (aantal kwartieren per reden; `unknown` voor kwartieren van vóór deze versie). Het overzicht over meerdere dagen heeft `plan_changed_why`.

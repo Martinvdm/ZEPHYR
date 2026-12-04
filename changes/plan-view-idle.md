@@ -1,2 +1,0 @@
-### Plan: "Laden" with a full battery shows as holding, also with the set's own use
-- A full battery under L only tops up the set's own use (±10 Wh a quarter at 40 W). That was above the old threshold of 10 Wh, so the plan kept showing *Laden* for hours at 100 % (3-12, 06:15–08:00). Now L counts as H when it takes no more than 10 Wh plus 1.5 × the own use of the quarter: shown and carried out as holding, as before for a full battery without own use.
