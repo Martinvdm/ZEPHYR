@@ -14,6 +14,7 @@ from zephyr_core.aircos import (
     meter_kind,
     meter_value,
     meter_warnings,
+    not_from_battery,
     shared_with,
 )
 from zephyr_core.excluded_load import METER_HOLD, PF_START, ExcludedLoad, ExcludedLoads
@@ -266,3 +267,52 @@ def test_kinds_and_not_from_battery_with_their_defaults() -> None:
     assert bogus.kind == "airco" and bogus.not_from_battery
     assert [c.id for c in not_from_battery([a, wp, boiler, bogus])] == ["airco", "airco_3", "airco_4"]
     assert wp.as_dict()["energy_entities"] == ["sensor.wp_out_kwh", "sensor.wp_in_kwh"]
+
+
+# --- modes per air conditioner (OPDRACHT-airco-standen) -----------------------------------------
+
+
+def _list(items: list[dict[str, object]], shared: list[str] | None = None) -> list[AircoConfig]:
+    options: dict[str, object] = {"excluded_energy_entity": items[0]["energy_entity"], "excluded_aircos": items}
+    if items[0].get("climate_entity"):
+        options["excluded_climate_entity"] = items[0]["climate_entity"]
+    if shared is not None:
+        options["excluded_hvac_modes"] = shared
+    return aircos_from_options(options, **KEYS)
+
+
+def test_migration_gives_each_airco_the_shared_list_or_none() -> None:
+    items: list[dict[str, object]] = [
+        {"id": "airco", "energy_entity": "sensor.a_kwh", "climate_entity": "climate.a", "not_from_battery": True},
+        {"id": "airco_2", "energy_entity": "sensor.b_kwh", "climate_entity": "climate.b", "not_from_battery": False},
+        {"id": "airco_3", "energy_entity": "sensor.c_kwh", "not_from_battery": True},
+    ]
+    a, b, c = _list(items, shared=["heat", "cool"])
+    assert a.excluded_modes == ("heat", "cool") and a.not_from_battery
+    assert b.excluded_modes == () and not b.not_from_battery
+    assert c.not_from_battery  # no climate entity: the switch stays, always out of the battery
+    assert _list(items)[0].excluded_modes == ("heat",)  # nothing stored: the old default
+
+
+def test_own_modes_are_the_choice_with_a_climate() -> None:
+    items: list[dict[str, object]] = [
+        {"id": "airco", "energy_entity": "sensor.a_kwh", "climate_entity": "climate.a", "excluded_modes": []},
+        {"id": "airco_2", "energy_entity": "sensor.b_kwh", "climate_entity": "climate.b", "excluded_modes": ["cool"]},
+    ]
+    a, b = _list(items, shared=["heat"])
+    assert a.excluded_modes == () and not a.not_from_battery  # empty: always from the battery, still counted
+    assert b.excluded_modes == ("cool",) and b.not_from_battery
+    assert not_from_battery([a, b]) == [b]
+    assert a.as_dict()["excluded_modes"] == [] and b.as_dict()["excluded_modes"] == ["cool"]
+
+
+def test_a_shared_meter_uses_each_members_own_modes() -> None:
+    load = ExcludedLoad(("heat",), has_climate=True, modes_by_source={"airco": ("heat",), "airco_2": ("cool",)})
+    load.observe_counter(1.0, 0.0)
+    load.observe_climate("cool", "cooling", 1.0, "airco")
+    assert not load.active()  # cooling is fine for the living room
+    load.observe_climate("cool", "cooling", 2.0, "airco_2")
+    assert load.active()  # the bedroom may not cool from the battery
+    load.observe_climate("off", None, 3.0, "airco_2")
+    assert not load.active()
+    assert load.blocked_modes == frozenset({"heat", "cool"})

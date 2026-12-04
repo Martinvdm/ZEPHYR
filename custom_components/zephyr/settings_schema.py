@@ -130,6 +130,8 @@ class Field:
     """Only shown when another field has one of these values ("*" = filled in); hidden values are kept."""
     section: str | None = None
     """Subtab within a long group (panel only); sections appear in the order of their first field."""
+    may_be_empty: bool = False
+    """A multiple select that may be empty (no choice)."""
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -147,6 +149,7 @@ class Field:
             "tariff": self.tariff,
             "domain": self.domain,
             "multiple": self.multiple,
+            "may_be_empty": self.may_be_empty,
             "show_if": {"key": self.show_if[0], "values": list(self.show_if[1])} if self.show_if else None,
             "section": self.section,
         }
@@ -241,6 +244,9 @@ FIELDS: Final[tuple[Field, ...]] = (
         reload=True,
         multiple=True,
         show_if=_HAS_COUNTER,
+        # OPDRACHT-airco-standen: now per air conditioner; this shared list is only the starting
+        # point of air conditioners from before, and may be empty (always from the battery).
+        may_be_empty=True,
     ),
     Field(CONF_COST_IMPORT_COUNTERS, "sources", "entities", device_class="energy", optional=True, reload=True, section="counters"),
     Field(CONF_COST_EXPORT_COUNTERS, "sources", "entities", device_class="energy", optional=True, reload=True, section="counters"),
@@ -325,7 +331,7 @@ def _check(field: Field, value: Any, suppliers: Iterable[str], entity_ok: Callab
     if field.kind == "select":
         allowed = set(field.options) if field.options else set(suppliers)
         if field.multiple:
-            if not isinstance(value, list) or not value:
+            if not isinstance(value, list) or (not value and not field.may_be_empty):
                 return None, "choose_one"
             if any(not isinstance(v, str) or v not in allowed for v in value):
                 return None, "unknown_choice"

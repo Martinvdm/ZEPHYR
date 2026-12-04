@@ -24,6 +24,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import (
     CONF_CAPACITY_OVERRIDE,
+    CONF_EXCLUDED_MODES,
     CONF_PLAN_BUFFER,
     CONF_SET_CYCLES_BEFORE,
     CONF_SET_MAX_CHARGE,
@@ -33,7 +34,9 @@ from .const import (
     CONF_SET_PHASE,
     CONF_SET_USE,
     CONF_TARIFF_ADVANCE_MONTH,
+    DEFAULT_EXCLUDED_MODES,
     DOMAIN,
+    HVAC_MODE_CHOICES,
     PHASES,
     SET_NAME_MAX,
 )
@@ -803,6 +806,8 @@ def settings_view(hass: HomeAssistant, entry: ZephyrConfigEntry) -> dict[str, An
         "house": runtime.house.view() if runtime.house is not None else [],
         "house_picture": runtime.house.picture_view() if runtime.house is not None else None,
         "aircos": _aircos_view(hass, entry),
+        # OPDRACHT-airco-standen: the modes an air conditioner can choose (chips per air conditioner).
+        "airco_modes": list(HVAC_MODE_CHOICES),
         # OPDRACHT-verbruikers-temperatuur: the forecast for the outdoor temperature (chosen, or the first weather.*).
         "weather": _weather_view(hass, entry),
         # OPDRACHT-zonneladen-instelbaar: for the hint below the solar thresholds.
@@ -1482,7 +1487,15 @@ def ws_appliances_update(hass: HomeAssistant, connection: ActiveConnection, msg:
     connection.send_result(msg["id"], {"changed": changed, "reload": bool(changed)})
 
 
-KEEP_FIELDS: Final = ("temperature", "heating_limit_c", "outdoor_entity", "kind", "not_from_battery", "energy_entities")
+KEEP_FIELDS: Final = (
+    "temperature",
+    "heating_limit_c",
+    "outdoor_entity",
+    "kind",
+    "not_from_battery",
+    "excluded_modes",
+    "energy_entities",
+)
 """Fields of a large consumer that keep their stored value when the panel does not send them."""
 
 
@@ -1503,6 +1516,8 @@ KEEP_FIELDS: Final = ("temperature", "heating_limit_c", "outdoor_entity", "kind"
                 vol.Optional("outdoor_entity"): vol.Any(None, str),
                 vol.Optional("kind"): vol.In(["airco", "heat_pump", "other"]),
                 vol.Optional("not_from_battery"): bool,
+                # OPDRACHT-airco-standen: the modes of this air conditioner (empty = always from the battery).
+                vol.Optional("excluded_modes"): [vol.In(HVAC_MODE_CHOICES)],
                 vol.Optional("energy_entities"): [str],
             }
         ],
@@ -1546,6 +1561,15 @@ def ws_aircos_update(hass: HomeAssistant, connection: ActiveConnection, msg: dic
         item["kind"] = raw.get("kind", "airco")
         # Default: an air conditioner is not fed from the battery (as before), a heat pump or other may be.
         item["not_from_battery"] = bool(raw["not_from_battery"]) if "not_from_battery" in raw else item["kind"] == "airco"
+        if item["kind"] == "airco":
+            if "excluded_modes" in raw:
+                item["excluded_modes"] = [m for m in HVAC_MODE_CHOICES if m in raw["excluded_modes"]]
+            else:
+                # Not sent (older panel): as stored, else the shared list when not fed from the battery.
+                shared = entry.options.get(CONF_EXCLUDED_MODES, DEFAULT_EXCLUDED_MODES)
+                item["excluded_modes"] = list(shared) if item["not_from_battery"] else []
+            if item["climate_entity"] and "excluded_modes" in raw:
+                item["not_from_battery"] = bool(item["excluded_modes"])  # with a climate the modes are the choice
         extra = [e for e in dict.fromkeys(raw.get("energy_entities") or []) if e and e != item["energy_entity"]]
         item["energy_entities"] = [item["energy_entity"], *extra]
         if item["kind"] != "airco":
