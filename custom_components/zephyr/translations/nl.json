@@ -229,7 +229,8 @@
           "plan_hold": "Plan: vasthouden",
           "plan_hold_export": "Plan: vasthouden, zon naar het net",
           "plan_export": "Plan: leveren aan het net",
-          "pulsing_load": "Pulserende belasting: basislast"
+          "pulsing_load": "Pulserende belasting: basislast",
+          "keep_awake": "Wakker houden op minimum"
         },
         "state_attributes": {
           "text": {
