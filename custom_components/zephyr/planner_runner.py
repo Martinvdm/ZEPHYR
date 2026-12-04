@@ -1163,9 +1163,9 @@ def _price_key(state: State | None) -> tuple[Any, ...]:
     if state is None:
         return ()
     key: list[Any] = [state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN)]
-    for name in ("raw_today", "raw_tomorrow"):
+    for name in ("raw_today", "raw_tomorrow", "prices_today", "prices_tomorrow"):  # Nord Pool, ENTSO-e
         items = state.attributes.get(name) or []
-        first = items[0].get("start") if items and isinstance(items[0], Mapping) else None
+        first = (items[0].get("start") or items[0].get("time")) if items and isinstance(items[0], Mapping) else None
         key += [len(items), str(first)]
     return tuple(key)
 

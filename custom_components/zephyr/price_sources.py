@@ -6,8 +6,8 @@ ones ZEPHYR can read, and checks them against EnergyZero's bare prices (``core/p
 Integrations of suppliers (all-in prices) are listed but not offered as a source: later they can
 check ZEPHYR's own all-in price.
 
-Readable now: Nord Pool from HACS (``raw_today``) and Nord Pool of HA itself (its action).
-Listed but not readable yet: ENTSO-E, EnergyZero and easyEnergy.
+Readable now: Nord Pool from HACS (``raw_today``), Nord Pool of HA itself (its action), ENTSO-E
+from HACS (its sensor with ``prices``) and EnergyZero. Listed but not readable yet: easyEnergy.
 
 Only what the integrations show in a running HA is used (their sensors and actions), never
 their code (clean room). A repair issue says when the chosen sensor is not the bare price.
@@ -27,7 +27,7 @@ from homeassistant.util import dt as dt_util
 from .const import CONF_PRICE_ENTITY, DOMAIN, LOGGER
 from .core.forecast_plan import market_slots
 from .core.price_source import BARE, UNKNOWN, Verdict, classify, hourly, resolution_minutes
-from .prices import ENERGYZERO, NORDPOOL, async_fetch_day, price_state, raw_from_response
+from .prices import ENERGYZERO, NORDPOOL, async_fetch_day, entsoe_raw, price_state, raw_from_response
 
 if TYPE_CHECKING:
     from . import ZephyrConfigEntry
@@ -46,7 +46,8 @@ SUPPLIERS: Final = {
     "zondergas": "ZonderGas",
 }
 """Integrations of suppliers (all-in prices): not a source; later a check (§5b of the price assignment)."""
-ORDER: Final = ("nordpool_hacs", "nordpool_core", "energyzero")
+ENTSOE: Final = "entsoe"
+ORDER: Final = ("nordpool_hacs", "nordpool_core", "entsoe", "energyzero")
 _REFERENCE: Final = "price_reference"
 
 
@@ -135,6 +136,12 @@ async def async_sources(hass: HomeAssistant, entry: ZephyrConfigEntry) -> dict[s
                 LOGGER.debug("EnergyZero prices for the source check not available: %s", err)
                 raw = []
             slots = [(s.start, s.price) for s in market_slots({"raw_today": raw, "unit": "EUR/kWh"})]
+        elif platform == ENTSOE and state is not None and (entsoe := entsoe_raw(state.attributes, dt_util.now().date())) is not None:
+            # 4-12: the ENTSO-e integration's sensor with all prices (``prices``, {time, price}, €/kWh).
+            item.update({"integration": "ENTSO-E", "kind": "entsoe", "readable": True})
+            slots = [(s.start, s.price) for s in market_slots({**state.attributes, **entsoe})]
+        elif platform == ENTSOE:
+            continue  # its other sensors (lowest, highest, now): one line for the integration
         elif platform in MARKET or platform in SUPPLIERS:
             key = (platform, reg.config_entry_id)
             if key in listed:
