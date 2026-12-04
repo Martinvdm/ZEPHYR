@@ -80,6 +80,8 @@ class DistSet:
     """In standby (smartMode 0): a start from here is a cold start (M7c §9)."""
     startup_s: float | None = None
     """Start time of the model from the device table, until one is learned."""
+    cold_startup_s: float | None = None
+    """The same from 0 W; None = ``startup_s``."""
 
     def limit(self, direction: int) -> float:
         if direction > 0:
@@ -104,6 +106,7 @@ class _State:
     """Measured start times while awake (last 10)."""
     start_cold: bool = False
     model_startup: float | None = None
+    model_cold: float | None = None
     failed: int = 0
     failed_at: list[float] = field(default_factory=list)
     woke_at: float | None = None
@@ -160,9 +163,13 @@ class Distributor:
         """M7c §9: median start time per set, cold (from standby) and awake; the model's until learned."""
         state = self._states.get(key)
         model = None if state is None else state.model_startup
+        model_cold = None if state is None or state.model_cold is None else state.model_cold
         cold = None if state is None or not state.cold_times else statistics.median(state.cold_times)
         warm = None if state is None or not state.warm_times else statistics.median(state.warm_times)
-        return {"cold_s": cold if cold is not None else model, "awake_s": warm if warm is not None else model}
+        return {
+            "cold_s": cold if cold is not None else (model_cold if model_cold is not None else model),
+            "awake_s": warm if warm is not None else model,
+        }
 
     def reset(self) -> None:
         """Back to no active set (one set, standby, mode change)."""
@@ -258,6 +265,7 @@ class Distributor:
         self._by_key = by_key
         for one in sets:
             self._state(one.key).model_startup = one.startup_s
+            self._state(one.key).model_cold = one.cold_startup_s
         direction = (target > 0) - (target < 0)
         demand = abs(target)
         self._follow = follow

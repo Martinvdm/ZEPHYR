@@ -330,3 +330,12 @@ def test_a_set_that_shows_power_gets_more_time() -> None:
         a.power = 0.0 if t < 40 else (-100.0 if t < 55 else float(sp))  # trickles from 40 s, full at 55 s
         b.run(now, result.setpoints["b"], 1.0)
     assert dist.counts["failed_starts"] == 0 and a.power == -500
+
+
+def test_the_model_cold_start_until_learned() -> None:
+    """An 800 Plus from 0 W: 17 s from the device table until its own cold starts are learned."""
+    dist = Distributor()
+    one = DistSet("a", 1, 50.0, 1.92, 800.0, 800.0, 0.0, startup_s=5.0, cold_startup_s=17.0)
+    two = DistSet("b", 2, 50.0, 1.92, 800.0, 800.0, 0.0, startup_s=5.0, cold_startup_s=17.0)
+    dist.step(0.0, -500, [one, two], "normal")
+    assert dist.learned_start("a") == {"cold_s": 17.0, "awake_s": 5.0}
