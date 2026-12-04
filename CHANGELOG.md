@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### 0.8.293 — Air conditioner modes per unit in the panel
+- Large consumers: each air conditioner with a climate entity has its own *Not from the battery when* row with modes. No mode chosen is allowed and says that it may always run from the battery while ZEPHYR still counts and forecasts it.
+- An air conditioner without a climate entity keeps the *Not from the battery* switch, with a note that it is then always kept off the battery.
+- The shared mode list below the large consumers is gone.
+
+### 0.8.292 — Air conditioners: modes per air conditioner, none chosen = always from the battery
+- Each air conditioner now has its own modes in which it may not run from the battery, instead of one list for all. No mode chosen is allowed: the air conditioner may then always run from the battery, and ZEPHYR still counts and forecasts it. With a climate entity the modes are the choice itself; without one the switch *Not from the battery* stays (always out of the battery, ZEPHYR cannot see the mode).
+- Air conditioners on one shared meter: the meter runs excluded as soon as one of them runs in one of its own modes.
+- Existing installations keep what they had: an air conditioner that was not fed from the battery gets the shared list, the others none.
+- The shared list may now be empty; the message "Choose at least one" no longer mentions clearing the counter.
+
 ### 0.8.291 — Air conditioners: modes per air conditioner, none chosen = always from the battery
 - Each air conditioner now has its own modes in which it may not run from the battery, instead of one list for all. No mode chosen is allowed: the air conditioner may then always run from the battery, and ZEPHYR still counts and forecasts it. With a climate entity the modes are the choice itself; without one the switch *Not from the battery* stays (always out of the battery, ZEPHYR cannot see the mode).
 - Air conditioners on one shared meter: the meter runs excluded as soon as one of them runs in one of its own modes.
