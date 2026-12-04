@@ -221,6 +221,30 @@ class TemperatureUse:
             "today_kwh": (self.forecast.get(consumer_id, {}).get("kwh") or {}).get(dt_util.now().date().isoformat()),
         }
 
+    def plan_consumers(self) -> list[dict[str, Any]]:
+        """Plan Nu: the consumers the battery may feed (a heat pump) as ordinary consumers, with the
+        forecast per day and its spread over the hours (their own hourly profile). They are already
+        in the house load of the plan; this only shows their part of it."""
+        out: list[dict[str, Any]] = []
+        for consumer in self.consumers:
+            if consumer.not_from_battery:
+                continue
+            kwh = (self.forecast.get(consumer.id) or {}).get("kwh") or {}
+            shape = (self.learned.get(consumer.id) or {}).get("shape") or []
+            out.append(
+                {
+                    "id": consumer.id,
+                    "name": consumer.name or None,
+                    "kind": consumer.kind,
+                    "from_battery": True,
+                    "days": {
+                        day: {"kwh": value, "hours": [round(x, 3) for x in spread_over_hours(value, shape)]}
+                        for day, value in sorted(kwh.items())
+                    },
+                }
+            )
+        return out
+
     def day_check(self, day: str) -> list[dict[str, Any]]:
         """Plan against reality: per consumer the forecast for ``day`` against what its counters measured."""
         measured = {c.id: (self.learned.get(c.id) or {}).get("days") or {} for c in self.consumers}

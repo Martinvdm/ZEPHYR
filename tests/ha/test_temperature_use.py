@@ -222,3 +222,21 @@ async def test_heat_pump_may_run_from_the_battery_and_keeps_its_fields(
     noon = dt_util.as_local(dt_util.start_of_local_day(tomorrow) + timedelta(hours=12))
     house, excluded = planner._temperature_part(noon)
     assert house > 0 and excluded == 0.0
+
+    # Plan Nu: the heat pump as an ordinary consumer, with its forecast spread over the hours.
+    shown = use.plan_consumers()
+    assert [c["id"] for c in shown] == ["airco_2"] and shown[0]["from_battery"] is True and shown[0]["kind"] == "heat_pump"
+    day = shown[0]["days"][tomorrow.isoformat()]
+    assert abs(sum(day["hours"]) - day["kwh"]) < 0.05 and len(day["hours"]) == 24
+
+    # Stroom: power now and kWh today from its two counters.
+    for value in ("10.4", "10.9"):
+        hass.states.async_set("sensor.wp_out_kwh", value, {"device_class": "energy", "unit_of_measurement": "kWh"})
+    hass.states.async_set("sensor.wp_in_kwh", "10.2", {"device_class": "energy", "unit_of_measurement": "kWh"})
+    await hass.async_block_till_done()
+    await client.send_json_auto_id({"type": "zephyr/stroom"})
+    devices = (await client.receive_json())["result"]["devices"]
+    pump = next(d for d in devices if d["id"] == "airco_2")
+    assert pump["kind"] == "heat_pump" and pump["from_battery"] is True and pump["name"] == "Warmtepomp"
+    assert abs(pump["today_kwh"] - 1.1) < 0.001 and pump["power_w"] is not None and pump["power_w"] > 0
+    assert all(d["id"] != "airco_2" or "excluded_w" not in d for d in devices)
