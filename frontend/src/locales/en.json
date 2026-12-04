@@ -1591,7 +1591,6 @@
     "climate_entity": "Climate entity",
     "remove": "remove",
     "add": "Add air conditioner",
-    "modes_note": "The modes in which an air conditioner may not run on the battery (below) apply to all of them. Without a power or current meter ZEPHYR estimates the power from the counter.",
     "pending": "Air conditioners changed, not saved yet",
     "kind_power": "Power (W) measured.",
     "kind_current": "Power = current × voltage × power factor {pf} (learned from the counter). Empty = 230 V.",
@@ -1640,7 +1639,7 @@
       "other": "Other"
     },
     "not_from_battery": "Not from the battery",
-    "nfb_on_airco": "In the modes below never from the battery; solar or grid supplies it.",
+    "nfb_on_airco": "Without a climate entity ZEPHYR cannot see the mode: always off the battery. Choose a climate entity to pick modes.",
     "nfb_on": "Never from the battery; solar or grid supplies it.",
     "nfb_off": "May use the battery; ZEPHYR only forecasts its use apart.",
     "extra_counter": "Counter {n} (kWh)",
@@ -1649,7 +1648,11 @@
     "in_plan": "The plan uses this: more use on a cold day, less on a mild one.",
     "shared_ok": "Shares the meter with {names}. ZEPHYR counts this meter once and looks at each air conditioner's own climate entity.",
     "shared_differs": "Same power meter as {names}, but a different energy counter. Choose the same counter for both, otherwise ZEPHYR counts the use twice.",
-    "shared_take": "Use the counter of {name}"
+    "shared_take": "Use the counter of {name}",
+    "modes_label": "Not from the battery when",
+    "modes_on": "In these modes never from the battery; solar or the grid supplies it. In other modes it may run from the battery.",
+    "modes_none": "No mode chosen: may always run from the battery. ZEPHYR still counts and forecasts it.",
+    "estimate_note": "Without a power or current meter ZEPHYR estimates the power from the counter."
   },
   "bill": {
     "title": "Energy bill · {period}",

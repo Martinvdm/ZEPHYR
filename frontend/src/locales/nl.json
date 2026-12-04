@@ -1591,7 +1591,6 @@
     "climate_entity": "Klimaat-entiteit",
     "remove": "verwijderen",
     "add": "Airco toevoegen",
-    "modes_note": "De standen waarin een airco niet uit de accu mag (hieronder) gelden voor alle airco's. Zonder vermogens- of stroommeter schat ZEPHYR het vermogen uit de teller.",
     "pending": "Airco's gewijzigd, nog niet opgeslagen",
     "kind_power": "Vermogen (W) gemeten.",
     "kind_current": "Vermogen = stroom × spanning × arbeidsfactor {pf} (geleerd uit de teller). Leeg = 230 V.",
@@ -1640,7 +1639,7 @@
       "other": "Overige"
     },
     "not_from_battery": "Niet uit de accu",
-    "nfb_on_airco": "In de standen hieronder nooit uit de accu; zon of net vult aan.",
+    "nfb_on_airco": "Zonder klimaat-entiteit ziet ZEPHYR de stand niet: altijd buiten de accu. Kies een klimaat-entiteit om per stand te kiezen.",
     "nfb_on": "Nooit uit de accu; zon of net vult aan.",
     "nfb_off": "Mag uit de accu; ZEPHYR voorspelt het verbruik alleen apart.",
     "extra_counter": "Teller {n} (kWh)",
@@ -1649,7 +1648,11 @@
     "in_plan": "Het plan rekent hiermee: meer verbruik op een koude dag, minder op een zachte.",
     "shared_ok": "Deelt de meter met {names}. ZEPHYR telt deze meter één keer, en kijkt per airco naar de eigen klimaat-entiteit.",
     "shared_differs": "Zelfde vermogensmeter als {names}, maar een andere energieteller. Kies bij allebei dezelfde teller, anders telt ZEPHYR het verbruik dubbel.",
-    "shared_take": "Teller van {name} gebruiken"
+    "shared_take": "Teller van {name} gebruiken",
+    "modes_label": "Niet uit de accu bij",
+    "modes_on": "In deze standen nooit uit de accu; zon of net vult aan. In de andere standen mag hij uit de accu.",
+    "modes_none": "Geen stand gekozen: mag altijd uit de accu. ZEPHYR telt en voorspelt hem wel.",
+    "estimate_note": "Zonder vermogens- of stroommeter schat ZEPHYR het vermogen uit de teller."
   },
   "bill": {
     "title": "Energierekening · {period}",

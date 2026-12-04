@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   aircoName,
+  choosesModes,
   displayOrder,
   draftErrors,
   draftMeterKind,
@@ -11,6 +12,7 @@ import {
   suggestedFirst,
   toDrafts,
   toPayload,
+  toggleMode,
   type AircoSetting,
 } from "../src/aircos-edit";
 
@@ -111,6 +113,7 @@ describe("form", () => {
         floor: "ground",
         kind: "airco",
         not_from_battery: true,
+        excluded_modes: ["heat"],
         energy_entities: ["sensor.e1"],
         temperature: false,
         heating_limit_c: 16,
@@ -125,6 +128,7 @@ describe("form", () => {
         floor: "first",
         kind: "airco",
         not_from_battery: true,
+        excluded_modes: ["heat"],
         energy_entities: ["sensor.e2"],
         temperature: false,
         heating_limit_c: 16,
@@ -220,5 +224,35 @@ describe("kinds of consumers (0.8.246)", () => {
       newDraft("airco"),
     ];
     expect(displayOrder(list)).toEqual([2, 0, 3, 1]);
+  });
+});
+
+describe("modes per airco (OPDRACHT-airco-standen)", () => {
+  const base = () => ({
+    ...newDraft(),
+    energy_entity: "sensor.a",
+    climate_entity: "climate.a",
+  });
+
+  it("starts a new airco with heating and may end with none", () => {
+    const d = base();
+    expect(d.excluded_modes).toEqual(["heat"]);
+    const cool = { ...d, ...toggleMode(d, "cool") };
+    expect(cool).toMatchObject({
+      excluded_modes: ["heat", "cool"],
+      not_from_battery: true,
+    });
+    const none = { ...d, ...toggleMode(d, "heat") };
+    expect(none).toMatchObject({ excluded_modes: [], not_from_battery: false });
+    expect(toPayload([none], {})[0]).toMatchObject({
+      excluded_modes: [],
+      not_from_battery: false,
+    });
+  });
+
+  it("keeps the switch without a climate entity", () => {
+    const d = { ...base(), climate_entity: "", excluded_modes: [] };
+    expect(choosesModes(d)).toBe(false);
+    expect(toPayload([d], {})[0]).toMatchObject({ not_from_battery: true });
   });
 });

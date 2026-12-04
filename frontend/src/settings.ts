@@ -34,7 +34,9 @@ import {
   draftMeterKind,
   draftsChanged,
   HEATING_LIMIT,
+  HVAC_MODES,
   KIND_ORDER,
+  choosesModes,
   displayOrder,
   sharedMeters,
   kindDefaults,
@@ -42,6 +44,7 @@ import {
   suggestedFirst,
   toDrafts,
   toPayload,
+  toggleMode,
   type AircoDraft,
   type AircoField,
   type ConsumerKind,
@@ -1218,6 +1221,36 @@ export class ZephyrSettings extends LitElement {
     }`;
   }
 
+  /** OPDRACHT-airco-standen: per airco the modes in which it stays off the battery; none is allowed. */
+  private renderAircoModes(
+    i: number,
+    d: AircoDraft,
+    canEdit: boolean,
+  ): TemplateResult {
+    return html`<span class="alabel" id=${`a-${i}-modes`}
+        >${this.tr("aircos.modes_label")}</span
+      >
+      <div class="afield">
+        <div class="chips" role="group" aria-labelledby=${`a-${i}-modes`}>
+          ${HVAC_MODES.map((m) => {
+            const on = d.excluded_modes.includes(m);
+            return html`<button
+              type="button"
+              class=${on ? "chip on" : "chip"}
+              aria-pressed=${on ? "true" : "false"}
+              ?disabled=${!canEdit || this.aircoBusy}
+              @click=${() => this.setAirco(i, toggleMode(d, m))}
+            >
+              ${this.tr(`settings.options.${m}`)}
+            </button>`;
+          })}
+        </div>
+        <span class="hint"
+          >${this.tr(d.excluded_modes.length ? "aircos.modes_on" : "aircos.modes_none")}</span
+        >
+      </div>`;
+  }
+
   /** *Op buitentemperatuur* with heating limit, outdoor sensor and what was learned (OPDRACHT-verbruikers-temperatuur). */
   private renderAircoTemp(i: number, canEdit: boolean): TemplateResult {
     const d = this.aircoList()[i];
@@ -1590,31 +1623,35 @@ export class ZephyrSettings extends LitElement {
                   </button>`;
                 })}
               </div>
-              <label for=${`a-${i}-nfb`}
-                >${this.tr("aircos.not_from_battery")}</label
-              >
-              <div class="afield">
-                <button
-                  id=${`a-${i}-nfb`}
-                  type="button"
-                  role="switch"
-                  class="switch"
-                  aria-checked=${d.not_from_battery ? "true" : "false"}
-                  ?disabled=${!canEdit || this.aircoBusy}
-                  @click=${() => this.setAirco(i, { not_from_battery: !d.not_from_battery })}
-                >
-                  <span></span>
-                </button>
-                <span class="hint"
-                  >${this.tr(
-                    d.not_from_battery
-                      ? d.kind === "airco"
-                        ? "aircos.nfb_on_airco"
-                        : "aircos.nfb_on"
-                      : "aircos.nfb_off",
-                  )}</span
-                >
-              </div>
+              ${
+                choosesModes(d)
+                  ? this.renderAircoModes(i, d, canEdit)
+                  : html`<label for=${`a-${i}-nfb`}
+                        >${this.tr("aircos.not_from_battery")}</label
+                      >
+                      <div class="afield">
+                        <button
+                          id=${`a-${i}-nfb`}
+                          type="button"
+                          role="switch"
+                          class="switch"
+                          aria-checked=${d.not_from_battery ? "true" : "false"}
+                          ?disabled=${!canEdit || this.aircoBusy}
+                          @click=${() => this.setAirco(i, { not_from_battery: !d.not_from_battery })}
+                        >
+                          <span></span>
+                        </button>
+                        <span class="hint"
+                          >${this.tr(
+                            d.not_from_battery
+                              ? d.kind === "airco"
+                                ? "aircos.nfb_on_airco"
+                                : "aircos.nfb_on"
+                              : "aircos.nfb_off",
+                          )}</span
+                        >
+                      </div>`
+              }
               ${this.renderAircoTemp(i, canEdit)}
             </div>
           </div>`;
@@ -1632,7 +1669,7 @@ export class ZephyrSettings extends LitElement {
           : nothing
       }
       ${list.some((d) => d.temperature) ? this.renderWeather(canEdit) : nothing}
-      ${list.some((d) => d.kind === "airco") ? html`<p class="muted small">${this.tr("aircos.modes_note")}</p>` : nothing}
+      ${list.some((d) => d.kind === "airco") ? html`<p class="muted small">${this.tr("aircos.estimate_note")}</p>` : nothing}
       ${this.aircoErrors.base ? html`<p class="error" role="alert">${this.aircoErrors.base}</p>` : nothing}
       ${this.aircoNote ? html`<p class="note" role="status">${this.aircoNote}</p>` : nothing}
       ${
@@ -1877,7 +1914,9 @@ export class ZephyrSettings extends LitElement {
     if (
       this.view?.aircos &&
       (f.key === "excluded_energy_entity" ||
-        f.key === "excluded_climate_entity")
+        f.key === "excluded_climate_entity" ||
+        // OPDRACHT-airco-standen: the modes are chosen per airco now.
+        f.key === "excluded_hvac_modes")
     )
       return false;
     // A fixed or variable contract (0.8.179): no margins on the market price.
