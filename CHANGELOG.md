@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### 0.8.280 — Several sets: a slow start from 0 W is no failure, and never all sets blocked
+- A set that starts from 0 W (idle or standby) gets 45 s to deliver or charge instead of 15 s; an SF800 Plus needed more than 15 s after a few seconds at 0 W.
+- The first failed start within an hour blocks a set for 1 minute instead of 5.
+- When no other set can take over, a slow set is kept instead of stopped. When every set is blocked, the one whose block ends first tries again: there is never no set at all.
+
 ### 0.8.279 — Dashboard cards: compact option, battery numbers
 - Both dashboard cards have a *Compact* option. Prices: one header line (price now, today and tomorrow), a low chart without axes, a thin action lane and fewer times. Sets: a header with state of charge, power, cycles and temperature; per set one line with a thin power bar and the batteries as small chips.
 - The sets card numbers the batteries of a set in order (Battery 1–4); a set with a built-in battery showed "Battery 1" twice.
