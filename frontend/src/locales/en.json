@@ -1180,6 +1180,7 @@
       "p1_missing": "no P1",
       "p1_too_slow": "P1 too slow",
       "p1_probe": "P1 test",
+      "p1_hold_fixed": "P1 silent: held",
       "plan_charge_wait": "waiting",
       "delivering": "delivering",
       "charging_solar": "solar charging",

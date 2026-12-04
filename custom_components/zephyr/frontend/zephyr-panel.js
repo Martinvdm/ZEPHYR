@@ -1261,6 +1261,7 @@ var rt = {
 				p1_missing: "geen P1",
 				p1_too_slow: "P1 te traag",
 				p1_probe: "P1-test",
+				p1_hold_fixed: "P1 stil: vast",
 				plan_charge_wait: "wacht",
 				delivering: "leveren",
 				charging_solar: "zon laden",
@@ -2342,6 +2343,7 @@ var rt = {
 				p1_missing: "no P1",
 				p1_too_slow: "P1 too slow",
 				p1_probe: "P1 test",
+				p1_hold_fixed: "P1 silent: held",
 				plan_charge_wait: "waiting",
 				delivering: "delivering",
 				charging_solar: "solar charging",
@@ -9937,7 +9939,20 @@ var Y = class extends w {
 			if (e.device_class === "power|current") return gr([...yr(this.states, "sensor", "power"), ...yr(this.states, "sensor", "current")], n?.meter);
 			if (e.device_class === "voltage") return gr(yr(this.states, "sensor", "voltage"), n?.voltage);
 		}
-		return yr(this.states, e.domain, e.device_class);
+		return e.key === "price_forecast_entity" ? this.forecastChoices(e) : yr(this.states, e.domain, e.device_class);
+	}
+	forecastChoices(e) {
+		let t = (e) => {
+			let t = (this.platforms?.[e] ?? "").toLowerCase();
+			return t === "dyntarnl" || e.startsWith("sensor.dyntarnl") ? "DynTarNL" : t.includes("jeroen") || e.includes("jeroen") ? "jeroen.nl" : null;
+		}, n = yr(this.states, e.domain, e.device_class);
+		return [...n.filter((e) => t(e.id)).map((e) => {
+			let n = t(e.id);
+			return e.name.toLowerCase().includes(n.split(".")[0].toLowerCase()) ? e : {
+				...e,
+				name: `${e.name} · ${n}`
+			};
+		}), ...n.filter((e) => !t(e.id))];
 	}
 	picker(e, t, n, r, i) {
 		let a = this.choices(e), o = this.pickFor === t, s = o ? Tr(a, this.pickQuery) : [], c = (t) => {
@@ -11159,7 +11174,7 @@ var Y = class extends w {
   `;
 	}
 };
-R([T({ attribute: !1 })], Y.prototype, "view", void 0), R([T({ attribute: !1 })], Y.prototype, "uiLang", void 0), R([T()], Y.prototype, "locale", void 0), R([T({ attribute: !1 })], Y.prototype, "friendlyName", void 0), R([T({ attribute: !1 })], Y.prototype, "states", void 0), R([T({ attribute: !1 })], Y.prototype, "save", void 0), R([E()], Y.prototype, "group", void 0), R([T({ attribute: !1 })], Y.prototype, "openGroup", void 0), R([T({ attribute: !1 })], Y.prototype, "sets", void 0), R([T({ attribute: !1 })], Y.prototype, "saveSets", void 0), R([T({ attribute: !1 })], Y.prototype, "reloadSets", void 0), R([T({ attribute: !1 })], Y.prototype, "loadPriceSources", void 0), R([E()], Y.prototype, "sources", void 0), R([E()], Y.prototype, "otherSource", void 0), R([E()], Y.prototype, "sourcesOpen", void 0), R([E()], Y.prototype, "sourcePicked", void 0), R([E()], Y.prototype, "editingSet", void 0), R([E()], Y.prototype, "tip", void 0), R([E()], Y.prototype, "sectionOf", void 0), R([E()], Y.prototype, "draft", void 0), R([E()], Y.prototype, "switchedFrom", void 0), R([E()], Y.prototype, "errors", void 0), R([E()], Y.prototype, "busy", void 0), R([E()], Y.prototype, "saved", void 0), R([E()], Y.prototype, "restarting", void 0), R([T({ type: Boolean })], Y.prototype, "reloading", void 0), R([T({ attribute: !1 })], Y.prototype, "houseCall", void 0), R([T({ attribute: !1 })], Y.prototype, "sign", void 0), R([T({ attribute: !1 })], Y.prototype, "reload", void 0), R([T()], Y.prototype, "base", void 0), R([T({ attribute: !1 })], Y.prototype, "saveHouse", void 0), R([E()], Y.prototype, "houseDraft", void 0), R([T({ attribute: !1 })], Y.prototype, "appliances", void 0), R([T({ attribute: !1 })], Y.prototype, "saveAppliances", void 0), R([T({ attribute: !1 })], Y.prototype, "setVacation", void 0), R([E()], Y.prototype, "vacUntil", void 0), R([E()], Y.prototype, "aircoDraft", void 0), R([E()], Y.prototype, "aircoBusy", void 0), R([E()], Y.prototype, "aircoErrors", void 0), R([E()], Y.prototype, "aircoNote", void 0), R([E()], Y.prototype, "weatherDraft", void 0), R([E()], Y.prototype, "domainErrors", void 0), R([E()], Y.prototype, "pickFor", void 0), R([E()], Y.prototype, "pickQuery", void 0), R([E()], Y.prototype, "pickIndex", void 0), Y = R([r("zephyr-settings")], Y);
+R([T({ attribute: !1 })], Y.prototype, "view", void 0), R([T({ attribute: !1 })], Y.prototype, "uiLang", void 0), R([T()], Y.prototype, "locale", void 0), R([T({ attribute: !1 })], Y.prototype, "friendlyName", void 0), R([T({ attribute: !1 })], Y.prototype, "states", void 0), R([T({ attribute: !1 })], Y.prototype, "platforms", void 0), R([T({ attribute: !1 })], Y.prototype, "save", void 0), R([E()], Y.prototype, "group", void 0), R([T({ attribute: !1 })], Y.prototype, "openGroup", void 0), R([T({ attribute: !1 })], Y.prototype, "sets", void 0), R([T({ attribute: !1 })], Y.prototype, "saveSets", void 0), R([T({ attribute: !1 })], Y.prototype, "reloadSets", void 0), R([T({ attribute: !1 })], Y.prototype, "loadPriceSources", void 0), R([E()], Y.prototype, "sources", void 0), R([E()], Y.prototype, "otherSource", void 0), R([E()], Y.prototype, "sourcesOpen", void 0), R([E()], Y.prototype, "sourcePicked", void 0), R([E()], Y.prototype, "editingSet", void 0), R([E()], Y.prototype, "tip", void 0), R([E()], Y.prototype, "sectionOf", void 0), R([E()], Y.prototype, "draft", void 0), R([E()], Y.prototype, "switchedFrom", void 0), R([E()], Y.prototype, "errors", void 0), R([E()], Y.prototype, "busy", void 0), R([E()], Y.prototype, "saved", void 0), R([E()], Y.prototype, "restarting", void 0), R([T({ type: Boolean })], Y.prototype, "reloading", void 0), R([T({ attribute: !1 })], Y.prototype, "houseCall", void 0), R([T({ attribute: !1 })], Y.prototype, "sign", void 0), R([T({ attribute: !1 })], Y.prototype, "reload", void 0), R([T()], Y.prototype, "base", void 0), R([T({ attribute: !1 })], Y.prototype, "saveHouse", void 0), R([E()], Y.prototype, "houseDraft", void 0), R([T({ attribute: !1 })], Y.prototype, "appliances", void 0), R([T({ attribute: !1 })], Y.prototype, "saveAppliances", void 0), R([T({ attribute: !1 })], Y.prototype, "setVacation", void 0), R([E()], Y.prototype, "vacUntil", void 0), R([E()], Y.prototype, "aircoDraft", void 0), R([E()], Y.prototype, "aircoBusy", void 0), R([E()], Y.prototype, "aircoErrors", void 0), R([E()], Y.prototype, "aircoNote", void 0), R([E()], Y.prototype, "weatherDraft", void 0), R([E()], Y.prototype, "domainErrors", void 0), R([E()], Y.prototype, "pickFor", void 0), R([E()], Y.prototype, "pickQuery", void 0), R([E()], Y.prototype, "pickIndex", void 0), Y = R([r("zephyr-settings")], Y);
 // src/diag.ts
 var Jr = [
 	"start",
@@ -15334,6 +15349,13 @@ var $ = class extends w {
 			}] : [];
 		});
 	}
+	entityPlatforms() {
+		let e = this.hass?.entities;
+		if (!e) return {};
+		let t = {};
+		for (let [n, r] of Object.entries(e)) r.platform && n.startsWith("sensor.") && (t[n] = r.platform);
+		return t;
+	}
 	async loadSetNames() {
 		if (!(!this.hass || this.setsView || this.namesLoading)) {
 			this.namesLoading = !0;
@@ -15660,6 +15682,7 @@ var $ = class extends w {
         .locale=${this.locale}
         .friendlyName=${(e) => this.hass?.states?.[e]?.attributes?.friendly_name}
         .states=${this.hass?.states}
+        .platforms=${this.entityPlatforms()}
         .save=${this.saveSettings}
         .setVacation=${this.setVacation}
         .saveHouse=${this.saveHouse}
@@ -15954,13 +15977,14 @@ var $ = class extends w {
 		let l = /* @__PURE__ */ new Map();
 		for (let e of n) {
 			if (e.code !== "make_room" || !e.kwh || e.by && !a.has(i(e.by))) continue;
-			let t = l.get(e.reason) ?? {
+			let t = `${e.reason}|${e.by ? i(e.by) : ""}`, n = l.get(t) ?? {
+				reason: e.reason,
 				kwh: 0,
 				by: null
 			};
-			t.kwh += e.kwh, e.by && (!t.by || e.by < t.by) && (t.by = e.by), l.set(e.reason, t);
+			n.kwh += e.kwh, e.by && (!n.by || e.by < n.by) && (n.by = e.by), l.set(t, n);
 		}
-		let u = [...l.entries()].filter(([, e]) => e.kwh >= .1).map(([e, t]) => b`<p class="why-foot">
+		let u = [...l.values()].filter((e) => e.kwh >= .1).sort((e, t) => (e.by ?? "").localeCompare(t.by ?? "")).map(({ reason: e, ...t }) => b`<p class="why-foot">
             ${this.tr(`why.b.room_foot_${e}`, {
 			kwh: A(t.kwh, this.locale, 1),
 			time: t.by ? this.when(t.by) : ""
