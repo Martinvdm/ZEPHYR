@@ -27,9 +27,18 @@ MIN_COUNT: Final[dict[str, int]] = {WORKDAY: 3, WEEKEND: 2}
 MEMORY: Final[dict[str, float]] = {WORKDAY: 20.0, WEEKEND: 10.0}
 """Samples per hour value: 4 working weeks of 5 days, 5 weekends of 2 days."""
 STEER_HOURS: Final = 3
-STEER_LIMITS: Final[tuple[float, float]] = (0.6, 1.6)
+STEER_LIMITS: Final[tuple[float, float]] = (0.5, 2.0)
 STEER_HALF_LIFE: Final = 2.0
 """Hours after which half of the correction is left."""
+DAY_STEER_LIMITS: Final[tuple[float, float]] = (0.7, 1.6)
+"""OPDRACHT-tweeling-soc-profiel §2.3.3: the day so far against the profile, for the rest of the day."""
+DAY_STEER_MIN_HOURS: Final = 4
+DAY_STEER_WEIGHT_HOURS: Final = 6.0
+"""Weight of the day's ratio: hours / (hours + this); 6 hours at 2× (bounded 1.6) give 1.3×."""
+LOW_RATIO: Final = 1.3
+LOW_DAYS: Final = 3
+"""§2.3.4: a warning when the use was this much above the profile this many days in a row."""
+FULL_DAY_HOURS: Final = 20
 
 
 @dataclass(slots=True)
@@ -41,6 +50,10 @@ class LoadProfile:
     mean_count: int = 0
     recent: deque[tuple[float, float]] = field(default_factory=lambda: deque(maxlen=STEER_HOURS))
     """(measured, expected) of the last hours, for steering."""
+    today: list[Any] = field(default_factory=lambda: [None, 0.0, 0.0, 0])
+    """[day, measured, expected, hours] of the day being learned."""
+    days: deque[list[Any]] = field(default_factory=lambda: deque(maxlen=7))
+    """The same for the last closed days."""
 
     def expected(self, day_type: str, hour: int) -> float:
         """Learned value for the hour; before that the other day type's hour, then the mean.
@@ -55,9 +68,18 @@ class LoadProfile:
             return self.values[other][hour]
         return self.mean
 
-    def learn(self, day_type: str, hour: int, kwh: float) -> None:
+    def learn(self, day_type: str, hour: int, kwh: float, day: str | None = None) -> None:
         """Add a measured hour (house consumption without separately counted loads)."""
-        self.recent.append((kwh, self.expected(day_type, hour)))
+        expected = self.expected(day_type, hour)
+        self.recent.append((kwh, expected))
+        if day is not None and self.mean_count:
+            if self.today[0] != day:
+                if self.today[0] is not None:
+                    self.days.append(list(self.today))
+                self.today = [day, 0.0, 0.0, 0]
+            self.today[1] += kwh
+            self.today[2] += expected
+            self.today[3] += 1
         n = self.counts[day_type][hour]
         weight = 1.0 / min(n + 1, MEMORY[day_type])
         self.values[day_type][hour] += (kwh - self.values[day_type][hour]) * weight
@@ -74,10 +96,35 @@ class LoadProfile:
         low, high = STEER_LIMITS
         return max(low, min(high, measured / expected))
 
-    def forecast(self, day_type: str, hour: int, hours_ahead: float) -> float:
-        """Expected kWh in ``hour``, ``hours_ahead`` from now, with the fading correction."""
+    def day_steering(self, day: str | None) -> float:
+        """The day so far against the profile (§2.3.3), weighted by its hours and bounded; for the
+        rest of that day only (1 = no correction)."""
+        if day is None or self.today[0] != day or self.today[3] < DAY_STEER_MIN_HOURS or self.today[2] <= 0:
+            return 1.0
+        low, high = DAY_STEER_LIMITS
+        ratio = max(low, min(high, float(self.today[1]) / float(self.today[2])))
+        weight = float(self.today[3]) / (float(self.today[3]) + DAY_STEER_WEIGHT_HOURS)
+        return 1 + (ratio - 1) * weight
+
+    def forecast(self, day_type: str, hour: int, hours_ahead: float, day: str | None = None) -> float:
+        """Expected kWh in ``hour``, ``hours_ahead`` from now: the last hours' correction fades
+        (half-life 2 h) into the day's own correction, which holds to the end of ``day``."""
         fade = float(0.5 ** (max(hours_ahead, 0.0) / STEER_HALF_LIFE))
-        return self.expected(day_type, hour) * (1 + (self.steering() - 1) * fade)
+        base = self.day_steering(day)
+        return self.expected(day_type, hour) * (base + (self.steering() - base) * fade)
+
+    def low_days(self) -> list[dict[str, Any]]:
+        """§2.3.4: the last closed days in a row with the use > 30 % above the profile (only full days)."""
+        out: list[dict[str, Any]] = []
+        for day, measured, expected, hours in reversed(self.days):
+            if hours < FULL_DAY_HOURS or expected <= 0 or measured <= LOW_RATIO * expected:
+                break
+            out.append({"day": day, "measured_kwh": round(measured, 2), "expected_kwh": round(expected, 2)})
+        return list(reversed(out))
+
+    @property
+    def too_low(self) -> bool:
+        return len(self.low_days()) >= LOW_DAYS
 
     def reset(self) -> None:
         fresh = LoadProfile()
@@ -88,6 +135,7 @@ class LoadProfile:
             fresh.mean_count,
             fresh.recent,
         )
+        self.today, self.days = fresh.today, fresh.days
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -96,6 +144,8 @@ class LoadProfile:
             "mean": self.mean,
             "mean_count": self.mean_count,
             "recent": [list(r) for r in self.recent],
+            "today": list(self.today),
+            "days": [list(d) for d in self.days],
         }
 
     @classmethod
@@ -115,6 +165,12 @@ class LoadProfile:
         for item in data.get("recent") or []:
             if isinstance(item, (list, tuple)) and len(item) == 2:
                 profile.recent.append((float(item[0]), float(item[1])))
+        today = data.get("today")
+        if isinstance(today, list) and len(today) == 4:
+            profile.today = [today[0], float(today[1]), float(today[2]), int(today[3])]
+        for item in data.get("days") or []:
+            if isinstance(item, list) and len(item) == 4:
+                profile.days.append([item[0], float(item[1]), float(item[2]), int(item[3])])
         return profile
 
 
