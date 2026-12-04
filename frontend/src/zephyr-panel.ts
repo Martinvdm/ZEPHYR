@@ -391,7 +391,8 @@ export class ZephyrPanel extends LitElement {
     mode: "on" | "off",
   ): Promise<void> => {
     if (!this.hass) return;
-    await this.hass.callWS({ type: "zephyr/sets/offgrid", id, mode });
+    // "set_id", not "id": callWS uses "id" for the message number.
+    await this.hass.callWS({ type: "zephyr/sets/offgrid", set_id: id, mode });
     await this.refreshSets();
   };
 

@@ -556,3 +556,17 @@ def test_mode_options_order() -> None:
 
     assert [str(m) for m in mode_options(True)] == ["standby", "dynamic_forecasting", "fast_charge", "fast_discharge", "zero_meter"]
     assert [str(m) for m in mode_options(False)] == ["standby", "fast_charge", "fast_discharge", "zero_meter"]
+
+
+def test_offgrid_socket_on_with_a_load_keeps_the_set_out_of_standby() -> None:
+    """OPDRACHT-offgrid-stopcontact §7: no standby while the socket is on (gridOffMode ≠ 2) and feeds > 5 W."""
+    from dataclasses import replace
+
+    def kinds(mode: int, power: float) -> list[str]:
+        e = ZephyrEngine(Settings(), mode=Mode.STANDBY)
+        rep = replace(parse_report(load_fixture("deliver_760")), grid_off_mode=mode, offgrid_power=power)
+        return [c.kind for c in e.step(10, [SetView("a", 1, rep, True)]).commands]
+
+    assert "standby" not in kinds(0, 30.0)
+    assert "standby" in kinds(2, 30.0)  # the socket is off: standby as usual
+    assert "standby" in kinds(0, 3.0)  # on, but nothing worth mentioning on it

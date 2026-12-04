@@ -88,3 +88,28 @@ def test_request_size_limit() -> None:
 def test_serial_required() -> None:
     with pytest.raises(ZenSdkError):
         encode_write_request("", {"smartMode": 1})
+
+
+def test_offgrid_socket_only_on_or_off_and_alone() -> None:
+    """OPDRACHT-offgrid-stopcontact: gridOffMode 0 (on) or 2 (off), never economic (1), never with others."""
+    from zephyr_core.zensdk import offgrid_command
+
+    assert offgrid_command(True) == {"gridOffMode": 0} and offgrid_command(False) == {"gridOffMode": 2}
+    validate_command({"gridOffMode": 2})
+    with pytest.raises(ZenSdkError):
+        validate_command({"gridOffMode": 1})
+    with pytest.raises(ZenSdkError):
+        validate_command({"gridOffMode": 0, "smartMode": 1})
+
+
+def test_report_reads_the_offgrid_socket_mode() -> None:
+    import json
+    from pathlib import Path
+
+    from zephyr_core.zensdk import parse_report
+
+    raw = json.loads((Path(__file__).resolve().parents[1] / "fixtures" / "report_standby.json").read_text())
+    assert parse_report(raw).grid_off_mode == 2
+    raw["properties"].pop("gridOffMode", None)
+    raw.pop("gridOffMode", None)
+    assert parse_report(raw).grid_off_mode is None

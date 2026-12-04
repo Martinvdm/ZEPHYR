@@ -14566,7 +14566,7 @@ var $ = class extends w {
 		}, this.setOffgrid = async (e, t) => {
 			this.hass && (await this.hass.callWS({
 				type: "zephyr/sets/offgrid",
-				id: e,
+				set_id: e,
 				mode: t
 			}), await this.refreshSets());
 		}, this.namesLoading = !1, this.backfillSavings = async (e) => {

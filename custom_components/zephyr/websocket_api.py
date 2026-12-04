@@ -44,6 +44,7 @@ def async_setup(hass: HomeAssistant) -> None:
     async_register_command(hass, ws_sets_update)
     async_register_command(hass, ws_price_sources)
     async_register_command(hass, ws_sets)
+    async_register_command(hass, ws_sets_offgrid)
     async_register_command(hass, ws_battery_days)
     async_register_command(hass, ws_settings_get)
     async_register_command(hass, ws_settings_set)
@@ -477,6 +478,8 @@ def sets_view(hass: HomeAssistant, entry: ZephyrConfigEntry) -> dict[str, Any]:
                 "last_full": None if report is None else history.sets_full.get(report.serial),
                 "relays_24h": relays,
                 "packs": packs,
+                # OPDRACHT-offgrid-paneel-data: the off-grid socket (None without one).
+                "offgrid": entry.runtime_data.control.offgrid_view(key) if entry.runtime_data.control is not None else None,
                 # M7c §11: with more than one set, what the distributor does with this set.
                 "distributor": None
                 if dist is None
@@ -501,6 +504,32 @@ def ws_sets(hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, An
         connection.send_error(msg["id"], "not_loaded", "ZEPHYR is not loaded")
         return
     connection.send_result(msg["id"], sets_view(hass, entry))
+
+
+@websocket_command(
+    {
+        vol.Required("type"): "zephyr/sets/offgrid",
+        vol.Required("set_id"): str,  # not "id": that is the message number of the websocket
+        vol.Required("mode"): vol.In(["on", "off"]),
+    }
+)
+@require_admin
+@async_response
+async def ws_sets_offgrid(hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]) -> None:
+    """The off-grid socket of a set on or off (OPDRACHT-offgrid-paneel-data §2): writes only
+    ``gridOffMode``, then checks it; the panel refreshes zephyr/sets."""
+    entry = _entry(hass)
+    control = entry.runtime_data.control if entry is not None else None
+    if control is None:
+        connection.send_error(msg["id"], "not_loaded", "ZEPHYR is not loaded")
+        return
+    why = await control.async_set_offgrid(msg["set_id"], msg["mode"])
+    if why is not None:
+        connection.send_error(
+            msg["id"], why, "ZEPHYR writes nothing in shadow mode" if why == "shadow" else "This set has no off-grid socket"
+        )
+        return
+    connection.send_result(msg["id"], {})
 
 
 @websocket_command(
