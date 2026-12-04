@@ -103,7 +103,7 @@
     "no_prices": "No prices for now. ZEPHYR keeps the grid at zero until prices are back.",
     "reserve": "Saved prices: the price source has no price for now yet.",
     "indicative": "Tomorrow's prices are not known yet. The plan for tomorrow is indicative (today's pattern, striped).",
-    "indicative_forecast": "Tomorrow's prices are not known yet. The plan for tomorrow uses the jeroen.nl forecast (striped).",
+    "indicative_forecast": "Tomorrow's prices are not known yet. The plan for tomorrow uses the {name} forecast (striped).",
     "no_quarters": "No prices for this period.",
     "now_short": "now",
     "indicative_short": "indicative",
@@ -450,8 +450,8 @@
       },
       "price_entity": {
         "label": "Price sensor",
-        "help": "Nord Pool: the Marketplace integration, or the current price of Home Assistant's own Nord Pool integration.",
-        "more": "For example the Nord Pool integration (Marketplace) or HA's own Nord Pool integration, area NL, prices per quarter without taxes (ZEPHYR adds markup, tax and VAT itself). Tomorrow's prices arrive around 13:00. Without a price sensor ZEPHYR makes no plan and only keeps the meter at zero."
+        "help": "Nord Pool or ENTSO-e (Marketplace integrations), or the current price of Home Assistant's own Nord Pool integration.",
+        "more": "For example the Nord Pool integration (Marketplace), HA's own Nord Pool integration, or the ENTSO-e integration (Marketplace; the sensor *Average electricity price*, with VAT 0 and no price template). Area NL, prices per quarter without taxes: ZEPHYR adds markup, tax and VAT itself. Tomorrow's prices arrive around 13:00. Without a price sensor ZEPHYR makes no plan and only keeps the meter at zero."
       },
       "solar_forecast_entity": {
         "label": "Solar forecast",
@@ -604,9 +604,9 @@
         "more": "Default 21 days; 0 = off. The longer the battery has not been full, the further the packs drift apart. From half of these days the planner looks for a cheap moment or sun to charge to full; on the last day it must."
       },
       "price_forecast_entity": {
-        "label": "Price forecast (jeroen.nl)",
-        "help": "Optional: the sensor of ha-jeroen-nl, to look past the known prices.",
-        "more": "Install the Marketplace integration ha-jeroen-nl with your own jeroen.nl API key and choose its price sensor here. ZEPHYR reads only that sensor and never fetches anything from jeroen.nl itself. Only forecast quarters after the last known Nord Pool price are used; Nord Pool always leads."
+        "label": "Price forecast",
+        "help": "Optional: a sensor of jeroen.nl or DynTarNL, to look past the known prices.",
+        "more": "Install ha-jeroen-nl (with your own jeroen.nl API key) or DynTarNL (no key), both from the Marketplace, and choose a sensor of that integration here. With a DynTarNL sensor the planner uses DynTarNL's forecast. ZEPHYR itself never fetches anything from jeroen.nl or DynTarNL. Only forecast quarters after the last known price are used; the known prices always lead. With both integrations installed, ZEPHYR keeps track of which forecast was better (Diagnosis)."
       },
       "price_forecast_mode": {
         "label": "Use in the plan",
@@ -621,7 +621,7 @@
       "price_forecast_value": {
         "label": "Value from the band",
         "help": "Low is careful: no charging on an optimistic guess.",
-        "more": "jeroen.nl gives an 80 % band (p10–p90). Low uses p10 for buying and selling, so the planner does not charge for, or hold energy for, a peak that may not come. Middle uses the expected value."
+        "more": "jeroen.nl gives an 80 % band (p10–p90). Low uses p10 for buying and export, so the planner does not charge for, or hold energy for, a peak that may not come. Middle uses the expected value. Without a band the expected value applies."
       },
       "p1_l1_entity": {
         "label": "Power phase L1",

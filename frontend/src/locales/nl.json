@@ -103,7 +103,7 @@
     "no_prices": "Geen prijzen voor nu. ZEPHYR houdt het net op nul tot er weer prijzen zijn.",
     "reserve": "Bewaarde prijzen: de prijsbron heeft nog geen prijs voor nu.",
     "indicative": "De prijzen van morgen zijn nog niet bekend. Het plan voor morgen is indicatief (patroon van vandaag, gestreept).",
-    "indicative_forecast": "De prijzen van morgen zijn nog niet bekend. Het plan voor morgen rekent met de verwachting van jeroen.nl (gestreept).",
+    "indicative_forecast": "De prijzen van morgen zijn nog niet bekend. Het plan voor morgen rekent met de verwachting van {name} (gestreept).",
     "no_quarters": "Geen prijzen voor deze periode.",
     "now_short": "nu",
     "indicative_short": "indicatief",
@@ -450,8 +450,8 @@
       },
       "price_entity": {
         "label": "Prijssensor",
-        "help": "Nord Pool: de integratie van Marketplace, of de huidige prijs van de Nord Pool-integratie van HA zelf.",
-        "more": "Bijvoorbeeld de Nord Pool-integratie (Marketplace) of de Nord Pool-integratie van HA, gebied NL, prijzen per kwartier zonder belasting (ZEPHYR telt opslag, belasting en btw zelf op). De prijzen van morgen komen rond 13:00. Zonder prijssensor maakt ZEPHYR geen plan en regelt het alleen nul op de meter."
+        "help": "Nord Pool of ENTSO-e (integraties uit de Marketplace), of de huidige prijs van de Nord Pool-integratie van HA zelf.",
+        "more": "Bijvoorbeeld de Nord Pool-integratie (Marketplace), de Nord Pool-integratie van HA, of de ENTSO-e-integratie (Marketplace; de sensor *Average electricity price*, met btw 0 en zonder prijssjabloon). Gebied NL, prijzen per kwartier zonder belasting: ZEPHYR telt opslag, belasting en btw zelf op. De prijzen van morgen komen rond 13:00. Zonder prijssensor maakt ZEPHYR geen plan en houdt het alleen de meter op nul."
       },
       "solar_forecast_entity": {
         "label": "Zonverwachting",
@@ -604,9 +604,9 @@
         "more": "Standaard 21 dagen; 0 = uit. Hoe langer de accu niet vol was, hoe verder de packs uit elkaar lopen. Vanaf de helft van deze dagen zoekt de planner een goedkoop moment of zon om vol te laden; op de laatste dag moet het."
       },
       "price_forecast_entity": {
-        "label": "Prijsvoorspelling (jeroen.nl)",
-        "help": "Optioneel: de sensor van ha-jeroen-nl, om voorbij de bekende prijzen te kijken.",
-        "more": "Installeer de Marketplace-integratie ha-jeroen-nl met je eigen API-sleutel van jeroen.nl en kies hier de prijssensor. ZEPHYR leest alleen die sensor en haalt zelf nooit iets op bij jeroen.nl. Alleen voorspelde kwartieren na de laatste bekende Nord Pool-prijs worden gebruikt; Nord Pool blijft leidend."
+        "label": "Prijsvoorspelling",
+        "help": "Optioneel: een sensor van jeroen.nl of DynTarNL, om voorbij de bekende prijzen te kijken.",
+        "more": "Installeer ha-jeroen-nl (met je eigen API-sleutel van jeroen.nl) of DynTarNL (zonder sleutel), allebei uit de Marketplace, en kies hier een sensor van die integratie. Met een DynTarNL-sensor rekent de planner met de verwachting van DynTarNL. ZEPHYR haalt zelf niets op bij jeroen.nl of DynTarNL. Alleen voorspelde kwartieren na de laatste bekende prijs worden gebruikt; de bekende prijzen blijven leidend. Staan beide integraties erin, dan houdt ZEPHYR bij welke voorspelling beter was (Diagnose)."
       },
       "price_forecast_mode": {
         "label": "Gebruik in het plan",
@@ -621,7 +621,7 @@
       "price_forecast_value": {
         "label": "Waarde uit de band",
         "help": "Laag is voorzichtig: niet laden op een optimistische verwachting.",
-        "more": "jeroen.nl geeft een band van 80 % (p10–p90). Laag gebruikt p10 voor inkoop en teruglevering, zodat de planner niet laadt voor, of energie vasthoudt voor, een piek die misschien niet komt. Midden gebruikt de verwachte waarde."
+        "more": "jeroen.nl geeft een band van 80 % (p10–p90). Laag gebruikt p10 voor inkoop en teruglevering, zodat de planner niet laadt voor, of energie vasthoudt voor, een piek die misschien niet komt. Midden gebruikt de verwachte waarde. Zonder band geldt de verwachte waarde."
       },
       "p1_l1_entity": {
         "label": "Vermogen fase L1",
