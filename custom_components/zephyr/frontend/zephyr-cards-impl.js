@@ -1548,7 +1548,6 @@ var Be = {
 			climate_entity: "Klimaat-entiteit",
 			remove: "verwijderen",
 			add: "Airco toevoegen",
-			modes_note: "De standen waarin een airco niet uit de accu mag (hieronder) gelden voor alle airco's. Zonder vermogens- of stroommeter schat ZEPHYR het vermogen uit de teller.",
 			pending: "Airco's gewijzigd, nog niet opgeslagen",
 			kind_power: "Vermogen (W) gemeten.",
 			kind_current: "Vermogen = stroom × spanning × arbeidsfactor {pf} (geleerd uit de teller). Leeg = 230 V.",
@@ -1597,7 +1596,7 @@ var Be = {
 				other: "Overige"
 			},
 			not_from_battery: "Niet uit de accu",
-			nfb_on_airco: "In de standen hieronder nooit uit de accu; zon of net vult aan.",
+			nfb_on_airco: "Zonder klimaat-entiteit ziet ZEPHYR de stand niet: altijd buiten de accu. Kies een klimaat-entiteit om per stand te kiezen.",
 			nfb_on: "Nooit uit de accu; zon of net vult aan.",
 			nfb_off: "Mag uit de accu; ZEPHYR voorspelt het verbruik alleen apart.",
 			extra_counter: "Teller {n} (kWh)",
@@ -1606,7 +1605,11 @@ var Be = {
 			in_plan: "Het plan rekent hiermee: meer verbruik op een koude dag, minder op een zachte.",
 			shared_ok: "Deelt de meter met {names}. ZEPHYR telt deze meter één keer, en kijkt per airco naar de eigen klimaat-entiteit.",
 			shared_differs: "Zelfde vermogensmeter als {names}, maar een andere energieteller. Kies bij allebei dezelfde teller, anders telt ZEPHYR het verbruik dubbel.",
-			shared_take: "Teller van {name} gebruiken"
+			shared_take: "Teller van {name} gebruiken",
+			modes_label: "Niet uit de accu bij",
+			modes_on: "In deze standen nooit uit de accu; zon of net vult aan. In de andere standen mag hij uit de accu.",
+			modes_none: "Geen stand gekozen: mag altijd uit de accu. ZEPHYR telt en voorspelt hem wel.",
+			estimate_note: "Zonder vermogens- of stroommeter schat ZEPHYR het vermogen uit de teller."
 		},
 		bill: {
 			title: "Energierekening · {period}",
@@ -2739,7 +2742,6 @@ var Be = {
 			climate_entity: "Climate entity",
 			remove: "remove",
 			add: "Add air conditioner",
-			modes_note: "The modes in which an air conditioner may not run on the battery (below) apply to all of them. Without a power or current meter ZEPHYR estimates the power from the counter.",
 			pending: "Air conditioners changed, not saved yet",
 			kind_power: "Power (W) measured.",
 			kind_current: "Power = current × voltage × power factor {pf} (learned from the counter). Empty = 230 V.",
@@ -2788,7 +2790,7 @@ var Be = {
 				other: "Other"
 			},
 			not_from_battery: "Not from the battery",
-			nfb_on_airco: "In the modes below never from the battery; solar or grid supplies it.",
+			nfb_on_airco: "Without a climate entity ZEPHYR cannot see the mode: always off the battery. Choose a climate entity to pick modes.",
 			nfb_on: "Never from the battery; solar or grid supplies it.",
 			nfb_off: "May use the battery; ZEPHYR only forecasts its use apart.",
 			extra_counter: "Counter {n} (kWh)",
@@ -2797,7 +2799,11 @@ var Be = {
 			in_plan: "The plan uses this: more use on a cold day, less on a mild one.",
 			shared_ok: "Shares the meter with {names}. ZEPHYR counts this meter once and looks at each air conditioner's own climate entity.",
 			shared_differs: "Same power meter as {names}, but a different energy counter. Choose the same counter for both, otherwise ZEPHYR counts the use twice.",
-			shared_take: "Use the counter of {name}"
+			shared_take: "Use the counter of {name}",
+			modes_label: "Not from the battery when",
+			modes_on: "In these modes never from the battery; solar or the grid supplies it. In other modes it may run from the battery.",
+			modes_none: "No mode chosen: may always run from the battery. ZEPHYR still counts and forecasts it.",
+			estimate_note: "Without a power or current meter ZEPHYR estimates the power from the counter."
 		},
 		bill: {
 			title: "Energy bill · {period}",

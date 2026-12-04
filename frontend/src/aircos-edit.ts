@@ -28,6 +28,35 @@ export interface AircoSetting {
   not_from_battery?: boolean;
   /** All counters; the first is ``energy_entity``. */
   energy_entities?: string[];
+  /** Airco: the climate modes in which it is kept off the battery; empty = never (OPDRACHT-airco-standen). */
+  excluded_modes?: string[];
+}
+
+/** The climate modes an airco can be kept off the battery in, in display order. */
+export const HVAC_MODES = [
+  "heat",
+  "cool",
+  "dry",
+  "fan_only",
+  "heat_cool",
+  "auto",
+] as const;
+
+/** An airco with a climate entity chooses its modes; without one, the switch decides. */
+export function choosesModes(d: AircoDraft): boolean {
+  return d.kind === "airco" && Boolean(d.climate_entity);
+}
+
+/** Toggle a mode; "not from the battery" follows: on with at least one mode. */
+export function toggleMode(
+  d: AircoDraft,
+  mode: string,
+): Pick<AircoDraft, "excluded_modes" | "not_from_battery"> {
+  const set = new Set(d.excluded_modes);
+  if (set.has(mode)) set.delete(mode);
+  else set.add(mode);
+  const modes = HVAC_MODES.filter((m) => set.has(m));
+  return { excluded_modes: modes, not_from_battery: modes.length > 0 };
 }
 
 export type ConsumerKind = "airco" | "heat_pump" | "other";
@@ -63,6 +92,7 @@ export interface AircoDraft {
   floor: string;
   kind: ConsumerKind;
   not_from_battery: boolean;
+  excluded_modes: string[];
   /** Counters after the first (heat pump: often more, e.g. heating and indoor unit). */
   extra_energy: string[];
   temperature: boolean;
@@ -90,6 +120,12 @@ export function toDrafts(list: AircoSetting[]): AircoDraft[] {
     floor: a.floor ?? "",
     kind: a.kind ?? "airco",
     not_from_battery: a.not_from_battery ?? (a.kind ?? "airco") === "airco",
+    // A backend of before OPDRACHT-airco-standen sends no modes: the default when not from the battery.
+    excluded_modes:
+      a.excluded_modes ??
+      ((a.not_from_battery ?? true) && (a.kind ?? "airco") === "airco"
+        ? ["heat"]
+        : []),
     extra_energy: (a.energy_entities ?? []).slice(1),
     temperature: Boolean(a.temperature),
     heating_limit_c:
@@ -120,10 +156,14 @@ export function newDraft(kind: ConsumerKind = "airco"): AircoDraft {
 /** Defaults that go with a kind: an airco not from the battery; a heat pump on the outdoor temperature. */
 export function kindDefaults(
   kind: ConsumerKind,
-): Pick<AircoDraft, "kind" | "not_from_battery" | "temperature"> {
+): Pick<
+  AircoDraft,
+  "kind" | "not_from_battery" | "excluded_modes" | "temperature"
+> {
   return {
     kind,
     not_from_battery: kind === "airco",
+    excluded_modes: kind === "airco" ? ["heat"] : [],
     temperature: kind === "heat_pump",
   };
 }
@@ -212,7 +252,10 @@ export function toPayload(
       climate_entity: d.kind === "airco" ? d.climate_entity || null : null,
       floor: d.floor || null,
       kind: d.kind,
-      not_from_battery: d.not_from_battery,
+      not_from_battery: choosesModes(d)
+        ? d.excluded_modes.length > 0
+        : d.not_from_battery,
+      ...(d.kind === "airco" ? { excluded_modes: d.excluded_modes } : {}),
       energy_entities: [
         d.energy_entity,
         ...d.extra_energy.filter((e) => e && e !== d.energy_entity),
