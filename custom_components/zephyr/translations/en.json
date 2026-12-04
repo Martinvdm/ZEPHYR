@@ -229,7 +229,8 @@
           "plan_hold": "Plan: holding",
           "plan_hold_export": "Plan: holding, solar to the grid",
           "plan_export": "Plan: delivering to the grid",
-          "pulsing_load": "Pulsing load: base load held"
+          "pulsing_load": "Pulsing load: base load held",
+          "keep_awake": "Staying awake at minimum power"
         },
         "state_attributes": {
           "text": {

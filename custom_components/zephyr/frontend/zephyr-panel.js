@@ -1275,6 +1275,7 @@ var rt = {
 				plan_charge: "laden",
 				plan_export: "terugleveren",
 				pulsing_load: "pulserende last",
+				keep_awake: "wakker houden",
 				plan_hold_export: "vasthouden",
 				reserve_charge: "reserve"
 			},
@@ -2463,6 +2464,7 @@ var rt = {
 				plan_charge: "charging",
 				plan_export: "exporting",
 				pulsing_load: "pulsing load",
+				keep_awake: "staying awake",
 				plan_hold_export: "holding",
 				reserve_charge: "reserve"
 			},

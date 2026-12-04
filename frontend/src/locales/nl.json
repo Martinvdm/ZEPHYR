@@ -1194,6 +1194,7 @@
       "plan_charge": "laden",
       "plan_export": "terugleveren",
       "pulsing_load": "pulserende last",
+      "keep_awake": "wakker houden",
       "plan_hold_export": "vasthouden",
       "reserve_charge": "reserve"
     },

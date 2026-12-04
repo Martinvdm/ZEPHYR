@@ -17,7 +17,7 @@ from collections import deque
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from enum import StrEnum
-from typing import Any
+from typing import Any, Final
 
 from .controller import ControllerInput, ZeroMeterController
 from .counters import SetCounters
@@ -71,6 +71,13 @@ class Action(StrEnum):
     CALIBRATION = "calibration"
 
 
+KEEP_AWAKE_WINDOW: Final = 60.0
+"""The house load of this last minute decides whether the battery may stay awake."""
+KEEP_AWAKE_MARGIN: Final = 50.0
+KEEP_AWAKE_AFTER: Final = 600.0
+"""Only within 10 minutes after the battery last delivered."""
+
+
 class ReasonCode(StrEnum):
     STANDBY_MODE = "standby_mode"
     P1_MISSING = "p1_missing"
@@ -105,6 +112,7 @@ class ReasonCode(StrEnum):
     PLAN_HOLD_EXPORT = "plan_hold_export"
     PLAN_EXPORT = "plan_export"
     PULSING_LOAD = "pulsing_load"
+    KEEP_AWAKE = "keep_awake"
 
 
 DELIBERATE_CHARGE = frozenset({ReasonCode.FAST_CHARGE, ReasonCode.RECHARGE_MIN, ReasonCode.RESERVE_CHARGE, ReasonCode.PLAN_CHARGE})
@@ -171,6 +179,10 @@ REASON_TEXT: dict[ReasonCode, tuple[str, str]] = {
         "Plan: vasthouden, het zon-overschot gaat naar het net (nu terugleveren levert meer op dan opslaan).",
     ),
     ReasonCode.PLAN_EXPORT: ("Plan: exporting {power} W from the battery.", "Plan: levert {power} W terug uit de accu."),
+    ReasonCode.KEEP_AWAKE: (
+        "Demand dipped: the battery stays awake at {power} W (the house uses at least {house} W).",
+        "Vraag even weg: de accu blijft wakker op {power} W (het huis gebruikt minstens {house} W).",
+    ),
     ReasonCode.PULSING_LOAD: (
         "Pulsing load (every {period} s, {low}-{high} W): the battery holds the base load, {power} W.",
         "Pulserende belasting (elke {period} s, {low}-{high} W): de accu houdt de basislast aan, {power} W.",
@@ -300,6 +312,9 @@ class ZephyrEngine:
         self.pulsing = PulseDetector(self.settings.step_threshold)
         """Pulsing load (OPDRACHT-accu-naar-net §3.3): hold the base load instead of following."""
         self._pulse_seq: int | None = None
+        self._house: deque[tuple[float, float]] = deque()
+        """House load (P1 − battery) per meter sample, last ``KEEP_AWAKE_WINDOW`` s."""
+        self._delivered_at: float | None = None
         self._set_caps: dict[str, float] = {}
         """Per set: W it may charge from the grid now, from the cap of its phase (§7.3)."""
         self._sets: dict[str, _SetState] = {}
@@ -1287,11 +1302,15 @@ class ZephyrEngine:
             params: dict[str, Any] = {"power": -sp, "grid": round(self._p1_value)}
             if excluded > 0:
                 params["excluded"] = round(excluded)
+            self._delivered_at = now
             return sp, Reason(ReasonCode.DELIVERING, params)
         if sp > 0:
             return sp, Reason(ReasonCode.CHARGING_SOLAR, {"power": sp})
         if out.waiting_for_direction:
-            return 0, Reason(ReasonCode.SWITCHING)
+            # The house used more than min_power all along: no surplus to charge from, so a swing
+            # towards charging is the delivering set lagging behind a load; stay awake instead.
+            awake = self._keep_awake(now, deliver, blocked, solar_to_grid)
+            return awake if awake is not None else (0, Reason(ReasonCode.SWITCHING))
         if out.demand < 0 and deliver <= 0:
             if blocked:
                 return 0, self._price_block or Reason(ReasonCode.BLOCKED)
@@ -1313,7 +1332,29 @@ class ZephyrEngine:
             # waits for the set to reach 0 W. Before, the reason flipped each second between
             # plan_hold and idle_small right after a charge block (29-11 07:00).
             return 0, self._price_block
+        awake = self._keep_awake(now, deliver, blocked, solar_to_grid)
+        if awake is not None:
+            return awake
         return 0, Reason(ReasonCode.IDLE_SMALL, {"power": round(abs(out.demand))})
+
+    def _keep_awake(self, now: float, deliver: float, blocked: bool, solar_to_grid: bool) -> tuple[int, Reason] | None:
+        """OPDRACHT-SPOED-live-800plus-starts §2: the controller would stop (demand dipped), but the
+        house used at least ``min_power`` + 50 W all of the last minute and the battery delivered
+        recently. 0 W puts an 800 Plus in standby within ~5 s, and a cold start takes > 15 s: hold
+        ``min_power`` instead. That never goes into the grid: the house takes more all the time."""
+        s = self.settings
+        if blocked or solar_to_grid or deliver < s.min_power or self._delivered_at is None:
+            return None
+        if now - self._delivered_at > KEEP_AWAKE_AFTER or len(self._house) < 3:
+            return None
+        if now - self._house[0][0] < KEEP_AWAKE_WINDOW * 0.75:
+            return None  # not enough of the last minute seen
+        house = min(h for _, h in self._house)
+        if house < s.min_power + KEEP_AWAKE_MARGIN:
+            return None
+        power = int(s.min_power)
+        self.controller.hold(-power, now)
+        return -power, Reason(ReasonCode.KEEP_AWAKE, {"power": power, "house": round(house)})
 
     def _pulsing(self, now: float, battery: float, deliver: float, solar_to_grid: bool) -> tuple[int, Reason] | None:
         """§3.3: while a pulsing load runs, hold the base load (no following, no step filter)."""
@@ -1322,6 +1363,9 @@ class ZephyrEngine:
         if self._p1_seq != self._pulse_seq:
             self._pulse_seq = self._p1_seq
             detector.update(now, self._p1_value - battery, self.day_of(now))
+            self._house.append((now, self._p1_value - battery))
+            while self._house and now - self._house[0][0] > KEEP_AWAKE_WINDOW:
+                self._house.popleft()
         self.grid_filter.step_enabled = self.p1_profile.step_filter and not detector.active
         if not detector.active or deliver <= 0 or solar_to_grid:
             return None
