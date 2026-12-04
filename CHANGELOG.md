@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### 0.8.289 — Settings per set
+- **Set gebruiken** (use this set): off = ZEPHYR still reads the set, but gives it no power and leaves it out of the capacity for the plan (maintenance, a fault). At least one set stays in use.
+- **Own maximum** for charging and delivering per set (W), below what the device can do, e.g. for a set on a weaker circuit.
+- **Own minimum SOC** per set (B24), only above the general one: the set counts as empty there and the other sets take over.
+- **Capacity** per set can be overwritten from the panel (it was only in *Reconfigure*).
+- All live, without a restart; `zephyr/sets` and `zephyr/sets/update` carry them for the panel.
+
 ### 0.8.288 — Several sets: swap at a difference in kWh
 - With several sets at low demand one set delivers, and another takes over once it holds more. That swap now also needs a difference in energy: new setting *Swap between sets at* (default 0.4 kWh), on top of the 5 points as before. Three SF800 Plus sets (1.92 kWh) at 200 W at night now swap about 3 times instead of ~19; large sets (11 kWh) behave as before. 0 = only the 5 points.
 
