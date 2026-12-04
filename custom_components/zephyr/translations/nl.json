@@ -205,6 +205,7 @@
           "p1_lost": "P1 weg",
           "p1_stale": "P1 niet vers",
           "p1_probe": "P1 stil: proefstap",
+          "p1_hold_fixed": "P1 stil: vast vermogen aangehouden",
           "p1_too_slow": "P1 te traag",
           "no_set": "Geen bruikbare set",
           "delivering": "Levert",

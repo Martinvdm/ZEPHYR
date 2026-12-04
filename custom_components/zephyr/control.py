@@ -1478,7 +1478,8 @@ class ZephyrControl:
         seq = self.engine.probe_seq
         if seq != self._logged_probe_seq and self.engine._probes:
             self._logged_probe_seq = seq
-            self._log_event("p1_probe", result=self.engine._probes[-1][1], step=self.engine.settings.p1_probe_step)
+            extra = {"fixed": True} if self.engine.last_probe_fixed else {}
+            self._log_event("p1_probe", result=self.engine._probes[-1][1], step=self.engine.settings.p1_probe_step, **extra)
 
     def _report_info(self, now: float) -> dict[str, Any]:
         """Per decision: what the sets report on the AC side and how old that is.
