@@ -368,7 +368,10 @@
       "short_low_soc": "bijna leeg",
       "short_unknown": "reden onbekend",
       "holds_heat": "ZEPHYR vraagt niet meer dan de set haalt en gaat weer omhoog als hij afkoelt."
-    }
+    },
+    "cycles_before": "Cycli vóór ZEPHYR",
+    "cycles_before_help": "ZEPHYR telt vanaf de installatie. Vul hier in wat de set al had (bijv. uit de Zendure-app), als je het totaal wilt zien. Een andere integratie kan cycli anders tellen; kleine verschillen zijn normaal. Leeg = 0.",
+    "cycles_before_bad": "Vul een getal in tussen 0 en 100.000."
   },
   "settings": {
     "title": "Instellingen",

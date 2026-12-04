@@ -21,12 +21,18 @@ export class ZephyrSetEdit extends LitElement {
   @property({ attribute: false }) uiLang: Lang = "en";
   @property() locale = "en";
   @property({ attribute: false }) save?: (
-    sets: { id: string; name: string | null; phase: Phase | null }[],
+    sets: {
+      id: string;
+      name: string | null;
+      phase: Phase | null;
+      cycles_before?: number | null;
+    }[],
   ) => Promise<void>;
   /** Reload the sets; every 3 s while open, for the live power. */
   @property({ attribute: false }) reload?: () => Promise<void>;
   @state() private draftName = "";
   @state() private draftPhase: Phase | null = null;
+  @state() private draftCycles = "";
   @state() private busy = false;
   @state() private editError: string | null = null;
   @state() private copied = false;
@@ -50,6 +56,13 @@ export class ZephyrSetEdit extends LitElement {
       this.forId = this.set.id;
       this.draftName = this.set.name ?? "";
       this.draftPhase = this.set.phase ?? null;
+      this.draftCycles =
+        this.set.cycles_before == null
+          ? ""
+          : String(this.set.cycles_before).replace(
+              ".",
+              this.locale.startsWith("nl") ? "," : ".",
+            );
       this.editError = null;
       this.copied = false;
     }
@@ -70,8 +83,18 @@ export class ZephyrSetEdit extends LitElement {
     this.dispatchEvent(new CustomEvent("close"));
   }
 
+  /** The typed cycles as a number; null when empty, NaN when not a number in range. */
+  private cyclesValue(): number | null {
+    const raw = this.draftCycles.trim().replace(",", ".");
+    if (!raw) return null;
+    const v = Number(raw);
+    return Number.isFinite(v) && v >= 0 && v <= 100_000 ? v : NaN;
+  }
+
   private async saveEdit(): Promise<void> {
     if (!this.set || !this.save) return;
+    const cycles = this.cyclesValue();
+    if (Number.isNaN(cycles)) return;
     this.busy = true;
     this.editError = null;
     try {
@@ -80,6 +103,7 @@ export class ZephyrSetEdit extends LitElement {
           id: this.set.id,
           name: this.draftName.trim() || null,
           phase: this.draftPhase,
+          ...("cycles_before" in this.set ? { cycles_before: cycles } : {}),
         },
       ]);
       await this.reload?.();
@@ -151,6 +175,39 @@ export class ZephyrSetEdit extends LitElement {
                 </button>`,
             )}
           </div>
+          ${
+            "cycles_before" in s
+              ? html`<label for="se-cycles"
+                    >${this.tr("sets.cycles_before")}</label
+                  >
+                  <div>
+                    <div class="namebox cycles">
+                      <input
+                        id="se-cycles"
+                        type="text"
+                        inputmode="decimal"
+                        placeholder="0"
+                        .value=${this.draftCycles}
+                        ?disabled=${this.busy}
+                        aria-describedby="se-cycles-help"
+                        @input=${(e: Event) =>
+                          (this.draftCycles = (
+                            e.target as HTMLInputElement
+                          ).value)}
+                      />
+                    </div>
+                    ${
+                      Number.isNaN(this.cyclesValue())
+                        ? html`<p class="cyhelp err" role="alert">
+                            ${this.tr("sets.cycles_before_bad")}
+                          </p>`
+                        : html`<p class="cyhelp muted" id="se-cycles-help">
+                            ${this.tr("sets.cycles_before_help")}
+                          </p>`
+                    }
+                  </div>`
+              : nothing
+          }
         </div>
         <div class="ident">
           <h3>${this.tr("sets.recognise")}</h3>
@@ -206,7 +263,7 @@ export class ZephyrSetEdit extends LitElement {
           <button
             type="button"
             class="primary"
-            ?disabled=${this.busy}
+            ?disabled=${this.busy || Number.isNaN(this.cyclesValue())}
             @click=${() => void this.saveEdit()}
           >
             ${this.tr("sets.save")}
@@ -306,6 +363,20 @@ export class ZephyrSetEdit extends LitElement {
     }
     .namebox:focus-within {
       border-color: var(--z-charge);
+    }
+    .toplab {
+      align-self: start;
+      padding-top: 9px;
+    }
+    .namebox.cycles {
+      width: 120px;
+    }
+    .cyhelp {
+      margin: 6px 0 0;
+      font-size: 13px;
+    }
+    .cyhelp.err {
+      color: var(--z-warn-text);
     }
     .count {
       color: var(--z-muted);

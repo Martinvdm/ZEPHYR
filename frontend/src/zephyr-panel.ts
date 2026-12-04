@@ -380,7 +380,12 @@ export class ZephyrPanel extends LitElement {
 
   /** Own name and phase per set (OPDRACHT-ui-sets-naam-fase); shown only, no restart. */
   private saveSets = async (
-    sets: { id: string; name: string | null; phase: string | null }[],
+    sets: {
+      id: string;
+      name: string | null;
+      phase: string | null;
+      cycles_before?: number | null;
+    }[],
   ): Promise<void> => {
     if (!this.hass) return;
     await this.hass.callWS({ type: "zephyr/sets/update", sets });

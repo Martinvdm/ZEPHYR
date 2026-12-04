@@ -368,7 +368,10 @@
       "short_low_soc": "nearly empty",
       "short_unknown": "reason unknown",
       "holds_heat": "ZEPHYR asks no more than the set reaches and goes back up as it cools down."
-    }
+    },
+    "cycles_before": "Cycles before ZEPHYR",
+    "cycles_before_help": "ZEPHYR counts from its installation. Fill in what the set already had (e.g. from the Zendure app) if you want to see the total. Another integration may count cycles differently; small differences are normal. Empty = 0.",
+    "cycles_before_bad": "Enter a number between 0 and 100,000."
   },
   "settings": {
     "title": "Settings",

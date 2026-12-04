@@ -68,6 +68,8 @@ export interface SetInfo {
   /** Own name (0.8.142); null = "Set n". */
   name?: string | null;
   phase?: Phase | null;
+  /** Cycles before ZEPHYR (OPDRACHT-sensoren-pack-cycli §2); the key is only there with a backend that knows it. */
+  cycles_before?: number | null;
   /** IP address and full serial: only in the edit dialog, never on the card (screenshots). */
   host?: string | null;
   serial?: string | null;
