@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### 0.8.281 — Stay awake when demand dips while the house keeps using power
+- When the demand dips for a moment (a short load just ended, the battery still lagging behind), ZEPHYR no longer sets the battery to 0 W if the house used more than the minimum power + 50 W during the whole last minute. It holds the minimum power (100 W) instead. An SF800 Plus goes to standby within ~5 s at 0 W and then needs more than 15 s to start again. The house takes more than those 100 W all the time, so nothing goes into the grid. New reason `keep_awake`.
+
 ### 0.8.280 — Several sets: a slow start from 0 W is no failure, and never all sets blocked
 - A set that starts from 0 W (idle or standby) gets 45 s to deliver or charge instead of 15 s; an SF800 Plus needed more than 15 s after a few seconds at 0 W.
 - The first failed start within an hour blocks a set for 1 minute instead of 5.
