@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### 0.8.265 — Set bewerken: cycli vóór ZEPHYR
+OPDRACHT-sensoren-pack-cycli §2 (backend #317).
+- Veld *Cycli vóór ZEPHYR* in *Set bewerken*, met uitleg: ZEPHYR telt vanaf de installatie; vul in wat de set al had (bijv. uit de Zendure-app) om het totaal te zien. Een andere integratie kan anders tellen. Leeg = 0, komma of punt mag, 0–100.000.
+- Het veld verschijnt alleen als de backend `cycles_before` kent; met een oudere backend verandert er niets.
+
 ### 0.8.264 — Sensoren per accupack en cycli per set
 - Per accupack, onder het apparaat van de set: **SOC** en **temperatuur** (hoogste celtemperatuur). Daarnaast laagste en hoogste celspanning en het celverschil, als diagnose en standaard uit. De naam heeft het nummer van de pack (*Pack 1 SOC*); het attribuut `serial_end` toont de laatste vier tekens van het serienummer.
 - Een pack houdt zijn entiteiten als de volgorde in het rapport verandert. Een pack die verdwijnt, wordt *niet beschikbaar*; een nieuwe pack krijgt nieuwe entiteiten.
