@@ -776,6 +776,14 @@ def settings_view(hass: HomeAssistant, entry: ZephyrConfigEntry) -> dict[str, An
                 parts = runtime.control.auto_power_parts()["charge" if field.key == "max_charge_power" else "deliver"]
                 item["auto_value"] = sum(parts)
                 item["auto_parts"] = parts
+            if field.key in ("min_power_deliver", "min_power_charge") and runtime.control is not None:
+                # MEET-W9 §7.1.6: the model's standard (empty) and the floor below which it is refused.
+                deliver, charge, source, floor = runtime.control.min_power_model()
+                charging = field.key == "min_power_charge"
+                item["auto_value"] = charge if charging else deliver
+                item["auto_source"] = source
+                item["model_floor"] = floor[1] if charging else floor[0]
+                item["models"] = sorted({c.model_name for c in runtime.coordinators.values() if c.model_name})
             if field.key == "group_fuse":
                 # M7c §6: empty with more than one set = 16 A.
                 from .core.engine import DEFAULT_GROUP_FUSE
@@ -899,6 +907,14 @@ async def ws_settings_set(hass: HomeAssistant, connection: ActiveConnection, msg
         suppliers=suppliers,
         entity_ok=lambda entity_id: hass.states.get(entity_id) is not None,
     )
+    control = entry.runtime_data.control
+    if control is not None:
+        # MEET-W9 §7.1.2: not below what the model reaches stably.
+        _deliver, _charge, _source, floor = control.min_power_model()
+        for key, low in (("min_power_deliver", floor[0]), ("min_power_charge", floor[1])):
+            value = result.options.get(key)
+            if key in msg["changes"] and value is not None and float(value) < low:
+                result.errors[key] = "below_model_floor"
     if result.errors:
         connection.send_result(msg["id"], {"ok": False, "errors": result.errors})
         return

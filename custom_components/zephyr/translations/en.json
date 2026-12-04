@@ -418,6 +418,12 @@
       },
       "max_deliver_power": {
         "name": "Max delivering power (total)"
+      },
+      "min_power_deliver": {
+        "name": "Smallest delivering power"
+      },
+      "min_power_charge": {
+        "name": "Smallest charging power"
       }
     }
   },
@@ -576,7 +582,10 @@
           "tariff_fixed_supply_offpeak": "Off-peak rate (incl. VAT)",
           "tariff_offpeak_from": "Off-peak hours",
           "tariff_fixed_feed_in": "Feed-in compensation",
-          "tariff_fixed_feed_in_cost": "Export costs (incl. VAT)"
+          "tariff_fixed_feed_in_cost": "Export costs (incl. VAT)",
+          "min_power_deliver": "Smallest delivering power (W)",
+          "min_power_charge": "Smallest charging power (W)",
+          "min_power_restart_margin": "Restart margin (W)"
         },
         "data_description": {
           "p1_entity": "A meter that reports every second controls best. With corrections (EV, air conditioning) you can choose the corrected sensor of your current setup.",
@@ -650,7 +659,10 @@
           "tariff_fixed_supply_offpeak": "Optional: per kWh in off-peak hours. Empty = single rate.",
           "tariff_offpeak_from": "When the off-peak rate applies on weekdays; the weekend is always off-peak.",
           "tariff_fixed_feed_in": "What you receive per exported kWh (outside net metering). Empty = not known yet.",
-          "tariff_fixed_feed_in_cost": "Optional: costs per exported kWh. Empty = 0."
+          "tariff_fixed_feed_in_cost": "Optional: costs per exported kWh. Empty = 0.",
+          "min_power_deliver": "Below this the set stops delivering. Empty = the standard of the model.",
+          "min_power_charge": "Below this the set stops charging. Empty = the standard of the model.",
+          "min_power_restart_margin": "After a stop the demand must be this much above the smallest power before the set starts again."
         }
       }
     },

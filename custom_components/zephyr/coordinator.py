@@ -375,8 +375,13 @@ class SetCoordinator(DataUpdateCoordinator[SetData]):
                         ]
                     )
                 self._note_temps(report.enclosure_temperature, report.max_pack_temperature)
-                if not self.product:
+                if not self.product and report.product:
                     self.product = report.product
+                    # MEET-W9 §7.1.4: the model's smallest power, now that the model is known.
+                    runtime = getattr(self.config_entry, "runtime_data", None) if self.config_entry is not None else None
+                    control = getattr(runtime, "control", None)
+                    if control is not None:
+                        control.refresh_min_power()
         self.health.check_stale(now)
         data = self._build(mismatch)
         self._watch_standby(now, data.status)

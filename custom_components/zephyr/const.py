@@ -50,6 +50,11 @@ CONF_FUSE_MARGIN: Final = "fuse_margin"
 CONF_MAX_GRID_IMPORT: Final = "max_grid_import"
 CONF_GROUP_FUSE: Final = "group_fuse"
 CONF_SWAP_KWH: Final = "swap_kwh"
+CONF_MIN_POWER_DELIVER: Final = "min_power_deliver"
+CONF_MIN_POWER_CHARGE: Final = "min_power_charge"
+"""MEET-W9 §7: the smallest power per direction (W); absent = the model's standard."""
+CONF_MIN_POWER_RESTART_MARGIN: Final = "min_power_restart_margin"
+DEFAULT_MIN_POWER_RESTART_MARGIN: Final = 50
 """Optional power per phase: signed (one P1 sensor) or the import part (two P1 sensors)."""
 CONF_P1_PHASE_EXPORT: Final = ("p1_l1_export_entity", "p1_l2_export_entity", "p1_l3_export_entity")
 """Optional export power per phase, only with two P1 sensors (import and export)."""

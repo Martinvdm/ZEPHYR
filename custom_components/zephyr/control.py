@@ -42,6 +42,9 @@ from .const import (
     CONF_MAX_DELIVER_POWER,
     CONF_MAX_GRID_IMPORT,
     CONF_MAX_SOC,
+    CONF_MIN_POWER_CHARGE,
+    CONF_MIN_POWER_DELIVER,
+    CONF_MIN_POWER_RESTART_MARGIN,
     CONF_MIN_SOC,
     CONF_P1_CURRENT,
     CONF_P1_ENTITY,
@@ -62,6 +65,7 @@ from .const import (
     CONF_TARGET_GRID_CHARGE,
     CONF_TARGET_GRID_DELIVER,
     DEFAULT_EXCLUDED_MODES,
+    DEFAULT_MIN_POWER_RESTART_MARGIN,
     DOMAIN,
     GRID_PHASES_ONE,
     GRID_PHASES_THREE,
@@ -71,6 +75,7 @@ from .const import (
     SCAN_INTERVAL_IDLE,
 )
 from .core.aircos import AircoConfig, MeterGroup, aircos_from_options, meter_groups, meter_kind, meter_value, not_from_battery
+from .core.device_table import min_power_floor, min_power_of
 from .core.engine import DEFAULT_GROUP_FUSE, Mode, SetView, StepResult, ZephyrEngine
 from .core.excluded_load import ExcludedLoad, ExcludedLoads, exclusion_for_controller
 from .core.grid_guard import NOMINAL_V, PhaseReading
@@ -188,6 +193,9 @@ class ZephyrControl:
         self.phase_suggest = PhaseSuggest()
         """OPDRACHT-sets-naam-fase §5: which phase each set is on, from its jumps (a suggestion)."""
         self.engine = ZephyrEngine(settings_from_options(entry.options), Mode.ZERO_METER)
+        self.min_power_source: dict[str, str] = {}
+        """MEET-W9 §7.1.7: where each smallest power comes from: ``user``, ``model`` or ``default``."""
+        self.engine.update_settings(self.engine.settings.with_changes(**self._min_power(entry.options)))
         self.user_max_soc = self.engine.settings.max_soc
         self.calibration_active = False
         self.calibration_rest = False
@@ -397,8 +405,53 @@ class ZephyrControl:
         limits = _limits(options)
         if self.calibration_active:
             limits["max_soc"] = 100.0
-        self.engine.update_settings(self.engine.settings.with_changes(**limits))
+        self.engine.update_settings(self.engine.settings.with_changes(**limits, **self._min_power(options)))
         self.solar_power_entities = list(options.get(CONF_SOLAR_POWER) or [])
+
+    def refresh_min_power(self) -> None:
+        """Apply the model's standard again (a set reported its model after the start)."""
+        self.engine.update_settings(self.engine.settings.with_changes(**self._min_power(self.runtime.options)))
+
+    def min_power_model(self) -> tuple[int, int, str, tuple[int, int]]:
+        """(deliver, charge, source, floor) of the model of set 1 (the set that starts first at low
+        demand; MEET-W9 §7.1.4). Several models: the highest standard and floor of them."""
+        products = [c.product for c in sorted(self.runtime.coordinators.values(), key=lambda c: c.number)] or [""]
+        values = [min_power_of(p) for p in products]
+        floors = [min_power_floor(p) for p in products]
+        deliver = max(v[0] for v in values)
+        charge = max(v[1] for v in values)
+        source = "model" if all(v[2] == "model" for v in values) else "default"
+        return deliver, charge, source, (max(f[0] for f in floors), max(f[1] for f in floors))
+
+    def _min_power(self, options: Mapping[str, Any]) -> dict[str, Any]:
+        """MEET-W9 §7.1: the user's value, else the model's standard; never below the model's floor."""
+        deliver, charge, source, floor = self.min_power_model()
+        out: dict[str, Any] = {}
+        self.min_power_source = {}
+        for key, conf, auto, low in (
+            ("min_power", CONF_MIN_POWER_DELIVER, deliver, floor[0]),
+            ("min_power_charge", CONF_MIN_POWER_CHARGE, charge, floor[1]),
+        ):
+            value = _total(options.get(conf))
+            if value is not None:
+                out[key], self.min_power_source[conf] = max(value, low), "user"
+            else:
+                out[key], self.min_power_source[conf] = auto, source
+        margin = options.get(CONF_MIN_POWER_RESTART_MARGIN)
+        out["min_power_restart_margin"] = int(float(margin)) if margin is not None else DEFAULT_MIN_POWER_RESTART_MARGIN
+        return out
+
+    def min_power_view(self) -> dict[str, Any]:
+        """Diagnostics (MEET-W9 §7.1.7): the values used and where they come from."""
+        s = self.engine.settings
+        deliver, charge, source, floor = self.min_power_model()
+        return {
+            "deliver_w": s.min_power,
+            "charge_w": s.min_for(1),
+            "restart_margin_w": s.min_power_restart_margin,
+            "source": dict(self.min_power_source),
+            "model": {"deliver_w": deliver, "charge_w": charge, "source": source, "floor_w": list(floor)},
+        }
 
     def set_calibration(self, active: bool, rest: bool) -> None:
         """Raise the set's upper SOC limit to 100 % while a calibration is due (one flash write
