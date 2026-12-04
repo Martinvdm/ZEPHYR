@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### 0.8.297 — Smaller shares with several sets
+- With several sets a set may now run at a share down to the smallest power of the model (2400 AC+: 50 W delivering) instead of a fixed 100 W.
+
 ### 0.8.296 — Air conditioners on one meter without blocked modes
 - Air conditioners on one meter that may run from the battery (no mode chosen) are again one row in *Consumers today*, with each unit's climate state, and *Rest of the house* counts their meter once.
 
