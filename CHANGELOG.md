@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### 0.8.258 — Grote verbruikers: soort, niet uit de accu, op buitentemperatuur
+OPDRACHT-verbruikers-temperatuur (paneel bij stap 1 en 2, backend 0.8.242 en 0.8.246).
+- Per verbruiker een **soort** (Warmtepomp, Airco, Anders); de lijst staat in die volgorde, met een kop per soort als er meer soorten zijn. Een nieuwe warmtepomp staat standaard op buitentemperatuur en mag uit de accu; een airco niet. Alleen een airco heeft een klimaat-entiteit.
+- **Niet uit de accu** als schakelaar, met wat het betekent per soort. **Meer tellers** per verbruiker (*+ teller toevoegen*), bijvoorbeeld verwarming en binnenunit van een warmtepomp.
+- **Op buitentemperatuur:** stookgrens (10–22 °C, standaard 16), eigen buitentemperatuursensor (leeg = de weerverwachting) en wat ZEPHYR geleerd heeft ("Leert nog: n van 10 koude dagen", of kWh per graaddag en sluimer, gisteren verwacht tegen gemeten, vandaag verwacht), en of het plan ermee rekent.
+- Eén keuze **Weerverwachting** onder de lijst (alleen als er een verbruiker op buitentemperatuur staat); standaard automatisch.
+- *+ Verbruiker toevoegen* in plaats van *+ Airco toevoegen*; de opmerking over de standen alleen als er een airco is.
+- `settings/get` geeft `weather` (gekozen en gebruikte weer-entiteit).
+
 ### 0.8.257 — Plan tegen werkelijkheid: verwacht tegenover gemeten per verbruiker
 - *Plan tegen werkelijkheid* (`plan_check`, ook in de diagnose) heeft per dag `consumers`: per verbruiker op buitentemperatuur (`id`, `kind`) de verwachting voor die dag (de laatste voorspelling vóór het einde van de dag), wat de tellers maten, het verschil en de graaddagen. Het gemeten verbruik komt 's nachts binnen, dus vanaf de dag erna.
 - Het overzicht over meerdere dagen heeft `consumers`: per verbruiker het aantal dagen met beide waarden, de totalen, het verschil en de gemiddelde afwijking per dag.
