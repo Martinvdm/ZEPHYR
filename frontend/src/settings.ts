@@ -412,6 +412,8 @@ export class ZephyrSettings extends LitElement {
     entityId: string,
   ) => string | undefined = () => undefined;
   @property({ attribute: false }) states?: States;
+  /** Entity → integration (HA's entity registry), for the forecast suggestions. */
+  @property({ attribute: false }) platforms?: Record<string, string>;
   @property({ attribute: false }) save?: SaveSettings;
 
   @state() private group = 0;
@@ -2631,7 +2633,30 @@ export class ZephyrSettings extends LitElement {
           sug?.voltage,
         );
     }
+    if (f.key === "price_forecast_entity") return this.forecastChoices(f);
     return entityChoices(this.states, f.domain, f.device_class);
+  }
+
+  /** Price forecast: sensors of jeroen.nl and DynTarNL first, with the source in the name. */
+  private forecastChoices(f: SettingField): EntityChoice[] {
+    const sourceOf = (id: string): string | null => {
+      const p = (this.platforms?.[id] ?? "").toLowerCase();
+      if (p === "dyntarnl" || id.startsWith("sensor.dyntarnl"))
+        return "DynTarNL";
+      if (p.includes("jeroen") || id.includes("jeroen")) return "jeroen.nl";
+      return null;
+    };
+    const all = entityChoices(this.states, f.domain, f.device_class);
+    const found = all
+      .filter((c) => sourceOf(c.id))
+      .map((c) => {
+        const src = sourceOf(c.id)!;
+        const has = c.name
+          .toLowerCase()
+          .includes(src.split(".")[0].toLowerCase());
+        return has ? c : { ...c, name: `${c.name} · ${src}` };
+      });
+    return [...found, ...all.filter((c) => !sourceOf(c.id))];
   }
 
   @state() private pickFor: string | null = null;

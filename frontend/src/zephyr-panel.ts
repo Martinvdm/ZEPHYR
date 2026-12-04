@@ -379,6 +379,20 @@ export class ZephyrPanel extends LitElement {
   }
 
   /** Own name and phase per set (OPDRACHT-ui-sets-naam-fase); shown only, no restart. */
+  /** Integration of each entity (from HA's entity registry), for suggestions in the settings. */
+  private entityPlatforms(): Record<string, string> {
+    const reg = (
+      this.hass as unknown as {
+        entities?: Record<string, { platform?: string }>;
+      }
+    )?.entities;
+    if (!reg) return {};
+    const out: Record<string, string> = {};
+    for (const [id, e] of Object.entries(reg))
+      if (e.platform && id.startsWith("sensor.")) out[id] = e.platform;
+    return out;
+  }
+
   private saveSets = async (
     sets: {
       id: string;
@@ -1099,6 +1113,7 @@ export class ZephyrPanel extends LitElement {
         .locale=${this.locale}
         .friendlyName=${(id: string) => this.hass?.states?.[id]?.attributes?.friendly_name as string | undefined}
         .states=${this.hass?.states}
+        .platforms=${this.entityPlatforms()}
         .save=${this.saveSettings}
         .setVacation=${this.setVacation}
         .saveHouse=${this.saveHouse}
@@ -1548,19 +1563,25 @@ export class ZephyrPanel extends LitElement {
         </li>`,
       );
     // Making room (OPDRACHT-waarom-ruimte-maken): one line per reason for the shown days.
-    const room = new Map<string, { kwh: number; by: string | null }>();
+    // Per reason and per day (review #315): a line for today and one for tomorrow.
+    const room = new Map<
+      string,
+      { reason: string; kwh: number; by: string | null }
+    >();
     for (const n of notes) {
       if (n.code !== "make_room" || !n.kwh) continue;
       if (n.by && !shownDays.has(dayOf(n.by))) continue;
-      const r = room.get(n.reason) ?? { kwh: 0, by: null };
+      const key = `${n.reason}|${n.by ? dayOf(n.by) : ""}`;
+      const r = room.get(key) ?? { reason: n.reason, kwh: 0, by: null };
       r.kwh += n.kwh;
       if (n.by && (!r.by || n.by < r.by)) r.by = n.by;
-      room.set(n.reason, r);
+      room.set(key, r);
     }
-    const roomLines = [...room.entries()]
-      .filter(([, r]) => r.kwh >= 0.1)
+    const roomLines = [...room.values()]
+      .filter((r) => r.kwh >= 0.1)
+      .sort((a, b) => (a.by ?? "").localeCompare(b.by ?? ""))
       .map(
-        ([reason, r]) =>
+        ({ reason, ...r }) =>
           html`<p class="why-foot">
             ${this.tr(`why.b.room_foot_${reason}`, {
               kwh: kwh(r.kwh, this.locale, 1),
