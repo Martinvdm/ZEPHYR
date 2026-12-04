@@ -119,11 +119,42 @@ def _days(hass: HomeAssistant, entity: str) -> dict[str, list[dict[str, Any]]] |
     return cache.get(entity)
 
 
+def entsoe_raw(attributes: Mapping[str, Any], today: date) -> dict[str, Any] | None:
+    """The ENTSO-e integration's sensor (``prices`` / ``prices_today`` / ``prices_tomorrow`` with
+    ``{time, price}``, €/kWh; seen 4-12) as ``raw_today``/``raw_tomorrow``. None for another sensor."""
+    from .core.price_window import parse_time_price
+
+    items = attributes.get("prices")
+    if not isinstance(items, list) or not items or not isinstance(items[0], Mapping) or "time" not in items[0]:
+        items = [*(attributes.get("prices_today") or []), *(attributes.get("prices_tomorrow") or [])]
+        if not items or not isinstance(items[0], Mapping) or "time" not in items[0]:
+            return None
+    else:
+        # ``prices`` holds what the integration keeps (by its mode); add today and tomorrow anyway.
+        items = [*items, *(attributes.get("prices_today") or []), *(attributes.get("prices_tomorrow") or [])]
+    days: dict[str, dict[str, dict[str, Any]]] = {}
+    for slot in parse_time_price(items):
+        day = dt_util.as_local(slot.start).date().isoformat()
+        days.setdefault(day, {})[slot.start.isoformat()] = {
+            "start": slot.start.isoformat(),
+            "end": slot.end.isoformat(),
+            "value": slot.price,
+        }
+    return {
+        "raw_today": list(days.get(today.isoformat(), {}).values()),
+        "raw_tomorrow": list(days.get((today + timedelta(days=1)).isoformat(), {}).values()),
+    }
+
+
 def price_state(hass: HomeAssistant, entity: str | None) -> State | None:
-    """The price sensor's state, with ``raw_today``/``raw_tomorrow`` added for HA's own Nord Pool."""
+    """The price sensor's state, with ``raw_today``/``raw_tomorrow`` added for HA's own Nord Pool
+    and for the ENTSO-e integration."""
     state = hass.states.get(entity) if entity else None
     if state is None or entity is None or "raw_today" in state.attributes:
         return state
+    entsoe = entsoe_raw(state.attributes, dt_util.now().date())
+    if entsoe is not None:
+        return State(state.entity_id, state.state, {**state.attributes, **entsoe}, state.last_changed, state.last_updated)
     days = _days(hass, entity)
     if not days:
         return state

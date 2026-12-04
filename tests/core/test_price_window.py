@@ -29,3 +29,20 @@ def test_zero_meter_never_charges_from_the_grid_below_the_old_reserve() -> None:
     trace = sim.run(300)
     assert max(trace.battery) <= 0
     assert sim.engine.last_reason is not ReasonCode.RESERVE_CHARGE
+
+
+def test_entsoe_time_price_list_becomes_quarters() -> None:
+    """The ENTSO-e integration's ``prices`` (4-12): {time, price} per quarter, €/kWh."""
+    import json
+    from datetime import timedelta
+    from pathlib import Path
+
+    from zephyr_core.price_window import parse_time_price
+
+    path = Path(__file__).resolve().parents[1] / "fixtures" / "prices" / "entsoe_average_sensor.json"
+    attrs = json.loads(path.read_text())
+    slots = parse_time_price(attrs["prices"])
+    assert len(slots) == 96
+    assert all(s.end - s.start == timedelta(minutes=15) for s in slots)  # the last one too
+    assert slots[0].start.isoformat() == "2026-12-04T00:00:00+01:00" and slots[0].price == 0.31703
+    assert parse_time_price([{"time": "bad", "price": 1}, {"price": 2}, None]) == []
