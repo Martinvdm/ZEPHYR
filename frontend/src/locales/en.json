@@ -1700,7 +1700,10 @@
       "p1": "The P1 meter does not report.",
       "foreign": "Something else still controls the set. Turn that off first (Zendure app/HEMS or an automation).",
       "busy": "A test is already running.",
-      "flash": "Too many flash writes in the last hour; try later."
+      "flash": "Too many flash writes in the last hour; try later.",
+      "no_sets": "No set is online.",
+      "offline": "A set is offline.",
+      "fault": "The set reports an error."
     },
     "last": "Last measurement · {when}",
     "done": "done",
@@ -1711,7 +1714,9 @@
       "soc": "aborted: battery too full or too empty",
       "set_error": "aborted: set error",
       "restart": "aborted: restart",
-      "stop": "stopped"
+      "stop": "stopped",
+      "offline": "aborted: set offline",
+      "error": "aborted: error"
     },
     "col_asked": "Asked",
     "col_got": "Reached",
