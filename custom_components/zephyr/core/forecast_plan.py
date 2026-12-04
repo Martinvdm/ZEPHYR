@@ -562,7 +562,10 @@ def make_plan(
     # carry out H, so the plan never says "charge" while nothing charges.
     full_now = False
     for i, action in enumerate(result.actions):
-        if action is Action.CHARGE and outcome.grid_kwh[i] < MIN_GRID_CHARGE_KWH:
+        # A full battery under L only tops up the set's own use (§3.2.3, ±10 Wh a quarter at 40 W):
+        # that too is holding, not charging (4-12: "Laden" shown for two hours at 100 %).
+        top_up = battery.drain_kw * QUARTER.total_seconds() / 3600 / max(battery.eta_in, 0.01) * 1.5
+        if action is Action.CHARGE and outcome.grid_kwh[i] < MIN_GRID_CHARGE_KWH + top_up:
             result.actions[i] = Action.HOLD
             outcome.grid_kwh[i] = 0.0
             full_now = full_now or i == 0
