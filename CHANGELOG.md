@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### 0.8.290 — Air conditioners on one meter
+- Settings: when two air conditioners use the same power meter but a different energy counter, a warning explains that their use counts twice, with a button to use the same counter.
+- Settings: air conditioners on one meter show which units share it.
+- Stroom: air conditioners on one meter are one row in *Consumers today*, named once ("Airco living room + bedroom"), with each unit's own climate state underneath (heating, cooling, idle or off).
+
 ### 0.8.289 — Settings per set
 - **Set gebruiken** (use this set): off = ZEPHYR still reads the set, but gives it no power and leaves it out of the capacity for the plan (maintenance, a fault). At least one set stays in use.
 - **Own maximum** for charging and delivering per set (W), below what the device can do, e.g. for a set on a weaker circuit.
