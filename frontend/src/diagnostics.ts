@@ -21,7 +21,13 @@ import {
   type PeakDay,
 } from "./diag";
 import type { AppliancesView, ApplianceItem } from "./appliances";
-import { CHECK_ACTIONS, RELAY_CAUSES, type DiagSet } from "./diag";
+import {
+  CHECK_ACTIONS,
+  RELAY_CAUSES,
+  changeNames,
+  dayAction,
+  type DiagSet,
+} from "./diag";
 import { iconKey } from "./appliances";
 import { clock, day, kwh, number, percent, sameDay } from "./format";
 import { t, type Lang } from "./i18n";
@@ -240,42 +246,65 @@ export class ZephyrDiagnostics extends LitElement {
     if (v.source === "none")
       return html`<p class="suused none">${this.tr("selfuse.used_none")}</p>`;
     const w = `${Math.round(v.used_w ?? 0)} W`;
+    const both = v.method === "both";
     const how =
       v.source === "measured"
         ? this.tr("selfuse.how_measured")
-        : v.method === "days"
-          ? this.tr("selfuse.how_days", { n: v.estimate_days?.length ?? 0 })
-          : this.tr("selfuse.how_anchors", { n: v.periods?.length ?? 0 });
-    const rows =
-      v.method === "days"
-        ? (v.estimate_days ?? []).map(
-            (d) =>
-              html`<li>
-                ${day(`${d.day}T12:00:00Z`, this.locale, this.timeZone)} ·
-                ${this.tr("selfuse.day_row", { kwh: d.drain_kwh.toLocaleString(this.locale, { maximumFractionDigits: 2 }), h: d.hours.toLocaleString(this.locale) })}${d.recalibrated ? html` <small>${this.tr("selfuse.recalibrated")}</small>` : nothing}
-              </li>`,
-          )
-        : (v.periods ?? []).map(
-            (p) =>
-              html`<li>
-                ${this.when(p.start)} – ${this.when(p.end)} ·
-                ${this.tr("selfuse.period_row", { h: Math.round(p.hours).toLocaleString(this.locale), w: Math.round(p.w) })}
-                <small>${this.tr(`selfuse.period_${p.kind}`)}</small>
-              </li>`,
-          );
+        : both
+          ? this.tr("selfuse.how_both", {
+              p: v.periods?.length ?? 0,
+              d: (v.estimate_days ?? []).filter((d) => d.used !== false).length,
+              a: Math.round(v.anchors_w ?? 0),
+              dw: Math.round(v.days_w ?? 0),
+            })
+          : v.method === "days"
+            ? this.tr("selfuse.how_days", { n: v.estimate_days?.length ?? 0 })
+            : this.tr("selfuse.how_anchors", { n: v.periods?.length ?? 0 });
+    const dayRows = (v.estimate_days ?? []).map(
+      (d) =>
+        html`<li class=${d.used === false ? "unused" : ""}>
+          ${day(`${d.day}T12:00:00Z`, this.locale, this.timeZone)} ·
+          ${this.tr("selfuse.day_row", { kwh: d.drain_kwh.toLocaleString(this.locale, { maximumFractionDigits: 2 }), h: d.hours.toLocaleString(this.locale) })}${d.recalibrated ? html` <small>${this.tr("selfuse.recalibrated")}</small>` : nothing}${
+            d.used === false
+              ? html` <small
+                  >${this.tr(d.why === "first_day" || d.why === "outlier" ? `selfuse.not_counted_${d.why}` : "selfuse.not_counted")}</small
+                >`
+              : nothing
+          }
+        </li>`,
+    );
+    const periodRows = (v.periods ?? []).map(
+      (p) =>
+        html`<li>
+          ${this.when(p.start)} – ${this.when(p.end)} ·
+          ${this.tr("selfuse.period_row", { h: Math.round(p.hours).toLocaleString(this.locale), w: Math.round(p.w) })}
+          <small>${this.tr(`selfuse.period_${p.kind}`)}</small>
+        </li>`,
+    );
+    const lists: [string, TemplateResult[]][] = both
+      ? [
+          ["selfuse.show_periods", periodRows],
+          ["selfuse.show_days", dayRows],
+        ]
+      : v.method === "days"
+        ? [["selfuse.show_days", dayRows]]
+        : [["selfuse.show_periods", periodRows]];
     return html`<p class="suused">
         ${this.tr("selfuse.used", { w })} <span class="muted">(${how})</span>
       </p>
       ${
-        rows.length && v.source === "estimated"
-          ? html`<details class="suparts">
-              <summary>
-                ${this.tr(v.method === "days" ? "selfuse.show_days" : "selfuse.show_periods")}
-              </summary>
-              <ul>
-                ${rows}
-              </ul>
-            </details>`
+        v.source === "estimated"
+          ? lists
+              .filter(([, rows]) => rows.length)
+              .map(
+                ([label, rows]) =>
+                  html`<details class="suparts">
+                    <summary>${this.tr(label)}</summary>
+                    <ul>
+                      ${rows}
+                    </ul>
+                  </details>`,
+              )
           : nothing
       }`;
   }
@@ -1007,7 +1036,7 @@ export class ZephyrDiagnostics extends LitElement {
     dayLabel: (iso: string) => string,
   ): TemplateResult | typeof nothing {
     const days = pc.days
-      .filter((d) => d.actions)
+      .filter((d) => d.actions || d.plan_changed)
       .slice(-7)
       .reverse();
     if (!days.length) return nothing;
@@ -1035,7 +1064,7 @@ export class ZephyrDiagnostics extends LitElement {
                   : nothing
               }
               ${CHECK_ACTIONS.map((a) => {
-                const x = d.actions?.[a];
+                const x = dayAction(d, a);
                 if (!x) return nothing;
                 const why = Object.entries(x.why)
                   .slice(0, 3)
@@ -1053,6 +1082,27 @@ export class ZephyrDiagnostics extends LitElement {
                   }</span
                 >`;
               })}
+              ${
+                d.plan_changed
+                  ? html`<span class="erow muted"
+                      >${this.tr("diag.exec_changed", { n: d.plan_changed.quarters })}${(() => {
+                        const how = Object.entries(d.plan_changed.how)
+                          .slice(0, 3)
+                          .map(([k, n]) => {
+                            const [a, b] = changeNames(k);
+                            const name = (x: string) => {
+                              const key = `action.${x}`;
+                              const t = this.tr(key);
+                              return t === key ? x : t;
+                            };
+                            return `${name(a)} → ${name(b)} ${n}`;
+                          })
+                          .join(", ");
+                        return how ? ` (${how})` : "";
+                      })()}</span
+                    >`
+                  : nothing
+              }
             </li>`,
         )}
       </ul>`;
@@ -1345,6 +1395,9 @@ export class ZephyrDiagnostics extends LitElement {
     .suparts ul {
       margin: 6px 0 0;
       padding-left: 18px;
+    }
+    .suparts li.unused {
+      opacity: 0.6;
     }
     .phases {
       display: flex;

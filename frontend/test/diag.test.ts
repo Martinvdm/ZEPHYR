@@ -481,3 +481,22 @@ describe("set maximum changed by another system (max_limit)", () => {
     expect(eventKind(ev({}))).toBe("warning");
   });
 });
+
+describe("plan_check actions by letter", () => {
+  it("finds the action by the planner's letter", async () => {
+    const { dayAction } = await import("../src/diag");
+    const d = {
+      date: "2026-12-03",
+      quarters: 96,
+      of: 96,
+      actions: { L: { quarters: 4, not_executed: 0, why: {} } },
+    };
+    expect(dayAction(d, "charge")?.quarters).toBe(4);
+    expect(dayAction(d, "hold")).toBeUndefined();
+  });
+  it("names a plan change", async () => {
+    const { changeNames } = await import("../src/diag");
+    expect(changeNames("H→N")).toEqual(["hold", "deliver"]);
+    expect(changeNames("H0→X")).toEqual(["hold_export", "export"]);
+  });
+});

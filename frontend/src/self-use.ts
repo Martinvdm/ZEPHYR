@@ -39,6 +39,9 @@ export interface SelfUseDay {
   drain_kwh: number;
   hours: number;
   recalibrated: boolean;
+  /** False: the day does not count (0.8.240); ``why`` says why. */
+  used?: boolean;
+  why?: "first_day" | "outlier" | string;
 }
 
 export interface SelfUseRunning {
@@ -55,7 +58,10 @@ export interface SelfUseView {
   last: SelfUseResult | null;
   /** The estimate from the energy balance (0.8.223/0.8.227); missing with an older backend. */
   estimated_w?: number | null;
-  method?: "anchors" | "days" | "none";
+  method?: "anchors" | "days" | "both" | "none";
+  /** Both estimates, for ``both`` (0.8.240). */
+  anchors_w?: number | null;
+  days_w?: number | null;
   periods?: SelfUsePeriod[];
   estimate_days?: SelfUseDay[];
   estimate_reason?: string | null;

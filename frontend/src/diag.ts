@@ -335,9 +335,35 @@ export const CHECK_ACTIONS = [
   "export",
 ] as const;
 
+/** The planner's letters (as ``plan_check`` reports them) to the action names of the panel. */
+export const PLAN_CODES: Record<string, (typeof CHECK_ACTIONS)[number]> = {
+  L: "charge",
+  H: "hold",
+  H0: "hold_export",
+  N: "deliver",
+  X: "export",
+};
+
+/** An action of a day, whether the backend keys it by letter (it does) or by name. */
+export function dayAction(
+  d: CheckDay,
+  name: (typeof CHECK_ACTIONS)[number],
+): CheckAction | undefined {
+  const code = Object.keys(PLAN_CODES).find((k) => PLAN_CODES[k] === name);
+  return d.actions?.[name] ?? (code ? d.actions?.[code] : undefined);
+}
+
+/** "H→N" → ["hold", "deliver"]; unknown letters stay as they are. */
+export function changeNames(how: string): [string, string] {
+  const [a, b] = how.split("→");
+  return [PLAN_CODES[a] ?? a, PLAN_CODES[b ?? ""] ?? b ?? ""];
+}
+
 export interface CheckDay extends Partial<Record<CheckMetric, CheckPair>> {
   date: string;
   actions?: Partial<Record<string, CheckAction>>;
+  /** Quarters a later plan changed against the day-ahead plan, and how ("H→N": count) (0.8.241). */
+  plan_changed?: { quarters: number; how: Record<string, number> };
   /** Quarters compared with what ZEPHYR would have done (the twin, shadow mode). */
   against_twin?: number;
   /** Quarters with an expectation, out of the day's quarters. */
