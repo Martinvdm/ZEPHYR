@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### 0.8.286 — Shadow: the twin starts at the real power, and the avoided export of a pulsing load per day
+- A fresh twin (start, restart, back to shadow) runs at what the real set does at that moment, like live does. Before, it started at 0 W and waited for a start while the house used power (14 s after a restart).
+- Pulsing load in shadow: per day, the battery energy that went into the grid during the episodes, with the current control and with ZEPHYR, and the difference (`pulsing_load.days[].avoided_kwh` in the diagnostics).
+
 ### 0.8.285 — Diagnose tab no longer goes blank
 - Opening Diagnose a second time showed an empty (black) page. The *Small power* card could not read the measurement data and stopped the whole tab from drawing. The card now reads the data as the integration sends it.
 - *Small power* shows why the measurement cannot start right now (before you press the button, which is then off), the last measurement with its proposal, and the count during normal use added up over the sets.
