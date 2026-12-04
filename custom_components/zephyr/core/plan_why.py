@@ -20,7 +20,7 @@ from datetime import timedelta, tzinfo
 from typing import Any, Final
 
 from .forecast_plan import Block, PlanOutcome, excluded_import_kwh
-from .planner import Action, PlannerSettings
+from .planner import Action, PlannerSettings, Step, solar_surplus, step
 
 EPS_KWH: Final = 0.01
 SOLAR_BLOCK_KWH: Final = 0.1
@@ -28,6 +28,11 @@ SOLAR_BLOCK_KWH: Final = 0.1
 QUARTER: Final = timedelta(minutes=15)
 FULL_MARGIN: Final = 1.0
 """%-points below max_SOC that still count as full."""
+ROOM_KWH: Final = 0.1
+"""OPDRACHT-waarom-ruimte-maken: a delivering block makes room when holding instead would have
+cost at least this much solar (spilled) or negative-price charging (kWh)."""
+ROOM_SLOTS: Final = 96
+"""Quarters after the start of a delivering block in which the room counts (a day)."""
 
 
 @dataclass(slots=True)
@@ -139,6 +144,15 @@ def explain(outcome: PlanOutcome, settings: PlannerSettings, tz: tzinfo, indicat
                 later = [s.buy for s in slots[last + 1 :] if not s.indicative]
                 if later:
                     why["value_later"] = _money(min(later) * eta_out)
+            room = _room(outcome, settings, first, last, block.kwh)
+            if room is not None:
+                export = block.action is Action.EXPORT
+                code = f"{'export' if export else 'deliver'}_room_{room.pop('reason')}"
+                gain = room.pop("gain")
+                why = {**why, **room, "code": code, "soc_end": soc_end}
+                if export:
+                    why["sell_now"] = _money(block.price)
+                    why["gain"] = _money(gain)
         if block.indicative and not indicative:
             why = {}  # indicative quarters only with the price forecast counting in the plan
         new_blocks.append(replace(block, why=why or None))
@@ -259,7 +273,116 @@ def _notes(
     for day, (with_battery, without) in days.items():
         notes.append({"code": "day_saving", "day": day, "cost": _money(with_battery), "cost_no_battery": _money(without)})
     notes.extend(_solar_days(outcome, tz))
+    for b in outcome.blocks:
+        code = (b.why or {}).get("code", "")
+        if "_room_" in code:
+            why = b.why or {}
+            solar = code.endswith("_solar")
+            notes.append(
+                {
+                    "code": "make_room",
+                    "reason": "solar" if solar else "negative",
+                    "kwh": why.get("room_kwh"),
+                    "by": why.get("full_at") if solar else why.get("neg_from"),
+                    "at": why.get("solar_from") if solar else why.get("neg_from"),
+                }
+            )
     return notes
+
+
+def _replay(outcome: PlanOutcome, settings: PlannerSettings, first: int, actions: list[Action]) -> list[Step]:
+    """The plan's actions from slot ``first`` on, from the plan's energy there (no new choice)."""
+    bat = outcome.battery
+    assert bat is not None
+    battery = bat.battery()
+    energy = outcome.energy[first]
+    out: list[Step] = []
+    for slot, action in zip(outcome.slots[first:], actions, strict=False):
+        st = step(slot.planner_slot(), battery, energy, action, curtail=settings.curtail)
+        out.append(st)
+        energy = st.energy_after
+    return out
+
+
+def _room(outcome: PlanOutcome, settings: PlannerSettings, first: int, last: int, kwh: float) -> dict[str, Any] | None:
+    """OPDRACHT-waarom-ruimte-maken §3: hold instead of this delivering block, keep every later
+    action, and see what the kept energy costs later: solar that no longer fits (exported or
+    curtailed) or grid charging at a negative price that no longer fits. None below ``ROOM_KWH``."""
+    if outcome.battery is None or first >= len(outcome.energy):
+        return None
+    actions = list(outcome.plan.actions[first:])
+    slots = outcome.slots[first:]
+    # Only the part of the block before the sun or the negative price can make room for it.
+    window = next((k for k, sl in enumerate(slots) if sl.buy < 0 or solar_surplus(sl.planner_slot()) > EPS_KWH), None)
+    if window is None or window == 0:
+        return None
+    before = min(last - first + 1, window)
+    base = _replay(outcome, settings, first, actions)
+    held = _replay(outcome, settings, first, [Action.HOLD] * before + actions[before:])
+    kwh = min(kwh, sum(st.delivered for st in base[:before]))
+    spilled: list[tuple[int, float]] = []
+    lost_charge: list[tuple[int, float]] = []
+    for k in range(min(len(base), ROOM_SLOTS)):  # within a day of the block: the first sun or negative price
+        d_spill = held[k].spill - base[k].spill
+        if d_spill > EPS_KWH / 10:
+            spilled.append((k, d_spill))
+        d_charge = base[k].grid_charged - held[k].grid_charged
+        if slots[k].buy < 0 and d_charge > EPS_KWH / 10:
+            lost_charge.append((k, d_charge))
+    # Never more room than the block delivered (the kept energy comes back with η_in, η_out).
+    solar_kwh = min(sum(d for _, d in spilled), kwh)
+    negative_kwh = min(sum(d for _, d in lost_charge), kwh)
+    if max(solar_kwh, negative_kwh) < ROOM_KWH:
+        return None
+    wear = settings.wear_cost
+    span = min(len(base), ROOM_SLOTS)
+    gain = sum(h.cost for h in held[:span]) - sum(b.cost for b in base[:span])
+    gain -= wear * (sum(b.delivered for b in base[:span]) - sum(h.delivered for h in held[:span]))
+    out: dict[str, Any] = {"gain": gain}
+    if solar_kwh >= negative_kwh:
+        k_full = spilled[0][0]
+        sun = next(
+            (k for k in range(len(slots)) if solar_surplus(slots[k].planner_slot()) > EPS_KWH),
+            k_full,
+        )
+        out.update(
+            {
+                "reason": "solar",
+                "room_kwh": round(solar_kwh, 2),
+                "surplus_kwh": round(solar_kwh, 2),
+                "full_at": slots[k_full].start.isoformat(),
+                "solar_from": slots[sun].start.isoformat(),
+                "sell_then": _money(sum(slots[k].sell * d for k, d in spilled) / sum(d for _, d in spilled)),
+            }
+        )
+    else:
+        k_from, k_to = lost_charge[0][0], lost_charge[-1][0]
+        while k_from > 0 and slots[k_from - 1].buy < 0:  # the whole negative-price window
+            k_from -= 1
+        while k_to + 1 < len(slots) and slots[k_to + 1].buy < 0:
+            k_to += 1
+        out.update(
+            {
+                "reason": "negative",
+                "room_kwh": round(negative_kwh, 2),
+                "neg_from": slots[k_from].start.isoformat(),
+                "neg_to": (slots[k_to].start + QUARTER).isoformat(),
+                "buy_min": _money(min(slots[k].buy for k in range(k_from, k_to + 1))),
+            }
+        )
+    return out
+
+
+def room_days(outcome: PlanOutcome, tz: tzinfo) -> dict[str, dict[str, float]]:
+    """Diagnostics: per local day the "make room" blocks and their kWh."""
+    out: dict[str, dict[str, float]] = {}
+    for b in outcome.blocks:
+        if "_room_" not in (b.why or {}).get("code", ""):
+            continue
+        day = out.setdefault(b.start.astimezone(tz).date().isoformat(), {"blocks": 0, "kwh": 0.0})
+        day["blocks"] += 1
+        day["kwh"] = round(day["kwh"] + float((b.why or {}).get("room_kwh") or 0.0), 2)
+    return out
 
 
 def _solar_later(outcome: PlanOutcome, last: int) -> float:

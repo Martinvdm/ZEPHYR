@@ -87,7 +87,7 @@ from .core.load_profile import WEEKEND, WORKDAY, HourEnergy, LoadProfile, blocke
 from .core.plan_check import expectations, record_fields
 from .core.plan_execution import IDLE_KWH
 from .core.plan_view import local_midnight, plan_view
-from .core.plan_why import explain
+from .core.plan_why import explain, room_days
 from .core.planner import Action, PlannerSettings
 from .core.price_forecast import MODE_USE
 from .core.price_window import PriceSlot
@@ -827,6 +827,7 @@ class PlanRunner:
                     "slots": len(outcome.slots),
                     "indicative_from": None if outcome.indicative_from is None else outcome.indicative_from.isoformat(),
                     "price_slots": inputs.get("price_slots"),
+                    "make_room_kwh": round(sum(float((b.why or {}).get("room_kwh") or 0.0) for b in outcome.blocks), 2),
                 }
             )
         for listener in list(self._listeners):
@@ -1126,6 +1127,10 @@ class PlanRunner:
             "outcome": None if outcome is None else outcome.summary(),
             "blocks": [] if outcome is None else [b.as_dict() for b in outcome.blocks],
             "why_notes": [] if outcome is None else outcome.why_notes,
+            # OPDRACHT-waarom-ruimte-maken: per day the blocks that make room, and the solar forecast behind them.
+            "make_room": None
+            if outcome is None
+            else {"days": room_days(outcome, dt_util.get_default_time_zone()), "solar_source": self.inputs.get("solar_source")},
             "timeline": [] if outcome is None else self._private_timeline(outcome.timeline()),
             "snapshots": list(self.snapshots),
             "profile": self.profile.as_dict(),
