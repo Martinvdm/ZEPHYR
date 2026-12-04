@@ -61,7 +61,12 @@ import type { PlanCheckView } from "./diag";
 import type { BackfillRequest, BackfillResult, SavingsView } from "./savings";
 import type { ExportResult, SelfUseAction } from "./diagnostics";
 import { selfUseShown, type SelfUseView } from "./self-use";
-import type { SmallPowerAction, SmallPowerView } from "./small-power";
+import {
+  normalizeSmallPower,
+  type RawSmallPower,
+  type SmallPowerAction,
+  type SmallPowerView,
+} from "./small-power";
 import { actionFill, theme } from "./theme";
 import { flows } from "./flow";
 import {
@@ -520,9 +525,9 @@ export class ZephyrPanel extends LitElement {
   private async loadSmallPower(): Promise<void> {
     if (!this.hass) return;
     try {
-      this.smallPower = await this.hass.callWS<SmallPowerView>({
-        type: "zephyr/small_power",
-      });
+      this.smallPower = normalizeSmallPower(
+        await this.hass.callWS<RawSmallPower>({ type: "zephyr/small_power" }),
+      );
     } catch {
       this.smallPower = undefined;
     }
@@ -538,10 +543,12 @@ export class ZephyrPanel extends LitElement {
 
   private smallPowerAct = async (a: SmallPowerAction): Promise<void> => {
     if (!this.hass) return;
-    this.smallPower = await this.hass.callWS<SmallPowerView>({
-      type: `zephyr/measure_small_power/${a.kind}`,
-    });
-    if (this.smallPower.running) await this.loadSmallPower();
+    this.smallPower = normalizeSmallPower(
+      await this.hass.callWS<RawSmallPower>({
+        type: `zephyr/measure_small_power/${a.kind}`,
+      }),
+    );
+    if (this.smallPower?.running) await this.loadSmallPower();
   };
 
   /** The own-use measurement (card on Diagnose, shadow mode only); set numbers for its result. */

@@ -199,8 +199,8 @@ export class ZephyrDiagnostics extends LitElement {
       <div class="g2">
         ${view?.energy ? this.renderEnergy(view.energy) : nothing}
         <div class="col">
-          ${this.selfUse?.shadow || this.selfUse?.source ? this.renderSelfUse(this.selfUse) : nothing}
-          ${this.smallPower ? this.renderSmallPower(this.smallPower) : nothing}
+          ${this.selfUse?.shadow || this.selfUse?.source ? this.safe(() => this.renderSelfUse(this.selfUse!)) : nothing}
+          ${this.smallPower ? this.safe(() => this.renderSmallPower(this.smallPower!)) : nothing}
           ${view?.peaks ? this.renderPeaks(view.peaks) : nothing}
           <section class="card" aria-labelledby="wr-title">
             ${view ? this.renderCounters(view) : html`<div class="skeleton"></div>`}
@@ -238,6 +238,18 @@ export class ZephyrDiagnostics extends LitElement {
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     window.clearInterval(this.spTick);
+  }
+
+  /** One card that fails must not leave the whole tab empty (bug 04-12: Diagnose went black). */
+  private safe(
+    render: () => TemplateResult | typeof nothing,
+  ): TemplateResult | typeof nothing {
+    try {
+      return render();
+    } catch (err) {
+      console.error("ZEPHYR: a diagnostics card could not be shown", err);
+      return nothing;
+    }
   }
 
   private async smallPowerDo(a: SmallPowerAction): Promise<void> {
@@ -313,11 +325,14 @@ export class ZephyrDiagnostics extends LitElement {
           : v.shadow
             ? html`<p class="muted">${this.tr("sp.intro")}</p>
                 ${
-                  v.refused?.length
+                  (v.refused?.length ? v.refused : v.blocked)?.length
                     ? html`<div class="note">
                         <b>${this.tr("sp.refused")}</b>
                         <div class="sprefuse">
-                          ${v.refused.map(
+                          ${(v.refused?.length
+                            ? v.refused
+                            : (v.blocked ?? [])
+                          ).map(
                             (x) =>
                               html`<p>
                                 ${this.tr(`sp.why.${x.code}`, {
@@ -342,7 +357,7 @@ export class ZephyrDiagnostics extends LitElement {
                         <button
                           type="button"
                           class=${last ? "ghost" : "primary"}
-                          ?disabled=${this.spBusy}
+                          ?disabled=${this.spBusy || Boolean(v.blocked?.length)}
                           @click=${() => void this.smallPowerDo({ kind: "start" })}
                         >
                           ${this.tr(last ? "sp.again" : "sp.start")}
@@ -1294,8 +1309,8 @@ export class ZephyrDiagnostics extends LitElement {
                   ><i class="sw act"></i>${this.tr("diag.check_actual")}</span
                 >
               </div>
-              ${this.renderExecution(pc, dayLabel)}
-              ${this.renderConsumers(pc, dayLabel)}`
+              ${this.safe(() => this.renderExecution(pc, dayLabel))}
+              ${this.safe(() => this.renderConsumers(pc, dayLabel))}`
       }
     </section>`;
   }

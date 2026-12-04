@@ -1662,7 +1662,10 @@ var Be = {
 				p1: "De P1-meter meldt niet.",
 				foreign: "Er stuurt nog iets anders de set aan. Zet dat eerst uit (Zendure-app/HEMS of een automatisering).",
 				busy: "Er loopt al een test.",
-				flash: "Te veel flash-schrijfacties het afgelopen uur; probeer later."
+				flash: "Te veel flash-schrijfacties het afgelopen uur; probeer later.",
+				no_sets: "Er is geen set online.",
+				offline: "Een set is offline.",
+				fault: "De set meldt een fout."
 			},
 			last: "Laatste meting · {when}",
 			done: "klaar",
@@ -1673,7 +1676,9 @@ var Be = {
 				soc: "afgebroken: accu te vol of te leeg",
 				set_error: "afgebroken: fout van de set",
 				restart: "afgebroken: herstart",
-				stop: "gestopt"
+				stop: "gestopt",
+				offline: "afgebroken: set offline",
+				error: "afgebroken: fout"
 			},
 			col_asked: "Gevraagd",
 			col_got: "Gehaald",
@@ -2839,7 +2844,10 @@ var Be = {
 				p1: "The P1 meter does not report.",
 				foreign: "Something else still controls the set. Turn that off first (Zendure app/HEMS or an automation).",
 				busy: "A test is already running.",
-				flash: "Too many flash writes in the last hour; try later."
+				flash: "Too many flash writes in the last hour; try later.",
+				no_sets: "No set is online.",
+				offline: "A set is offline.",
+				fault: "The set reports an error."
 			},
 			last: "Last measurement · {when}",
 			done: "done",
@@ -2850,7 +2858,9 @@ var Be = {
 				soc: "aborted: battery too full or too empty",
 				set_error: "aborted: set error",
 				restart: "aborted: restart",
-				stop: "stopped"
+				stop: "stopped",
+				offline: "aborted: set offline",
+				error: "aborted: error"
 			},
 			col_asked: "Asked",
 			col_got: "Reached",

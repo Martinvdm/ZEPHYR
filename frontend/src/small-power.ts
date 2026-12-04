@@ -91,6 +91,8 @@ export interface SmallPowerView {
   passive: Record<Direction, PassiveBand[]> | null;
   /** Set by a start that was refused (the reasons of §A.2). */
   refused?: SmallPowerRefusal[] | null;
+  /** Why it cannot start right now (shown before a click; the button is then off). */
+  blocked?: SmallPowerRefusal[];
 }
 
 export type SmallPowerAction = { kind: "start" } | { kind: "stop" };
@@ -110,3 +112,169 @@ export const BAND_ORDER: PassiveBand["band"][] = [
   "60-100",
   "100-150",
 ];
+
+/** Raw shape of ``zephyr/small_power`` as the backend sends it (0.8.27x). */
+interface RawStep {
+  power?: number;
+  ac_w?: number | null;
+  deviation_w?: number | null;
+  stdev_w?: number | null;
+  within_10w_s?: number | null;
+  dc_w?: number | null;
+  efficiency?: number | null;
+}
+interface RawRun {
+  started?: string;
+  finished?: string | null;
+  status?: string;
+  reason?: string | null;
+  soc_start?: number | null;
+  steps?: RawStep[];
+  proposal?: { deliver?: number | null; charge?: number | null } | null;
+}
+interface RawBand {
+  count?: number;
+  within_share?: number;
+  median_ratio?: number | null;
+  last?: string | null;
+}
+export interface RawSmallPower {
+  shadow?: boolean;
+  blocked?: Record<string, unknown>[];
+  refused?: Record<string, unknown>[];
+  running?: {
+    step?: number;
+    of?: number;
+    asked_w?: number;
+    reached_w?: number | null;
+    left_s?: number;
+    step_left_s?: number;
+    step_s?: number;
+  } | null;
+  runs?: RawRun[];
+  passive?:
+    | { set?: number; bands?: Record<string, RawBand> }[]
+    | Record<string, unknown>
+    | null;
+}
+
+const REFUSE_CODE: Record<string, string> = {
+  fault: "set_error",
+  low_load: "low_use",
+};
+const ABORT_REASON: Record<string, string> = {
+  fault: "set_error",
+  load_jump: "jump",
+  user: "stop",
+};
+
+/** The backend's view to the card's shape. Tolerant: anything missing or of another shape is left out. */
+export function normalizeSmallPower(
+  raw: RawSmallPower | null | undefined,
+): SmallPowerView | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const refusal = (list: unknown): SmallPowerRefusal[] =>
+    Array.isArray(list)
+      ? list
+          .filter(
+            (x): x is Record<string, unknown> => !!x && typeof x === "object",
+          )
+          .map((x) => {
+            const code = String(x.code ?? "");
+            const value = [x.value, x.soc, x.house_w, x.solar_w].find(
+              (v) => typeof v === "number",
+            );
+            return {
+              code: REFUSE_CODE[code] ?? code,
+              value: (value as number | undefined) ?? null,
+            };
+          })
+      : [];
+  const r = raw.running;
+  const running: SmallPowerRunning | null =
+    r && typeof r === "object"
+      ? {
+          started: "",
+          step: Number(r.step) || 1,
+          of: Number(r.of) || 7,
+          asked_w: Number(r.asked_w) || 0,
+          got_w:
+            typeof r.reached_w === "number"
+              ? (Number(r.asked_w) < 0 ? -1 : 1) * Math.abs(r.reached_w)
+              : null,
+          remaining_s: Number(r.left_s) || 0,
+          step_remaining_s:
+            typeof r.step_left_s === "number" ? r.step_left_s : undefined,
+          step_s: typeof r.step_s === "number" ? r.step_s : undefined,
+          pause: Number(r.asked_w) === 0,
+        }
+      : null;
+  const runs: SmallPowerRun[] = (Array.isArray(raw.runs) ? [...raw.runs] : [])
+    .reverse()
+    .map((run) => ({
+      start: run.started ?? "",
+      end: run.finished ?? null,
+      status: run.status === "done" ? "done" : "aborted",
+      reason: run.reason ? (ABORT_REASON[run.reason] ?? run.reason) : null,
+      soc_start: run.soc_start ?? null,
+      steps: (Array.isArray(run.steps) ? run.steps : []).map((s) => ({
+        asked_w: Number(s.power) || 0,
+        ac_w: typeof s.ac_w === "number" ? s.ac_w : null,
+        deviation_w: s.deviation_w ?? null,
+        stdev_w: s.stdev_w ?? null,
+        within_10w_s: s.within_10w_s ?? null,
+        dc_w: s.dc_w ?? null,
+        efficiency: s.efficiency ?? null,
+      })),
+      proposal: run.proposal
+        ? {
+            deliver: run.proposal.deliver ?? null,
+            charge: run.proposal.charge ?? null,
+          }
+        : null,
+    }));
+  // Passive: per set {set, bands: {"charge 30-60": {...}}}, added up over the sets.
+  let passive: SmallPowerView["passive"] = null;
+  if (Array.isArray(raw.passive)) {
+    const sum: Record<
+      string,
+      { n: number; within: number; ratio: number[]; last: string | null }
+    > = {};
+    for (const set of raw.passive)
+      for (const [key, b] of Object.entries(set?.bands ?? {})) {
+        const n = Number(b?.count) || 0;
+        if (!n) continue;
+        const acc = (sum[key] ??= { n: 0, within: 0, ratio: [], last: null });
+        acc.n += n;
+        acc.within += (Number(b.within_share) || 0) * n;
+        if (typeof b.median_ratio === "number") acc.ratio.push(b.median_ratio);
+        if (b.last && (!acc.last || b.last > acc.last)) acc.last = b.last;
+      }
+    const out: Record<Direction, PassiveBand[]> = { deliver: [], charge: [] };
+    for (const [key, acc] of Object.entries(sum)) {
+      const [dir, band] = key.split(" ");
+      if (
+        (dir !== "deliver" && dir !== "charge") ||
+        !BAND_ORDER.includes(band as PassiveBand["band"])
+      )
+        continue;
+      out[dir].push({
+        band: band as PassiveBand["band"],
+        samples: acc.n,
+        within: acc.within / acc.n,
+        median_ratio: acc.ratio.length ? acc.ratio[0] : null,
+        last: acc.last,
+      });
+    }
+    if (out.deliver.length || out.charge.length) passive = out;
+  }
+  const refused = refusal(raw.refused);
+  return {
+    shadow: Boolean(raw.shadow),
+    running,
+    runs,
+    passive,
+    refused: refused.length ? refused : null,
+    blocked: refusal(raw.blocked),
+  };
+}

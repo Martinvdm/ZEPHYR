@@ -1700,7 +1700,10 @@
       "p1": "De P1-meter meldt niet.",
       "foreign": "Er stuurt nog iets anders de set aan. Zet dat eerst uit (Zendure-app/HEMS of een automatisering).",
       "busy": "Er loopt al een test.",
-      "flash": "Te veel flash-schrijfacties het afgelopen uur; probeer later."
+      "flash": "Te veel flash-schrijfacties het afgelopen uur; probeer later.",
+      "no_sets": "Er is geen set online.",
+      "offline": "Een set is offline.",
+      "fault": "De set meldt een fout."
     },
     "last": "Laatste meting · {when}",
     "done": "klaar",
@@ -1711,7 +1714,9 @@
       "soc": "afgebroken: accu te vol of te leeg",
       "set_error": "afgebroken: fout van de set",
       "restart": "afgebroken: herstart",
-      "stop": "gestopt"
+      "stop": "gestopt",
+      "offline": "afgebroken: set offline",
+      "error": "afgebroken: fout"
     },
     "col_asked": "Gevraagd",
     "col_got": "Gehaald",
