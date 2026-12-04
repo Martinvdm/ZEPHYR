@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### 0.8.260 — Diagnose: waarom het plan bijgesteld werd; grote verbruikers verwacht tegen gemeten
+- *Uitvoering per dag*: achter "Plan bijgesteld" staat waardoor (nieuwe prijzen, instelling, zonverwachting, herstart, herberekening).
+- *Plan tegen werkelijkheid*: nieuw blok *Grote verbruikers: verwacht en gemeten* voor verbruikers op buitentemperatuur, met per verbruiker de totalen, het verschil en de gemiddelde afwijking per dag, en per dag verwacht, gemeten en graaddagen.
+- `plan_check` geeft de eigen namen van die verbruikers mee (`summary.consumer_names`).
+
 ### 0.8.259 — Waarom dit plan: ruimte maken voor de zon of een negatieve prijs
 - Een leverblok (aan het huis of aan het net) dat er is om ruimte te maken, krijgt een eigen reden in `why`. Het plan zelf verandert niet: dit is alleen uitleg.
 - Herkenning met een tegenrekening: het deel van het blok vóór de zon of de negatieve prijs wordt vervangen door vasthouden, alle latere acties blijven gelijk. Past daardoor binnen een dag minstens 0,1 kWh zon niet meer in de accu (teruggeleverd of afgeknepen), of kan er minder geladen worden bij een negatieve inkoopprijs, dan maakt het blok ruimte. Bij beide telt de grootste.
