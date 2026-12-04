@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### 0.8.263 — Waarom dit plan: ruimte maken voor de zon en voor negatieve prijzen
+OPDRACHT-waarom-ruimte-maken §5 (backend #312).
+- Leverblokken die ruimte maken, zeggen waarom: "Ruimte maken voor de zon: vanaf 11:30 zou de accu vol zijn en past 2,4 kWh zon niet meer (die gaat dan het net op tegen € 0,03)", of voor negatieve prijzen met het venster, de laagste prijs en de ruimte die nodig is. Bij terugleveren: wat het nu oplevert tegen later, en wat het scheelt.
+- Voetregel per oorzaak: "Het plan maakt vóór 11:30 3,1 kWh ruimte voor de zon."
+- De hint over *Terugleveren uit de accu* (`export_would_gain`) is niet gebouwd; de backend levert dat getal niet.
+
 ### 0.8.262 — P1 stil bij een vast vermogen: niet meer naar 0 W
 - Bij laden uit het net of terugleveren volgens het plan (L en X) regelt ZEPHYR niet op de P1. Een P1-sensor die alleen meldt als de waarde verandert, bleef dan stil, en na 10 s ging de set naar 0 W (en ±2 min later weer aan).
 - Nu blijft het vaste vermogen staan tot de P1 60 s stil is (`p1_lost_after`), zolang het rapport van de set vers is, de set ongeveer zijn vermogen doet (50 W of 5 %) en de laatste P1 minstens 500 W onder de netgrens ligt.
