@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### 0.8.270 — Twin: learned efficiency, own use and days over a restart
+- The twin learns the apparent efficiency of each real set (AC energy against the SOC change, only stretches without solar, median of the last week) and drains the set's own use. Diagnostics show per set the efficiency used, its source (`measured`/`default`) and the drift in %/h; a drift above 0.5 %/h is logged.
+- The twin's closed days, resyncs and today's tally are saved with the shadow data: after a restart today continues with its content at 00:00 (`restarted: true`).
+- Restoring the shadow data no longer holds up the start of the integration.
+
 ### 0.8.269 — Klein vermogen meten met één knop, en passief tellen
 - Nieuwe actie **`zephyr.measure_small_power`** (en websocket `zephyr/measure_small_power/start` en `/stop`, plus `zephyr/small_power` voor de stand). Alleen in de schaduwmodus. In ongeveer 10 minuten: leveren 150, 100, 75, 50 en 30 W, laden 100 en 50 W, elk 60 s, met 20 s op 0 W (RAM) ertussen en pas aan het eind één standby. Een reeks kost zo 1 flash-schrijfactie in plaats van 7.
 - ZEPHYR zet de modus tijdens de meting op Standby en daarna terug, ook na afbreken en na een herstart midden in de meting (de set gaat dan naar standby, de meting staat als afgebroken).
