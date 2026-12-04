@@ -21,6 +21,13 @@ CONF_SET_PHASE: Final = "phase"
 PHASES: Final = ("L1", "L2", "L3")
 CONF_SET_CYCLES_BEFORE: Final = "cycles_before"
 """Cycles of a set before ZEPHYR (from the app or another integration), added to the own count."""
+CONF_SET_USE: Final = "use"
+"""*Set gebruiken*: off = read, but no power (maintenance, a fault). Absent = on (OPDRACHT-verdeler-opties §1)."""
+CONF_SET_MAX_CHARGE: Final = "max_charge"
+CONF_SET_MAX_DELIVER: Final = "max_deliver"
+"""Own maximum per set (W), below the device's own; absent = the device's."""
+CONF_SET_MIN_SOC: Final = "min_soc"
+"""Own minimum SOC per set (%, B24): only above the general one; the set counts as empty there."""
 SET_NAME_MAX: Final = 30
 CONF_PRODUCT: Final = "product"
 CONF_NUMBER: Final = "number"

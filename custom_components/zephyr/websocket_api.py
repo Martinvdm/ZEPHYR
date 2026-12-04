@@ -23,10 +23,15 @@ from homeassistant.helpers.event import async_call_later
 from homeassistant.util import dt as dt_util
 
 from .const import (
+    CONF_CAPACITY_OVERRIDE,
     CONF_PLAN_BUFFER,
     CONF_SET_CYCLES_BEFORE,
+    CONF_SET_MAX_CHARGE,
+    CONF_SET_MAX_DELIVER,
+    CONF_SET_MIN_SOC,
     CONF_SET_NAME,
     CONF_SET_PHASE,
+    CONF_SET_USE,
     CONF_TARIFF_ADVANCE_MONTH,
     DOMAIN,
     PHASES,
@@ -489,6 +494,9 @@ def sets_view(hass: HomeAssistant, entry: ZephyrConfigEntry) -> dict[str, Any]:
                 "number": coordinator.number,
                 "name": coordinator.name_own,
                 "phase": coordinator.phase,
+                # OPDRACHT-verdeler-opties §1: Set gebruiken, own maximum, own minimum SOC, capacity override.
+                **coordinator.own.view(),
+                "capacity_override_kwh": coordinator.capacity_override,
                 # §5: a suggestion from the set's jumps; the user confirms it (never filled in).
                 "phase_suggestion": control.phase_suggest.suggestion(key) if control is not None else None,
                 "cycles_before": entry.subentries[coordinator.subentry_id].data.get(CONF_SET_CYCLES_BEFORE)
@@ -578,6 +586,12 @@ async def ws_sets_offgrid(hass: HomeAssistant, connection: ActiveConnection, msg
                 vol.Optional("name"): vol.Any(None, vol.All(str, vol.Length(max=SET_NAME_MAX))),
                 vol.Optional("phase"): vol.Any(None, "", vol.In(PHASES)),
                 vol.Optional("cycles_before"): vol.Any(None, vol.All(vol.Coerce(float), vol.Range(min=0, max=100_000))),
+                # OPDRACHT-verdeler-opties §1: per set, live (no reload).
+                vol.Optional("use"): bool,
+                vol.Optional("max_charge"): vol.Any(None, vol.All(vol.Coerce(int), vol.Range(min=0, max=10_000))),
+                vol.Optional("max_deliver"): vol.Any(None, vol.All(vol.Coerce(int), vol.Range(min=0, max=10_000))),
+                vol.Optional("min_soc"): vol.Any(None, vol.All(vol.Coerce(float), vol.Range(min=5, max=90))),
+                vol.Optional("capacity_kwh"): vol.Any(None, vol.All(vol.Coerce(float), vol.Range(min=0.1, max=100))),
             }
         ],
     }
@@ -587,16 +601,26 @@ async def ws_sets_offgrid(hass: HomeAssistant, connection: ActiveConnection, msg
 def ws_sets_update(hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]) -> None:
     """Own name and phase per set (OPDRACHT-sets-naam-fase §1–2). Shown only: no reload."""
     from .config_flow import set_title
+    from .coordinator import SetOwn
 
     entry = _entry(hass)
     if entry is None:
         connection.send_error(msg["id"], "not_loaded", "ZEPHYR is not loaded")
         return
     by_id = entry.runtime_data.coordinators
+    general_min = entry.runtime_data.control.engine.settings.min_soc if entry.runtime_data.control is not None else 0.0
     for item in msg["sets"]:
         if item["id"] not in by_id:
             connection.send_error(msg["id"], "not_found", f"Unknown set {item['id']}")
             return
+        if item.get("min_soc") is not None and item["min_soc"] <= general_min:
+            # B24: only higher than the general minimum (which is what the device itself keeps).
+            connection.send_error(msg["id"], "invalid_format", f"min_soc must be above the general {general_min:g} %")
+            return
+    asked = {item["id"]: item["use"] for item in msg["sets"] if "use" in item}
+    if not any(asked.get(key, c.own.use) for key, c in by_id.items()):
+        connection.send_error(msg["id"], "invalid_format", "At least one set stays in use")
+        return
     changed = 0
     for item in msg["sets"]:
         coordinator = by_id[item["id"]]
@@ -610,6 +634,22 @@ def ws_sets_update(hass: HomeAssistant, connection: ActiveConnection, msg: dict[
                 data[conf] = value
             else:
                 data.pop(conf, None)
+        for key, conf in (("max_charge", CONF_SET_MAX_CHARGE), ("max_deliver", CONF_SET_MAX_DELIVER), ("min_soc", CONF_SET_MIN_SOC)):
+            if key in item:
+                if item[key]:
+                    data[conf] = item[key]
+                else:
+                    data.pop(conf, None)
+        if "use" in item:
+            if item["use"]:
+                data.pop(CONF_SET_USE, None)  # on is the default
+            else:
+                data[CONF_SET_USE] = False
+        if "capacity_kwh" in item:
+            if item["capacity_kwh"]:
+                data[CONF_CAPACITY_OVERRIDE] = round(float(item["capacity_kwh"]), 2)
+            else:
+                data.pop(CONF_CAPACITY_OVERRIDE, None)
         if "cycles_before" in item:  # OPDRACHT-sensoren-pack-cycli §2: added to the own count
             if item["cycles_before"]:
                 data[CONF_SET_CYCLES_BEFORE] = round(float(item["cycles_before"]), 1)
@@ -624,6 +664,9 @@ def ws_sets_update(hass: HomeAssistant, connection: ActiveConnection, msg: dict[
             entry.runtime_data.quiet_updates -= 1
         coordinator.name_own = name
         coordinator.phase = data.get(CONF_SET_PHASE) or None
+        coordinator.own = SetOwn.from_data(data)
+        override = data.get(CONF_CAPACITY_OVERRIDE)
+        coordinator.capacity_override = float(override) if override else None
         changed += 1
     connection.send_result(msg["id"], {"changed": changed, "reload": False})
 

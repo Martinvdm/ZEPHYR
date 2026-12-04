@@ -824,6 +824,10 @@ class ZephyrControl:
                 online=bool(c.data and c.data.online),
                 capacity_kwh=c.data.capacity.capacity_kwh if c.data and c.data.capacity else 0.0,
                 phase=c.phase,
+                enabled=c.own.use,
+                own_max_charge=c.own.max_charge,
+                own_max_deliver=c.own.max_deliver,
+                own_min_soc=c.own.min_soc,
                 cap=self.shortfalls[key].cap() if key in self.shortfalls else None,
             )
             for key, c in self.runtime.coordinators.items()
