@@ -26,6 +26,7 @@ from homeassistant.util import dt as dt_util
 from .const import CONF_EXCLUDED_AIRCOS, CONF_EXCLUDED_CLIMATE, CONF_EXCLUDED_ENERGY, CONF_WEATHER_ENTITY, DOMAIN, LOGGER
 from .core.aircos import AircoConfig, aircos_from_options
 from .core.degree_days import baseline_kwh, daily_degree_days, day_correction, fit, spread_over_hours
+from .core.plan_check import consumer_check
 
 if TYPE_CHECKING:
     from . import ZephyrRuntime
@@ -219,6 +220,11 @@ class TemperatureUse:
             "yesterday_measured": None if measured is None else measured[1],
             "today_kwh": (self.forecast.get(consumer_id, {}).get("kwh") or {}).get(dt_util.now().date().isoformat()),
         }
+
+    def day_check(self, day: str) -> list[dict[str, Any]]:
+        """Plan against reality: per consumer the forecast for ``day`` against what its counters measured."""
+        measured = {c.id: (self.learned.get(c.id) or {}).get("days") or {} for c in self.consumers}
+        return consumer_check(day, [(c.id, c.kind) for c in self.consumers], self.expected, measured)
 
     def diagnostics(self) -> dict[str, Any]:
         return {

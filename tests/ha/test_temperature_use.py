@@ -115,6 +115,16 @@ async def test_learns_the_line_and_forecasts_tomorrow(hass: HomeAssistant, fake_
     airco = settings["aircos"][0]
     assert airco["temperature"] is True and airco["heating_limit_c"] == 16.0
     assert airco["learned"]["active"] is True and airco["learned"]["needed_days"] == 10
+    # Plan against reality: yesterday's forecast against what the counter measured.
+    yesterday = (dt_util.now().date() - timedelta(days=1)).isoformat()
+    use.expected["airco"][yesterday] = 20.0
+    costs = entry.runtime_data.costs
+    costs.days.setdefault(yesterday, {}).update({"quarters": 96, "ahead_quarters": 96, "ahead_load_kwh": 8.0, "load_kwh": 8.0})
+    check = costs.plan_check(3)
+    measured = use.learned["airco"]["days"][yesterday][1]
+    row = next(i for i in check["days"] if i["date"] == yesterday)["consumers"][0]
+    assert row["id"] == "airco" and row["expected"] == 20.0 and row["actual"] == measured
+    assert check["summary"]["consumers"]["airco"]["days"] == 1
     diag = await async_get_config_entry_diagnostics(hass, entry)
     assert diag["temperature_use"]["weather_entity"] == WEATHER
     assert diag["temperature_use"]["consumers"]["airco"]["outdoor"] == "weather"

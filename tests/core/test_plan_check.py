@@ -100,3 +100,19 @@ def test_shadow_quarter_is_compared_with_the_twin() -> None:
     assert out["import"]["actual"] == 0.0
     assert out["cost"]["actual"] == pytest.approx(0.0, abs=1e-6)
     assert out["soc_end"]["actual"] == 50.2
+
+
+def test_consumers_expected_against_measured() -> None:
+    """OPDRACHT-verbruikers-temperatuur 5: per consumer the day forecast against its counters."""
+    consumers = [("airco", "airco"), ("airco_2", "heat_pump"), ("airco_3", "airco")]
+    expected = {"airco": {"2026-12-02": 20.0, "2026-12-03": 18.0}, "airco_2": {"2026-12-03": 5.0}}
+    measured = {"airco": {"2026-12-02": [10.0, 22.5], "2026-12-03": [9.0, 17.0]}, "airco_2": {"2026-12-02": [10.0, 4.0]}}
+    day2 = plan_check.consumer_check("2026-12-02", consumers, expected, measured)
+    assert day2 == [
+        {"id": "airco", "kind": "airco", "expected": 20.0, "actual": 22.5, "diff": 2.5, "degree_days": 10.0},
+        {"id": "airco_2", "kind": "heat_pump", "expected": None, "actual": 4.0, "degree_days": 10.0},
+    ]
+    day3 = plan_check.consumer_check("2026-12-03", consumers, expected, measured)
+    assert day3[1] == {"id": "airco_2", "kind": "heat_pump", "expected": 5.0, "actual": None}
+    summary = plan_check.consumer_summary([{"consumers": day2}, {"consumers": day3}])
+    assert summary == {"airco": {"days": 2, "expected": 38.0, "actual": 39.5, "diff": 1.5, "mean_abs_day": 1.75}}
