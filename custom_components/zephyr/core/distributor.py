@@ -42,6 +42,8 @@ COLD_TIMEOUT: Final = 45.0
 """A start from idle (0 W): an 800 Plus needed more than 15 s after a few seconds at 0 W (live, 4-12)."""
 START_SHARE: Final = 0.5
 BLOCK_AFTER_FAIL: Final = 300.0
+PATIENT_MAX: Final = 120.0
+"""A kept slow start longer than this is not learned as a start time."""
 BLOCK_FIRST_FAIL: Final = 60.0
 """The first failed start within an hour blocks shorter."""
 SWAP_SOC: Final = 5.0
@@ -110,6 +112,8 @@ class _State:
     failed: int = 0
     failed_at: list[float] = field(default_factory=list)
     woke_at: float | None = None
+    patient: bool = False
+    """Kept past its timeout (no other set could take over): its start time is still learned."""
     """While starting: when the set first showed power (progress: 15 s more from here)."""
 
 
@@ -171,6 +175,19 @@ class Distributor:
             "awake_s": warm if warm is not None else model,
         }
 
+    def start_timeout(self, key: str, cold: bool) -> float:
+        """How long a start may take before it failed: 15 s awake, from 0 W 45 s or twice the set's
+        learned (or its model's) cold start time, whichever is longer. A slower model gets more
+        room by itself instead of being blocked again and again."""
+        if not cold:
+            return START_TIMEOUT
+        learned = self.learned_start(key)["cold_s"]
+        return max(COLD_TIMEOUT, 2 * learned) if learned is not None else COLD_TIMEOUT
+
+    def failed_last_hour(self, now: float) -> dict[str, int]:
+        """Failed starts per set in the last hour (for the repair issue above 3)."""
+        return {k: n for k, st in self._states.items() if (n := sum(1 for t in st.failed_at if now - t < 3600))}
+
     def reset(self) -> None:
         """Back to no active set (one set, standby, mode change)."""
         self.active.clear()
@@ -210,6 +227,7 @@ class Distributor:
         # Cold: in standby, or idle at 0 W (the set's own idle state needs as long as standby).
         state.start_cold = known is not None and (known.standby or abs(known.power) < TAKEOVER_W)
         state.woke_at = None
+        state.patient = False
         state.starts = [t for t in state.starts if now - t < 3600] + [now]
         self.active.append(key)
         self._last_add = now
@@ -331,15 +349,20 @@ class Distributor:
                 continue
             if state.woke_at is None and s.power * direction >= TAKEOVER_W:
                 state.woke_at = now  # progress: it shows power, give it 15 s more from here
-            limit = COLD_TIMEOUT if state.start_cold else START_TIMEOUT
+            if state.patient:
+                if now - state.start_at > PATIENT_MAX:
+                    state.start_at = None  # too long to be a start time; it simply runs from here
+                continue
+            limit = self.start_timeout(key, state.start_cold)
             if state.woke_at is not None:
                 limit = max(limit, state.woke_at - state.start_at + START_TIMEOUT)
             if now - state.start_at >= limit:
                 others = [o for o in sets if o.key != key and o.key not in self.active and self._available(o, direction, now)]
                 if not others and len(self.active) == 1:
-                    # No other set can take over: keep this one (it may still come) rather than none at all.
+                    # No other set can take over: keep this one (it may still come) rather than none
+                    # at all, and learn its start time when it comes.
                     self.counts["slow_starts"] += 1
-                    state.start_at = None
+                    state.patient = True
                     continue
                 state.failed += 1
                 self.counts["failed_starts"] += 1
@@ -579,6 +602,8 @@ class Distributor:
                     "failed_starts": s.failed,
                     "blocked_s": max(0, round(s.blocked_until - now)),
                     "learned_start_s": self.learned_start(key),
+                    "start_timeout_s": {"cold_s": self.start_timeout(key, True), "awake_s": self.start_timeout(key, False)},
+                    "failed_1h": sum(1 for t in s.failed_at if now - t < 3600),
                 }
                 for key, s in self._states.items()
             },

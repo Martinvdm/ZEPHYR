@@ -462,6 +462,10 @@
       "title": "Verbruiksprofiel lijkt te laag",
       "description": "De laatste {days} dagen verbruikte het huis {pct} % meer dan het verbruiksprofiel van ZEPHYR verwachtte. ZEPHYR stuurt de verwachting tijdens de dag bij en leert het profiel elk uur, dus het loopt vanzelf in; tot dan kan het plan te weinig lading vasthouden. Blijft het staan, controleer dan de bronnen in de opties van ZEPHYR (P1-meter, zonneteller, apart getelde verbruikers). De melding verdwijnt na een dag binnen 30 % van het profiel."
     },
+    "start_failures": {
+      "title": "Sets starten niet",
+      "description": "Het afgelopen uur zijn {count} starts van de sets mislukt (set {sets}). Een set kreeg een vermogensopdracht maar leverde of laadde niet binnen zijn starttijd. ZEPHYR geeft een set vanaf 0 W minstens 45 s, leert per set hoe lang hij nodig heeft en houdt een set aan als geen andere het kan overnemen. Blijft dit staan, kijk dan in de Zendure-app naar de sets (storing, temperatuur, firmware) en of een andere regeling ook naar de sets schrijft. De melding verdwijnt vanzelf bij 3 of minder per uur."
+    },
     "buffer_not_refilled": {
       "title": "Buffer niet aangevuld",
       "description": "De buffer van {buffer} kWh is gebruikt (nu {now} kWh, {short} kWh tekort) en het plan vult hem niet bij: er is in de komende uren geen moment waarop bijladen goedkoper is dan het tekort later uit het net halen, en er komt geen zon over. ZEPHYR rekent elk kwartier opnieuw; de melding verdwijnt vanzelf zodra de buffer weer vol is of het plan hem bijvult. Wil je de buffer altijd vol, zet dan een hogere minimale SOC in plaats van een buffer."

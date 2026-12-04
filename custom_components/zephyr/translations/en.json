@@ -462,6 +462,10 @@
       "title": "Consumption profile looks too low",
       "description": "On the last {days} days the house used {pct} % more than ZEPHYR's consumption profile expected. ZEPHYR adjusts the forecast during the day and learns the profile each hour, so it catches up by itself; until then the plan may hold too little charge. If it stays, check the sources in the ZEPHYR options (P1 meter, solar counter, consumers counted apart). This goes away after a day within 30 % of the profile."
     },
+    "start_failures": {
+      "title": "Sets do not start",
+      "description": "{count} starts of the sets failed in the last hour (set {sets}). A set got a power command but did not deliver or charge within its start time. ZEPHYR gives a set from 0 W at least 45 s, learns how long each set needs, and keeps a set running when no other can take over. If this stays, check the sets in the Zendure app (fault, temperature, firmware) and whether another controller also writes to them. This goes away by itself when there are 3 or fewer in an hour."
+    },
     "buffer_not_refilled": {
       "title": "Buffer not refilled",
       "description": "The buffer of {buffer} kWh has been used (now {now} kWh, {short} kWh short) and the plan does not refill it: in the coming hours there is no moment where charging is cheaper than buying the shortfall from the grid later, and no solar surplus is expected. ZEPHYR plans again every quarter; this goes away by itself once the buffer is full again or the plan refills it. If you want the buffer full at all times, set a higher minimum SOC instead of a buffer."

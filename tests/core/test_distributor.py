@@ -339,3 +339,29 @@ def test_the_model_cold_start_until_learned() -> None:
     two = DistSet("b", 2, 50.0, 1.92, 800.0, 800.0, 0.0, startup_s=5.0, cold_startup_s=17.0)
     dist.step(0.0, -500, [one, two], "normal")
     assert dist.learned_start("a") == {"cold_s": 17.0, "awake_s": 5.0}
+
+
+def test_a_slower_model_gets_more_room_by_itself() -> None:
+    """The timeout from 0 W follows the learned cold start: twice it, at least 45 s."""
+    dist = Distributor()
+    dist._state("a").cold_times = [30.0, 32.0, 31.0]
+    assert dist.start_timeout("a", True) == 62.0
+    assert dist.start_timeout("a", False) == 15.0
+    assert dist.start_timeout("b", True) == 45.0
+
+
+def test_a_kept_slow_set_still_learns_its_start_time() -> None:
+    dist = Distributor()
+    dist._state("b").blocked_until = 1000.0
+    sets = [Model("a", 1, 70.0, start_s=60.0), Model("b", 2, 60.0)]
+    simulate(sets, lambda t: -500, 90, dist=dist)
+    assert dist.counts["slow_starts"] == 1 and dist.counts["failed_starts"] == 0
+    assert dist.learned_start("a")["cold_s"] == pytest.approx(60.0, abs=1.0)
+    assert dist.start_timeout("a", True) == pytest.approx(120.0, abs=2.0)
+
+
+def test_failed_starts_of_the_last_hour() -> None:
+    dist = Distributor()
+    dist._state("a").failed_at = [100.0, 3000.0]
+    dist._state("b").failed_at = [3500.0]
+    assert dist.failed_last_hour(3800.0) == {"a": 1, "b": 1}
