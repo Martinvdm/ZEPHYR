@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from datetime import timedelta
 from typing import Any
 from unittest.mock import patch
@@ -892,6 +893,23 @@ async def test_set_doing_less_than_its_limit_is_a_shortfall_not_a_second_control
     shortfall = diag["sets"][0]["shortfall"]
     assert shortfall["shortfall_24h"] == 1 and shortfall["active"]["inv_temp_max_c"] == 50.0
     assert diag["sets"][0]["history"]["columns"][-2:] == ["inv_temp_c", "pack_temp_max_c"]
+    # Diagnose 4-12: a reload hands the running period over; a restart brings it back as ended at the stop.
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    watch = next(iter(entry.runtime_data.control.shortfalls.values()))
+    assert watch.period is not None and watch.period.cause == "heat"
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()
+    for handover in hass.data.get("zephyr_handover", {}).values():
+        if handover.cancel is not None:
+            handover.cancel()
+    hass.data.pop("zephyr_handover", None)  # a restart: nothing parked, only the store
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    watch = next(iter(entry.runtime_data.control.shortfalls.values()))
+    assert watch.period is None and len(watch.periods) == 1
+    assert watch.periods[0].cause == "heat" and watch.periods[0].end is not None
+    assert watch.view(time.monotonic())["shortfall_24h"] == 1
 
 
 async def test_sets_view_shows_a_running_shortfall(

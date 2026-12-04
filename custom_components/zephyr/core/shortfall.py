@@ -26,7 +26,8 @@ Pure Python.
 from __future__ import annotations
 
 from collections import deque
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
+from datetime import UTC, datetime
 from typing import Any, Final
 
 START_AFTER_S: Final = 60.0
@@ -225,6 +226,49 @@ class ShortfallWatch:
     def count_24h(self, now: float) -> int:
         done = sum(1 for p in self.periods if p.end_at is not None and now - p.end_at <= DAY_S)
         return done + (1 if self.period is not None else 0)
+
+    def export(self, now: float, wall: float) -> list[dict[str, Any]]:
+        """The periods to keep over a restart (wall-clock seconds); a running one as ended now."""
+        out = []
+        periods = list(self.periods) + ([self.period] if self.period is not None else [])
+        for p in periods:
+            end_at = p.end_at if p.end_at is not None else now
+            if now - end_at > DAY_S * 7:
+                continue
+            item = {k: v for k, v in asdict(p).items() if k not in ("start_at", "end_at", "cap_w")}
+            item["start_wall"] = round(wall - (now - p.start_at), 1)
+            item["end_wall"] = round(wall - (now - end_at), 1)
+            if p.end is None:
+                item["end"] = datetime.fromtimestamp(item["end_wall"], UTC).isoformat(timespec="seconds")
+            out.append(item)
+        return out
+
+    def restore(self, items: Any, now: float, wall: float) -> None:
+        """The periods from ``export`` after a restart, before any new one (bad items are skipped)."""
+        if not isinstance(items, list):
+            return
+        for item in items[-KEEP:]:
+            try:
+                p = Period(
+                    direction=int(item["direction"]),
+                    start=str(item["start"]),
+                    start_at=now - (wall - float(item["start_wall"])),
+                    limit_w=float(item["limit_w"]),
+                    soc_start=float(item["soc_start"]),
+                    temp_start=tuple(item["temp_start"]),
+                    block_temp=tuple(item["block_temp"]),
+                    end=str(item["end"]),
+                    end_at=now - (wall - float(item["end_wall"])),
+                    soc_end=item.get("soc_end"),
+                    low_w=float(item["low_w"]),
+                    sum_w=float(item["sum_w"]),
+                    count=int(item["count"]),
+                    temp_max=list(item["temp_max"]),
+                    cause=str(item["cause"]),
+                )
+            except (KeyError, TypeError, ValueError):
+                continue
+            self.periods.append(p)
 
     def view(self, now: float) -> dict[str, Any]:
         return {
