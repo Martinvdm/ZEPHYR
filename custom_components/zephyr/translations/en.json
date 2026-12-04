@@ -334,6 +334,27 @@
       },
       "appliance_best_start": {
         "name": "Best start"
+      },
+      "pack_soc": {
+        "name": "Pack {pack} SOC"
+      },
+      "pack_temperature": {
+        "name": "Pack {pack} temperature"
+      },
+      "pack_cell_min": {
+        "name": "Pack {pack} lowest cell voltage"
+      },
+      "pack_cell_max": {
+        "name": "Pack {pack} highest cell voltage"
+      },
+      "pack_cell_delta": {
+        "name": "Pack {pack} cell difference"
+      },
+      "cycles": {
+        "name": "Cycles"
+      },
+      "cycles_total": {
+        "name": "Battery cycles"
       }
     },
     "binary_sensor": {

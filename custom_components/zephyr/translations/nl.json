@@ -334,6 +334,27 @@
       },
       "appliance_best_start": {
         "name": "Beste start"
+      },
+      "pack_soc": {
+        "name": "Pack {pack} SOC"
+      },
+      "pack_temperature": {
+        "name": "Pack {pack} temperatuur"
+      },
+      "pack_cell_min": {
+        "name": "Pack {pack} laagste celspanning"
+      },
+      "pack_cell_max": {
+        "name": "Pack {pack} hoogste celspanning"
+      },
+      "pack_cell_delta": {
+        "name": "Pack {pack} celverschil"
+      },
+      "cycles": {
+        "name": "Cycli"
+      },
+      "cycles_total": {
+        "name": "Cycli accu"
       }
     },
     "binary_sensor": {
