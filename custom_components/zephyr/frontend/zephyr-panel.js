@@ -896,7 +896,14 @@ var rt = {
 				sun_to_battery: "{kwh} de accu in",
 				sun_to_house: "{kwh} direct naar het huis",
 				sun_to_grid: "{kwh} naar het net",
-				sun_no_battery: "{parts}; niets over voor de accu."
+				sun_no_battery: "{parts}; niets over voor de accu.",
+				room_solar: "Ruimte maken voor de zon: vanaf {time} zou de accu vol zijn en past {kwh} zon niet meer (die gaat dan het net op tegen {price}).",
+				room_export_solar: "Nu terugleveren levert {now} op, later zou dezelfde zon {then} opbrengen.",
+				room_gain: "Scheelt ± {gain}.",
+				room_negative: "Ruimte maken voor negatieve prijzen: {from}–{to} kost laden geld terug (laagste {price}), en dan is er {kwh} ruimte nodig.",
+				room_negative_short: "Ruimte maken voor negatieve prijzen ({from}–{to}, laagste {price}).",
+				room_foot_solar: "Het plan maakt vóór {time} {kwh} ruimte voor de zon.",
+				room_foot_negative: "Het plan maakt vóór {time} {kwh} ruimte voor negatieve prijzen."
 			}
 		},
 		sets: {
@@ -1967,7 +1974,14 @@ var rt = {
 				sun_to_battery: "{kwh} into the battery",
 				sun_to_house: "{kwh} straight to the house",
 				sun_to_grid: "{kwh} to the grid",
-				sun_no_battery: "{parts}; nothing left for the battery."
+				sun_no_battery: "{parts}; nothing left for the battery.",
+				room_solar: "Making room for the sun: from {time} the battery would be full and {kwh} of sun would no longer fit (it would go to the grid at {price}).",
+				room_export_solar: "Exporting now earns {now}; later the same sun would earn {then}.",
+				room_gain: "Saves about {gain}.",
+				room_negative: "Making room for negative prices: {from}–{to} charging pays you (lowest {price}), and then {kwh} of room is needed.",
+				room_negative_short: "Making room for negative prices ({from}–{to}, lowest {price}).",
+				room_foot_solar: "The plan makes {kwh} of room for the sun before {time}.",
+				room_foot_negative: "The plan makes {kwh} of room for negative prices before {time}."
 			}
 		},
 		sets: {
@@ -15797,6 +15811,26 @@ var $ = class extends w {
 			case "hold_export":
 				a.push(this.tr("why.b.hold_export", { price: r(n.value_later) }));
 				break;
+			case "deliver_room_solar":
+			case "export_room_solar":
+				a.push(this.tr("why.b.room_solar", {
+					time: this.when(n.full_at ?? n.solar_from ?? e.end),
+					kwh: A(n.surplus_kwh ?? n.room_kwh ?? 0, this.locale, 1),
+					price: r(n.sell_then)
+				})), n.code === "export_room_solar" && a.push(this.tr("why.b.room_export_solar", {
+					now: r(n.sell_now ?? e.price),
+					then: r(n.sell_then)
+				})), n.code === "export_room_solar" && (n.gain ?? 0) >= .05 && a.push(this.tr("why.b.room_gain", { gain: r(n.gain) }));
+				break;
+			case "deliver_room_negative":
+			case "export_room_negative":
+				a.push(this.tr(n.code === "deliver_room_negative" ? "why.b.room_negative" : "why.b.room_negative_short", {
+					from: this.when(n.neg_from ?? e.end),
+					to: M(n.neg_to ?? e.end, this.locale, this.timeZone),
+					price: r(n.buy_min),
+					kwh: A(n.room_kwh ?? 0, this.locale, 1)
+				})), n.code === "export_room_negative" && (n.gain ?? 0) >= .05 && a.push(this.tr("why.b.room_gain", { gain: r(n.gain) }));
+				break;
 			default: a.push(this.tr(`why.b.${n.code}`));
 		}
 		return a.join(" ");
@@ -15866,14 +15900,29 @@ var $ = class extends w {
             >
           </div>
         </li>`);
-		let l = n.filter((e) => e.code === "day_saving" && a.has(e.day));
+		let l = /* @__PURE__ */ new Map();
+		for (let e of n) {
+			if (e.code !== "make_room" || !e.kwh || e.by && !a.has(i(e.by))) continue;
+			let t = l.get(e.reason) ?? {
+				kwh: 0,
+				by: null
+			};
+			t.kwh += e.kwh, e.by && (!t.by || e.by < t.by) && (t.by = e.by), l.set(e.reason, t);
+		}
+		let u = [...l.entries()].filter(([, e]) => e.kwh >= .1).map(([e, t]) => b`<p class="why-foot">
+            ${this.tr(`why.b.room_foot_${e}`, {
+			kwh: A(t.kwh, this.locale, 1),
+			time: t.by ? this.when(t.by) : ""
+		})}
+          </p>`), d = n.filter((e) => e.code === "day_saving" && a.has(e.day));
 		return b`<article class="card">
       <h2>${this.tr(`why.title_${this.period}`)}</h2>
       ${e.reason && this.period !== "tomorrow" ? b`<p class="text why-now">${e.reason[this.uiLang]}</p>` : C}
       <ul class="why wbs">
         ${s}
       </ul>
-      ${l.map((e) => b`<p class="why-foot">
+      ${u}
+      ${d.map((e) => b`<p class="why-foot">
             ${this.tr(e.day === o ? "why.b.saving_today" : "why.b.saving_day", {
 			day: N(`${e.day}T12:00:00Z`, this.locale, this.timeZone),
 			cost: O(e.cost, this.locale),

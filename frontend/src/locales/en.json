@@ -218,7 +218,14 @@
       "sun_to_battery": "{kwh} into the battery",
       "sun_to_house": "{kwh} straight to the house",
       "sun_to_grid": "{kwh} to the grid",
-      "sun_no_battery": "{parts}; nothing left for the battery."
+      "sun_no_battery": "{parts}; nothing left for the battery.",
+      "room_solar": "Making room for the sun: from {time} the battery would be full and {kwh} of sun would no longer fit (it would go to the grid at {price}).",
+      "room_export_solar": "Exporting now earns {now}; later the same sun would earn {then}.",
+      "room_gain": "Saves about {gain}.",
+      "room_negative": "Making room for negative prices: {from}–{to} charging pays you (lowest {price}), and then {kwh} of room is needed.",
+      "room_negative_short": "Making room for negative prices ({from}–{to}, lowest {price}).",
+      "room_foot_solar": "The plan makes {kwh} of room for the sun before {time}.",
+      "room_foot_negative": "The plan makes {kwh} of room for negative prices before {time}."
     }
   },
   "sets": {
