@@ -819,7 +819,7 @@
       "not_a_bool": "Invalid value.",
       "required": "May not be empty.",
       "unknown_choice": "Unknown choice.",
-      "choose_one": "Choose at least one mode. To switch off: clear the counter.",
+      "choose_one": "Choose at least one.",
       "not_an_entity": "This kind of entity does not fit here.",
       "entity_missing": "Entity not found.",
       "unknown_key": "Unknown setting.",

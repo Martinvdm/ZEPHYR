@@ -259,7 +259,15 @@ class ZephyrControl:
         # OPDRACHT-airco-gedeelde-meter: air conditioners with the same counter (a multi-split) share
         # one load; the meter, the stored factor and the sums count it once.
         self.airco_groups: list[MeterGroup] = meter_groups(self.aircos)
-        group_loads = {g.key: ExcludedLoad(modes, has_climate=g.all_have_climate) for g in self.airco_groups}
+        # OPDRACHT-airco-standen: each member with its own modes (the shared list only for none).
+        group_loads = {
+            g.key: ExcludedLoad(
+                modes,
+                has_climate=g.all_have_climate,
+                modes_by_source={a.id: a.excluded_modes for a in g.members if a.climate_entity},
+            )
+            for g in self.airco_groups
+        }
         self.excluded: ExcludedLoads | None = (
             ExcludedLoads((a.id, group_loads[g.key]) for g in self.airco_groups for a in g.members) if self.aircos else None
         )

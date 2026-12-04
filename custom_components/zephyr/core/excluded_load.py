@@ -20,7 +20,7 @@ Pure Python, no Home Assistant.
 
 from __future__ import annotations
 
-from collections.abc import Collection, Iterable
+from collections.abc import Collection, Iterable, Mapping
 
 MAX_POWER = 4000.0
 """W: no estimate above this (a counter that jumps after a gap)."""
@@ -66,11 +66,21 @@ class ExcludedLoad:
         "_volts_lost",
         "blocked_modes",
         "has_climate",
+        "modes_by_source",
         "power_factor",
     )
 
-    def __init__(self, blocked_modes: Collection[str] = ("heat",), has_climate: bool = False) -> None:
-        self.blocked_modes = frozenset(blocked_modes)
+    def __init__(
+        self,
+        blocked_modes: Collection[str] = ("heat",),
+        has_climate: bool = False,
+        modes_by_source: Mapping[str, Collection[str]] | None = None,
+    ) -> None:
+        self.modes_by_source = {k: frozenset(v) for k, v in (modes_by_source or {}).items()}
+        """OPDRACHT-airco-standen: per climate (air conditioner id) its own modes; a shared meter runs
+        excluded while one of its members runs in one of its own modes."""
+        self.blocked_modes = frozenset(blocked_modes) | frozenset().union(*self.modes_by_source.values())
+        """All modes that block (for the panel and the diagnostics)."""
         self.has_climate = has_climate
         self._mode: str | None = None
         self._action: str | None = None
@@ -266,7 +276,8 @@ class ExcludedLoad:
 
     def _running_blocked(self) -> bool:
         return any(
-            mode is not None and mode in self.blocked_modes and action not in IDLE_ACTIONS for mode, action in self._climates.values()
+            mode is not None and mode in self.modes_by_source.get(source, self.blocked_modes) and action not in IDLE_ACTIONS
+            for source, (mode, action) in self._climates.items()
         )
 
 

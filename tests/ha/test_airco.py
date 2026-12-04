@@ -341,3 +341,50 @@ async def test_measured_use_apart_from_the_excluded_part(
     assert airco["today_excluded_kwh"] == pytest.approx(0.2 if excluded_w else 0.0)
     assert airco["blocked_modes"] == blocked
     assert known_today_kwh(view["devices"]) == pytest.approx(0.2)  # in the airco, not in Overig huis
+
+
+async def test_modes_per_airco(hass: HomeAssistant, fake_sets: FakeSets, hass_ws_client: WebSocketGenerator) -> None:
+    """OPDRACHT-airco-standen: each air conditioner its own modes; empty = always from the battery, still counted."""
+    _energy(hass, 100.0)
+    _climate(hass, "cool", "cooling")
+    hass.states.async_set("sensor.slaap_kwh", "20.0", {"device_class": "energy", "unit_of_measurement": "kWh"})
+    hass.states.async_set("climate.slaap", "heat", {"hvac_action": "heating"})
+    entry = await _install_with_p1(hass, fake_sets)
+    client = await hass_ws_client(hass)
+    first = {"name": "Woonkamer", "energy_entity": ENERGY, "climate_entity": CLIMATE, "excluded_modes": []}
+    second = {"name": "Slaapkamer", "energy_entity": "sensor.slaap_kwh", "climate_entity": "climate.slaap", "excluded_modes": ["heat"]}
+    await client.send_json_auto_id({"type": "zephyr/aircos/update", "aircos": [first, second]})
+    assert (await client.receive_json())["result"]["ok"]
+    await hass.async_block_till_done()
+    stored = entry.options["excluded_aircos"]
+    assert stored[0]["excluded_modes"] == [] and stored[0]["not_from_battery"] is False
+    assert stored[1]["excluded_modes"] == ["heat"] and stored[1]["not_from_battery"] is True
+    control = entry.runtime_data.control
+    assert [a.id for a in control.aircos] == ["airco_2"]  # only the bedroom stays out of the battery
+    assert [a.id for a in control.consumers] == ["airco", "airco_2"]  # both counted
+    await client.send_json_auto_id({"type": "zephyr/settings/get"})
+    result = (await client.receive_json())["result"]
+    assert "heat" in result["airco_modes"] and len(result["airco_modes"]) == 6
+    assert [a["excluded_modes"] for a in result["aircos"]] == [[], ["heat"]]
+    # An older panel that sends no modes keeps what is stored.
+    await client.send_json_auto_id({"type": "zephyr/aircos/update", "aircos": [{**first, "excluded_modes": ["cool"]}, {**second}]})
+    assert (await client.receive_json())["result"]["ok"]
+    await hass.async_block_till_done()
+    older = [{k: v for k, v in a.items() if k != "excluded_modes"} for a in (first, second)]
+    await client.send_json_auto_id({"type": "zephyr/aircos/update", "aircos": older})
+    assert (await client.receive_json())["result"]["ok"]
+    await hass.async_block_till_done()
+    assert [a["excluded_modes"] for a in entry.options["excluded_aircos"]] == [["cool"], ["heat"]]
+
+
+async def test_the_shared_modes_may_be_empty(hass: HomeAssistant, fake_sets: FakeSets, hass_ws_client: WebSocketGenerator) -> None:
+    _energy(hass, 100.0)
+    entry = await _install_with_p1(hass, fake_sets)
+    client = await hass_ws_client(hass)
+    changes = {"excluded_energy_entity": ENERGY, "excluded_hvac_modes": []}
+    await client.send_json_auto_id({"type": "zephyr/settings/set", "changes": changes})
+    reply = await client.receive_json()
+    assert reply["success"], reply
+    assert not (reply["result"].get("errors") or {}).get("excluded_hvac_modes"), reply
+    await hass.async_block_till_done()
+    assert entry.options.get("excluded_hvac_modes") == []

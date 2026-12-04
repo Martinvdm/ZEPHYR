@@ -16,6 +16,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, Final
 
+DEFAULT_MODES: Final = ("heat",)
+"""A new air conditioner, and the shared list before it was per air conditioner."""
 FIRST_ID: Final = "airco"
 """Id of airco 1: the id the single air conditioner always had (floors, hidden, cost log)."""
 AIRCO: Final = "airco"
@@ -50,6 +52,10 @@ class AircoConfig:
     """B41: the battery does not feed it (an air conditioner only in the blocked modes; without a
     climate entity always). Off: ordinary house use that may come from the battery, only forecast
     on its own (default for a heat pump and other consumers)."""
+    excluded_modes: tuple[str, ...] = ("heat",)
+    """OPDRACHT-airco-standen: the climate modes in which this air conditioner may not run from the
+    battery. Empty: always from the battery (still counted and forecast). With a climate entity
+    this is the choice itself: ``not_from_battery`` = any mode chosen."""
     extra_energy: tuple[str, ...] = ()
     """More counters of the same consumer (a heat pump's indoor unit, backup heater), added up for
     learning its use. The exclusion (B41) uses the first counter only."""
@@ -72,6 +78,7 @@ class AircoConfig:
             "outdoor_entity": self.outdoor_entity,
             "kind": self.kind,
             "not_from_battery": self.not_from_battery,
+            "excluded_modes": list(self.excluded_modes),
             "energy_entities": self.energy_entities,
         }
 
@@ -88,9 +95,22 @@ def _limit(value: Any) -> float:
     return min(max(limit, 10.0), 22.0)
 
 
-def aircos_from_options(options: Mapping[str, Any], *, energy_key: str, climate_key: str, list_key: str) -> list[AircoConfig]:
+def aircos_from_options(
+    options: Mapping[str, Any],
+    *,
+    energy_key: str,
+    climate_key: str,
+    list_key: str,
+    modes_key: str = "excluded_hvac_modes",
+) -> list[AircoConfig]:
     """The air conditioners in order; airco 1 takes its counter and climate entity from the
-    loose options (``energy_key``/``climate_key``) when those are set."""
+    loose options (``energy_key``/``climate_key``) when those are set.
+
+    OPDRACHT-airco-standen: the modes per air conditioner. Stored before as one list for all
+    (``modes_key``, default heat): an air conditioner without its own list gets that list when it
+    was not fed from the battery, else none. Nothing changes for the user."""
+    shared = options.get(modes_key)
+    shared_modes = tuple(m for m in shared if isinstance(m, str)) if isinstance(shared, list) else DEFAULT_MODES
     energy, climate = _text(options.get(energy_key)), _text(options.get(climate_key))
     raw = options.get(list_key)
     items = [dict(i) for i in raw if isinstance(i, Mapping)] if isinstance(raw, list) else []
@@ -109,6 +129,14 @@ def aircos_from_options(options: Mapping[str, Any], *, energy_key: str, climate_
         current = _text(item.get("power_entity"))
         kind = str(item["kind"]) if item.get("kind") in KINDS else AIRCO  # before 0.8.246: all air conditioners
         nfb = item.get("not_from_battery")
+        nfb_old = bool(nfb) if isinstance(nfb, bool) else kind == AIRCO
+        own = item.get("excluded_modes")
+        modes: tuple[str, ...] = shared_modes if nfb_old else ()
+        if isinstance(own, list):
+            modes = tuple(dict.fromkeys(m for m in own if isinstance(m, str)))
+        climate_entity = _text(item.get("climate_entity")) if kind == AIRCO else None
+        # With a climate entity the modes are the choice; without one the switch stays (always out).
+        not_fed = bool(modes) if kind == AIRCO and climate_entity else nfb_old
         extra_raw = item.get("energy_entities")
         extra = tuple(
             dict.fromkeys(e for e in (extra_raw if isinstance(extra_raw, list) else []) if isinstance(e, str) and e and e != counter)
@@ -120,10 +148,11 @@ def aircos_from_options(options: Mapping[str, Any], *, energy_key: str, climate_
                 energy_entity=counter,
                 power_entity=current,
                 voltage_entity=_text(item.get("voltage_entity")) if current else None,
-                climate_entity=_text(item.get("climate_entity")) if kind == AIRCO else None,
+                climate_entity=climate_entity,
                 floor=_text(item.get("floor")),
                 kind=kind,
-                not_from_battery=bool(nfb) if isinstance(nfb, bool) else kind == AIRCO,
+                not_from_battery=not_fed,
+                excluded_modes=modes if kind == AIRCO else (),
                 extra_energy=extra,
                 temperature=bool(item.get("temperature")),
                 heating_limit_c=_limit(item.get("heating_limit_c")),
@@ -131,7 +160,16 @@ def aircos_from_options(options: Mapping[str, Any], *, energy_key: str, climate_
             )
         )
     if not items and energy:
-        out.append(AircoConfig(id=FIRST_ID, name="", energy_entity=energy, climate_entity=climate))
+        out.append(
+            AircoConfig(
+                id=FIRST_ID,
+                name="",
+                energy_entity=energy,
+                climate_entity=climate,
+                excluded_modes=shared_modes,
+                not_from_battery=bool(shared_modes) or climate is None,
+            )
+        )
     return out
 
 

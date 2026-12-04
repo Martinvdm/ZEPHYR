@@ -135,7 +135,7 @@ BASE = {"p1_entity": P1}
         ({"min_soc": None}, ("min_soc", "required")),
         ({"plan_allow_export": "ja"}, ("plan_allow_export", "not_a_bool")),
         ({"p1_source": "three"}, ("p1_source", "unknown_choice")),
-        ({"excluded_hvac_modes": []}, ("excluded_hvac_modes", "choose_one")),
+        ({"excluded_hvac_modes": ["warm"]}, ("excluded_hvac_modes", "unknown_choice")),
         ({"excluded_hvac_modes": ["heat", "boil"]}, ("excluded_hvac_modes", "unknown_choice")),
         ({"tariff_supplier": "nobody"}, ("tariff_supplier", "unknown_choice")),
         ({"p1_entity": "switch.p1"}, ("p1_entity", "not_an_entity")),
