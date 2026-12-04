@@ -272,7 +272,11 @@ export class ZephyrPricesPlan extends LitElement {
         fc?.mode === "use" && fc.slots.length
           ? "plan.indicative_forecast"
           : "plan.indicative";
-      notes.push(html`<p class="note">${this.tr(key)}</p>`);
+      notes.push(
+        html`<p class="note">
+          ${this.tr(key, { name: fc?.source?.name ?? "jeroen.nl" })}
+        </p>`,
+      );
     }
     // Negative export prices ahead while nothing is curtailed (B45): one notice with a link to the setting.
     const neg =
