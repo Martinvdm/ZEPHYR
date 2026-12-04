@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### 0.8.295 — Smallest power per model and settable
+- The smallest power now comes from the model: the 2400 AC+ delivers from 50 W and charges from 100 W (measured). Unknown models keep 100 W.
+- New settings *Smallest delivering power* and *Smallest charging power* (empty = the model's standard), live, also as number entities (0 = automatic). Values below what the model reaches stably are refused.
+- New *Restart margin* (default 50 W): after a stop a set starts again only when the demand is this much above the smallest power, against switching on and off.
+- Diagnostics show the values in use and where they come from.
+
 ### 0.8.294 — Small-power measurement: fewer false stops, no misleading proposal, no pause in one direction
 - The check for a jump in the house load now uses the real meter minus the battery at the moment of that reading, leaves out the first reading after each change and the first meter interval of a step, and only stops after two readings in a row beyond 200 W. A stop records the house load before and at the jump.
 - An aborted measurement no longer gives a proposal; it says per direction down to which power the set did well and whether lower was tested.
