@@ -107,6 +107,8 @@ export interface HouseDevice {
   shared_with?: string[];
   /** Air conditioner: its own climate state (a shared meter cannot tell the units apart). */
   hvac?: { mode: string; action: string | null } | null;
+  /** Set by splitMeters (house picture): what a unit on a shared meter shows instead of watts. */
+  meter_note?: { kind: "shared" } | { kind: "with"; name: string };
   /** Set by perMeter on a shared meter: each indoor unit with its climate state. */
   units?: { name: string; state: HvacState | null }[];
 }
@@ -165,6 +167,57 @@ export function commonLead(names: string[]): { lead: string; rest: string[] } {
   while (words.every((w) => w.length > k + 1 && w[k] === words[0][k])) k++;
   const lead = k ? `${words[0].slice(0, k).join(" ")} ` : "";
   return { lead, rest: words.map((w) => w.slice(k).join(" ")) };
+}
+
+/**
+ * What one air conditioner on a shared meter shows in the house picture. A unit that is off uses
+ * nothing, so with one unit on the meter's power is its own; with all off the first holds the
+ * standby; with more on the power cannot be split and stays at the first running one. Without a
+ * climate state for every unit: the power at the first, the others "shared meter".
+ */
+export type MeterShare =
+  | { kind: "w"; w: number | null }
+  | { kind: "shared" }
+  | { kind: "with"; name: string };
+
+export function meterShare(
+  d: HouseDevice,
+  all: HouseDevice[],
+  tr: (key: string) => string,
+): MeterShare {
+  const ids = new Set([d.id, ...(d.shared_with ?? [])]);
+  const group = all.filter((x) => ids.has(x.id));
+  if (group.length < 2) return { kind: "w", w: d.power_w };
+  const states = group.map((x) => hvacState(x.hvac));
+  if (states.some((s) => s === null))
+    return group[0].id === d.id
+      ? { kind: "w", w: d.power_w }
+      : { kind: "shared" };
+  const running = group.filter((_, i) => states[i] !== "off");
+  const holder = running[0] ?? group[0];
+  if (holder.id === d.id) return { kind: "w", w: d.power_w };
+  if (running.some((x) => x.id === d.id)) {
+    const { rest } = commonLead([deviceName(holder, tr), deviceName(d, tr)]);
+    return { kind: "with", name: rest[0] };
+  }
+  return { kind: "w", w: 0 };
+}
+
+/**
+ * The consumers for the house picture: each shared meter's power once, at the unit that holds it
+ * (meterShare); the others 0 W or a note. Sums per floor and the rest of the house add up.
+ */
+export function splitMeters(
+  all: HouseDevice[],
+  tr: (key: string) => string,
+): HouseDevice[] {
+  return all.map((d) => {
+    if (!d.shared_with?.length) return d;
+    const share = meterShare(d, all, tr);
+    return share.kind === "w"
+      ? { ...d, power_w: share.w }
+      : { ...d, power_w: 0, meter_note: share };
+  });
 }
 
 /** The excluded kWh of the air conditioners today, a shared meter once; null without data. */

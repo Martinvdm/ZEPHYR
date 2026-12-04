@@ -4,6 +4,7 @@ import {
   commonLead,
   hvacState,
   perMeter,
+  splitMeters,
   type HouseDevice,
 } from "../src/stroom";
 import { sharedMeters } from "../src/aircos-edit";
@@ -119,5 +120,46 @@ describe("shared meter per indoor unit", () => {
     ]);
     expect(out[0]).toEqual({ mates: [1], counterDiffers: true });
     expect(out[2]).toEqual({ mates: [], counterDiffers: false });
+  });
+});
+
+describe("house picture: a shared meter's power at the unit that runs", () => {
+  const tr = (k: string) => k;
+  const heat = { mode: "heat", action: "heating" };
+  const off = { mode: "off", action: "off" };
+  const pair = (a: HouseDevice["hvac"], b: HouseDevice["hvac"]) => [
+    airco("a", "Airco Woonkamer", {
+      shared_with: ["b"],
+      power_w: 997,
+      hvac: a,
+    }),
+    airco("b", "Airco Slaapkamer", {
+      shared_with: ["a"],
+      power_w: 997,
+      hvac: b,
+    }),
+  ];
+  const watts = (ds: HouseDevice[]) =>
+    splitMeters(ds, tr).map((d) => d.power_w);
+
+  it("gives the power to the one unit that runs", () => {
+    expect(watts(pair(off, heat))).toEqual([0, 997]);
+    expect(watts(pair(heat, off))).toEqual([997, 0]);
+  });
+
+  it("keeps the standby at the first when all are off", () => {
+    expect(watts(pair(off, off))).toEqual([997, 0]);
+  });
+
+  it("cannot split two running units: the second says with whom", () => {
+    const out = splitMeters(pair(heat, heat), tr);
+    expect(out.map((d) => d.power_w)).toEqual([997, 0]);
+    expect(out[1].meter_note).toEqual({ kind: "with", name: "Woonkamer" });
+  });
+
+  it("without a climate state: the first, the others shared", () => {
+    const out = splitMeters(pair(heat, null), tr);
+    expect(out[1].meter_note).toEqual({ kind: "shared" });
+    expect(out.map((d) => d.power_w)).toEqual([997, 0]);
   });
 });

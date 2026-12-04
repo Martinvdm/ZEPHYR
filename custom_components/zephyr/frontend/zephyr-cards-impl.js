@@ -1435,7 +1435,8 @@ var Be = {
 			roof_box: "Zonnepanelen dak",
 			shed_box: "Zonnepanelen schuur",
 			not_from_battery: "niet uit de accu",
-			shared_meter: "gedeelde meter"
+			shared_meter: "gedeelde meter",
+			shared_with: "samen met {name}"
 		},
 		picture: {
 			title: "Plaatje op Stroom",
@@ -2629,7 +2630,8 @@ var Be = {
 			roof_box: "Solar panels roof",
 			shed_box: "Solar panels shed",
 			not_from_battery: "not from the battery",
-			shared_meter: "shared meter"
+			shared_meter: "shared meter",
+			shared_with: "together with {name}"
 		},
 		picture: {
 			title: "Picture on Power",
