@@ -1598,7 +1598,18 @@ class CostRecorder:
         """Plan against reality (B38) for the last ``days`` local days, today included."""
         today = dt_util.now().date()
         items = plan_check.checks(self.days, today - timedelta(days=days - 1), today)
-        return {"days": items, "summary": plan_check.summary([i for i in items if i["date"] < today.isoformat()])}
+        use = self.runtime.temperature_use
+        if use is not None and use.enabled:
+            for item in items:  # the consumers on the outdoor temperature (OPDRACHT-verbruikers-temperatuur 5)
+                consumers = use.day_check(item["date"])
+                if consumers:
+                    item["consumers"] = consumers
+        past: list[Mapping[str, Any]] = [i for i in items if i["date"] < today.isoformat()]
+        summary = plan_check.summary(past)
+        per_consumer = plan_check.consumer_summary(past)
+        if per_consumer:
+            summary["consumers"] = per_consumer
+        return {"days": items, "summary": summary}
 
     def _fill_by_day(self, count: int) -> dict[str, dict[str, Any]]:
         """Per day: quarters measured, estimated and missing, by cause and method, and the kWh added."""

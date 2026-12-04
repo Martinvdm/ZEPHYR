@@ -10,7 +10,7 @@ day can be compared over the same quarters.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from datetime import UTC, date, tzinfo
 from typing import Any, Final
 
@@ -188,3 +188,51 @@ def summary(items: list[Mapping[str, Any]]) -> dict[str, Any]:
             a["why"] = dict(sorted(a["why"].items(), key=lambda kv: -kv[1]))
         out["actions"] = actions
     return out
+
+
+def consumer_check(
+    day: str,
+    consumers: Sequence[tuple[str, str]],
+    expected: Mapping[str, Mapping[str, float]],
+    measured: Mapping[str, Mapping[str, Sequence[float]]],
+) -> list[dict[str, Any]]:
+    """Per consumer on the outdoor temperature (id, kind): the kWh forecast for ``day`` against the
+    kWh its counters measured (``measured``: id -> day -> [degree days, kWh], as learned at night)."""
+    out: list[dict[str, Any]] = []
+    for consumer_id, kind in consumers:
+        exp = (expected.get(consumer_id) or {}).get(day)
+        row = (measured.get(consumer_id) or {}).get(day)
+        actual = None if not row or len(row) < 2 else float(row[1])
+        if exp is None and actual is None:
+            continue
+        item: dict[str, Any] = {"id": consumer_id, "kind": kind, "expected": exp, "actual": actual}
+        if exp is not None and actual is not None:
+            item["diff"] = round(actual - float(exp), 3)
+        if row:
+            item["degree_days"] = row[0]
+        out.append(item)
+    return out
+
+
+def consumer_summary(items: Sequence[Mapping[str, Any]]) -> dict[str, dict[str, Any]]:
+    """Over several days, per consumer: the days with both values, their totals and the mean absolute error per day."""
+    out: dict[str, dict[str, Any]] = {}
+    for item in items:
+        for c in item.get("consumers") or []:
+            if "diff" not in c:
+                continue
+            total = out.setdefault(c["id"], {"days": 0, "expected": 0.0, "actual": 0.0, "abs": 0.0})
+            total["days"] += 1
+            total["expected"] += float(c["expected"])
+            total["actual"] += float(c["actual"])
+            total["abs"] += abs(float(c["diff"]))
+    return {
+        k: {
+            "days": t["days"],
+            "expected": round(t["expected"], 3),
+            "actual": round(t["actual"], 3),
+            "diff": round(t["actual"] - t["expected"], 3),
+            "mean_abs_day": round(t["abs"] / t["days"], 3),
+        }
+        for k, t in out.items()
+    }
