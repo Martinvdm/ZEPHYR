@@ -145,6 +145,9 @@ LAST_LIMITS_KEY: Final = "_last_limits"
 P1_QUALITY_KEY: Final = "_p1_quality"
 SHORTFALL_KEY: Final = "_shortfall"
 TWIN_DRIFT_LOG: Final = 0.5
+START_FAILURES_ISSUE: Final = 3
+"""More failed starts than this in an hour: a repair issue."""
+ISSUE_START_FAILURES: Final = "start_failures"
 """%-points per hour (over at least 3 h) before a drifting twin is logged."""  # the shortfall periods per set, over a restart
 """Key in the writes store with the P1 stale and invalid events of the last 24 h."""
 """Key in the writes store with the last own limits per set (scan #17)."""
@@ -270,6 +273,8 @@ class ZephyrControl:
         self._self_use_task: asyncio.Task[None] | None = None
         self._self_use_store: Store[dict[str, Any]] = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}.self_use")
         self._twin_checked = -1e9
+        self._starts_checked = -1e9
+        self._starts_issue = False
         self._twin_drift_logged: dict[Any, float] = {}
         from .small_power import SmallPower
 
@@ -841,6 +846,32 @@ class ZephyrControl:
             if drift is not None and abs(drift) > TWIN_DRIFT_LOG and now - self._twin_drift_logged.get(item.get("set"), -1e9) > 3600:
                 self._twin_drift_logged[item.get("set")] = now
                 self._log_event("twin_drift", set=item.get("set"), drift_pct_per_h=drift)
+
+    def _watch_starts(self, now: float) -> None:
+        """OPDRACHT-SPOED-live-800plus-starts §3: a repair issue above 3 failed starts in the last
+        hour (all sets together); gone again when it is 3 or fewer."""
+        if now - self._starts_checked < 30:
+            return
+        self._starts_checked = now
+        failed = self.engine.distributor.failed_last_hour(now)
+        total = sum(failed.values())
+        if total > START_FAILURES_ISSUE:
+            numbers = sorted(c.number for key, c in self.runtime.coordinators.items() if key in failed)
+            if not self._starts_issue:
+                LOGGER.warning("%s failed starts of the sets in the last hour", total)
+            ir.async_create_issue(
+                self.hass,
+                DOMAIN,
+                ISSUE_START_FAILURES,
+                is_fixable=False,
+                severity=ir.IssueSeverity.WARNING,
+                translation_key=ISSUE_START_FAILURES,
+                translation_placeholders={"count": str(total), "sets": ", ".join(str(n) for n in numbers)},
+            )
+            self._starts_issue = True
+        elif self._starts_issue:
+            ir.async_delete_issue(self.hass, DOMAIN, ISSUE_START_FAILURES)
+            self._starts_issue = False
 
     def _watch_shortfalls(self, now: float) -> None:
         """Every new report: does the set do less than its own limit (heat)? Log start and end."""
@@ -1438,6 +1469,7 @@ class ZephyrControl:
             self._watch_limits_in_shadow(now)
             self._watch_twin(now)
         self._watch_shortfalls(now)
+        self._watch_starts(now)
         views = self._views()
         plan_action = None
         plan_idle = False

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from datetime import timedelta
 from typing import Any
 
@@ -273,3 +274,22 @@ async def test_shadow_today_and_profile_warning(
             profile.learn("workday", h, 0.5, f"2026-12-0{d}")
     planner._check_profile()
     assert ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_PROFILE_LOW) is None
+
+
+async def test_failed_starts_raise_an_issue(hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory) -> None:
+    """OPDRACHT-SPOED §3: a repair issue above 3 failed starts in an hour, gone at 3 or fewer."""
+    from custom_components.zephyr.control import ISSUE_START_FAILURES
+
+    entry = await _install_with_p1(hass, fake_sets)
+    control = entry.runtime_data.control
+    key = next(iter(entry.runtime_data.coordinators))
+    now = time.monotonic()
+    control.engine.distributor._state(key).failed_at = [now - 10 * i for i in range(4)]
+    control._starts_checked = -1e9
+    control._watch_starts(now)
+    issue = ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_START_FAILURES)
+    assert issue is not None and issue.translation_placeholders == {"count": "4", "sets": "1"}
+    control.engine.distributor._state(key).failed_at = [now]
+    control._starts_checked = -1e9
+    control._watch_starts(now + 31)
+    assert ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_START_FAILURES) is None
