@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### 0.8.275 — Sets on different phases: guard per phase, and a phase suggestion
+- Charging from the grid with sets on different phases: when one phase goes over the fuse limit, only the sets on that phase charge less; the others keep their power. Sets with an unknown phase count on the busiest phase. Without phases per set the total is guarded as before.
+- With power per phase from the P1 meter, ZEPHYR watches which phase changes when a set jumps; after 10 clear jumps with 80 % on one phase, the sets view shows `phase_suggestion`. It is never filled in automatically.
+
 ### 0.8.274 — Consumption profile: stronger steering during the day and a warning when it is too low
 - The forecast for the rest of today follows how today went so far against the profile (from 4 hours, at most 1.6×, weighted by the hours), on top of the correction from the last 3 hours (now up to 2×, fading in 2 hours).
 - A warning in Home Assistant when the house used more than 30 % above the profile 3 days in a row; it goes away after a day within 30 %. Diagnostics: `planner.profile_check`.
