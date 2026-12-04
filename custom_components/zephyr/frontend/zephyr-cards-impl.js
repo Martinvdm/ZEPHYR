@@ -1217,6 +1217,7 @@ var Ke = {
 				plan_hold: "vasthouden",
 				plan_charge: "laden",
 				plan_export: "terugleveren",
+				pulsing_load: "pulserende last",
 				plan_hold_export: "vasthouden",
 				reserve_charge: "reserve"
 			},
@@ -2398,6 +2399,7 @@ var Ke = {
 				plan_hold: "holding",
 				plan_charge: "charging",
 				plan_export: "exporting",
+				pulsing_load: "pulsing load",
 				plan_hold_export: "holding",
 				reserve_charge: "reserve"
 			},

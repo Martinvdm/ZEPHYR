@@ -74,6 +74,7 @@ from .core.engine import DEFAULT_GROUP_FUSE, Mode, SetView, StepResult, ZephyrEn
 from .core.excluded_load import ExcludedLoad, ExcludedLoads, exclusion_for_controller
 from .core.grid_guard import NOMINAL_V, PhaseReading
 from .core.grid_history import GridHistory
+from .core.phase_suggest import PhaseSuggest
 from .core.plan_execution import QuarterActions
 from .core.self_use import (
     DEFAULT_MINUTES,
@@ -180,6 +181,8 @@ class ZephyrControl:
         self.voltage_entities: list[str | None] = [options.get(k) or None for k in CONF_P1_VOLTAGE[:count]]
         """Current and voltage per phase for the grid guard (OPDRACHT-max-vermogen-en-netgrens B)."""
         self.grid_history = GridHistory(lambda: dt_util.utcnow().isoformat(timespec="seconds"))
+        self.phase_suggest = PhaseSuggest()
+        """OPDRACHT-sets-naam-fase §5: which phase each set is on, from its jumps (a suggestion)."""
         self.engine = ZephyrEngine(settings_from_options(entry.options), Mode.ZERO_METER)
         self.user_max_soc = self.engine.settings.max_soc
         self.calibration_active = False
@@ -684,7 +687,10 @@ class ZephyrControl:
             self._p1_gap_since = None
         self.p1_watts, self.p1_at = watts, now
         self.engine.p1_reported(now, watts)
-        self.grid_history.add(now, watts, self._phase_watts())
+        phase_watts = self._phase_watts()
+        self.grid_history.add(now, watts, phase_watts)
+        if self.three_phases:
+            self.phase_suggest.phases(now, phase_watts)
 
     def _phases(self) -> list[PhaseReading]:
         """Current, power and voltage per phase for the grid guard; one phase: the P1 total."""
@@ -812,6 +818,7 @@ class ZephyrControl:
                 report=c.data.report if c.data else None,
                 online=bool(c.data and c.data.online),
                 capacity_kwh=c.data.capacity.capacity_kwh if c.data and c.data.capacity else 0.0,
+                phase=c.phase,
                 cap=self.shortfalls[key].cap() if key in self.shortfalls else None,
             )
             for key, c in self.runtime.coordinators.items()
@@ -843,6 +850,7 @@ class ZephyrControl:
             if report is None or self._shortfall_seen.get(key) == report.timestamp:
                 continue
             self._shortfall_seen[key] = report.timestamp
+            self.phase_suggest.report(key, now, report.battery_power_ac)
             watch = self.shortfalls.setdefault(key, ShortfallWatch())
             watch.update(sample_from(report, now, dt_util.utcnow().isoformat(timespec="seconds"), s.min_soc, s.max_soc))
             for kind, period in (("start", watch.started), ("end", watch.ended)):

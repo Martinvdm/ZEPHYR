@@ -279,7 +279,7 @@ async def test_sets_command(hass: HomeAssistant, fake_sets: FakeSets, hass_ws_cl
         assert serial not in text
     coordinator = entry.runtime_data.coordinators[s["id"]]
     assert s["serial"] == coordinator.data.report.serial and s["host"] == coordinator.host
-    assert s["name"] is None and s["phase"] is None
+    assert s["name"] is None and s["phase"] is None and s["phase_suggestion"] is None
 
 
 async def test_battery_days_command(hass: HomeAssistant, fake_sets: FakeSets, hass_ws_client: WebSocketGenerator) -> None:

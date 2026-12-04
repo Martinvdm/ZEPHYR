@@ -25,7 +25,7 @@ from .device_table import charging_allowed_by_temperature, delivering_allowed_by
 from .distributor import FAST, NORMAL, PLANNED, Distributor, DistSet
 from .excluded_load import exclusion_for_controller
 from .grid_filter import GridFilter
-from .grid_guard import NOMINAL_V, GridGuard, PhaseReading
+from .grid_guard import NOMINAL_V, PHASES, GridGuard, PhaseReading
 from .models import AcMode, GridReverse, SetReport
 from .p1_profile import P1Profile
 from .planner import Action as PlanAction
@@ -200,6 +200,8 @@ class SetView:
     enabled: bool = True
     capacity_kwh: float = 0.0
     """Usable capacity (kWh); the twin keeps its own SOC with it (0: the real SOC)."""
+    phase: str | None = None
+    """``L1``/``L2``/``L3`` as the user set it; None: unknown (OPDRACHT-sets-naam-fase §2)."""
     cap: tuple[int, float] | None = None
     """OPDRACHT-set-vermogen-temperatuur: during a shortfall (+1 charging, −1 delivering) the W
     the set can do now; the controller and the distributor do not ask more."""
@@ -298,6 +300,8 @@ class ZephyrEngine:
         self.pulsing = PulseDetector(self.settings.step_threshold)
         """Pulsing load (OPDRACHT-accu-naar-net §3.3): hold the base load instead of following."""
         self._pulse_seq: int | None = None
+        self._set_caps: dict[str, float] = {}
+        """Per set: W it may charge from the grid now, from the cap of its phase (§7.3)."""
         self._sets: dict[str, _SetState] = {}
         self._p1_value: float | None = None
         self._p1_at: float | None = None
@@ -736,9 +740,13 @@ class ZephyrEngine:
         grid import limit); the grid guard lowers the charging power (OPDRACHT-max-vermogen-en-netgrens B)."""
         guard = self.grid_guard
         fixed = reason.code is ReasonCode.P1_HOLD_FIXED or bool(reason.params.get("fixed"))  # §2.6
+        self._set_caps = {}
         if total <= 0 or (reason.code not in (ReasonCode.PLAN_CHARGE, ReasonCode.FAST_CHARGE) and not fixed):
             guard.reset()
             return total, reason
+        by_phase = self._phase_groups(usable, phases)
+        if by_phase is not None:
+            return self._guard_phases(now, total, reason, usable, phases, by_phase)
         charging = sum(max(v.report.battery_power_ac, 0.0) for v in usable if v.report is not None)
         cap = guard.step(now, phases, self._p1_measured, charging, self.day_of(now))
         guard.release(float(total))
@@ -746,6 +754,50 @@ class ZephyrEngine:
             return total, reason
         limited = int(cap) // 10 * 10
         params = {**reason.params, "power": limited, "grid_limit": round(guard.limit_a, 1)}
+        return limited, Reason(reason.code, params)
+
+    def _phase_groups(self, usable: Sequence[SetView], phases: Sequence[PhaseReading]) -> dict[str, list[SetView]] | None:
+        """Sets per phase when the phases are known and measured (three readings in A); the sets
+        with an unknown phase go to the busiest phase (worst case, §7.3). None: guard the total."""
+        amps = [p.amps() for p in phases[:3]]
+        if len(amps) < 3 or any(a is None for a in amps) or not any(v.phase in PHASES for v in usable):
+            return None
+        busiest = PHASES[max(range(3), key=lambda i: amps[i] or 0.0)]
+        groups: dict[str, list[SetView]] = {p: [] for p in PHASES}
+        for v in usable:
+            groups[v.phase if v.phase in PHASES else busiest].append(v)
+        return groups
+
+    def _guard_phases(
+        self,
+        now: float,
+        total: int,
+        reason: Reason,
+        usable: Sequence[SetView],
+        phases: Sequence[PhaseReading],
+        groups: Mapping[str, list[SetView]],
+    ) -> tuple[int, Reason]:
+        """Per phase: only the sets on an overloaded phase charge less; each set's share of its
+        phase's cap goes to the distributor."""
+        guard = self.grid_guard
+        charging = {p: sum(max(v.report.battery_power_ac, 0.0) for v in vs if v.report is not None) for p, vs in groups.items()}
+        caps = guard.step_phases(now, phases, charging, self.day_of(now))
+        if not caps:
+            return total, reason
+        possible = 0.0
+        for name, vs in groups.items():
+            limits = {v.key: self._limits(v, False)[0] for v in vs}
+            room = sum(limits.values())
+            if name in caps:
+                for key, own in limits.items():
+                    self._set_caps[key] = caps[name] * own / room if room > 0 else 0.0
+                possible += min(caps[name], room)
+            else:
+                possible += room
+        if total <= possible:
+            return total, reason
+        limited = int(possible) // 10 * 10
+        params = {**reason.params, "power": limited, "grid_limit": round(guard.limit_a, 1), "phases": sorted(caps)}
         return limited, Reason(reason.code, params)
 
     def _twin_views(self, now: float, sets: Sequence[SetView]) -> list[SetView]:
@@ -1290,6 +1342,8 @@ class ZephyrEngine:
             r = v.report
             assert r is not None
             charge, deliver, _ = self._limits(v, blocked)
+            if v.key in self._set_caps:
+                charge = min(charge, self._set_caps[v.key])  # §7.3: the share of its phase's cap
             views.append(
                 DistSet(
                     key=v.key,
