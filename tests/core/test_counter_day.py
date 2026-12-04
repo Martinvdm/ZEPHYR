@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from custom_components.zephyr.core.counter_day import CounterDay
+from zephyr_core.counter_day import CounterDay
 
 
 def test_today_power_and_a_new_day() -> None:
