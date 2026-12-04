@@ -66,3 +66,26 @@ async def test_the_hacs_nord_pool_is_read_as_before(hass: HomeAssistant) -> None
     hass.states.async_set("sensor.nordpool_kwh_nl_eur", "0.1", {"raw_today": [], "raw_tomorrow": []})
     state = price_state(hass, "sensor.nordpool_kwh_nl_eur")
     assert state is hass.states.get("sensor.nordpool_kwh_nl_eur")
+
+
+def test_a_real_answer_of_the_action() -> None:
+    """A real answer (NL, 5-12-2026): 96 quarters in UTC, price per MWh, sometimes a whole number."""
+    import json
+    from itertools import pairwise
+    from pathlib import Path
+
+    from custom_components.zephyr.core.forecast_plan import market_slots
+    from custom_components.zephyr.prices import raw_from_response
+
+    response = json.loads((Path(__file__).parent.parent / "fixtures/prices/nordpool_core_get_prices_for_date.json").read_text())
+    raw = raw_from_response(response, "NL")
+    assert len(raw) == 96
+    slots = market_slots({"raw_today": raw, "unit": "EUR/kWh"})
+    assert len(slots) == 96
+    tz = dt_util.get_time_zone("Europe/Amsterdam")
+    first = slots[0].start.astimezone(tz)
+    assert (first.hour, first.minute) == (0, 0)  # 23:00 UTC = midnight in NL
+    assert all(b.start - a.start == timedelta(minutes=15) for a, b in pairwise(slots))
+    assert slots[0].price == 0.25922  # €259.22/MWh
+    assert 0.314 in [s.price for s in slots]  # "price: 314", a whole number
+    assert raw_from_response(response, "BE") == []
