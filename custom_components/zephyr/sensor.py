@@ -19,6 +19,7 @@ from homeassistant.const import (
     PERCENTAGE,
     SIGNAL_STRENGTH_DECIBELS_MILLIWATT,
     EntityCategory,
+    UnitOfElectricPotential,
     UnitOfEnergy,
     UnitOfPower,
     UnitOfTemperature,
@@ -28,11 +29,13 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import dt as dt_util
 
 from . import ZephyrConfigEntry, ZephyrRuntime
+from .const import CONF_SET_CYCLES_BEFORE
 from .control import ZephyrControl
 from .coordinator import SetCoordinator, SetData
+from .core.cycles import Cycles, set_cycles, total_cycles
 from .core.engine import Action, ReasonCode
 from .core.forecast_plan import ACTION_KEYS, PlanOutcome, PlanState, reason
-from .core.models import SetStatus
+from .core.models import PackReport, SetStatus
 from .core.record_throttle import PowerThrottle, RssiThrottle, SlowThrottle
 from .core.totals import Totals
 from .cost_recorder import CostRecorder
@@ -238,6 +241,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ZephyrConfigEntry, async
             c.data is not None and c.data.report is not None and c.data.report.solar_power_inputs for c in runtime.coordinators.values()
         )
         async_add_entities(ZephyrEnergyTotalSensor(energy, entry, key) for key in ENERGY_TOTALS if key != "solar" or with_solar)
+        async_add_entities([ZephyrCyclesTotalSensor(runtime, energy, entry)])
     appliances = runtime.appliances
     if appliances is not None:
         for appliance in appliances.appliances.values():
@@ -260,6 +264,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ZephyrConfigEntry, async
                 ),
                 config_subentry_id=subentry_id,
             )
+        if energy is not None:
+            async_add_entities([ZephyrSetCyclesSensor(coordinator, entry, runtime, energy)], config_subentry_id=subentry_id)
+        _add_pack_sensors(coordinator, entry, async_add_entities, subentry_id)
         async_add_entities(
             [
                 *(ZephyrSetSensor(coordinator, entry, d, single) for d in SET_SENSORS),
@@ -809,6 +816,223 @@ class ZephyrEnergyTotalSensor(InstallationIds, _EnergySensorBase):
 
     def _value(self) -> float | None:
         return self._energy.counters.totals[self._counter]
+
+
+# --- packs and cycles (OPDRACHT-sensoren-pack-cycli) -------------------------------------
+
+
+@dataclass(frozen=True, kw_only=True)
+class PackSensorKind:
+    key: str
+    value_fn: Callable[[PackReport], float | None]
+    unit: str
+    device_class: SensorDeviceClass | None = None
+    precision: int | None = None
+    diagnostic: bool = False
+
+
+PACK_SENSORS: tuple[PackSensorKind, ...] = (
+    PackSensorKind(key="soc", value_fn=lambda p: p.soc, unit=PERCENTAGE, device_class=SensorDeviceClass.BATTERY, precision=0),
+    PackSensorKind(
+        key="temperature", value_fn=lambda p: p.max_temperature, unit=UnitOfTemperature.CELSIUS, device_class=SensorDeviceClass.TEMPERATURE
+    ),
+    PackSensorKind(
+        key="cell_min",
+        value_fn=lambda p: p.cell_voltage_min,
+        unit=UnitOfElectricPotential.VOLT,
+        device_class=SensorDeviceClass.VOLTAGE,
+        precision=3,
+        diagnostic=True,
+    ),
+    PackSensorKind(
+        key="cell_max",
+        value_fn=lambda p: p.cell_voltage_max,
+        unit=UnitOfElectricPotential.VOLT,
+        device_class=SensorDeviceClass.VOLTAGE,
+        precision=3,
+        diagnostic=True,
+    ),
+    PackSensorKind(
+        key="cell_delta",
+        value_fn=lambda p: (
+            None if p.cell_voltage_min is None or p.cell_voltage_max is None else round((p.cell_voltage_max - p.cell_voltage_min) * 1000)
+        ),
+        unit=UnitOfElectricPotential.MILLIVOLT,
+        device_class=SensorDeviceClass.VOLTAGE,
+        diagnostic=True,
+    ),
+)
+
+
+def _add_pack_sensors(
+    coordinator: SetCoordinator, entry: ZephyrConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback, subentry_id: str
+) -> None:
+    """Sensors per pack, also for a pack that turns up later (a removed pack goes unavailable)."""
+    known: set[str] = set()
+
+    @callback
+    def add_new() -> None:
+        data = coordinator.data
+        report = data.report if data is not None else None
+        if report is None:
+            return
+        new = [(i + 1, p.serial) for i, p in enumerate(report.packs) if p.serial and p.serial not in known]
+        if not new:
+            return
+        known.update(serial for _, serial in new)
+        async_add_entities(
+            [ZephyrPackSensor(coordinator, entry, serial, number, kind) for number, serial in new for kind in PACK_SENSORS],
+            config_subentry_id=subentry_id,
+        )
+
+    add_new()
+    entry.async_on_unload(coordinator.async_add_listener(add_new))
+
+
+class ZephyrPackSensor(ZephyrSetEntity, SensorEntity):
+    """One value of one battery pack, under the device of its set. Unique on the pack's serial, so
+    it keeps its entity when the order of ``packData`` changes; the number is the order at first sight."""
+
+    _attr_state_class = SensorStateClass.MEASUREMENT
+
+    def __init__(self, coordinator: SetCoordinator, entry: ZephyrConfigEntry, serial: str, number: int, kind: PackSensorKind) -> None:
+        super().__init__(coordinator, entry, f"pack_{kind.key}", "sensor")
+        self._serial = serial
+        self._kind = kind
+        self._attr_unique_id = f"{serial}_{kind.key}"
+        self.entity_id = f"sensor.zephyr_set_{coordinator.number}_pack_{number}_{kind.key}"
+        self._attr_translation_placeholders = {"pack": str(number)}
+        self._attr_native_unit_of_measurement = kind.unit
+        self._attr_device_class = kind.device_class
+        self._attr_suggested_display_precision = kind.precision
+        self._attr_extra_state_attributes = {"pack": number, "serial_end": f"…{serial[-4:]}"}
+        if kind.diagnostic:
+            self._attr_entity_category = EntityCategory.DIAGNOSTIC
+            self._attr_entity_registry_enabled_default = False
+        self._written: tuple[bool, float | None] | None = None
+
+    def _pack(self) -> PackReport | None:
+        data = self.coordinator.data
+        report = data.report if data is not None else None
+        if report is None:
+            return None
+        return next((p for p in report.packs if p.serial == self._serial), None)
+
+    @property
+    def available(self) -> bool:
+        return super().available and self._pack() is not None
+
+    @property
+    def native_value(self) -> float | None:
+        pack = self._pack()
+        return None if pack is None else self._kind.value_fn(pack)
+
+    @callback
+    def _handle_coordinator_update(self) -> None:
+        state = (self.available, self.native_value)
+        if state != self._written:  # write only on a change (recorder)
+            self._written = state
+            super()._handle_coordinator_update()
+
+
+def _cycles_of(coordinator: SetCoordinator, runtime: ZephyrRuntime, energy: EnergyRecorder, entry: ZephyrConfigEntry) -> Cycles | None:
+    """Delivered on the battery side when the set reports it, else on the AC side."""
+    data = coordinator.data
+    capacity = data.capacity.capacity_kwh if data is not None and data.capacity is not None else 0.0
+    dc = energy.set_kwh(coordinator.serial, "dc_discharged")
+    delivered = dc if dc else energy.set_kwh(coordinator.serial, "discharged")
+    settings = runtime.control.engine.settings if runtime.control is not None else None
+    if settings is None:
+        return None
+    subentry = entry.subentries.get(coordinator.subentry_id)
+    offset = float((subentry.data if subentry is not None else {}).get(CONF_SET_CYCLES_BEFORE) or 0.0)
+    return set_cycles(delivered, capacity, settings.min_soc, settings.max_soc, offset)
+
+
+def _cycles_attrs(cycles: Cycles | None) -> dict[str, Any] | None:
+    if cycles is None:
+        return None
+    return {
+        "delivered_kwh": round(cycles.delivered_kwh, 3),
+        "usable_kwh": round(cycles.usable_kwh, 3),
+        "offset": round(cycles.offset, 1),
+    }
+
+
+class _CyclesBase(SensorEntity):
+    _attr_state_class = SensorStateClass.TOTAL  # not total_increasing: a new min/max SOC may lower it a little
+    _attr_suggested_display_precision = 1
+    _attr_should_poll = False
+    _energy: EnergyRecorder
+    _last: float | None = None
+
+    def _cycles(self) -> Cycles | None:
+        raise NotImplementedError
+
+    @property
+    def native_value(self) -> float | None:
+        cycles = self._cycles()
+        value = None if cycles is None else cycles.value
+        return None if value is None else round(value, 2)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        return _cycles_attrs(self._cycles())
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        self.async_on_remove(self._energy.async_add_listener(self._handle_energy))
+
+    @callback
+    def _handle_energy(self) -> None:
+        value = self.native_value
+        if value != self._last:
+            self._last = value
+            self.async_write_ha_state()
+
+
+class ZephyrSetCyclesSensor(ZephyrSetEntity, _CyclesBase):
+    """Cycles of one set: delivered ÷ usable capacity, plus the cycles before ZEPHYR."""
+
+    def __init__(self, coordinator: SetCoordinator, entry: ZephyrConfigEntry, runtime: ZephyrRuntime, energy: EnergyRecorder) -> None:
+        super().__init__(coordinator, entry, "cycles", "sensor")
+        self._runtime = runtime
+        self._energy = energy
+        self._entry = entry
+
+    def _cycles(self) -> Cycles | None:
+        return _cycles_of(self.coordinator, self._runtime, self._energy, self._entry)
+
+    @property
+    def available(self) -> bool:
+        return self._cycles() is not None
+
+    @callback
+    def _handle_coordinator_update(self) -> None:
+        """The counters, not the coordinator, decide when to write."""
+
+
+class ZephyrCyclesTotalSensor(InstallationIds, _CyclesBase):
+    """Cycles of the whole battery, weighted over the sets by their usable capacity."""
+
+    _attr_has_entity_name = True
+
+    def __init__(self, runtime: ZephyrRuntime, energy: EnergyRecorder, entry: ZephyrConfigEntry) -> None:
+        self._runtime = runtime
+        self._energy = energy
+        self._entry = entry
+        self._attr_unique_id = f"{entry.entry_id}_cycles"
+        self._attr_translation_key = "cycles_total"
+        self.entity_id = "sensor.zephyr_cycles"
+        self._attr_device_info = installation_device(entry)
+
+    def _cycles(self) -> Cycles | None:
+        sets = [
+            c
+            for c in (_cycles_of(k, self._runtime, self._energy, self._entry) for k in self._runtime.coordinators.values())
+            if c is not None
+        ]
+        return total_cycles(sets)
 
 
 # --- planned appliances (B36) ------------------------------------------------------------

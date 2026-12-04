@@ -22,7 +22,16 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.event import async_call_later
 from homeassistant.util import dt as dt_util
 
-from .const import CONF_PLAN_BUFFER, CONF_SET_NAME, CONF_SET_PHASE, CONF_TARIFF_ADVANCE_MONTH, DOMAIN, PHASES, SET_NAME_MAX
+from .const import (
+    CONF_PLAN_BUFFER,
+    CONF_SET_CYCLES_BEFORE,
+    CONF_SET_NAME,
+    CONF_SET_PHASE,
+    CONF_TARIFF_ADVANCE_MONTH,
+    DOMAIN,
+    PHASES,
+    SET_NAME_MAX,
+)
 from .core.device_table import pack_info
 from .core.engine import mode_options
 from .core.forecast_plan import ACTION_KEYS, PlanOutcome, reason
@@ -467,6 +476,9 @@ def sets_view(hass: HomeAssistant, entry: ZephyrConfigEntry) -> dict[str, Any]:
                 "number": coordinator.number,
                 "name": coordinator.name_own,
                 "phase": coordinator.phase,
+                "cycles_before": entry.subentries[coordinator.subentry_id].data.get(CONF_SET_CYCLES_BEFORE)
+                if coordinator.subentry_id in entry.subentries
+                else None,
                 "host": coordinator.host,
                 "serial": coordinator.serial,
                 "model": coordinator.model_name,
@@ -548,6 +560,7 @@ async def ws_sets_offgrid(hass: HomeAssistant, connection: ActiveConnection, msg
                 vol.Required("id"): str,
                 vol.Optional("name"): vol.Any(None, vol.All(str, vol.Length(max=SET_NAME_MAX))),
                 vol.Optional("phase"): vol.Any(None, "", vol.In(PHASES)),
+                vol.Optional("cycles_before"): vol.Any(None, vol.All(vol.Coerce(float), vol.Range(min=0, max=100_000))),
             }
         ],
     }
@@ -580,6 +593,11 @@ def ws_sets_update(hass: HomeAssistant, connection: ActiveConnection, msg: dict[
                 data[conf] = value
             else:
                 data.pop(conf, None)
+        if "cycles_before" in item:  # OPDRACHT-sensoren-pack-cycli §2: added to the own count
+            if item["cycles_before"]:
+                data[CONF_SET_CYCLES_BEFORE] = round(float(item["cycles_before"]), 1)
+            else:
+                data.pop(CONF_SET_CYCLES_BEFORE, None)
         name = data.get(CONF_SET_NAME) or None
         title = set_title(coordinator.number, coordinator.model_name, name)
         if data == dict(subentry.data) and title == subentry.title:

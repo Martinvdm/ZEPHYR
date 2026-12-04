@@ -19,6 +19,8 @@ CONF_SET_NAME: Final = "name"
 CONF_SET_PHASE: Final = "phase"
 """Phase of a set: L1, L2, L3, or absent (unknown). SPEC-meerdere-sets §2.1."""
 PHASES: Final = ("L1", "L2", "L3")
+CONF_SET_CYCLES_BEFORE: Final = "cycles_before"
+"""Cycles of a set before ZEPHYR (from the app or another integration), added to the own count."""
 SET_NAME_MAX: Final = 30
 CONF_PRODUCT: Final = "product"
 CONF_NUMBER: Final = "number"
