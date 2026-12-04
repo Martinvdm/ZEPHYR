@@ -20,7 +20,8 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
-from .core.aircos import shared_with
+from .core.aircos import AircoConfig, shared_with
+from .core.counter_day import CounterDay
 from .core.devices import FLOORS, DayEnergy
 from .core.solar_now import watts
 
@@ -52,6 +53,18 @@ def _fraction(value: Any) -> float:
 
 
 DEFAULT_FLOOR = {"washer": "attic", "dryer_heat_pump": "attic", "dryer_condenser": "attic", "dishwasher": "ground", AIRCO: "ground"}
+ENERGY_UNITS = {"Wh": 0.001, "kWh": 1.0, "MWh": 1000.0}
+
+
+def kwh_of(state: State | None) -> float | None:
+    """A counter's value in kWh (Wh, kWh, MWh), None when unknown."""
+    if state is None or state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
+        return None
+    factor = ENERGY_UNITS.get(state.attributes.get("unit_of_measurement") or "kWh")
+    try:
+        return None if factor is None else float(state.state) * factor
+    except ValueError:
+        return None
 
 
 class StroomDevices:
@@ -61,6 +74,8 @@ class StroomDevices:
         self.hass = hass
         self.runtime = runtime
         self.energy = DayEnergy()
+        self.counters = CounterDay()
+        """kWh today of the large consumers the battery may feed (a heat pump)."""
         self.floors: dict[str, str] = {}
         self.hidden: set[str] = set()
         self._store: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry_id}.house")
@@ -77,6 +92,13 @@ class StroomDevices:
             return []
         return [(a.id, a.name, a.kind, a.power_entity) for a in manager.appliances.values() if a.power_entity]
 
+    def ordinary(self) -> list[AircoConfig]:
+        """Large consumers the battery may feed (``not_from_battery`` off): shown as ordinary consumers."""
+        control = self.runtime.control
+        if control is None:
+            return []
+        return [c for c in control.consumers if not c.not_from_battery]
+
     def has_airco(self) -> bool:
         control = self.runtime.control
         return control is not None and control.excluded is not None
@@ -91,6 +113,7 @@ class StroomDevices:
         self.floors = {str(k): str(v) for k, v in (stored.get("floors") or {}).items() if v in FLOORS}
         self.hidden = {str(x) for x in stored.get("hidden") or []}
         self.energy.restore(stored.get("energy"), dt_util.now().date())
+        self.counters.restore(stored.get("counters"))
         self.picture = self._clean_picture(stored.get("picture"))
         unsubs: list[Callable[[], None]] = []
         entities = [p[3] for p in self.plugs()]
@@ -98,6 +121,11 @@ class StroomDevices:
             unsubs.append(async_track_state_change_event(self.hass, entities, self._on_plug))
             for device_id, _name, _kind, entity in self.plugs():
                 self._observe(device_id, self.hass.states.get(entity))
+        counters = [e for c in self.ordinary() for e in c.energy_entities]
+        if counters:
+            unsubs.append(async_track_state_change_event(self.hass, counters, self._on_counter))
+            for entity in counters:
+                self._count(entity, self.hass.states.get(entity))
         unsubs.append(async_track_time_interval(self.hass, self._save, timedelta(minutes=5)))
 
         def stop() -> None:
@@ -109,7 +137,13 @@ class StroomDevices:
 
     async def _save(self, _now: Any = None) -> None:
         await self._store.async_save(
-            {"floors": self.floors, "hidden": sorted(self.hidden), "energy": self.energy.as_dict(), "picture": self.picture}
+            {
+                "floors": self.floors,
+                "hidden": sorted(self.hidden),
+                "energy": self.energy.as_dict(),
+                "counters": self.counters.as_dict(),
+                "picture": self.picture,
+            }
         )
 
     # --- own picture --------------------------------------------------------------------
@@ -221,6 +255,13 @@ class StroomDevices:
             if power_entity == entity:
                 self._observe(device_id, event.data["new_state"])
 
+    @callback
+    def _on_counter(self, event: Event[EventStateChangedData]) -> None:
+        self._count(event.data["entity_id"], event.data["new_state"])
+
+    def _count(self, entity: str, state: State | None) -> None:
+        self.counters.observe(entity, kwh_of(state), time.time(), dt_util.now().date().isoformat())
+
     def _observe(self, device_id: str, state: State | None) -> None:
         now = dt_util.now()
         value = None
@@ -229,6 +270,17 @@ class StroomDevices:
         self.energy.observe(device_id, value, time.time(), now.date(), dt_util.start_of_local_day().timestamp())
 
     # --- view -------------------------------------------------------------------------
+
+    def _power_entity(self, entity: str | None) -> float | None:
+        """W from a consumer's own power meter (W or kW); a current meter is left to the counter."""
+        if entity is None:
+            return None
+        state = self.hass.states.get(entity)
+        if state is None or state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
+            return None
+        if state.attributes.get("unit_of_measurement") not in ("W", "kW"):
+            return None
+        return watts(state.state, state.attributes.get("unit_of_measurement"))
 
     def view(
         self,
@@ -257,6 +309,27 @@ class StroomDevices:
                     "shown": device_id not in self.hidden,
                     "power_w": None if power is None else round(power),
                     "today_kwh": round(self.energy.today(device_id, epoch, now.date(), midnight), 3),
+                }
+            )
+        day = now.date().isoformat()
+        for consumer in self.ordinary():
+            # OPDRACHT-verbruikers-temperatuur: a heat pump the battery may feed is an ordinary consumer.
+            kwh = [self.counters.today(e, day) for e in consumer.energy_entities]
+            powers = [self.counters.power(e, epoch) for e in consumer.energy_entities]
+            power = self._power_entity(consumer.power_entity)
+            if power is None and any(p is not None for p in powers):
+                power = sum(p or 0.0 for p in powers)
+            out.append(
+                {
+                    "id": consumer.id,
+                    "name": consumer.name or None,
+                    "kind": consumer.kind,
+                    "floor": self.floors.get(consumer.id) or consumer.floor or "ground",
+                    "shown": consumer.id not in self.hidden,
+                    "power_w": None if power is None else round(power),
+                    "today_kwh": None if all(k is None for k in kwh) else round(sum(k or 0.0 for k in kwh), 3),
+                    "today_complete": all(self.counters.complete(e, day) for e in consumer.energy_entities),
+                    "from_battery": True,
                 }
             )
         control = self.runtime.control

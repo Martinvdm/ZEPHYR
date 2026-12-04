@@ -626,6 +626,9 @@ class PlanRunner:
             chart["mode"] = self.price_forecast.mode
             chart["compare"] = self.price_forecast.compare
         view["price_forecast"] = chart
+        use = self.runtime.temperature_use
+        # OPDRACHT-verbruikers-temperatuur: a heat pump the battery may feed, as an ordinary consumer in Plan Nu.
+        view["consumers"] = use.plan_consumers() if use is not None and use.enabled else []
         return view
 
     async def async_calculate(self) -> PlanOutcome | None:
