@@ -16019,7 +16019,7 @@ var $ = class extends w {
     </article>`;
 	}
 	renderNow(e) {
-		let t = e.action ?? "standby", n = e.battery_w !== null && Math.abs(e.battery_w) >= 10 ? ` · ${k(e.battery_w, this.locale)}` : "", r = e.grid_w === null ? [] : Yi(yn(e.solar_w, e.grid_w, e.battery_w).paths), i = Wi(e.reason_code);
+		let t = e.action ?? "standby", n = e.battery_w !== null && Math.abs(e.battery_w) >= 10 ? ` · ${k(e.battery_w, this.locale).replace(" ", "\xA0")}` : "", r = e.grid_w === null ? [] : Yi(yn(e.solar_w, e.grid_w, e.battery_w).paths), i = Wi(e.reason_code);
 		return b`<article class="card">
       <div class="label">
         <span class="dot" style="background:${L(t)}"></span
@@ -16706,10 +16706,17 @@ var $ = class extends w {
       }
       .now-top {
         display: flex;
-        flex-wrap: wrap;
         justify-content: space-between;
-        align-items: center;
+        align-items: flex-start;
         gap: 12px;
+      }
+      /* The title may break over two lines; the P1 block stays on the right (04-12). */
+      .now-top .big {
+        flex: 1 1 auto;
+        min-width: 0;
+      }
+      .now-top .p1 {
+        flex: 0 0 auto;
       }
       .p1 {
         text-align: right;

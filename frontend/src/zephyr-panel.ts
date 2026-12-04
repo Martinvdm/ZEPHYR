@@ -1663,7 +1663,7 @@ export class ZephyrPanel extends LitElement {
     const action = now.action ?? "standby";
     const power =
       now.battery_w !== null && Math.abs(now.battery_w) >= 10
-        ? ` · ${watts(now.battery_w, this.locale)}`
+        ? ` · ${watts(now.battery_w, this.locale).replace(" ", "\u00a0")}`
         : "";
     // One measurement for all flows; five fixed rows so the card does not jump (0.8.90).
     const rows =
@@ -2446,10 +2446,17 @@ export class ZephyrPanel extends LitElement {
       }
       .now-top {
         display: flex;
-        flex-wrap: wrap;
         justify-content: space-between;
-        align-items: center;
+        align-items: flex-start;
         gap: 12px;
+      }
+      /* The title may break over two lines; the P1 block stays on the right (04-12). */
+      .now-top .big {
+        flex: 1 1 auto;
+        min-width: 0;
+      }
+      .now-top .p1 {
+        flex: 0 0 auto;
       }
       .p1 {
         text-align: right;
