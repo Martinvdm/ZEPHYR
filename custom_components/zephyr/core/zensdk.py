@@ -36,12 +36,15 @@ ACTIVE_POWER_THRESHOLD: Final = 20.0
 
 # --- Write rules ------------------------------------------------------------
 
-WRITABLE_PROPERTIES: Final = frozenset({"acMode", "inputLimit", "outputLimit", "smartMode", "socSet", "minSoc", "gridReverse"})
-"""The only properties ZEPHYR ever writes (SPEC-basis §3.2)."""
-
-NEVER_WRITE: Final = frozenset(
-    {"gridStandard", "gridOffMode", "batCalTime", "inverseMaxPower", "chargeMaxLimit", "Fanmode", "Fanspeed", "lampSwitch"}
+WRITABLE_PROPERTIES: Final = frozenset(
+    {"acMode", "inputLimit", "outputLimit", "smartMode", "socSet", "minSoc", "gridReverse", "gridOffMode"}
 )
+"""The only properties ZEPHYR ever writes (SPEC-basis §3.2). ``gridOffMode`` (the off-grid socket)
+only on a user's action, alone, and only on (0) or off (2) (OPDRACHT-offgrid-stopcontact)."""
+GRID_OFF_ON: Final = 0
+GRID_OFF_OFF: Final = 2
+
+NEVER_WRITE: Final = frozenset({"gridStandard", "batCalTime", "inverseMaxPower", "chargeMaxLimit", "Fanmode", "Fanspeed", "lampSwitch"})
 """Installation or manufacturer settings; ZEPHYR must never write these. So a change of
 ``chargeMaxLimit`` or ``inverseMaxPower`` always comes from someone else (OPDRACHT-setgrenzen-melding)."""
 
@@ -215,6 +218,7 @@ def parse_report(data: Mapping[str, Any]) -> SetReport:
         rssi=_int(props, "rssi"),
         pack_count=_int(props, "packNum") or len(packs),
         packs=packs,
+        grid_off_mode=_int(props, "gridOffMode") if "gridOffMode" in props else None,
     )
 
 
@@ -323,6 +327,11 @@ def soc_limits_command(min_soc: float, max_soc: float) -> dict[str, int]:
     return {"minSoc": round(min_soc * 10), "socSet": round(max_soc * 10), "smartMode": 0}
 
 
+def offgrid_command(on: bool) -> dict[str, int]:
+    """The off-grid socket on (0) or off (2), alone (OPDRACHT-offgrid-stopcontact; economic is not offered)."""
+    return {"gridOffMode": GRID_OFF_ON if on else GRID_OFF_OFF}
+
+
 def grid_reverse_command(allow_export: bool) -> dict[str, int]:
     """Allow or block export of surplus solar (does not stop battery export)."""
     value = GridReverse.ALLOWED if allow_export else GridReverse.BLOCKED
@@ -347,6 +356,12 @@ def validate_command(props: Mapping[str, int]) -> None:
         "minSoc": (0, 500),
         "gridReverse": (0, 2),
     }
+    if "gridOffMode" in props:
+        if len(props) != 1:
+            raise ZenSdkError("gridOffMode is written alone")
+        if props["gridOffMode"] not in (GRID_OFF_ON, GRID_OFF_OFF):
+            raise ZenSdkError("gridOffMode: only 0 (on) or 2 (off)")
+        return
     for key, value in props.items():
         lo, hi = checks[key]
         if not lo <= value <= hi:

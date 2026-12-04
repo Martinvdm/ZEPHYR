@@ -1268,7 +1268,8 @@ class ZephyrEngine:
                 commands.append(Command(view.key, soc_limits_command(s.min_soc, s.max_soc), "soc_limits", cause))
                 self._record(state, cause, now)
         target = targets.get(view.key, 0)
-        offgrid = r.offgrid_power > 0
+        # OPDRACHT-offgrid-stopcontact §7: no standby while the off-grid socket is on and feeds something.
+        offgrid = r.grid_off_mode != 2 and r.offgrid_power > 5
         if target == 0:
             state.zero_since = state.zero_since if state.zero_since is not None else now
         else:

@@ -29,7 +29,7 @@ DAYS_KEPT = 7
 _MAX_EVENTS = 100_000
 """Upper bound per list; at one event per second that is more than a day."""
 
-FLASH_CAUSES: Final = ("standby", "soc_limits", "startup", "grid_reverse", "test")
+FLASH_CAUSES: Final = ("standby", "soc_limits", "startup", "grid_reverse", "test", "offgrid")
 """Causes of flash writes (PLAN-M4b §2.7); ``startup``: SOC limits when the set is first seen."""
 KINDS: Final = ("ram", "flash", "skipped", "superseded", "relay", "relay_commanded", "pack_state")
 RELAY_CAUSES: Final = ("start", "stop", "direction", "standby")

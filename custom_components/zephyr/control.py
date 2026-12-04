@@ -91,7 +91,7 @@ from .core.shortfall import ShortfallWatch, sample_from
 from .core.solar_now import CounterPower, total, watts
 from .core.stroom import ZERO_REASONS, RegulationLog, ZeroScore
 from .core.test_summary import IdleSmall, summarize
-from .core.zensdk import power_command, standby_command
+from .core.zensdk import GRID_OFF_OFF, GRID_OFF_ON, offgrid_command, power_command, standby_command
 from .handover import Handover, park, take
 from .log_file import FLUSH_EVERY, MAX_LINES, LogFile
 from .writer import HOUR, SetWriter
@@ -206,6 +206,9 @@ class ZephyrControl:
         self._writes_store: Store[dict[str, Any]] = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}.writes")
         self._last_own: dict[str, dict[str, int]] = {}
         self._logged_probe_seq = 0
+        self.offgrid: dict[str, dict[str, Any]] = {}
+        """OPDRACHT-offgrid-stopcontact: per set the user's last socket command (wanted, pending,
+        tries, failed_at, the mode reported when it failed, writes, last write)."""
         self.shortfalls: dict[str, ShortfallWatch] = {}
         """OPDRACHT-set-vermogen-temperatuur: per set the periods it did less than its limit."""
         self._shortfall_seen: dict[str, Any] = {}
@@ -820,6 +823,87 @@ class ZephyrControl:
                         pack_temp_c=info["pack_temp_max_c"],
                         cause=info["cause"],
                     )
+
+    # --- off-grid socket (OPDRACHT-offgrid-stopcontact, OPDRACHT-offgrid-paneel-data) -------
+
+    OFFGRID_CHECK_S: Final = 15.0
+    OFFGRID_TRIES: Final = 2
+    OFFGRID_MODES: Final = {0: "on", 1: "eco", 2: "off"}
+
+    async def async_set_offgrid(self, key: str, mode: str) -> str | None:
+        """The user switches the off-grid socket ``on`` or ``off``; None when written, else why not
+        (``shadow``: ZEPHYR writes nothing; ``not_supported``: offline or no socket)."""
+        coordinator = self.runtime.coordinators.get(key)
+        data = coordinator.data if coordinator is not None else None
+        report = data.report if data is not None and data.online else None
+        if report is None or report.grid_off_mode is None or key not in self.writers:
+            return "not_supported"
+        if self.shadow:
+            self._log_event("offgrid", set=coordinator.number if coordinator else None, mode=mode, written=False, why="shadow")
+            return "shadow"
+        state = self.offgrid.setdefault(key, {"writes": 0})
+        state.update({"wanted": GRID_OFF_ON if mode == "on" else GRID_OFF_OFF, "pending": mode, "tries": 0, "failed_at": None})
+        await self._offgrid_write(key)
+        return None
+
+    async def _offgrid_write(self, key: str) -> None:
+        state = self.offgrid[key]
+        props = offgrid_command(state["wanted"] == GRID_OFF_ON)
+        ok = await self.writers[key].send_now(props)
+        state["tries"] += 1
+        state["writes"] += 1
+        state["last_write"] = {"at": dt_util.utcnow().isoformat(timespec="seconds"), "value": state["wanted"], "sent": ok}
+        if ok:
+            self._count_written(key, ["offgrid"])  # in flash, probably: counted as such (B33)
+        self._log_event("offgrid", set=self.runtime.coordinators[key].number, mode=state["pending"], written=ok, attempt=state["tries"])
+        async_call_later(self.hass, self.OFFGRID_CHECK_S, partial(self._offgrid_check, key))
+
+    @callback
+    def _offgrid_check(self, key: str, _now: Any) -> None:
+        state = self.offgrid.get(key)
+        if state is None or state.get("pending") is None:
+            return
+        data = self.runtime.coordinators[key].data
+        report = data.report if data is not None else None
+        if report is not None and report.grid_off_mode == state["wanted"]:
+            state["pending"] = None
+            return
+        if state["tries"] < self.OFFGRID_TRIES:
+            self.hass.async_create_task(self._offgrid_write(key), "zephyr: off-grid socket again")
+            return
+        state["pending"] = None
+        state["failed_at"] = dt_util.utcnow().isoformat(timespec="seconds")
+        state["failed_mode"] = None if report is None else report.grid_off_mode
+        self._log_event("offgrid_failed", set=self.runtime.coordinators[key].number, wanted=state["wanted"])
+
+    def offgrid_view(self, key: str) -> dict[str, Any] | None:
+        """For zephyr/sets: the socket as the set reports it; None when the set has none."""
+        coordinator = self.runtime.coordinators.get(key)
+        data = coordinator.data if coordinator is not None else None
+        report = data.report if data is not None else None
+        if report is None or report.grid_off_mode is None:
+            return None
+        state = self.offgrid.get(key, {})
+        failed_at = state.get("failed_at")
+        if failed_at is not None and report.grid_off_mode != state.get("failed_mode"):
+            failed_at = state["failed_at"] = None  # the set reported another mode itself (the app)
+        return {
+            "mode": self.OFFGRID_MODES.get(report.grid_off_mode, str(report.grid_off_mode)),
+            "power_w": round(report.offgrid_power) if report.offgrid_power is not None else None,
+            "pending": state.get("pending"),
+            "failed_at": failed_at,
+            "shadow": self.shadow,
+        }
+
+    def offgrid_diagnostics(self) -> dict[str, Any]:
+        return {
+            str(self.runtime.coordinators[key].number): {
+                "reported": (self.offgrid_view(key) or {}).get("mode"),
+                **{k: v for k, v in state.items() if k in ("writes", "last_write", "failed_at", "pending")},
+            }
+            for key, state in self.offgrid.items()
+            if key in self.runtime.coordinators
+        }
 
     def shortfall_view(self, key: str) -> dict[str, Any] | None:
         watch = self.shortfalls.get(key)

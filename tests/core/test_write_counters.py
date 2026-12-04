@@ -32,7 +32,7 @@ def test_counters_continue_over_a_restart() -> None:
     assert snap["ram_24h"] == 4 and snap["ram_1h"] == 3  # 90 000, 90 500 and the new one
     assert snap["flash_24h"] == 1 and snap["flash_by_cause"]["standby"] == 1
     assert snap["days"][0]["ram"] == 5 and snap["days"][0]["flash_by_cause"] == {"standby": 1}
-    assert snap["flash_by_cause"] == {"standby": 1, "soc_limits": 0, "startup": 0, "grid_reverse": 0, "test": 0}
+    assert snap["flash_by_cause"] == {"standby": 1, "soc_limits": 0, "startup": 0, "grid_reverse": 0, "test": 0, "offgrid": 0}
 
     # The first report after the restart: same acStatus, no switch; a change counts.
     after.observe_ac_status(1, 31.0)
