@@ -34,7 +34,10 @@ def test_abort_reasons() -> None:
     assert abort_reason(**ok | {"foreign": True}) == "foreign"
     assert abort_reason(**ok | {"p1_ok": False}) == "p1"
     assert abort_reason(**ok | {"soc": [24.0]}) == "soc"
-    assert abort_reason(**ok | {"house_w": [400.0, 700.0]}) == "load_jump"  # a jump of 300 W
+    assert abort_reason(**ok | {"house_w": [400.0, 700.0, 710.0]}) == "load_jump"  # a jump of 300 W, twice
+    # F.1: one odd reading is no jump (a slow meter still showing the step before).
+    assert abort_reason(**ok | {"house_w": [400.0, 700.0]}) is None
+    assert abort_reason(**ok | {"house_w": [400.0, 700.0, 420.0]}) is None
     assert abort_reason(**ok | {"fault": True}) == "fault"
 
 
@@ -80,3 +83,15 @@ def test_passive_band_counts_a_stable_limit_once() -> None:
     assert again.view() == bands.view()
     again.prune("2026-12-05")
     assert again.view() == {}
+
+
+def test_an_aborted_run_proposes_nothing_and_says_how_far_it_got() -> None:
+    """F.2: aborted after −150 and −100 W: no proposal; delivered down to 100 W, lower not tested."""
+    from zephyr_core.small_power import partial
+
+    steps = [_step(-150, 149.4), _step(-100, 99.5)]
+    got = partial(steps)
+    assert got["deliver"] == {"ok_down_to": 100, "lower_tested": False}
+    assert got["charge"] == {"ok_down_to": None, "lower_tested": False}
+    every = [_step(p, abs(p)) for p, _ in STEPS]
+    assert partial(every)["deliver"] == {"ok_down_to": 30, "lower_tested": True}

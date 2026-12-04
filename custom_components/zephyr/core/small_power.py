@@ -25,7 +25,9 @@ STEPS: Final[tuple[tuple[int, float], ...]] = (
 )
 """(W, seconds): + charging from the grid, − delivering. A constant, to adjust per model later."""
 PAUSE_S: Final = 20.0
-"""0 W in RAM between two steps (no standby: that costs a flash write)."""
+"""0 W in RAM at the change from delivering to charging (no standby: that costs a flash write).
+Steps in the same direction follow each other without a pause: at 0 W a set opens its relay by
+itself, and the next step then starts cold (first measurement 4-12, F.3)."""
 
 SOC_START: Final = (30.0, 80.0)
 SOC_ABORT: Final = (25.0, 85.0)
@@ -100,9 +102,19 @@ def abort_reason(
         return "p1"
     if any(v is None or not SOC_ABORT[0] <= v <= SOC_ABORT[1] for v in soc):
         return "soc"
-    if len(house_w) >= 2 and max(house_w) - min(house_w) > LOAD_JUMP_W:
+    if load_jump(house_w):
         return "load_jump"
     return None
+
+
+def load_jump(house_w: Sequence[float]) -> bool:
+    """The house load per new P1 measurement in this step (P1 minus the battery at the moment of
+    the measurement, the first one after a change left out): a jump only when the last two both
+    differ more than ``LOAD_JUMP_W`` from the first (F.1: one late or odd reading is no jump)."""
+    if len(house_w) < 3:
+        return False
+    first = house_w[0]
+    return all(abs(v - first) > LOAD_JUMP_W for v in house_w[-2:])
 
 
 def step_ok(summary: Mapping[str, Any]) -> bool:
@@ -118,6 +130,19 @@ def step_ok(summary: Mapping[str, Any]) -> bool:
     if abs(float(deviation)) > max(WITHIN_W, power * WITHIN_SHARE) or float(stdev) >= STDEV_MAX_W:
         return False
     return efficiency is None or float(efficiency) >= EFFICIENCY_MIN
+
+
+def partial(steps: Sequence[Mapping[str, Any]], series: Sequence[tuple[int, float]] = STEPS) -> dict[str, Any]:
+    """An aborted run (F.2): per direction down to which power it passed, and whether every lower
+    step of the series was tested. Not a proposal: lower may well work."""
+    out: dict[str, Any] = {}
+    tested = {int(s.get("power") or 0) for s in steps if s.get("samples")}
+    for direction, sign in (("deliver", -1), ("charge", 1)):
+        good = [abs(int(s["power"])) for s in steps if int(s.get("power") or 0) * sign > 0 and step_ok(s)]
+        lowest = min(good) if good else None
+        lower = [p for p, _ in series if p * sign > 0 and (lowest is None or abs(p) < lowest)]
+        out[direction] = {"ok_down_to": lowest, "lower_tested": all(p in tested for p in lower)}
+    return out
 
 
 def proposal(steps: Sequence[Mapping[str, Any]]) -> dict[str, int | None]:
