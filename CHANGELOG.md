@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### 0.8.296 — Air conditioners on one meter without blocked modes
+- Air conditioners on one meter that may run from the battery (no mode chosen) are again one row in *Consumers today*, with each unit's climate state, and *Rest of the house* counts their meter once.
+
 ### 0.8.295 — Smallest power per model and settable
 - The smallest power now comes from the model: the 2400 AC+ delivers from 50 W and charges from 100 W (measured). Unknown models keep 100 W.
 - New settings *Smallest delivering power* and *Smallest charging power* (empty = the model's standard), live, also as number entities (0 = automatic). Values below what the model reaches stably are refused.
