@@ -80,6 +80,8 @@ class DistSet:
     """In standby (smartMode 0): a start from here is a cold start (M7c §9)."""
     startup_s: float | None = None
     """Start time of the model from the device table, until one is learned."""
+    cold_startup_s: float | None = None
+    """The same from 0 W; None = ``startup_s``."""
 
     def limit(self, direction: int) -> float:
         if direction > 0:
@@ -104,8 +106,11 @@ class _State:
     """Measured start times while awake (last 10)."""
     start_cold: bool = False
     model_startup: float | None = None
+    model_cold: float | None = None
     failed: int = 0
     failed_at: list[float] = field(default_factory=list)
+    woke_at: float | None = None
+    """While starting: when the set first showed power (progress: 15 s more from here)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -158,9 +163,13 @@ class Distributor:
         """M7c §9: median start time per set, cold (from standby) and awake; the model's until learned."""
         state = self._states.get(key)
         model = None if state is None else state.model_startup
+        model_cold = None if state is None or state.model_cold is None else state.model_cold
         cold = None if state is None or not state.cold_times else statistics.median(state.cold_times)
         warm = None if state is None or not state.warm_times else statistics.median(state.warm_times)
-        return {"cold_s": cold if cold is not None else model, "awake_s": warm if warm is not None else model}
+        return {
+            "cold_s": cold if cold is not None else (model_cold if model_cold is not None else model),
+            "awake_s": warm if warm is not None else model,
+        }
 
     def reset(self) -> None:
         """Back to no active set (one set, standby, mode change)."""
@@ -200,6 +209,7 @@ class Distributor:
         known = self._by_key.get(key)
         # Cold: in standby, or idle at 0 W (the set's own idle state needs as long as standby).
         state.start_cold = known is not None and (known.standby or abs(known.power) < TAKEOVER_W)
+        state.woke_at = None
         state.starts = [t for t in state.starts if now - t < 3600] + [now]
         self.active.append(key)
         self._last_add = now
@@ -255,6 +265,7 @@ class Distributor:
         self._by_key = by_key
         for one in sets:
             self._state(one.key).model_startup = one.startup_s
+            self._state(one.key).model_cold = one.cold_startup_s
         direction = (target > 0) - (target < 0)
         demand = abs(target)
         self._follow = follow
@@ -317,7 +328,13 @@ class Distributor:
                 if self._swap_out is not None:
                     self._stop(self._swap_out, now)
                     self.counts["swaps"] += 1
-            elif now - state.start_at >= (COLD_TIMEOUT if state.start_cold else START_TIMEOUT):
+                continue
+            if state.woke_at is None and s.power * direction >= TAKEOVER_W:
+                state.woke_at = now  # progress: it shows power, give it 15 s more from here
+            limit = COLD_TIMEOUT if state.start_cold else START_TIMEOUT
+            if state.woke_at is not None:
+                limit = max(limit, state.woke_at - state.start_at + START_TIMEOUT)
+            if now - state.start_at >= limit:
                 others = [o for o in sets if o.key != key and o.key not in self.active and self._available(o, direction, now)]
                 if not others and len(self.active) == 1:
                     # No other set can take over: keep this one (it may still come) rather than none at all.

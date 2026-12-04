@@ -92,7 +92,15 @@ class ShadowStore:
             data["distributor"] = {
                 "counts": dict(d.counts),
                 "transition_wh": d.transition_wh,
-                "sets": {k: {"start_times": list(s.start_times), "failed": s.failed} for k, s in d._states.items()},
+                "sets": {
+                    k: {
+                        "start_times": list(s.start_times),
+                        "cold_times": list(s.cold_times),
+                        "warm_times": list(s.warm_times),
+                        "failed": s.failed,
+                    }
+                    for k, s in d._states.items()
+                },
                 "would_swap": [{**w, "at": _to_wall(w["at"], now_mono, now_wall)} for w in d.would_swap],
             }
         return data
@@ -175,6 +183,10 @@ class ShadowStore:
             for key, s in (saved.get("sets") or {}).items():
                 state = d._state(key)
                 state.start_times = ([*s.get("start_times", []), *state.start_times])[-10:]
+                # M7c §9: the learned start times per set survive a restart (live 4-12: 5 s default
+                # after every restart while the 800 Plus took 17 s from 0 W).
+                state.cold_times = ([*s.get("cold_times", []), *state.cold_times])[-10:]
+                state.warm_times = ([*s.get("warm_times", []), *state.warm_times])[-10:]
                 state.failed += int(s.get("failed") or 0)
             d.would_swap = [
                 {**w, "at": _to_mono(w.get("at"), now_mono, now_wall)}

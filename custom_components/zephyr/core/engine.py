@@ -21,7 +21,7 @@ from typing import Any, Final
 
 from .controller import ControllerInput, ZeroMeterController
 from .counters import SetCounters
-from .device_table import charging_allowed_by_temperature, delivering_allowed_by_temperature, startup_time
+from .device_table import charging_allowed_by_temperature, cold_startup_time, delivering_allowed_by_temperature, startup_time
 from .distributor import FAST, NORMAL, PLANNED, Distributor, DistSet
 from .excluded_load import exclusion_for_controller
 from .grid_filter import GridFilter
@@ -1400,6 +1400,7 @@ class ZephyrEngine:
                     pv=r.solar_power,
                     standby=self._sets.get(v.key, _SetState()).standby,
                     startup_s=startup_time(r.product),
+                    cold_startup_s=cold_startup_time(r.product),
                 )
             )
         if self.mode in (Mode.FAST_CHARGE, Mode.FAST_DISCHARGE):
