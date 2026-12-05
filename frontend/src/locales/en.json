@@ -844,6 +844,11 @@
         "help": "Empty: the month peak so far.",
         "more": "Automatic (empty): the highest of 2.5 kW and the peak of this month so far. ZEPHYR then only avoids a new, higher monthly peak. A fixed target (e.g. 3.5 kW) holds the whole month; lower than 2.5 kW brings nothing."
       },
+      "peak_reserve_kwh": {
+        "label": "Reserve for peaks",
+        "help": "Empty: 2 kWh per set.",
+        "more": "The planner keeps this charge for peaks, on top of the buffer, so there is charge left in the evening to shave a quarter. Automatic (empty): 2 kWh per set, at most 30 % of the usable charge (the backtest on Flemish meter data). 0 = no reserve; the planner then only weighs a new monthly peak in euros."
+      },
       "peak_month_entity": {
         "label": "Month peak of the meter",
         "help": "Optional: the meter's peak of this month.",

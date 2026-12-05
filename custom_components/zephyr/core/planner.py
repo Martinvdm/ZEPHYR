@@ -132,6 +132,10 @@ class Battery:
     sets: int = 1
     """Number of sets: a band is looked up with the power of one set (the total spread over as
     few sets as can do it)."""
+    peak_kw: float | None = None
+    """OPDRACHT-capaciteitstarief §4: the target of quarter peak shaving (Flanders); None: off."""
+    peak_eur_per_kw: float = 0.0
+    """€ a new monthly peak costs per kW above ``peak_kw`` (capacity tariff incl. VAT / 12)."""
 
     def eta_at(self, charging: bool, kwh: float, hours: float) -> float:
         """Efficiency at an AC energy of ``kwh`` in ``hours`` (§6, power bands)."""
@@ -270,9 +274,25 @@ class Plan:
     """Expected net cost over the horizon (grid only, without switching costs or end value)."""
 
 
-def _choice(cfg: PlannerSettings, r: Step) -> float:
-    """Costs that only steer the choice (not in the grid costs): wear and the grid-charge threshold."""
-    return cfg.wear_cost * r.delivered + cfg.grid_charge_cost * r.grid_charged + BUFFER_RELEASE_MARGIN * r.buffer_used
+def _choice(cfg: PlannerSettings, r: Step, slot: Slot | None = None, battery: Battery | None = None) -> float:
+    """Costs that only steer the choice (not in the grid costs): wear, the grid-charge threshold
+    and a new monthly peak (``peak_cost``)."""
+    out = cfg.wear_cost * r.delivered + cfg.grid_charge_cost * r.grid_charged + BUFFER_RELEASE_MARGIN * r.buffer_used
+    if slot is not None and battery is not None:
+        out += peak_cost(slot, battery, r)
+    return out
+
+
+def peak_cost(slot: Slot, battery: Battery, r: Step) -> float:
+    """OPDRACHT-capaciteitstarief §4: € of the average grid import in ``slot`` above the target,
+    at the capacity tariff per kW per month. Counted per slot: a slot above the target makes a
+    new monthly peak whatever the other slots do, so every such slot must stay under it. The
+    planner then keeps charge for the hours with a high use and charges from the grid only
+    under the target; the regulator shaves within the quarter."""
+    if battery.peak_kw is None or battery.peak_eur_per_kw <= 0 or slot.hours <= 0:
+        return 0.0
+    kw = (r.grid_import + slot.other_import_kwh) / slot.hours
+    return max(kw - battery.peak_kw, 0.0) * battery.peak_eur_per_kw
 
 
 def _interp(values: list[float], energy: float, capacity: float, n: int) -> float:
@@ -366,7 +386,7 @@ def plan(
                 for a in options:
                     r = step(slot, battery, e, a, cfg.load_margin, cfg.curtail)
                     later = future[reached(done, r.energy_after)][_group(a)]
-                    row.append((a, r.cost + _choice(cfg, r) + _interp(later, r.energy_after, cap, n)))
+                    row.append((a, r.cost + _choice(cfg, r, slot, battery) + _interp(later, r.energy_after, cap, n)))
                 after.append(row)
             current[done] = {prev: [min(v + switch(prev, a) for a, v in row) for row in after] for prev in GROUPS}
         tables.append(current)
@@ -382,7 +402,7 @@ def plan(
         for a in options:
             r = step(slot, battery, energy, a, cfg.load_margin, cfg.curtail)
             later = tables[t + 1][reached(done, r.energy_after)][_group(a)]
-            total = r.cost + _choice(cfg, r) + switch(prev, a) + _interp(later, r.energy_after, cap, n)
+            total = r.cost + _choice(cfg, r, slot, battery) + switch(prev, a) + _interp(later, r.energy_after, cap, n)
             if best is None or total < best[0] - 1e-12:
                 best = (total, a, r)
         assert best is not None

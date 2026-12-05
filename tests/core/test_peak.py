@@ -175,3 +175,64 @@ def test_a_low_house_load_leaves_charging_at_full_power() -> None:
     r = _steps(_engine(target=5.0), 30, Plan.CHARGE, 300)
     assert r.reason.code is ReasonCode.PLAN_CHARGE
     assert r.setpoint == 2400
+
+
+# --- step 5: the planner (OPDRACHT-capaciteitstarief §4) ---------------------------------------
+
+
+def test_the_planner_keeps_charge_for_an_hour_above_the_target() -> None:
+    from zephyr_core.planner import Action as A
+    from zephyr_core.planner import Battery, Slot, plan
+
+    slots = [Slot(1.0, 0.35, 0.05, 0.5, 0.0), Slot(1.0, 0.30, 0.05, 4.5, 0.0)]
+    free = Battery(2.0, 2.4, 2.4, 1.0, 1.0)
+    assert plan(slots, free, 2.0).actions[0] is A.DELIVER  # the dearer hour first
+    shaving = Battery(2.0, 2.4, 2.4, 1.0, 1.0, peak_kw=2.5, peak_eur_per_kw=5.0)
+    result = plan(slots, shaving, 2.0)
+    assert result.actions[0] is A.HOLD and result.actions[1] is A.DELIVER
+    assert result.steps[1].grid_import == pytest.approx(2.5, abs=0.06)
+
+
+def test_the_peak_reserve_comes_on_top_of_the_buffer() -> None:
+    from zephyr_core.forecast_plan import BatteryInput
+
+    b = BatteryInput(10.0, 50.0, 10.0, 90.0, 2.4, 2.4, buffer=10.0, peak_reserve_kwh=2.0, peak_kw=3.0, peak_eur_per_kw=4.9)
+    assert b.reserve_kwh == pytest.approx(3.0)
+    battery = b.battery()
+    assert battery.reserve_kwh == pytest.approx(3.0) and battery.peak_kw == 3.0 and battery.peak_eur_per_kw == 4.9
+    assert BatteryInput(10.0, 50.0, 10.0, 30.0, 2.4, 2.4, peak_reserve_kwh=5.0).reserve_kwh == pytest.approx(2.0)
+
+
+# --- step 6: what the card shows (§6, §10) --------------------------------------------------------
+
+
+def test_the_card_shows_what_shaving_saved_and_the_last_quarter_that_went_over() -> None:
+    from zephyr_core.peak import panel_view
+
+    p = PeakShaver(enabled=True)
+    _run(p, T0, 300, 6000)
+    p.ceiling(T0 + 300, 2000, 0)
+    p.applied(0, -1500)  # the battery delivered 1.5 kW extra for the rest of the quarter
+    t = _run(p, T0 + 300, QUARTER_S - 300, 600)
+    p.observe(t, "2026-12", 0)
+    # Second quarter: over the target, the battery was empty.
+    _run(p, t, 300, 9000)
+    p.limit_reason = "empty"
+    p.ceiling(t + 300, 9000, 0)
+    t2 = _run(p, t + 300, QUARTER_S - 300, 3000)
+    p.observe(t2, "2026-12", 0)
+    tariff = {"eur_per_kw_year": 57.1, "incl_vat": False, "eur_per_kw_month": 57.1 * 1.06 / 12}
+    card = panel_view(p.view(), tariff)
+    assert card["shaved"]["count"] == 1 and card["exceeded"] == 1
+    assert card["month"]["peak_kw"] == pytest.approx(5.0, abs=0.02)
+    assert card["shaved"]["without_kw"] >= card["shaved"]["with_kw"]
+    failed = card["failed"]
+    assert failed is not None and failed["reason"] == "empty" and failed["peak_kw"] == pytest.approx(5.0, abs=0.02)
+    assert failed["cost_eur_year"] == pytest.approx((5.0 - 2.5) * 57.1 * 1.06 / 12, abs=0.1)
+    assert card["quarter"]["target_kw"] == card["target_kw"]
+
+
+def test_the_engine_says_why_a_quarter_could_not_be_held() -> None:
+    e = _engine()
+    _steps(e, 60, Plan.HOLD, 9000)
+    assert e.peak.limit_reason == "max_power"  # the set delivers its maximum (2400 W)

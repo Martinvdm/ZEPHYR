@@ -820,7 +820,10 @@ class ZephyrEngine:
             self.peak.applied(total, limited)
             return limited, Reason(reason.code, {**reason.params, "power": limited, "peak": target})
         _, deliver, _ = self._group_limits(primary, discharge_blocked)
-        limited = max(math.floor(ceiling / 10) * 10, -(int(deliver) // 10 * 10))
+        floor = -(int(deliver) // 10 * 10)
+        limited = max(math.floor(ceiling / 10) * 10, floor)
+        # Why a quarter that goes over could not be held (the card's "Mislukt").
+        self.peak.limit_reason = "empty" if deliver <= 0 else "max_power" if limited == floor else self.peak.limit_reason
         if limited >= total:
             return total, reason
         self.peak.applied(total, limited)

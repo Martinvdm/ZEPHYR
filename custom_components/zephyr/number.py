@@ -33,6 +33,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ZephyrConfigEntry, async
     entities: list[NumberEntity] = [ZephyrGridTarget(entry.runtime_data, entry, key) for key in TARGETS]
     entities += [ZephyrMaxPower(entry.runtime_data, entry, key) for key in (CONF_MAX_CHARGE_POWER, CONF_MAX_DELIVER_POWER)]
     entities += [ZephyrMinPower(entry.runtime_data, entry, key) for key in (CONF_MIN_POWER_DELIVER, CONF_MIN_POWER_CHARGE)]
+    from .peak_entities import ZephyrPeakTarget, peak_possible
+
+    if peak_possible(entry.runtime_data):  # OPDRACHT-capaciteitstarief: only in Flanders
+        entities.append(ZephyrPeakTarget(entry.runtime_data, entry))
     async_add_entities(entities)
 
 

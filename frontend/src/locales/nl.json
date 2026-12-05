@@ -844,6 +844,11 @@
         "help": "Leeg: de maandpiek tot nu.",
         "more": "Automatisch (leeg): het hoogste van 2,5 kW en de piek van deze maand tot nu. ZEPHYR voorkomt dan alleen een nieuwe, hogere maandpiek. Een vaste doelpiek (bijv. 3,5 kW) geldt de hele maand; lager dan 2,5 kW levert niets op."
       },
+      "peak_reserve_kwh": {
+        "label": "Reserve voor pieken",
+        "help": "Leeg: 2 kWh per set.",
+        "more": "De planner houdt deze lading vast voor pieken, bovenop de buffer. Zo is er 's avonds nog lading om een kwartier af te vlakken. Automatisch (leeg): 2 kWh per set, hoogstens 30 % van de bruikbare lading (de backtest op Vlaamse meetdata). 0 = geen reserve; de planner weegt een nieuwe maandpiek dan alleen in euro's af."
+      },
       "peak_month_entity": {
         "label": "Maandpiek van de meter",
         "help": "Optioneel: de piek van deze maand volgens de meter.",

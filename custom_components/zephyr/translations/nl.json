@@ -359,6 +359,12 @@
       },
       "cycles_total": {
         "name": "Cycli accu"
+      },
+      "quarter_peak_forecast": {
+        "name": "Verwachte kwartierpiek"
+      },
+      "month_peak": {
+        "name": "Maandpiek"
       }
     },
     "binary_sensor": {
@@ -396,6 +402,9 @@
       },
       "vacation": {
         "name": "Vakantie"
+      },
+      "peak_shaving": {
+        "name": "Kwartierpiek afvlakken"
       }
     },
     "datetime": {
@@ -429,6 +438,9 @@
       },
       "min_power_charge": {
         "name": "Kleinste laadvermogen"
+      },
+      "peak_target": {
+        "name": "Doelpiek"
       }
     }
   },
@@ -602,6 +614,7 @@
           "tariff_grid_area": "Netgebied (België)",
           "peak_shaving": "Kwartierpiek afvlakken (capaciteitstarief)",
           "peak_target_kw": "Doelpiek (kW)",
+          "peak_reserve_kwh": "Reserve voor pieken (kWh)",
           "peak_month_entity": "Maandpiek van de meter"
         },
         "data_description": {
@@ -687,6 +700,7 @@
           "tariff_grid_area": "Het gebied van je netbeheerder; bepaalt het capaciteitstarief.",
           "peak_shaving": "Vlaanderen: houdt het gemiddelde afnamevermogen van elk kwartier onder de doelpiek; de accu levert meer of laadt minder uit het net.",
           "peak_target_kw": "Leeg: automatisch, de maandpiek tot nu (minstens 2,5 kW); alleen een nieuwe, hogere piek wordt voorkomen.",
+          "peak_reserve_kwh": "Lading die de planner vasthoudt voor pieken. Leeg: 2 kWh per set, hoogstens 30 % van de bruikbare lading; 0 = geen.",
           "peak_month_entity": "Optioneel: de piek van deze maand volgens de meter (1-0:1.6.0), bijv. van DSMR of HomeWizard."
         }
       }
