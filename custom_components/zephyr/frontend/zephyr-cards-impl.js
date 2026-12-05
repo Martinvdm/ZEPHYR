@@ -1667,7 +1667,7 @@ var Be = {
 			charge_w: "{w} W laden",
 			refused: "De meting kan nu niet starten:",
 			why: {
-				live: "Alleen in de schaduwmodus.",
+				live: "Meten kan alleen in de schaduwmodus. Zet ZEPHYR op Schaduw, start de meting (± 10 min) en zet hem daarna terug op Actief.",
 				set_error: "De set meldt een fout.",
 				soc: "Accu moet tussen 30 en 80 % staan (nu {v} %).",
 				solar: "Er komt zon binnen op de set; meet na zonsondergang.",
@@ -2862,7 +2862,7 @@ var Be = {
 			charge_w: "{w} W charging",
 			refused: "The measurement cannot start now:",
 			why: {
-				live: "Only in shadow mode.",
+				live: "Measuring works only in shadow mode. Set ZEPHYR to Shadow, start the measurement (± 10 min), then set it back to Active.",
 				set_error: "The set reports an error.",
 				soc: "The battery must be between 30 and 80 % (now {v} %).",
 				solar: "Solar is coming in on the set; measure after sunset.",

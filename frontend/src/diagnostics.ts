@@ -39,8 +39,6 @@ import { iconKey } from "./appliances";
 import { clock, day, kwh, number, percent, sameDay } from "./format";
 import { t, type Lang } from "./i18n";
 import {
-  SELF_USE_MINUTES,
-  blockedKey,
   diverges,
   minutesLeft,
   perDayKwh,
@@ -106,7 +104,6 @@ export class ZephyrDiagnostics extends LitElement {
   private spReadAt = 0;
   private spTick: number | undefined;
   @state() private spNow = 0;
-  @state() private selfMinutes = 60;
   @state() private selfBusy = false;
   @state() private selfError: string | null = null;
 
@@ -262,7 +259,7 @@ export class ZephyrDiagnostics extends LitElement {
     }
   }
 
-  /** Card *Klein vermogen*: the button in shadow mode, the result and the passive table also live. */
+  /** Card *Klein vermogen*: always shown (5-12); live the button is grey and says why. */
   private renderSmallPower(v: SmallPowerView): TemplateResult | typeof nothing {
     const last = v.runs[0];
     const passive =
@@ -270,7 +267,6 @@ export class ZephyrDiagnostics extends LitElement {
       (["deliver", "charge"] as Direction[]).some((d) =>
         v.passive![d].some((b) => b.samples > 0),
       );
-    if (!v.shadow && !last && !passive) return nothing;
     const r = v.running;
     return html`<section class="card smallp" aria-labelledby="sp-title">
       <h2 id="sp-title">${this.tr("sp.title")}</h2>
@@ -322,51 +318,49 @@ export class ZephyrDiagnostics extends LitElement {
                   }
                 </p>`;
             })()
-          : v.shadow
-            ? html`<p class="muted">${this.tr("sp.intro")}</p>
-                ${
-                  (v.refused?.length ? v.refused : v.blocked)?.length
-                    ? html`<div class="note">
-                        <b>${this.tr("sp.refused")}</b>
-                        <div class="sprefuse">
-                          ${(v.refused?.length
-                            ? v.refused
-                            : (v.blocked ?? [])
-                          ).map(
-                            (x) =>
-                              html`<p>
-                                ${this.tr(`sp.why.${x.code}`, {
-                                  v:
-                                    x.value === null || x.value === undefined
-                                      ? ""
-                                      : number(
-                                          Math.round(x.value),
-                                          this.locale,
-                                          0,
-                                        ),
-                                })}
-                              </p>`,
-                          )}
-                        </div>
-                      </div>`
-                    : nothing
-                }
-                ${
-                  this.admin
-                    ? html`<div class="surow">
-                        <button
-                          type="button"
-                          class=${last ? "ghost" : "primary"}
-                          ?disabled=${this.spBusy || Boolean(v.blocked?.length)}
-                          @click=${() => void this.smallPowerDo({ kind: "start" })}
-                        >
-                          ${this.tr(last ? "sp.again" : "sp.start")}
-                        </button>
-                        <span class="muted small">${this.tr("sp.cost")}</span>
-                      </div>`
-                    : nothing
-                }`
-            : nothing
+          : html`<p class="muted">${this.tr("sp.intro")}</p>
+              ${
+                (v.refused?.length ? v.refused : v.blocked)?.length
+                  ? html`<div class="note">
+                      <b>${this.tr("sp.refused")}</b>
+                      <div class="sprefuse">
+                        ${(v.refused?.length
+                          ? v.refused
+                          : (v.blocked ?? [])
+                        ).map(
+                          (x) =>
+                            html`<p>
+                              ${this.tr(`sp.why.${x.code}`, {
+                                v:
+                                  x.value === null || x.value === undefined
+                                    ? ""
+                                    : number(
+                                        Math.round(x.value),
+                                        this.locale,
+                                        0,
+                                      ),
+                              })}
+                            </p>`,
+                        )}
+                      </div>
+                    </div>`
+                  : nothing
+              }
+              ${
+                this.admin
+                  ? html`<div class="surow">
+                      <button
+                        type="button"
+                        class=${last ? "ghost" : "primary"}
+                        ?disabled=${this.spBusy || Boolean(v.blocked?.length)}
+                        @click=${() => void this.smallPowerDo({ kind: "start" })}
+                      >
+                        ${this.tr(last ? "sp.again" : "sp.start")}
+                      </button>
+                      <span class="muted small">${this.tr("sp.cost")}</span>
+                    </div>`
+                  : nothing
+              }`
       }
       ${last && !r ? this.renderSmallPowerRun(last) : nothing}
       ${passive ? this.renderSmallPowerPassive(v) : nothing}
@@ -493,7 +487,8 @@ export class ZephyrDiagnostics extends LitElement {
     }
   }
 
-  /** Card *Meting eigenverbruik* (OPDRACHT-ui-meting-eigenverbruik), only in shadow mode. */
+  /** Card *Meting eigenverbruik*: what the planner uses and earlier results. Starting a measurement
+   * is gone (5-12): with the counters it measures too little in ± 2 h to be of use. */
   private renderSelfUse(v: SelfUseView): TemplateResult {
     const run = v.running;
     const { result, attempt } = shownResult(v.last);
@@ -505,7 +500,6 @@ export class ZephyrDiagnostics extends LitElement {
           ? html`<p class="note">${this.tr("selfuse.no_data")}</p>`
           : nothing
       }
-      ${run || !v.shadow ? nothing : html`<p class="muted">${this.tr("selfuse.intro")}</p>`}
       ${run ? this.renderSelfUseRunning(run) : nothing}
       ${result ? this.renderSelfUseResult(result) : nothing}
       ${
@@ -519,7 +513,6 @@ export class ZephyrDiagnostics extends LitElement {
             </p>`
           : nothing
       }
-      ${!run && this.admin && v.shadow ? this.renderSelfUseStart(v, Boolean(result)) : nothing}
       ${this.selfError ? html`<p class="note error" role="status">${this.tr("diag.failed", { error: this.selfError })}</p>` : nothing}
     </section>`;
   }
@@ -595,57 +588,6 @@ export class ZephyrDiagnostics extends LitElement {
 
   private when(iso: string): string {
     return `${day(iso, this.locale, this.timeZone)}, ${clock(iso, this.locale, this.timeZone)}`;
-  }
-
-  private renderSelfUseStart(v: SelfUseView, again: boolean): TemplateResult {
-    const b = v.blocked;
-    if (b && b !== "live")
-      return html`<div class="surow">
-        <span>${this.tr(blockedKey(b))}</span>
-        ${
-          b === "mode"
-            ? html`<button
-                type="button"
-                class="ghost small"
-                ?disabled=${this.selfBusy}
-                @click=${() => void this.selfUseDo({ kind: "standby" })}
-              >
-                ${this.tr("selfuse.to_standby")}
-              </button>`
-            : nothing
-        }
-      </div>`;
-    return html`<p class="lab">${this.tr("selfuse.per_phase")}</p>
-      <div class="surow">
-        <div
-          class="tabs"
-          role="group"
-          aria-label=${this.tr("selfuse.per_phase")}
-        >
-          ${SELF_USE_MINUTES.map(
-            (m) =>
-              html`<button
-                type="button"
-                class=${this.selfMinutes === m ? "on" : ""}
-                aria-pressed=${this.selfMinutes === m ? "true" : "false"}
-                @click=${() => (this.selfMinutes = m)}
-              >
-                ${this.tr("selfuse.min", { n: m })}
-              </button>`,
-          )}
-        </div>
-        <button
-          type="button"
-          class=${again ? "ghost" : "primary"}
-          ?disabled=${this.selfBusy}
-          @click=${() => void this.selfUseDo({ kind: "start", minutes: this.selfMinutes })}
-        >
-          ${this.tr(again ? "selfuse.again" : "selfuse.start")}
-        </button>
-      </div>
-      <p class="muted small">
-        ${this.tr("selfuse.total", { d: this.duration(2 * this.selfMinutes * 60 + 60) })}
-      </p>`;
   }
 
   /** "1 u 38 min" / "37 min". */
