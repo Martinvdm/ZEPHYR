@@ -802,6 +802,16 @@
         "label": "Herstartmarge",
         "help": "In W: na een stop moet de vraag zoveel boven het kleinste vermogen liggen voor de set weer start.",
         "more": "Voorkomt aan-uit schakelen rond het kleinste vermogen. Met 100 W kleinste vermogen en 50 W marge start de set weer bij 150 W. 0 = geen marge."
+      },
+      "all_sets_active": {
+        "label": "Alle sets actief",
+        "help": "Meerdere sets: elke set werkt zodra ieder minstens zijn kleinste vermogen krijgt.",
+        "more": "Normaal schakelt ZEPHYR een set pas bij als de werkende sets bijna op hun maximum zitten, en bij weinig vraag levert één set. Met deze optie start elke set (3 s na elkaar) zodra de vraag ieder zijn kleinste vermogen geeft, bijvoorbeeld drie sets vanaf 150 W met 50 W per set. Een piek (waterkoker) wordt dan direct opgevangen, zonder koude start. Daartegenover werken meer sets op laag vermogen, met een lager rendement. Daaronder werken alleen zoveel sets als hun kleinste vermogen kunnen krijgen."
+      },
+      "equal_power": {
+        "label": "Gelijk vermogen per set",
+        "help": "Meerdere sets: elke werkende set krijgt hetzelfde vermogen.",
+        "more": "Normaal volgt het aandeel de capaciteit van elke set, en levert de vollere set meer (laadt de legere set meer), zodat de sets gelijk blijven. Met gelijk vermogen krijgt elke set hetzelfde, wat zijn laadniveau ook is; ze lopen dan uit elkaar tot er een zijn grens haalt."
       }
     },
     "restarting": "ZEPHYR start opnieuw met de nieuwe instellingen…",

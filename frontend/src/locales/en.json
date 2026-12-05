@@ -802,6 +802,16 @@
         "label": "Restart margin",
         "help": "In W: after a stop the demand must be this much above the smallest power before the set starts again.",
         "more": "Prevents switching on and off around the smallest power. With 100 W smallest power and 50 W margin the set starts again at 150 W. 0 = no margin."
+      },
+      "all_sets_active": {
+        "label": "All sets active",
+        "help": "Several sets: every set works as soon as each gets at least its smallest power.",
+        "more": "Normally ZEPHYR adds a set only when the working sets are nearly at their maximum, and at low demand one set delivers. With this option every set starts (3 s apart) as soon as the demand gives each its smallest power, e.g. three sets from 150 W with 50 W each. A peak (kettle) is then caught at once, without a cold start. In exchange more sets run at low power, with a lower efficiency. Below that only as many sets run as can get their smallest power."
+      },
+      "equal_power": {
+        "label": "Equal power per set",
+        "help": "Several sets: every working set gets the same power.",
+        "more": "Normally the share follows the capacity of each set, and the fuller set delivers more (the emptier set charges more), so the sets stay level. With equal power every set gets the same, whatever its charge level; they then drift apart until one reaches its limit."
       }
     },
     "restarting": "ZEPHYR is restarting with the new settings…",

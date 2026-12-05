@@ -442,3 +442,43 @@ def test_the_minimum_share_follows_min_power() -> None:
 
     assert shares(100) == [0, 150]
     assert min(shares(50)) >= 50
+
+
+def _all_active(
+    demand: int, seconds: int, equal: bool = False, socs: tuple[float, ...] = (80.0, 50.0, 30.0)
+) -> tuple[Distributor, dict[str, int]]:
+    dist = Distributor()
+    dist.all_active, dist.equal_power, dist.min_share = True, equal, (50.0, 100.0)
+    sets = [DistSet(k, i + 1, soc, 1.92, 800, 800, 0.0) for i, (k, soc) in enumerate(zip("abc", socs, strict=True))]
+    out: dict[str, int] = {}
+    for t in range(seconds):
+        result = dist.step(float(t), demand, sets)
+        out = dict(result.setpoints)
+        sets = [replace(s, power=float(out.get(s.key, 0))) for s in sets]  # starts at once
+    return dist, out
+
+
+def test_all_sets_active_starts_every_set_when_each_gets_its_minimum() -> None:
+    # OPDRACHT-verdeler-opties §4: 600 W over three sets at once, 3 s apart; normally one set does it.
+    dist, out = _all_active(-600, 20)
+    assert sorted(dist.active) == ["a", "b", "c"]
+    assert all(v < 0 for v in out.values()) and sum(out.values()) == -600
+    _plain_dist = Distributor()
+    sets = [DistSet(k, i + 1, 50.0, 1.92, 800, 800, 0.0) for i, k in enumerate("abc")]
+    for t in range(20):
+        _plain_dist.step(float(t), -600, sets)
+    assert len(_plain_dist.active) == 1
+
+
+def test_all_sets_active_below_the_minimum_keeps_fewer_sets() -> None:
+    # 120 W with 50 W minimum: two sets (60 W each), not three (40 W).
+    dist, out = _all_active(-120, 20)
+    assert len(dist.active) == 2
+    assert all(abs(v) >= 50 for v in out.values() if v)
+
+
+def test_equal_power_ignores_the_soc() -> None:
+    _dist, by_soc = _all_active(-900, 20)
+    _dist, equal = _all_active(-900, 20, equal=True)
+    assert by_soc["a"] < by_soc["c"]  # the fullest set delivers most
+    assert equal["a"] == equal["b"] == equal["c"] == -300

@@ -377,6 +377,7 @@ class ZephyrEngine:
         self.distributor = Distributor()
         self.distributor.swap_kwh = self.settings.swap_kwh
         self.distributor.min_share = (self.settings.min_for(-1), self.settings.min_for(1))
+        self.distributor.all_active, self.distributor.equal_power = self.settings.all_sets_active, self.settings.equal_power
         self._group: list[SetView] | None = None
         self._real_power: dict[str, float] = {}
         self._real_reports: dict[str, SetReport] = {}
@@ -530,6 +531,7 @@ class ZephyrEngine:
         self.grid_filter.settings = self.settings
         self.distributor.swap_kwh = self.settings.swap_kwh
         self.distributor.min_share = (self.settings.min_for(-1), self.settings.min_for(1))
+        self.distributor.all_active, self.distributor.equal_power = self.settings.all_sets_active, self.settings.equal_power
         self.pulsing.step_threshold = self.settings.step_threshold
         for state in self._sets.values():
             state.limits_checked = False
