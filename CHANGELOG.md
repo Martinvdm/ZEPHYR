@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### 0.8.319 — Belgium: green power and CHP certificates (tariff core 0.13)
+The Belgian import price now includes the supplier's contribution for green power and CHP certificates (about 1.5 c€/kWh). New field under Tariffs (Belgium): *Green power and CHP certificates*, with the table value as default. When the table has no value ZEPHYR counts 0 and asks you to fill it in; when the supplier's fixed fee is unknown it says the fixed costs only hold data management. A Belgian supplier without amounts in the table yet gives a notice instead of prices.
+
 ### 0.8.318 — Belgian prices (tariff core 0.12)
 ZEPHYR now computes Belgian dynamic contracts with the Belgian rules of the tariff core 0.12: factor on Belpex plus the supplier's margin, the grid tariffs of your Fluvius area, the federal levies and 6 % VAT; export at the supplier's injection price, without net metering. Choose your grid area under Tariffs: without it ZEPHYR shows no Belgian prices and asks for it. Own tariffs in Belgium follow the Belgian rules too; a fixed or variable contract in Belgium follows later. The fixed costs per month default to the supplier's fee and data management. The price source check recommends a Belgian day-ahead price (Nord Pool BE) and no longer compares with EnergyZero in Belgium.
 
