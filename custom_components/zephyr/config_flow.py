@@ -94,15 +94,18 @@ from .const import (
     CONF_TARGET_GRID_CHARGE,
     CONF_TARGET_GRID_DELIVER,
     CONF_TARIFF_ADVANCE_MONTH,
+    CONF_TARIFF_COUNTRY,
     CONF_TARIFF_FIXED_FEED_IN,
     CONF_TARIFF_FIXED_FEED_IN_COST,
     CONF_TARIFF_FIXED_MONTH,
     CONF_TARIFF_FIXED_SUPPLY,
     CONF_TARIFF_FIXED_SUPPLY_OFFPEAK,
+    CONF_TARIFF_GRID_AREA,
     CONF_TARIFF_MARKUP_EXPORT,
     CONF_TARIFF_MARKUP_EXPORT_IN_SALDO,
     CONF_TARIFF_MARKUP_IMPORT,
     CONF_TARIFF_OFFPEAK_FROM,
+    CONF_TARIFF_REGION,
     CONF_TARIFF_SUPPLIER,
     CONF_VACATION_AWAY,
     CONF_WORKDAY_ENTITY,
@@ -124,8 +127,10 @@ from .const import (
     P1_SOURCE_SINGLE,
     SUBENTRY_APPLIANCE,
     SUBENTRY_SET,
+    TARIFF_COUNTRIES,
     TARIFF_FIXED,
     TARIFF_OWN,
+    TARIFF_REGIONS,
 )
 from .core.appliances import DISHWASHER, WASHER
 from .core.appliances import KINDS as APPLIANCE_KINDS
@@ -576,6 +581,20 @@ def _power_sensor() -> selector.EntitySelector:
     return selector.EntitySelector(selector.EntitySelectorConfig(domain="sensor", device_class=SensorDeviceClass.POWER))
 
 
+_REGION_LABELS: dict[str, tuple[str, str]] = {
+    "VL": ("Flanders", "Vlaanderen"),
+    "WAL": ("Wallonia", "Wallonië"),
+    "BRU": ("Brussels", "Brussel"),
+}
+
+
+def _region_choices(language: str) -> list[selector.SelectOptionDict]:
+    """The Belgian regions with a label in the language of HA (option keys must be lowercase for a
+    translation; the stored values stay VL, WAL and BRU)."""
+    nl = language.startswith("nl")
+    return [selector.SelectOptionDict(value=r, label=_REGION_LABELS[r][1 if nl else 0]) for r in TARIFF_REGIONS]
+
+
 async def supplier_choices(hass: HomeAssistant, entry: ConfigEntry[Any]) -> list[selector.SelectOptionDict]:
     """Own margins plus the suppliers of the central tariff table (B28, P4: no block on unverified values)."""
     from .core.tariff_table import parse_table
@@ -595,8 +614,28 @@ async def supplier_choices(hass: HomeAssistant, entry: ConfigEntry[Any]) -> list
     )
     choices = [selector.SelectOptionDict(value=TARIFF_OWN, label=own), selector.SelectOptionDict(value=TARIFF_FIXED, label=fixed)]
     if table is not None:
-        choices += [selector.SelectOptionDict(value=key, label=name) for key, name in table.choices()]
+        choices += [selector.SelectOptionDict(value=c["value"], label=f"{c['label']} ({c['country']})") for c in table.supplier_choices()]
     return choices
+
+
+async def grid_area_choices(hass: HomeAssistant, entry: ConfigEntry[Any]) -> list[selector.SelectOptionDict]:
+    """Belgian grid areas of the tariff table (OPDRACHT-tarieven-land-netgebied)."""
+    from .core.tariff_table import parse_table
+    from .tariff_provider import load_shipped
+
+    runtime = getattr(entry, "runtime_data", None)
+    provider = getattr(runtime, "tariffs", None)
+    table = provider.table if provider is not None else None
+    if table is None:
+        shipped = await hass.async_add_executor_job(load_shipped)
+        table = parse_table(shipped) if shipped is not None else None
+    if table is None:
+        return []
+    return [
+        selector.SelectOptionDict(value=a["value"], label=f"{a['label']} ({region})")
+        for region, areas in table.grid_areas().items()
+        for a in areas
+    ]
 
 
 class ZephyrOptionsFlow(OptionsFlow):
@@ -677,6 +716,7 @@ class ZephyrOptionsFlow(OptionsFlow):
         defaults = Settings()
         counters_import, counters_export = suggest_meter_counters(self.hass)
         suppliers = await supplier_choices(self.hass, self.config_entry)
+        areas = await grid_area_choices(self.hass, self.config_entry)
         supplier = options.get(CONF_TARIFF_SUPPLIER, TARIFF_OWN)
         if supplier not in {c["value"] for c in suppliers}:
             supplier = TARIFF_OWN
@@ -774,6 +814,17 @@ class ZephyrOptionsFlow(OptionsFlow):
                 vol.Optional(CONF_PRICE_ENTITY, description={"suggested_value": price}): selector.EntitySelector(
                     selector.EntitySelectorConfig(domain="sensor")
                 ),
+                vol.Optional(
+                    CONF_TARIFF_COUNTRY, description={"suggested_value": options.get(CONF_TARIFF_COUNTRY)}
+                ): selector.SelectSelector(
+                    selector.SelectSelectorConfig(options=list(TARIFF_COUNTRIES), mode=selector.SelectSelectorMode.LIST)
+                ),
+                vol.Optional(CONF_TARIFF_REGION, description={"suggested_value": options.get(CONF_TARIFF_REGION)}): selector.SelectSelector(
+                    selector.SelectSelectorConfig(options=_region_choices(self.hass.config.language))
+                ),
+                vol.Optional(
+                    CONF_TARIFF_GRID_AREA, description={"suggested_value": options.get(CONF_TARIFF_GRID_AREA)}
+                ): selector.SelectSelector(selector.SelectSelectorConfig(options=areas, mode=selector.SelectSelectorMode.DROPDOWN)),
                 vol.Required(CONF_TARIFF_SUPPLIER, default=supplier): selector.SelectSelector(
                     selector.SelectSelectorConfig(options=suppliers, mode=selector.SelectSelectorMode.DROPDOWN)
                 ),

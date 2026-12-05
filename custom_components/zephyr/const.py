@@ -117,6 +117,11 @@ CONF_TARIFF_FIXED_MONTH: Final = "tariff_fixed_month"
 CONF_TARIFF_ADVANCE_MONTH: Final = "tariff_advance_month"
 """Termijnbedrag (advance payment) per month, € incl. VAT; only for the bill card (OPDRACHT-energierekening)."""
 CONF_TARIFF_SUPPLIER: Final = "tariff_supplier"
+CONF_TARIFF_COUNTRY: Final = "tariff_country"
+CONF_TARIFF_REGION: Final = "tariff_region"
+CONF_TARIFF_GRID_AREA: Final = "tariff_grid_area"
+TARIFF_COUNTRIES: Final = ("NL", "BE")
+TARIFF_REGIONS: Final = ("VL", "WAL", "BRU")
 TARIFF_OWN: Final = "own"
 TARIFF_FIXED: Final = "fixed"
 """A fixed or variable contract with the user's own amounts (V18, core 0.9.0)."""

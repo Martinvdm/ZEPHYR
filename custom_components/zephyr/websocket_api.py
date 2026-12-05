@@ -736,7 +736,7 @@ def _source_status(hass: HomeAssistant, entry: ZephyrConfigEntry, key: str, valu
 
 def settings_view(hass: HomeAssistant, entry: ZephyrConfigEntry) -> dict[str, Any]:
     """Groups, fields, values and source status for the screen Instellingen (SPEC-ui §3.4)."""
-    from .const import CONF_TARIFF_SUPPLIER, TARIFF_FIXED, TARIFF_OWN
+    from .const import CONF_TARIFF_COUNTRY, CONF_TARIFF_GRID_AREA, CONF_TARIFF_SUPPLIER, TARIFF_FIXED, TARIFF_OWN
     from .settings_schema import FIELDS, GROUPS, is_modified
 
     options = dict(entry.options)
@@ -748,14 +748,21 @@ def settings_view(hass: HomeAssistant, entry: ZephyrConfigEntry) -> dict[str, An
         if hass.config.language.startswith("nl")
         else "Fixed or variable contract (own amounts)"
     )
-    suppliers = [{"value": TARIFF_OWN, "label": None}, {"value": TARIFF_FIXED, "label": fixed_label}]
+    suppliers: list[dict[str, Any]] = [{"value": TARIFF_OWN, "label": None}, {"value": TARIFF_FIXED, "label": fixed_label}]
     in_use: dict[str, Any] = {}
     table_values: dict[str, Any] = {}
+    table = provider.table if provider is not None else None
     if provider is not None:
-        if provider.table is not None:
-            suppliers += [{"value": key, "label": name} for key, name in provider.table.choices()]
+        if table is not None:
+            suppliers += table.supplier_choices()
         in_use = provider.tariffs_for(dt_util.now().date()).as_dict()
         table_values = provider.field_info(dt_util.now().date())
+    # OPDRACHT-tarieven-land-netgebied: the country (stored, else of the supplier, else HA's), the
+    # Belgian grid areas and the capacity tariff of the chosen one.
+    country = tariff_country(hass, options, table)
+    grid_areas = table.grid_areas() if table is not None else {}
+    area = options.get(CONF_TARIFF_GRID_AREA)
+    capacity = table.capacity_tariff(area, dt_util.now().date()) if table is not None and area and country == "BE" else None
     groups: list[dict[str, Any]] = []
     for group in GROUPS:
         fields = []
@@ -766,6 +773,10 @@ def settings_view(hass: HomeAssistant, entry: ZephyrConfigEntry) -> dict[str, An
             item = field.as_dict() | {"value": value, "modified": is_modified(field, options)}
             if field.key == CONF_TARIFF_SUPPLIER:
                 item["choices"] = suppliers
+            if field.key == CONF_TARIFF_COUNTRY:
+                item["value"] = country
+            if field.key == CONF_TARIFF_GRID_AREA:
+                item["grid_areas"] = grid_areas
             if field.tariff:
                 # P4 §6: every margin can be set; empty = the table's value (shown with source and date).
                 item["active"] = True
@@ -810,6 +821,9 @@ def settings_view(hass: HomeAssistant, entry: ZephyrConfigEntry) -> dict[str, An
         ),
         "own_not_counted": [] if provider is None else list(provider.ignored_own),
         "tariffs_source": in_use.get("source"),
+        "tariff_country": country,
+        "grid_areas": grid_areas,
+        "capacity_tariff": capacity,
         "vacation": _vacation(hass, entry),
         "house": runtime.house.view() if runtime.house is not None else [],
         "house_picture": runtime.house.picture_view() if runtime.house is not None else None,
@@ -898,15 +912,30 @@ async def ws_settings_set(hass: HomeAssistant, connection: ActiveConnection, msg
         return
     provider = entry.runtime_data.tariffs
     suppliers = [TARIFF_OWN, TARIFF_FIXED]
-    if provider is not None and provider.table is not None:
-        suppliers += [key for key, _name in provider.table.choices()]
+    table = provider.table if provider is not None else None
+    areas: list[str] = []
+    if table is not None:
+        suppliers += [c["value"] for c in table.supplier_choices()]
+        areas = [a["value"] for region in table.grid_areas().values() for a in region]
     result = apply_changes(
         entry.options,
         msg["changes"],
         msg["reset"],
         suppliers=suppliers,
         entity_ok=lambda entity_id: hass.states.get(entity_id) is not None,
+        choices={"tariff_grid_area": areas},
     )
+    if table is not None and not result.errors:
+        # OPDRACHT-tarieven-land-netgebied: the supplier must be of the country, the grid area of the region.
+        new = result.options
+        # Without a chosen country: the one shown before this change (not the new supplier's own).
+        country = str(new["tariff_country"]) if new.get("tariff_country") else tariff_country(hass, entry.options, table)
+        supplier = new.get("tariff_supplier")
+        if supplier not in (None, TARIFF_OWN, TARIFF_FIXED) and table.supplier_country(supplier) not in (None, country):
+            result.errors["tariff_supplier" if "tariff_supplier" in msg["changes"] else "tariff_country"] = "wrong_country"
+        area = new.get("tariff_grid_area")
+        if area and country == "BE" and new.get("tariff_region") and table.grid_area_region(area) != new.get("tariff_region"):
+            result.errors["tariff_grid_area" if "tariff_grid_area" in msg["changes"] else "tariff_region"] = "wrong_region"
     control = entry.runtime_data.control
     if control is not None:
         # MEET-W9 §7.1.2: not below what the model reaches stably.
@@ -1854,3 +1883,19 @@ async def _sources(hass: HomeAssistant, entry: ZephyrConfigEntry) -> dict[str, A
     from .price_sources import async_sources
 
     return await async_sources(hass, entry)
+
+
+def tariff_country(hass: HomeAssistant, options: Mapping[str, Any], table: Any) -> str:
+    """OPDRACHT-tarieven-land-netgebied: the stored country, else that of the chosen supplier, else HA's
+    country when it is NL or BE, else NL. Installations from before keep working unchanged."""
+    from .const import TARIFF_COUNTRIES
+
+    stored = options.get("tariff_country")
+    if stored in TARIFF_COUNTRIES:
+        return str(stored)
+    supplier = options.get("tariff_supplier")
+    if table is not None and supplier:
+        country = table.supplier_country(supplier)
+        if country in TARIFF_COUNTRIES:
+            return str(country)
+    return hass.config.country if hass.config.country in TARIFF_COUNTRIES else "NL"

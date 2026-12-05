@@ -32,6 +32,10 @@ def basic_check(data: Any) -> list[str]:
     return validation_errors(data, schema=False)
 
 
+POPULAR: Final = frozenset({"frank_energie", "tibber", "zonneplan", "anwb_energie", "energyzero", "vattenfall", "eneco", "essent"})
+"""The best-known suppliers, first in the panel's list unless the table says otherwise (``popular``)."""
+
+
 @dataclass(frozen=True, slots=True)
 class TariffTable:
     data: dict[str, Any]
@@ -44,6 +48,61 @@ class TariffTable:
         """(id, name) of the NL suppliers, by name."""
         out = [(sid, str(s.get("name") or sid)) for sid, s in self.data["suppliers"].items() if s.get("country", "NL") == "NL"]
         return sorted(out, key=lambda c: c[1].lower())
+
+    def supplier_choices(self) -> list[dict[str, Any]]:
+        """OPDRACHT-tarieven-land-netgebied: every supplier with its country, by name."""
+        out = []
+        for sid, s in self.data["suppliers"].items():
+            contracts = s.get("contracts") or {}
+            kind = next((k for k in ("dynamic", "fixed", "variable") if k in contracts), None)
+            item: dict[str, Any] = {"value": sid, "label": str(s.get("name") or sid), "country": s.get("country", "NL")}
+            item["popular"] = bool(s.get("popular", sid in POPULAR))
+            if kind is not None:
+                item["kind"] = kind
+            out.append(item)
+        return sorted(out, key=lambda c: c["label"].lower())
+
+    def supplier_country(self, supplier: str) -> str | None:
+        s = self.data["suppliers"].get(supplier)
+        return None if s is None else str(s.get("country", "NL"))
+
+    def grid_areas(self) -> dict[str, list[dict[str, str]]]:
+        """Belgian grid areas per region (``countries.BE.regions.*.grid_areas``)."""
+        regions = (self.data.get("countries", {}).get("BE") or {}).get("regions") or {}
+        out: dict[str, list[dict[str, str]]] = {}
+        for region, data in regions.items():
+            areas = (data or {}).get("grid_areas") or {}
+            out[region] = sorted(
+                ({"value": key, "label": str(a.get("name") or key), "operator": str(a.get("operator") or "")} for key, a in areas.items()),
+                key=lambda a: a["label"].lower(),
+            )
+        return out
+
+    def grid_area_region(self, area: str) -> str | None:
+        for region, areas in self.grid_areas().items():
+            if any(a["value"] == area for a in areas):
+                return region
+        return None
+
+    def capacity_tariff(self, area: str, day: date) -> dict[str, Any] | None:
+        """The capacity tariff of ``area`` on ``day``: €/kW per year and the minimum kW; None without one."""
+        region = self.grid_area_region(area)
+        if region is None:
+            return None
+        data = self.data["countries"]["BE"]["regions"][region]["grid_areas"][area]
+        period = active_period(data.get("capacity_tariff") or [], day)
+        if period is None:
+            return None
+        rate, minimum = period["eur_per_kw_year"], period["min_kw"]
+        return {
+            "eur_per_kw_year": float(rate["value"]),
+            "incl_vat": bool(rate.get("source_incl_vat", False)),
+            "min_kw": float(minimum["value"]),
+            "from": period["from"],
+            "basis": period.get("basis"),
+            "area": str(data.get("name") or area),
+            "source": rate.get("source"),
+        }
 
     def has(self, supplier: str) -> bool:
         return supplier in self.data["suppliers"]
