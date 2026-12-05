@@ -483,7 +483,14 @@ class PlanRunner:
             return None
         settings = control.engine.settings
         charge_kw, deliver_kw = control.power_limits_kw()
-        limits = grid_limits_for(settings.main_fuse, settings.fuse_margin, control.three_phases, settings.max_grid_import)
+        peak = control.engine.peak
+        limits = grid_limits_for(
+            settings.main_fuse,
+            settings.fuse_margin,
+            control.three_phases,
+            settings.max_grid_import,
+            peak_kw=peak.target_kw() if peak.enabled else None,
+        )
         energy = self.runtime.energy
         counters = list(energy.counters.sets.values()) if energy is not None else []
         return BatteryInput(

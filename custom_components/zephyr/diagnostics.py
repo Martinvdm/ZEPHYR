@@ -166,6 +166,8 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ZephyrC
                 "current_sensors": sum(1 for e in control.current_entities if e),
                 "voltage_sensors": sum(1 for e in control.voltage_entities if e),
             },
+            # OPDRACHT-capaciteitstarief: target, running quarter, month peaks and the quarters it acted in.
+            "peak": control.engine.peak_view(time.time()),
             "self_use": control.self_use_view(),
             "min_power": control.min_power_view(),
             "small_power": control.small_power.diagnostics(),

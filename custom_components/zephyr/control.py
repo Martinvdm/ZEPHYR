@@ -56,6 +56,9 @@ from .const import (
     CONF_P1_PHASE_EXPORT,
     CONF_P1_SOURCE,
     CONF_P1_VOLTAGE,
+    CONF_PEAK_MONTH_ENTITY,
+    CONF_PEAK_SHAVING,
+    CONF_PEAK_TARGET,
     CONF_PRICE_ENTITY,
     CONF_SOLAR_ENERGY,
     CONF_SOLAR_MIN_ON,
@@ -66,6 +69,8 @@ from .const import (
     CONF_SWAP_KWH,
     CONF_TARGET_GRID_CHARGE,
     CONF_TARGET_GRID_DELIVER,
+    CONF_TARIFF_GRID_AREA,
+    CONF_TARIFF_REGION,
     DEFAULT_EXCLUDED_MODES,
     DEFAULT_MIN_POWER_RESTART_MARGIN,
     DOMAIN,
@@ -224,6 +229,10 @@ class ZephyrControl:
             writer.on_written = partial(self._count_written, key)
             writer.on_superseded = partial(self._count_superseded, key)
         self.engine.day_of = lambda _now: dt_util.now().date().isoformat()
+        self.engine.wall_of = lambda _now: time.time()
+        self._peak_store: Store[dict[str, Any]] = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}.peak")
+        self.peak_month_entity: str | None = None
+        self.configure_peak(entry.options)
         self.engine.clock = lambda: dt_util.utcnow().isoformat(timespec="seconds")
         self._writes_store: Store[dict[str, Any]] = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}.writes")
         self._last_own: dict[str, dict[str, int]] = {}
@@ -413,6 +422,36 @@ class ZephyrControl:
             limits["max_soc"] = 100.0
         self.engine.update_settings(self.engine.settings.with_changes(**limits, **self._min_power(options)))
         self.solar_power_entities = list(options.get(CONF_SOLAR_POWER) or [])
+        self.configure_peak(options)
+
+    def configure_peak(self, options: Mapping[str, Any]) -> None:
+        """OPDRACHT-capaciteitstarief: quarter peak shaving, only with Belgium (Flanders) in the tariffs."""
+        tariffs = self.runtime.tariffs
+        active = peak_shaving_active(self.hass, options, tariffs.table if tariffs is not None else None)
+        self.engine.peak.configure(active, _kw(options.get(CONF_PEAK_TARGET)))
+        self.peak_month_entity = (options.get(CONF_PEAK_MONTH_ENTITY) or None) if active else None
+
+    def _read_meter_peak(self) -> None:
+        """The meter's month peak (kW or W), when a sensor is chosen."""
+        if self.peak_month_entity is None:
+            return
+        state = self.hass.states.get(self.peak_month_entity)
+        try:
+            value = float(state.state) if state is not None else None
+        except (TypeError, ValueError):
+            value = None
+        if value is not None and state is not None and str(state.attributes.get("unit_of_measurement", "")).lower() == "w":
+            value /= 1000
+        self.engine.peak.meter_month_peak_kw = value if value is not None and 0 <= value < 100 else None
+
+    async def _restore_peak(self) -> None:
+        data = await self._peak_store.async_load()
+        if isinstance(data, dict) and self.engine.peak.month is None:
+            self.engine.peak.restore(data)
+
+    async def _save_peak(self, _now: datetime | None = None) -> None:
+        if self.engine.peak.month is not None:
+            await self._peak_store.async_save(self.engine.peak.dump())
 
     def refresh_min_power(self) -> None:
         """Apply the model's standard again (a set reported its model after the start)."""
@@ -512,6 +551,9 @@ class ZephyrControl:
             unsubs.append(lambda: ir.async_delete_issue(self.hass, DOMAIN, issue_id))
         unsubs.append(async_track_time_interval(self.hass, self._on_tick, timedelta(seconds=1)))
         unsubs.append(async_track_time_interval(self.hass, self._save_zero, timedelta(minutes=5)))
+        unsubs.append(async_track_time_interval(self.hass, self._save_peak, timedelta(minutes=5)))
+        if not self.handed_over:
+            self.hass.async_create_task(self._restore_peak(), "zephyr: restore the month peaks")
         unsubs.append(self.hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, self._on_stop))
         self.hass.async_create_task(self._restore_zero(), "zephyr: restore the zero score")
         self.hass.async_create_task(self._restore_self_use(), "zephyr: restore the own-use measurement")
@@ -1227,6 +1269,7 @@ class ZephyrControl:
         await self._save_zero()
         await self._save_aircos()
         await self._save_writes()
+        await self._save_peak()
         await self.log_file.async_flush()
         await self._save_live_history()
 
@@ -1586,6 +1629,7 @@ class ZephyrControl:
             plan_idle = plan_action is not None and planner.idle_at(dt_util.utcnow())
         excluded = self.excluded.power(now) if self.excluded is not None else 0.0
         self._track_peaks()
+        self._read_meter_peak()
         curtail = self.runtime.curtail
         self.engine.count_commands = self.shadow  # live: counted once the set accepted the write
         result = self.engine.step(
@@ -2015,6 +2059,30 @@ def main_fuse(options: Mapping[str, Any]) -> float:
     if value is not None:
         return value
     return 25.0 if options.get(CONF_GRID_PHASES, GRID_PHASES_ONE) == GRID_PHASES_THREE else 35.0
+
+
+def _kw(value: Any) -> float | None:
+    try:
+        kw = float(value)
+    except (TypeError, ValueError):
+        return None
+    return kw if kw > 0 else None
+
+
+def peak_shaving_active(hass: HomeAssistant, options: Mapping[str, Any], table: Any) -> bool:
+    """OPDRACHT-capaciteitstarief: on, and the tariffs are Belgian in Flanders (the region, else the
+    grid area's region; neither chosen counts as Flanders). Wallonia and Brussels have no capacity tariff."""
+    if not options.get(CONF_PEAK_SHAVING):
+        return False
+    from .websocket_api import tariff_country
+
+    if tariff_country(hass, options, table) != "BE":
+        return False
+    region = options.get(CONF_TARIFF_REGION) or None
+    area = options.get(CONF_TARIFF_GRID_AREA)
+    if region is None and area and table is not None:
+        region = table.grid_area_region(area)
+    return region in (None, "VL")
 
 
 def _amps(value: Any) -> float | None:

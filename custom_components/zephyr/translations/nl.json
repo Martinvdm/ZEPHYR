@@ -230,7 +230,9 @@
           "plan_hold_export": "Plan: vasthouden, zon naar het net",
           "plan_export": "Plan: leveren aan het net",
           "pulsing_load": "Pulserende belasting: basislast",
-          "keep_awake": "Wakker houden op minimum"
+          "keep_awake": "Wakker houden op minimum",
+          "peak_shaving": "Kwartierpiek afgevlakt",
+          "peak_exceeded": "Kwartierpiek overschreden"
         },
         "state_attributes": {
           "text": {
@@ -593,7 +595,10 @@
           "equal_power": "Gelijk vermogen per set",
           "tariff_country": "Land",
           "tariff_region": "Gewest (België)",
-          "tariff_grid_area": "Netgebied (België)"
+          "tariff_grid_area": "Netgebied (België)",
+          "peak_shaving": "Kwartierpiek afvlakken (capaciteitstarief)",
+          "peak_target_kw": "Doelpiek (kW)",
+          "peak_month_entity": "Maandpiek van de meter"
         },
         "data_description": {
           "p1_entity": "Een meter die elke seconde meldt, regelt het nauwkeurigst. Met correcties (EV, airco) kun je de gecorrigeerde sensor van je huidige systeem kiezen.",
@@ -675,7 +680,10 @@
           "equal_power": "Meerdere sets: elke werkende set krijgt hetzelfde vermogen, in plaats van naar capaciteit en laadniveau.",
           "tariff_country": "De leveranciers van dit land. Leeg: dat van de leverancier, anders het land van Home Assistant.",
           "tariff_region": "Vlaanderen, Wallonië of Brussel.",
-          "tariff_grid_area": "Het gebied van je netbeheerder; bepaalt het capaciteitstarief."
+          "tariff_grid_area": "Het gebied van je netbeheerder; bepaalt het capaciteitstarief.",
+          "peak_shaving": "Vlaanderen: houdt het gemiddelde afnamevermogen van elk kwartier onder de doelpiek; de accu levert meer of laadt minder uit het net.",
+          "peak_target_kw": "Leeg: automatisch, de maandpiek tot nu (minstens 2,5 kW); alleen een nieuwe, hogere piek wordt voorkomen.",
+          "peak_month_entity": "Optioneel: de piek van deze maand volgens de meter (1-0:1.6.0), bijv. van DSMR of HomeWizard."
         }
       }
     },

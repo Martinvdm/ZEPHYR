@@ -146,16 +146,25 @@ class HorizonSlot:
 
 
 def grid_limits_for(
-    main_fuse_a: float, margin_pct: float, three_phases: bool, max_import_w: float | None, volts: float = 230.0
+    main_fuse_a: float,
+    margin_pct: float,
+    three_phases: bool,
+    max_import_w: float | None,
+    volts: float = 230.0,
+    peak_kw: float | None = None,
 ) -> tuple[GridLimit, ...]:
     """The limits the planner charges under (B.6), as the grid guard sees them.
 
     Main fuse × margin per phase: on one phase the whole house counts; on three phases the sets'
-    phase gets a third of the house. The maximum grid import (W) counts on the whole connection."""
+    phase gets a third of the house. The maximum grid import (W) counts on the whole connection.
+    ``peak_kw``: the target of quarter peak shaving (OPDRACHT-capaciteitstarief §4): charging from
+    the grid plus the house stays under it, on the whole connection."""
     phase = GridLimit(main_fuse_a * margin_pct / 100 * volts / 1000, 1 / 3 if three_phases else 1.0)
     limits = [phase]
     if max_import_w is not None and max_import_w > 0:
         limits.append(GridLimit(max_import_w / 1000))
+    if peak_kw is not None and peak_kw > 0:
+        limits.append(GridLimit(peak_kw))
     return tuple(limits)
 
 

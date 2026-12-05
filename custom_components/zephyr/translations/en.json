@@ -230,7 +230,9 @@
           "plan_hold_export": "Plan: holding, solar to the grid",
           "plan_export": "Plan: delivering to the grid",
           "pulsing_load": "Pulsing load: base load held",
-          "keep_awake": "Staying awake at minimum power"
+          "keep_awake": "Staying awake at minimum power",
+          "peak_shaving": "Quarter peak shaved",
+          "peak_exceeded": "Quarter peak exceeded"
         },
         "state_attributes": {
           "text": {
@@ -593,7 +595,10 @@
           "equal_power": "Equal power per set",
           "tariff_country": "Country",
           "tariff_region": "Region (Belgium)",
-          "tariff_grid_area": "Grid area (Belgium)"
+          "tariff_grid_area": "Grid area (Belgium)",
+          "peak_shaving": "Shave the quarter peak (capacity tariff)",
+          "peak_target_kw": "Target peak (kW)",
+          "peak_month_entity": "Month peak of the meter"
         },
         "data_description": {
           "p1_entity": "A meter that reports every second controls best. With corrections (EV, air conditioning) you can choose the corrected sensor of your current setup.",
@@ -675,7 +680,10 @@
           "equal_power": "Several sets: every working set gets the same power, instead of by capacity and charge level.",
           "tariff_country": "The suppliers of this country. Empty: of the supplier, else your Home Assistant country.",
           "tariff_region": "Flanders, Wallonia or Brussels.",
-          "tariff_grid_area": "Your grid operator area; it sets the capacity tariff."
+          "tariff_grid_area": "Your grid operator area; it sets the capacity tariff.",
+          "peak_shaving": "Flanders: keeps every quarter's average import under the target peak, with the battery delivering more or charging less from the grid.",
+          "peak_target_kw": "Empty: automatic, the month peak so far (at least 2.5 kW); only a new, higher peak is avoided.",
+          "peak_month_entity": "Optional: the meter's peak of this month (1-0:1.6.0), e.g. from DSMR or HomeWizard."
         }
       }
     },

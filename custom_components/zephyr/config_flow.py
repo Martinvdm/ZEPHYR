@@ -69,6 +69,9 @@ from .const import (
     CONF_P1_PHASE_EXPORT,
     CONF_P1_SOURCE,
     CONF_P1_VOLTAGE,
+    CONF_PEAK_MONTH_ENTITY,
+    CONF_PEAK_SHAVING,
+    CONF_PEAK_TARGET,
     CONF_PLAN_ALLOW_EXPORT,
     CONF_PLAN_BUFFER,
     CONF_PLAN_BUFFER_RELEASE,
@@ -828,6 +831,11 @@ class ZephyrOptionsFlow(OptionsFlow):
                 vol.Required(CONF_TARIFF_SUPPLIER, default=supplier): selector.SelectSelector(
                     selector.SelectSelectorConfig(options=suppliers, mode=selector.SelectSelectorMode.DROPDOWN)
                 ),
+                vol.Required(CONF_PEAK_SHAVING, default=options.get(CONF_PEAK_SHAVING, False)): bool,
+                vol.Optional(CONF_PEAK_TARGET, description={"suggested_value": options.get(CONF_PEAK_TARGET)}): _box(2.5, 25, 0.1, "kW"),
+                vol.Optional(
+                    CONF_PEAK_MONTH_ENTITY, description={"suggested_value": options.get(CONF_PEAK_MONTH_ENTITY)}
+                ): selector.EntitySelector(selector.EntitySelectorConfig(domain="sensor", device_class="power")),
                 **{
                     vol.Optional(key, description={"suggested_value": options.get(key)}): _box(-1, 1, "any", "€/kWh")
                     for key in (CONF_TARIFF_MARKUP_IMPORT, CONF_TARIFF_MARKUP_EXPORT, CONF_TARIFF_MARKUP_EXPORT_IN_SALDO)
