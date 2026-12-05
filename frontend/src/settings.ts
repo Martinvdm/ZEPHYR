@@ -366,8 +366,10 @@ export interface SettingsView {
   /** OPDRACHT-tarieven-land-netgebied: the country the supplier list shows (#359). */
   tariff_country?: string;
   /** The capacity tariff of the chosen Flemish grid area, or null. */
-  /** Core 0.11: the chosen supplier is of a country without rules yet (Belgium until P5b). */
+  /** A contract without Belgian rules yet (a fixed contract in Belgium). */
   supplier_unsupported?: boolean;
+  /** Core 0.12: what the tariffs miss now (``grid_area`` for Belgian prices, …). */
+  tariffs_missing?: string[];
   capacity_tariff?: {
     eur_per_kw_year: number;
     /** false: the amount is excl. VAT (the Flemish tariff lists). */
@@ -2794,6 +2796,15 @@ export class ZephyrSettings extends LitElement {
     void this.send(changes, reset, f.key);
   }
 
+  /** Core 0.12: Belgian prices need the grid area. */
+  private gridAreaNeeded(): TemplateResult | typeof nothing {
+    return this.view?.tariffs_missing?.includes("grid_area")
+      ? html`<span class="warnline" role="note"
+          >${this.tr("settings.grid_area_needed")}</span
+        >`
+      : nothing;
+  }
+
   /** The grid areas of the chosen region only. */
   private gridArea(
     f: SettingField,
@@ -2805,8 +2816,8 @@ export class ZephyrSettings extends LitElement {
     const areas = region ? (f.grid_areas?.[region] ?? []) : [];
     if (!region)
       return html`<span class="muted small"
-        >${this.tr("settings.grid_area_region_first")}</span
-      >`;
+          >${this.tr("settings.grid_area_region_first")}</span
+        >${this.gridAreaNeeded()}`;
     return html`<div class="areapick">
       <select
         id=${id}
@@ -2824,6 +2835,7 @@ export class ZephyrSettings extends LitElement {
             </option>`,
         )}
       </select>
+      ${value ? nothing : this.gridAreaNeeded()}
       ${
         this.view?.capacity_tariff && value
           ? html`<div class="muted small">
@@ -2876,11 +2888,8 @@ export class ZephyrSettings extends LitElement {
       .filter((c) => !c.country)
       .map((c) => c.value);
     const all = options.filter((o) => !pinned.includes(o.value)).length;
-    // Core 0.11: no rules for Belgian suppliers yet (P5b): no prices, a note.
-    const chosen = (f.choices ?? []).find((c) => c.value === value);
-    const unsupported =
-      (chosen?.country != null && chosen.country !== "NL") ||
-      this.view?.supplier_unsupported === true;
+    // A fixed contract in Belgium: no rules yet; a note.
+    const unsupported = this.view?.supplier_unsupported === true;
     return html`${this.supplierPickInner(f, id, value, disabled, options, pinned, all)}${
       unsupported
         ? html`<span class="warnline" role="note"

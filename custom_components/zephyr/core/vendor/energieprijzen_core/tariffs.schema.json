@@ -34,7 +34,8 @@
       "additionalProperties": false,
       "properties": {
         "value": { "type": ["number", "null"] },
-        "unit": { "enum": ["EUR/kWh", "EUR/day", "EUR/month", "EUR/kW/year", "ratio", "kW"] },
+        "unit": { "enum": ["EUR/kWh", "EUR/day", "EUR/month", "EUR/kW/year",
+          "EUR/year", "ratio", "kW"] },
         "source": { "type": "string" },
         "checked": { "$ref": "#/$defs/date" },
         "verified": { "type": "boolean" },
@@ -48,6 +49,7 @@
       "properties": {
         "vat": { "type": "array", "items": { "$ref": "#/$defs/datedValue" } },
         "energy_tax": { "type": "array", "items": { "$ref": "#/$defs/datedValue" } },
+        "levies": { "type": "array", "items": { "$ref": "#/$defs/datedValue" }, "x-since": "0.12.0", "description": "Federal levies per kWh (BE: bijzondere accijns incl. the former energiebijdrage), EUR/kWh, schijf 1" },
         "energy_tax_reduction_per_day": { "type": "array", "items": { "$ref": "#/$defs/datedValue" } },
         "saldering_until": { "anyOf": [{ "$ref": "#/$defs/date" }, { "type": "null" }] },
         "regions": {
@@ -86,7 +88,21 @@
         "name": { "type": "string" },
         "operator": { "type": "string" },
         "network": { "type": "array", "items": { "$ref": "#/$defs/datedValue" } },
-        "capacity_tariff": { "type": "array", "items": { "$ref": "#/$defs/capacityPeriod" } }
+        "capacity_tariff": { "type": "array", "items": { "$ref": "#/$defs/capacityPeriod" } },
+        "network_tariffs": { "type": "array", "items": { "$ref": "#/$defs/networkPeriod" }, "x-since": "0.12.0" }
+      }
+    },
+    "networkPeriod": {
+      "description": "Network tariffs per kWh and per year for a grid area (BE, low voltage with peak metering), excl. VAT.",
+      "type": "object",
+      "required": ["from", "kwh", "odv_kwh", "surcharges_kwh", "data_management_year"],
+      "additionalProperties": false,
+      "properties": {
+        "from": { "$ref": "#/$defs/date" },
+        "kwh": { "$ref": "#/$defs/tariffValue" },
+        "odv_kwh": { "$ref": "#/$defs/tariffValue" },
+        "surcharges_kwh": { "$ref": "#/$defs/tariffValue" },
+        "data_management_year": { "$ref": "#/$defs/tariffValue" }
       }
     },
     "capacityPeriod": {
@@ -138,6 +154,7 @@
         "markup_export": { "$ref": "#/$defs/tariffValue" },
         "markup_export_in_saldo": { "$ref": "#/$defs/tariffValue", "x-since": "0.5.0" },
         "factor": { "$ref": "#/$defs/tariffValue" },
+        "factor_export": { "$ref": "#/$defs/tariffValue", "x-since": "0.12.0" },
         "fixed_per_day": { "$ref": "#/$defs/tariffValue" },
         "solar_bonus": { "$ref": "#/$defs/tariffValue" },
         "solar_bonus_base": { "enum": ["market", "market_plus_markup"] },

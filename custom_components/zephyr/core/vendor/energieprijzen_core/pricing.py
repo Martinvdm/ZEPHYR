@@ -110,16 +110,23 @@ def resolve_rates(
     user: dict[str, float] | None = None,
     *,
     country: str = "NL",
-) -> SupplierRates:
+    grid_area: str | None = None,
+) -> Any:
     """Rates for ``supplier`` on ``on``; raises ValueMissing if unknown.
 
     Raises WrongCountry if the supplier belongs to another country than
     ``country`` (a BE supplier is never computed with the NL rules).
+    NL returns ``SupplierRates``; BE (needs ``grid_area``) returns
+    ``be.BeRates``. ``price_points`` and ``sell_in_saldo`` accept both.
     """
     user = user or {}
     s_country = table["suppliers"].get(supplier, {}).get("country")
     if s_country is not None and s_country != country:
         raise WrongCountry(supplier, s_country, country)
+    if country == "BE":
+        from .be import resolve_be_rates
+
+        return resolve_be_rates(table, supplier, on, user, grid_area=grid_area)
     vat, energy_tax, saldering, country_meta = country_rates(table, on, country)
     meta: list[TariffValueMeta] = list(country_meta)
 
@@ -211,7 +218,7 @@ def to_hourly(prices: list[MarketPrice]) -> list[MarketPrice]:
 
 def price_points(
     prices: list[MarketPrice],
-    rates: SupplierRates,
+    rates: Any,
     daylight: Callable[[datetime], bool] | None = None,
 ) -> list[PricePoint]:
     """All-in price per quarter.
@@ -219,6 +226,10 @@ def price_points(
     ``daylight(start)`` tells whether a quarter is daylight; it is needed
     when the supplier's bonus only counts in daylight.
     """
+    from .be import BeRates, be_price_points
+
+    if isinstance(rates, BeRates):
+        return be_price_points(prices, rates)
     if rates.solar_bonus and rates.bonus_window == "daylight" and daylight is None:
         raise ValueError("daylight is needed for a bonus with window 'daylight'")
     source = to_hourly(prices) if rates.resolution_minutes == 60 else prices
@@ -262,13 +273,13 @@ def price_points(
     return points
 
 
-def sell_in_saldo(point: PricePoint, rates: SupplierRates) -> float | None:
+def sell_in_saldo(point: PricePoint, rates: Any) -> float | None:
     """Value of exported energy within the netting balance (NL until 2027).
 
     (market + markup_export_in_saldo + energy_tax) x (1 + vat) + bonus;
     None after netting ends.
     """
-    if not rates.saldering:
+    if not getattr(rates, "saldering", False):
         return None
     if point.sell_parts is not None:
         bonus = point.sell_parts.bonus

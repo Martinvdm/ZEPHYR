@@ -1057,7 +1057,8 @@
     },
     "capacity_tariff": "Capaciteitstarief: € {eur} per kW per jaar, minstens {min} kW.",
     "capacity_tariff_excl": "Capaciteitstarief: € {eur} per kW per jaar excl. btw, minstens {min} kW.",
-    "supplier_unsupported": "Prijzen voor Belgische leveranciers volgen nog. Kies voorlopig Eigen tarieven."
+    "supplier_unsupported": "Voor een vast of variabel contract in België rekent ZEPHYR nog niet. Kies een dynamische leverancier of Eigen tarieven.",
+    "grid_area_needed": "Kies je netgebied: zonder netgebied rekent ZEPHYR geen Belgische prijzen."
   },
   "airco": {
     "blocked": "Airco {kw} · niet uit de accu",

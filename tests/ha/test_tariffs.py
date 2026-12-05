@@ -16,7 +16,15 @@ from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
 from custom_components.zephyr.const import DOMAIN
-from custom_components.zephyr.tariff_provider import ISSUE_COUNTRY, ISSUE_MISSING, META_URL, SHIPPED, TABLE_URL, TariffProvider
+from custom_components.zephyr.tariff_provider import (
+    ISSUE_COUNTRY,
+    ISSUE_GRID_AREA,
+    ISSUE_MISSING,
+    META_URL,
+    SHIPPED,
+    TABLE_URL,
+    TariffProvider,
+)
 
 from .conftest import FakeSets
 from .test_costs import _run, _setup
@@ -77,18 +85,27 @@ async def test_missing_export_margin_raises_a_repair(hass: HomeAssistant, fake_s
     assert ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_MISSING) is None
 
 
-async def test_a_belgian_supplier_gives_a_notice_not_prices(
-    hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory
-) -> None:
-    """Core 0.11: WrongCountry is caught; no prices for a Belgian supplier until P5b."""
-    entry = await _setup(hass, fake_sets, freezer, tariff_supplier="eneco_be")
+async def test_a_belgian_supplier_needs_the_grid_area(hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory) -> None:
+    """Core 0.12: Belgian prices with the grid area; without it a notice and no prices."""
+    entry = await _setup(hass, fake_sets, freezer, tariff_supplier="eneco_be", tariff_country="BE")
     tariffs = entry.runtime_data.tariffs
     assert tariffs is not None
-    assert tariffs.tariffs_for(dt_util.now().date()).missing == ("country",)
-    issue = ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_COUNTRY)
+    assert tariffs.tariffs_for(dt_util.now().date()).missing == ("grid_area",)
+    issue = ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_GRID_AREA)
     assert issue is not None and issue.translation_placeholders == {"supplier": "Eneco (Zon & Wind Dynamisch)"}
-    assert ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_MISSING) is None
-    tariffs.apply_options({"tariff_supplier": "own"})
+    tariffs.apply_options(
+        {"tariff_supplier": "eneco_be", "tariff_country": "BE", "tariff_region": "VL", "tariff_grid_area": "fluvius_west"}
+    )
+    got = tariffs.tariffs_for(dt_util.now().date())
+    assert got.country == "BE" and got.vat == 6.0 and got.grid_area == "fluvius_west"
+    assert ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_GRID_AREA) is None
+    # A fixed contract in Belgium: no rules yet.
+    tariffs.apply_options({"tariff_supplier": "fixed", "tariff_country": "BE", "tariff_fixed_supply": 0.3})
+    assert tariffs.tariffs_for(dt_util.now().date()).missing == ("country",)
+    assert ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_COUNTRY) is not None
+    # Own tariffs in Belgium: Belgian rules.
+    tariffs.apply_options({"tariff_supplier": "own", "tariff_country": "BE", "tariff_grid_area": "fluvius_west"})
+    assert tariffs.tariffs_for(dt_util.now().date()).country == "BE"
     assert ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_COUNTRY) is None
 
 
