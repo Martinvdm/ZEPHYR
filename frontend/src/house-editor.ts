@@ -141,10 +141,11 @@ export class ZephyrHouseEditor extends LitElement {
     const edit = this.canEdit && !this.busy;
     return html`<h3>${this.tr("picture.title")}</h3>
       <div class="choice" role="radiogroup">
-        ${(["default", "alt", "old"] as HouseStyle[]).map((st) => {
-          const on = !cur.custom && cur.style === st;
-          const img =
-            st === "old" ? "house.webp" : `house-${st === "alt" ? 2 : 3}.webp`;
+        ${(["default", "alt"] as HouseStyle[]).map((st) => {
+          // The old house is no longer offered (5-12); a stored "old" counts as the standard one.
+          const shown = cur.style === "alt" ? "alt" : "default";
+          const on = !cur.custom && shown === st;
+          const img = `house-${st === "alt" ? 2 : 3}.webp`;
           return html`<button
             type="button"
             role="radio"
@@ -154,7 +155,7 @@ export class ZephyrHouseEditor extends LitElement {
             @click=${() => this.patch({ custom: false, style: st })}
           >
             <span
-              class=${st === "old" ? "thumb old" : "thumb"}
+              class="thumb"
               style=${`background-image:url(${this.base}/${img})`}
             ></span>
             <b>${this.tr(`picture.${st}`)}</b>

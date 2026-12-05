@@ -272,7 +272,6 @@ export function flowParts(
   ]);
   return out;
 }
-const FLOOR_KEYS: FloorKey[] = ["attic", "first", "ground", "shed"];
 /** Width of a box on an own picture, as a part of the picture's width. */
 export const OWN_BOX_W = 0.24;
 
@@ -507,18 +506,14 @@ export class ZephyrHouse extends LitElement {
     const ev = devices.find((d) => d.kind === "ev") ?? null;
     const items = this.items(now, devices);
     const own = this.view?.picture ?? null;
-    const style = this.view?.house_style ?? "default";
+    // "old" is no longer offered (5-12): a stored old house shows the standard house.
+    const style =
+      (this.view?.house_style ?? "default") === "alt" ? "alt" : "default";
     const storeys: 2 | 3 = style === "alt" ? 2 : 3;
     return html`<section class="card" aria-label=${this.tr("house.title")}>
-      ${
-        own
-          ? this.ownStage(own, items)
-          : style === "old"
-            ? this.defaultStage(items)
-            : this.newStage(items, storeys)
-      }
+      ${own ? this.ownStage(own, items) : this.newStage(items, storeys)}
       ${this.bar(f, ev)}
-      ${this.list(devices, Math.max(0, f.house - this.known(devices)), own || style === "old" ? 3 : storeys)}
+      ${this.list(devices, Math.max(0, f.house - this.known(devices)), own ? 3 : storeys)}
     </section>`;
   }
 
@@ -713,58 +708,6 @@ export class ZephyrHouse extends LitElement {
     );
     if (dom !== this.dom) queueMicrotask(() => (this.dom = dom));
     return dom ? SOURCE_COLOR[dom] : COLORS.house;
-  }
-
-  /** The default house: every source runs to the main line, from there to the floors and the house. */
-  private defaultStage(it: Record<ItemKey, Item>): TemplateResult {
-    const L = LAYOUT;
-    const now = this.now!;
-    const airco = now.excluded?.active ? (now.excluded.power_w ?? 0) : 0;
-    const f = flows(now.solar_w, now.grid_w, now.battery_w, airco);
-    const c = this.mainColor(f);
-    const rev = (pts: Pt[], yes: boolean): Pt[] =>
-      yes ? [...pts].reverse() : pts;
-    const bat = f.battery;
-    const busOn =
-      f.house >= 10 || Math.abs(bat) >= 10 || Math.abs(f.grid) >= 10;
-    const tag = (at: Pt, text: string, color: string, on: boolean) =>
-      on
-        ? svg`<text x=${at[0]} y=${at[1]} class="tag" style=${`fill:${color}`}>${text}</text>`
-        : nothing;
-    const to = (key: string) => this.tr(`house.to_${key}`);
-    return html`<div class="stage">
-      <img src=${`${this.base}/house.webp`} alt="" draggable="false" />
-      <svg viewBox="0 0 ${W} ${H}" aria-hidden="true">
-        ${busOn ? this.line(L.bus, c, Math.max(f.house, Math.abs(bat), Math.abs(f.grid))) : nothing}
-        ${this.line(L.roof.line, COLORS.sun, it.roof.power)}${this.dot(L.roof.dot, COLORS.sun)}
-        ${this.line(L.shedSolar.line, COLORS.sun, it.shed_solar.power)}${this.dot(L.shedSolar.dot, COLORS.sun)}
-        ${this.line(rev(L.battery.line, bat > 0), COLORS.batt, Math.abs(bat))}${this.dot(L.battery.dot, COLORS.batt)}
-        ${this.line(rev(L.grid.line, f.grid < 0), COLORS.grid, Math.abs(f.grid))}
-        ${it.ev.active ? svg`${this.line(L.ev.line, COLORS.batt, it.ev.power)}${this.dot(L.ev.dot, COLORS.batt)}` : nothing}
-        ${it.home.power >= 10 ? svg`${this.line(L.home.line, c, it.home.power)}${this.dot(L.home.dot, c)}` : nothing}
-        ${(["attic", "first", "ground"] as const).map((k) => {
-          const ln = L.floors[k].line;
-          const end = ln[ln.length - 1];
-          return it[k].power >= 10
-            ? svg`${this.line(ln, c, it[k].power)}${this.arrow(end[0], end[1], c)}`
-            : nothing;
-        })}
-        ${busOn ? svg`<circle cx=${BUS} cy="96" r="8" style=${`fill:${c}`}></circle><circle cx=${BUS} cy="1145" r="8" style=${`fill:${c}`}></circle>` : nothing}
-        ${tag(L.roof.label, this.w(it.roof.power), COLORS.sun, it.roof.power >= 10)}
-        ${tag(L.battery.label, `${this.w(Math.abs(bat))} ${to(bat > 0 ? "battery" : "house")}`, COLORS.batt, Math.abs(bat) >= 10)}
-        ${tag(L.grid.label, `${this.w(Math.abs(f.grid))} ${to(f.grid > 0 ? "house" : "grid")}`, COLORS.grid, Math.abs(f.grid) >= 10)}
-        ${tag(L.home.label, `${this.tr("house.rest")} ${this.w(it.home.power)}`, c, it.home.power >= 10)}
-      </svg>
-      <div class="boxes">
-        ${this.box(L.header, this.header(f.paths))}
-        ${this.box(L.roof.box, it.roof)}
-        ${this.box(L.shedSolar.box, it.shed_solar)}
-        ${this.box(L.battery.box, it.battery)} ${this.box(L.grid.box, it.grid)}
-        ${this.box(L.ev.box, it.ev)}
-        ${this.box(L.home.box, { ...it.home, color: c })}
-        ${FLOOR_KEYS.map((k) => this.box(L.floors[k].box, it[k]))}
-      </div>
-    </div>`;
   }
 
   /**
@@ -1267,12 +1210,6 @@ export class ZephyrHouse extends LitElement {
     return this.boxHtml(style, it);
   }
 
-  private box(b: Box, it: Item): TemplateResult {
-    const [x, y, w, h] = b;
-    const style = `left:${(x / W) * 100}%;top:${(y / H) * 100}%;width:${(w / W) * 100}%;min-height:${(h / H) * 100}%;--c:${it.color}`;
-    return this.boxHtml(style, it);
-  }
-
   private boxHtml(style: string, it: Item): TemplateResult {
     return html`<div
       class=${it.active === false ? "box off" : "box"}
@@ -1298,11 +1235,6 @@ export class ZephyrHouse extends LitElement {
 
   private dot(p: Pt, color: string) {
     return svg`<circle cx=${p[0]} cy=${p[1]} r="6" style=${`fill:${color}`}></circle>`;
-  }
-
-  /** An arrow pointing right with its tip at (x, y). */
-  private arrow(x: number, y: number, color: string) {
-    return svg`<path d=${`M${x} ${y} l-16 -9 l0 18 z`} style=${`fill:${color}`}></path>`;
   }
 
   private bar(
