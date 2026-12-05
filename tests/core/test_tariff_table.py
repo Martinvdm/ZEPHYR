@@ -77,3 +77,23 @@ def test_days_before_the_first_period_use_the_earliest_values() -> None:
     table = parse_table(SHIPPED)
     early = table.tariffs("tibber", dt.date(2026, 6, 1))
     assert early is not None and early.markup_import == pytest.approx(0.018 / 1.21)
+
+
+def test_net_metering_ends_with_the_local_day() -> None:
+    """As the core decides it (per local day): the first quarter of 1-1-2027 local time (23:00 UTC
+    on 31-12) already has no net metering; the last one of 2026 still has."""
+    import datetime as dt
+
+    from zephyr_core.vendor.energieprijzen_core.pricing import country_rates
+
+    table = parse_table(SHIPPED)
+    assert country_rates(SHIPPED, dt.date(2026, 12, 31))[2] is True
+    assert country_rates(SHIPPED, dt.date(2027, 1, 1))[2] is False
+    tibber = table.tariffs("tibber", dt.date(2026, 12, 31))
+    assert tibber is not None
+    first = dt.datetime(2026, 12, 31, 23, 0, tzinfo=dt.UTC)  # 00:00 local on 1-1-2027
+    last = dt.datetime(2026, 12, 31, 22, 45, tzinfo=dt.UTC)  # 23:45 local on 31-12-2026
+    assert tibber.sell(0.10, first)[1] == 0.0
+    assert tibber.sell(0.10, last)[1] != 0.0
+    be = table.tariffs("eneco_be", dt.date(2026, 12, 15), grid_area="fluvius_west")
+    assert be is not None and be.sell(0.10, last)[1] == 0.0  # Belgium: never
