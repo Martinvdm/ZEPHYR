@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### 0.8.311 — Country and region names in Tariffs
+- Settings, *Tariffs*: the country and region lists show their names (Netherlands, Belgium, Flanders, …) instead of a text key.
+
 ### 0.8.310 — Max charging and delivering power also with one set
 - Settings, *Battery and limits*: *Max charging power (total)* and *Max delivering power (total)* are shown again with one set, to limit the battery's power in and out.
 
