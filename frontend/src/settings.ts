@@ -20,6 +20,8 @@ import { live } from "lit/directives/live.js";
 
 import { t, type Lang } from "./i18n";
 import "./set-edit";
+import "./pick";
+import type { PickOption } from "./pick";
 import {
   byPhase,
   setLabel,
@@ -100,7 +102,19 @@ export interface SettingField {
   multiple: boolean;
   value: unknown;
   modified: boolean;
-  choices?: { value: string; label: string | null }[];
+  choices?: {
+    value: string;
+    label: string | null;
+    /** Supplier: its country, whether it is well known, and the kind of contract (#359). */
+    country?: string;
+    popular?: boolean;
+    kind?: string;
+  }[];
+  /** Grid area: the Belgian grid areas per region (#359). */
+  grid_areas?: Record<
+    string,
+    { value: string; label: string; operator?: string }[]
+  >;
   active?: boolean;
   in_use?: number | null;
   /** The supplier's table for this tariff field (0.8.146); null with own tariffs. */
@@ -349,6 +363,15 @@ export function sourceLabel(c: PriceSource): {
 }
 
 export interface SettingsView {
+  /** OPDRACHT-tarieven-land-netgebied: the country the supplier list shows (#359). */
+  tariff_country?: string;
+  /** The capacity tariff of the chosen Flemish grid area, or null. */
+  capacity_tariff?: {
+    eur_per_kw_year: number;
+    min_kw?: number;
+    from?: string;
+    area?: string;
+  } | null;
   /** The sets' minimum power (W), for the hint under Laden uit zon (0.8.170). */
   min_power?: number | null;
   /** End of saldering while still ahead; null once ended (then the markup within it is hidden). */
@@ -2654,6 +2677,24 @@ export class ZephyrSettings extends LitElement {
           />${f.unit ? html`<span class="unit">${f.unit}</span>` : nothing}
         </span>`;
       case "select":
+        // OPDRACHT-tarieven-land-netgebied: country and region as buttons, the grid area of the
+        // region only, the supplier as a search list of the country.
+        if (f.key === "tariff_country" || f.key === "tariff_region")
+          return this.single(f, id, (value as string | null) ?? null, disabled);
+        if (f.key === "tariff_grid_area")
+          return this.gridArea(
+            f,
+            id,
+            (value as string | null) ?? null,
+            disabled,
+          );
+        if (f.key === "tariff_supplier")
+          return this.supplierPick(
+            f,
+            id,
+            (value as string | null) ?? null,
+            disabled,
+          );
         if (f.multiple)
           return this.multi(f, id, (value as string[] | null) ?? [], disabled);
         // .value as well as ?selected: once the user picked an option, the browser no longer follows
@@ -2689,6 +2730,158 @@ export class ZephyrSettings extends LitElement {
       return;
     }
     this.change(f, n);
+  }
+
+  /** One choice as buttons (country, region). */
+  private single(
+    f: SettingField,
+    id: string,
+    value: string | null,
+    disabled: boolean,
+  ): TemplateResult {
+    return html`<div
+      id=${id}
+      class="chips"
+      role="radiogroup"
+      aria-label=${this.label(f.key)}
+    >
+      ${f.options.map(
+        (o) =>
+          html`<button
+            type="button"
+            class="chip"
+            role="radio"
+            aria-checked=${o === value ? "true" : "false"}
+            aria-pressed=${o === value ? "true" : "false"}
+            ?disabled=${disabled || this.busy}
+            @click=${() => (o === value ? undefined : this.changeTariffPlace(f, o))}
+          >
+            ${this.tr(`settings.options.${o}`)}
+          </button>`,
+      )}
+    </div>`;
+  }
+
+  /**
+   * Country or region changed: save it together with what no longer fits, so the backend does not
+   * refuse it (a Dutch supplier in Belgium → own tariffs; a grid area of another region → empty).
+   */
+  private changeTariffPlace(f: SettingField, value: string): void {
+    const supplier = this.fieldByKey("tariff_supplier");
+    const area = this.fieldByKey("tariff_grid_area");
+    const changes: Record<string, unknown> = { [f.key]: value };
+    const reset: string[] = [];
+    if (f.key === "tariff_country") {
+      const country = supplier?.choices?.find(
+        (c) => c.value === supplier.value,
+      )?.country;
+      if (country && country !== value) changes.tariff_supplier = "own";
+      if (value !== "BE")
+        for (const k of ["tariff_region", "tariff_grid_area"])
+          if (this.fieldByKey(k)?.value != null) reset.push(k);
+    } else if (area?.value) {
+      const inRegion = (area.grid_areas?.[value] ?? []).some(
+        (a) => a.value === area.value,
+      );
+      if (!inRegion) reset.push("tariff_grid_area");
+    }
+    const { [f.key]: _old, tariff_supplier: _s, ...errors } = this.errors;
+    this.errors = errors;
+    void this.send(changes, reset, f.key);
+  }
+
+  /** The grid areas of the chosen region only. */
+  private gridArea(
+    f: SettingField,
+    id: string,
+    value: string | null,
+    disabled: boolean,
+  ): TemplateResult {
+    const region = this.fieldByKey("tariff_region")?.value as string | null;
+    const areas = region ? (f.grid_areas?.[region] ?? []) : [];
+    if (!region)
+      return html`<span class="muted small"
+        >${this.tr("settings.grid_area_region_first")}</span
+      >`;
+    return html`<div class="areapick">
+      <select
+        id=${id}
+        .value=${live(value ?? "")}
+        ?disabled=${disabled}
+        @change=${(e: Event) => this.change(f, (e.target as HTMLSelectElement).value || null)}
+      >
+        <option value="" ?selected=${!value}>
+          ${this.tr("settings.grid_area_pick")}
+        </option>
+        ${areas.map(
+          (a) =>
+            html`<option value=${a.value} ?selected=${a.value === value}>
+              ${a.label}
+            </option>`,
+        )}
+      </select>
+      ${
+        this.view?.capacity_tariff && value
+          ? html`<div class="muted small">
+              ${this.tr("settings.capacity_tariff", {
+                eur: formatNumber(
+                  this.view.capacity_tariff.eur_per_kw_year,
+                  0.01,
+                  this.locale,
+                ),
+                min: formatNumber(
+                  this.view.capacity_tariff.min_kw ?? 2.5,
+                  0.1,
+                  this.locale,
+                ),
+              })}
+            </div>`
+          : nothing
+      }
+    </div>`;
+  }
+
+  /** The supplier: a search list with only the suppliers of the chosen country. */
+  private supplierPick(
+    f: SettingField,
+    id: string,
+    value: string | null,
+    disabled: boolean,
+  ): TemplateResult {
+    const country =
+      (this.fieldByKey("tariff_country")?.value as string | null) ??
+      this.view?.tariff_country ??
+      null;
+    const options: PickOption[] = (f.choices ?? [])
+      .filter(
+        (c) =>
+          !c.country || !country || c.country === country || c.value === value,
+      )
+      .map((c) => ({
+        value: c.value,
+        label: c.label ?? this.tr("settings.own"),
+        popular: c.popular,
+        meta: c.kind ? this.tr(`settings.contract_kind.${c.kind}`) : undefined,
+      }));
+    const pinned = (f.choices ?? [])
+      .filter((c) => !c.country)
+      .map((c) => c.value);
+    const all = options.filter((o) => !pinned.includes(o.value)).length;
+    return html`<zephyr-pick
+      id=${id}
+      .options=${options}
+      .pinned=${pinned}
+      .value=${value}
+      .label=${this.label(f.key)}
+      .placeholder=${this.tr("settings.supplier_search")}
+      .titles=${{
+        popular: this.tr("settings.supplier_popular"),
+        all: this.tr("settings.supplier_all", { n: all }),
+        none: this.tr("settings.supplier_none"),
+      }}
+      ?disabled=${disabled}
+      @pick=${(e: CustomEvent<string>) => this.change(f, e.detail)}
+    ></zephyr-pick>`;
   }
 
   private multi(
@@ -3690,6 +3883,13 @@ export class ZephyrSettings extends LitElement {
       gap: 6px;
       flex-wrap: wrap;
       justify-content: flex-end;
+    }
+    .areapick {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 4px;
+      text-align: right;
     }
     .chip {
       padding: 1px 8px;
