@@ -329,7 +329,17 @@ async def test_events_for_the_screen_diagnose(
     assert any(e["kind"] == "mode" and e["mode"] == "standby" for e in view["events"])
     assert all("time" in e for e in view["events"])
     assert [s["number"] for s in view["sets"]] == [1]
-    assert set(view["sets"][0]) == {"number", "ram_24h", "flash_24h", "relay_24h", "failed_24h", "last_error", "days"}
+    assert set(view["sets"][0]) == {
+        "number",
+        "ram_24h",
+        "flash_24h",
+        "relay_commanded_24h",
+        "set_switches_24h",
+        "set_source",
+        "failed_24h",
+        "last_error",
+        "days",
+    }
     days = view["sets"][0]["days"]
     assert days and len(days) <= 7  # OPDRACHT-apparaten-relais-naar-paneel §2
     assert set(days[-1]["relay_by_cause"]) >= {"start", "stop", "direction", "standby"}

@@ -805,6 +805,7 @@ var Be = {
 			unknown: "onbekend",
 			switches: "Schakelingen",
 			switches_n: "{n} in 24 u",
+			switches_tip: "waarvan door ZEPHYR gevraagd: {n}",
 			limits: "Grenzen in de set",
 			add: "+ Set toevoegen",
 			max_sets: "Maximaal 6 sets",
@@ -982,7 +983,7 @@ var Be = {
 			set: "Set",
 			ram: "Vermogen",
 			flash: "Flash",
-			relay: "Relais",
+			relay: "Relais (gestuurd)",
 			failed_col: "Mislukt",
 			counters_note: "Vermogensopdrachten gaan naar het werkgeheugen; standby en laadgrenzen naar flash (zo min mogelijk). Relais telt de wissels tussen leveren, laden en uit.",
 			last_error: "Laatste fout: {error}",
@@ -1094,6 +1095,7 @@ var Be = {
 			relay_days: "Relais per dag · {set}",
 			day: "Dag",
 			relay_total: "Totaal (set)",
+			relay_total_tip: "wat de set zelf meldde (acStatus, anders packState)",
 			cause_start: "Start",
 			cause_stop: "Stop",
 			cause_direction: "Richting",
@@ -2002,6 +2004,7 @@ var Be = {
 			unknown: "unknown",
 			switches: "Switches",
 			switches_n: "{n} in 24 h",
+			switches_tip: "of which asked by ZEPHYR: {n}",
 			limits: "Limits in the set",
 			add: "+ Add set",
 			max_sets: "At most 6 sets",
@@ -2179,7 +2182,7 @@ var Be = {
 			set: "Set",
 			ram: "Power",
 			flash: "Flash",
-			relay: "Relay",
+			relay: "Relay (sent)",
 			failed_col: "Failed",
 			counters_note: "Power commands go to working memory; standby and charge limits to flash (as few as possible). Relay counts the switches between delivering, charging and off.",
 			last_error: "Last error: {error}",
@@ -2291,6 +2294,7 @@ var Be = {
 			relay_days: "Relay per day · {set}",
 			day: "Day",
 			relay_total: "Total (set)",
+			relay_total_tip: "what the set itself reported (acStatus, else packState)",
 			cause_start: "Start",
 			cause_stop: "Stop",
 			cause_direction: "Direction",
@@ -5140,7 +5144,14 @@ var X = class extends k {
         ${e.solar_w ? i(this.tr("sets.solar"), L(e.solar_w, this.locale).replace("+", "")) : E}
         ${i(this.tr("sets.inverter"), e.enclosure_temp === null ? "–" : `${this.num(e.enclosure_temp)} °C`, jt(e.enclosure_temp))}
         ${i(this.tr("sets.last_full"), a)}
-        ${i(this.tr("sets.switches"), e.relays_24h === null ? "–" : this.tr("sets.switches_n", { n: e.relays_24h }))}
+        <div
+          title=${e.relays_commanded_24h == null ? E : this.tr("sets.switches_tip", { n: e.relays_commanded_24h })}
+        >
+          <dt>${this.tr("sets.switches")}</dt>
+          <dd>
+            ${e.relays_24h == null ? "–" : this.tr("sets.switches_n", { n: e.relays_24h })}
+          </dd>
+        </div>
         ${i(this.tr("sets.limits"), e.limits?.min != null && e.limits?.max != null ? `${this.num(e.limits.min)}–${this.num(e.limits.max)} %` : "–")}
         ${e.distributor?.learned_start_s ? i(this.tr("sets.start_time"), this.tr("sets.start_time_v", {
 			cold: this.num(Math.round(e.distributor.learned_start_s.cold_s ?? 0)),

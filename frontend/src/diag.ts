@@ -36,7 +36,11 @@ export interface DiagSet {
   number: number;
   ram_24h: number;
   flash_24h: number;
-  relay_24h: number | null;
+  /** Relay switches ZEPHYR sent (or would send in shadow mode). */
+  relay_commanded_24h: number;
+  /** What the set did: acStatus changes, else packState changes; missing when it reports neither. */
+  set_switches_24h?: number | null;
+  set_source?: "ac_status" | "pack_state" | null;
   failed_24h: number;
   last_error: string | null;
   /** Per day (oldest first): own relay switches by cause, and what the set did itself. */
@@ -53,10 +57,25 @@ export const RELAY_CAUSES = [
 
 export interface CounterDay {
   day: string;
-  relay: number | null;
+  /** acStatus changes; only when the set reports acStatus. */
+  relay?: number;
   relay_commanded: number;
+  pack_state?: number;
+  /** What the set did that day (acStatus, else packState); missing when it reports neither. */
+  set_switches?: number;
   relay_by_cause: Partial<Record<(typeof RELAY_CAUSES)[number], number>>;
   relay_mismatch?: boolean;
+}
+
+/**
+ * The cells of one row of "Relay per day": per cause, then what the set did (acStatus, else
+ * packState). null = not known ("–"); 0 stays 0 (OPDRACHT-ui-relais-kolommen).
+ */
+export function relayDayCells(d: CounterDay): (number | null)[] {
+  return [
+    ...RELAY_CAUSES.map((c) => d.relay_by_cause[c] ?? null),
+    d.set_switches ?? null,
+  ];
 }
 
 export interface ProfileDay {

@@ -31,6 +31,7 @@ import type { AppliancesView, ApplianceItem } from "./appliances";
 import {
   CHECK_ACTIONS,
   RELAY_CAUSES,
+  relayDayCells,
   changeNames,
   dayAction,
   type DiagSet,
@@ -691,8 +692,10 @@ export class ZephyrDiagnostics extends LitElement {
     if (!view.sets.length)
       return html`<h2 id="wr-title">${this.tr("diag.counters")}</h2>
         <p class="muted">${this.tr("diag.no_sets")}</p>`;
-    const n = (v: number | null) =>
-      v === null ? "–" : new Intl.NumberFormat(this.locale).format(v);
+    const n = (v: number | null | undefined) =>
+      v === null || v === undefined
+        ? "–"
+        : new Intl.NumberFormat(this.locale).format(v);
     return html`<h2 id="wr-title">
         ${this.tr(view.shadow ? "diag.counters_shadow" : "diag.counters")}
       </h2>
@@ -714,7 +717,7 @@ export class ZephyrDiagnostics extends LitElement {
                   <th scope="row">${this.setNames[s.number] ?? s.number}</th>
                   <td>${n(s.ram_24h)}</td>
                   <td>${n(s.flash_24h)}</td>
-                  <td>${n(s.relay_24h)}</td>
+                  <td>${n(s.relay_commanded_24h)}</td>
                   <td class=${s.failed_24h ? "bad" : ""}>${n(s.failed_24h)}</td>
                 </tr>
                 ${
@@ -754,7 +757,9 @@ export class ZephyrDiagnostics extends LitElement {
                   ${this.tr(`diag.cause_${c}`)}
                 </th>`,
             )}
-            <th scope="col">${this.tr("diag.relay_total")}</th>
+            <th scope="col" title=${this.tr("diag.relay_total_tip")}>
+              ${this.tr("diag.relay_total")}
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -767,9 +772,11 @@ export class ZephyrDiagnostics extends LitElement {
                   <th scope="row">
                     ${day(d.day + "T12:00:00", this.locale, this.timeZone)}
                   </th>
-                  ${RELAY_CAUSES.map((c) => html`<td>${n(d.relay_by_cause[c])}</td>`)}
+                  ${relayDayCells(d)
+                    .slice(0, -1)
+                    .map((v) => html`<td>${n(v)}</td>`)}
                   <td class=${d.relay_mismatch ? "bad" : ""}>
-                    ${n(d.relay)}${d.relay_mismatch ? html` <span title=${this.tr("diag.relay_mismatch")}>!</span>` : nothing}
+                    ${n(relayDayCells(d).at(-1))}${d.relay_mismatch ? html` <span title=${this.tr("diag.relay_mismatch")}>!</span>` : nothing}
                   </td>
                 </tr>`,
             )}

@@ -500,3 +500,34 @@ describe("plan_check actions by letter", () => {
     expect(changeNames("H0→X")).toEqual(["hold_export", "export"]);
   });
 });
+
+describe("relay columns from the split counters (OPDRACHT-ui-relais-kolommen)", () => {
+  it("fills Set itself and Total (set) from packState, 0 as 0 and missing as –", async () => {
+    const { relayDayCells } = await import("../src/diag");
+    // A day of a set without acStatus: 16 starts, 11 stops, 28 sent, the set did 30.
+    const day = {
+      day: "2026-12-04",
+      relay_commanded: 28,
+      pack_state: 30,
+      set_switches: 30,
+      relay_by_cause: { start: 16, stop: 11, direction: 1, standby: 0, set: 2 },
+    };
+    expect(relayDayCells(day)).toEqual([16, 11, 1, 0, 2, 30]);
+    // Neither acStatus nor packState reported: no "set" and no total.
+    expect(
+      relayDayCells({
+        day: "2026-12-05",
+        relay_commanded: 0,
+        relay_by_cause: { start: 0, stop: 0, direction: 0, standby: 0 },
+      }),
+    ).toEqual([0, 0, 0, 0, null, null]);
+  });
+  it("has the new tooltips in both languages", async () => {
+    for (const lang of ["nl", "en"]) {
+      const loc = (await import(`../src/locales/${lang}.json`))
+        .default as Record<string, any>;
+      expect(loc.diag.relay_total_tip).toBeTruthy();
+      expect(loc.sets.switches_tip).toContain("{n}");
+    }
+  });
+});
