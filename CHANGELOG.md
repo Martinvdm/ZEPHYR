@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### 0.8.301 — Start a planned appliance automatically
+- New per appliance: *Start now* (`binary_sensor.zephyr_<appliance>_start_now`). It turns on at the advised (or your own) start of a planned run, once, for 30 minutes or until the run is seen. ZEPHYR also fires the event `zephyr_appliance_start`. From that moment the start of the run is fixed in the plan.
+- New blueprint *ZEPHYR - start an appliance at the planned time*: starts the appliance via Home Connect, Miele or a smart plug, optionally only when remote start is ready, else e.g. a notification. ZEPHYR itself switches nothing.
+
 ### 0.8.300 — Small power card also when active; own-use measurement button removed
 - Diagnose: the *Small power* card is always shown. When ZEPHYR is active, the button is grey and the card explains that measuring works only in shadow mode.
 - Diagnose: the button to start an own-use measurement is gone; with the current counters it measured too little in about two hours to be of use. What the planner uses and earlier results stay visible.
