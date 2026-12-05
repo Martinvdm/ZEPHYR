@@ -195,6 +195,7 @@ class ZephyrControl:
         self.phase_suggest = PhaseSuggest()
         """OPDRACHT-sets-naam-fase §5: which phase each set is on, from its jumps (a suggestion)."""
         self.engine = ZephyrEngine(settings_from_options(entry.options), Mode.ZERO_METER)
+        self._twin_cost_at: tuple[Any, tuple[float, float, float, float]] | None = None
         self.min_power_source: dict[str, str] = {}
         """MEET-W9 §7.1.7: where each smallest power comes from: ``user``, ``model`` or ``default``."""
         self.engine.update_settings(self.engine.settings.with_changes(**self._min_power(entry.options)))
@@ -878,6 +879,32 @@ class ZephyrControl:
     def deliberate_grid_charge(self) -> bool:
         """ZEPHYR charges from the grid on purpose now (live only): plan, fast charge or reserve."""
         return not self.shadow and self.engine.deliberate_grid_charge
+
+    def on_cost_quarter(self) -> None:
+        """OPEN 2.13, shadow mode: price the grid of the closed quarter for the current system and the
+        twin (with that quarter's import and export price), and value the battery content."""
+        engine = self.engine
+        costs = self.runtime.costs
+        if engine.twin_summary() is None or costs is None or not costs.current:
+            return
+        record = costs.current[-1]
+        start, buy, sell = record.get("start"), record.get("buy"), record.get("sell")
+        tallies = (
+            engine.tally_measured.import_wh,
+            engine.tally_measured.export_wh,
+            engine.tally_virtual.import_wh,
+            engine.tally_virtual.export_wh,
+        )
+        last, self._twin_cost_at = self._twin_cost_at, (start, tallies)
+        if last is None or start == last[0] or buy is None or sell is None:
+            return  # the first quarter after a start (no tally to compare with), or not a new one
+        d = [(now - before) / 1000 for now, before in zip(tallies, last[1], strict=True)]
+        engine.add_twin_cost(d[0] * buy - d[1] * sell, d[2] * buy - d[3] * sell)
+        day = str(start)[:10]
+        buys = [float(r["buy"]) for r in costs.current if str(r.get("start", ""))[:10] == day and r.get("buy") is not None]
+        etas = [e for e in (c.eta("out") for c in (self.runtime.energy.counters.sets.values() if self.runtime.energy else [])) if e]
+        eta = sum(etas) / len(etas) if etas else TWIN_VALUE_ETA
+        engine.twin_content_value = sum(buys) / len(buys) * eta if buys else None
 
     def _views(self) -> list[SetView]:
         energy = self.runtime.energy
@@ -1991,6 +2018,10 @@ def _total(value: Any) -> int | None:
     except (TypeError, ValueError):
         return None
     return watts if watts > 0 else None
+
+
+TWIN_VALUE_ETA: Final = 0.9
+"""Efficiency to value the battery content with until the sets have a measured one."""
 
 
 LIVE_SETTING_KEYS: Final = (CONF_MIN_SOC, CONF_MAX_SOC, CONF_TARGET_GRID_DELIVER, CONF_TARGET_GRID_CHARGE)

@@ -1271,6 +1271,11 @@ def _shadow_today(control: Any) -> dict[str, Any] | None:
         "export_kwh_current": kwh("export_wh_measured"),
         "export_kwh_zephyr": kwh("export_wh_zephyr"),
         "content_diff_kwh": today.get("content_diff_kwh"),
+        # OPEN 2.13: grid cost of both, ZEPHYR's corrected for what it left in the battery.
+        "cost_eur_current": today.get("cost_eur_measured"),
+        "cost_eur_zephyr": today.get("cost_eur_zephyr_corrected", today.get("cost_eur_zephyr")),
+        "saving_eur": today.get("saving_eur"),
+        "content_value_eur_kwh": today.get("content_value_eur_kwh"),
         "calculated": True,
     }
 
