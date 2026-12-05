@@ -141,6 +141,11 @@ class Distributor:
         self._at: float | None = None
         self.swap_kwh = SWAP_KWH
         self.min_share: tuple[float, float] = (MIN_SHARE_W, MIN_SHARE_W)
+        self.all_active = False
+        """OPDRACHT-verdeler-opties §4 *All sets active*: add a set as soon as each can get its
+        ``min_share`` (3 s apart), remove one only when they no longer can."""
+        self.equal_power = False
+        """§4 *Equal power*: the same share for each active set instead of by capacity and SOC."""
         """Smallest share per direction (deliver, charge): the sets' min_power (MEET-W9 §7.1.4)."""
         """A swap also needs this many kWh difference (OPDRACHT-verdeler-opties §2); 0 = points only."""
         self.counts: dict[str, int] = {
@@ -399,6 +404,10 @@ class Distributor:
                 self._start(waiting[0].key, now)
         elif not starting:
             self._adjust(now, demand, by_key, waiting, direction, immediate=mode == PLANNED)
+        elif self.all_active:
+            # *All sets active*: the next set starts 3 s later, not after the start of the previous one.
+            candidate = next((s for s in waiting if self._rested(s.key, now)), None)
+            self._adjust_all(now, demand, by_key, candidate, direction)
 
         shares = self._share(demand, direction, [by_key[k] for k in self.active], now)
         self._last_share = shares
@@ -426,6 +435,8 @@ class Distributor:
         """§4.4 add / remove and §4.3 swap; at most one change."""
         capacity = sum(by_key[k].limit(direction) for k in self.active)
         candidate = next((s for s in waiting if self._rested(s.key, now)), None)
+        if self.all_active and self._adjust_all(now, demand, by_key, candidate, direction):
+            return
         # Add.
         if candidate is not None and demand > ADD_FAST_SHARE * capacity:
             self._add_fast_since = self._add_fast_since if self._add_fast_since is not None else now
@@ -444,7 +455,7 @@ class Distributor:
                 self._remove_since = None
                 return
         # Remove the last in the ranking when the others can do it at 60 %.
-        if len(self.active) > 1:
+        if len(self.active) > 1 and not self.all_active:
             order = [k for k in self._rank_keys(by_key, direction) if k in self.active]
             if self._follow:
                 # Shadow mode: keep the sets the other controller runs; remove one of ZEPHYR's own first.
@@ -484,6 +495,31 @@ class Distributor:
                 return
             self._would_pair = None
 
+    def _adjust_all(self, now: float, demand: int, by_key: Mapping[str, DistSet], candidate: DistSet | None, direction: int) -> bool:
+        """*All sets active*: as many sets as each get at least the minimum share; True when it changed one."""
+        least = max(1.0, self.min_share[0] if direction < 0 else self.min_share[1])
+        n = len(self.active)
+        if candidate is not None and demand >= (n + 1) * least:
+            if self._last_add is None or now - self._last_add >= FAST_STAGGER:
+                self.counts["added"] += 1
+                self._start(candidate.key, now)
+                self._remove_since = None
+                return True
+            return False
+        if n > 1 and demand < n * least:
+            order = [k for k in self._rank_keys(by_key, direction) if k in self.active]
+            last = order[-1]
+            on = self._state(last).on_since
+            self._remove_since = self._remove_since if self._remove_since is not None else now
+            if now - self._remove_since >= REMOVE_AFTER and (on is None or now - on >= MIN_ON):
+                self._stop(last, now)
+                self.counts["removed"] += 1
+                self._remove_since = None
+                return True
+            return False
+        self._remove_since = None
+        return False
+
     def _rank_keys(self, by_key: Mapping[str, DistSet], direction: int) -> list[str]:
         return [s.key for s in self._rank(list(by_key.values()), direction)]
 
@@ -506,7 +542,7 @@ class Distributor:
             c = s.capacity_kwh or 1.0
             pull = BALANCE_K * (s.soc - avg) / 100
             w = c * max(0.0, 1 + pull if direction < 0 else 1 - pull)
-            weights[s.key] = w
+            weights[s.key] = 1.0 if self.equal_power else w
         free = {s.key: s for s in active}
         while rest > 0.5 and free:
             total_w = sum(weights[k] for k in free) or float(len(free))

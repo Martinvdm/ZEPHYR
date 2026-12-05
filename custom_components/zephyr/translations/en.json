@@ -585,7 +585,9 @@
           "tariff_fixed_feed_in_cost": "Export costs (incl. VAT)",
           "min_power_deliver": "Smallest delivering power (W)",
           "min_power_charge": "Smallest charging power (W)",
-          "min_power_restart_margin": "Restart margin (W)"
+          "min_power_restart_margin": "Restart margin (W)",
+          "all_sets_active": "All sets active",
+          "equal_power": "Equal power per set"
         },
         "data_description": {
           "p1_entity": "A meter that reports every second controls best. With corrections (EV, air conditioning) you can choose the corrected sensor of your current setup.",
@@ -662,7 +664,9 @@
           "tariff_fixed_feed_in_cost": "Optional: costs per exported kWh. Empty = 0.",
           "min_power_deliver": "Below this the set stops delivering. Empty = the standard of the model.",
           "min_power_charge": "Below this the set stops charging. Empty = the standard of the model.",
-          "min_power_restart_margin": "After a stop the demand must be this much above the smallest power before the set starts again."
+          "min_power_restart_margin": "After a stop the demand must be this much above the smallest power before the set starts again.",
+          "all_sets_active": "Several sets: every set works as soon as each gets at least its smallest power, instead of adding sets one by one.",
+          "equal_power": "Several sets: every working set gets the same power, instead of by capacity and charge level."
         }
       }
     },

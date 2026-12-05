@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from typing import Any, Final
 
 from .const import (
+    CONF_ALL_SETS_ACTIVE,
     CONF_CALIBRATION_DAYS,
     CONF_COST_EXPORT_COUNTERS,
     CONF_COST_IMPORT_COUNTERS,
@@ -26,6 +27,7 @@ from .const import (
     CONF_CURTAIL_MODE,
     CONF_CURTAIL_NUMBER,
     CONF_CURTAIL_SWITCH,
+    CONF_EQUAL_POWER,
     CONF_EXCLUDED_CLIMATE,
     CONF_EXCLUDED_ENERGY,
     CONF_EXCLUDED_MODES,
@@ -182,6 +184,9 @@ FIELDS: Final[tuple[Field, ...]] = (
     Field(CONF_MIN_POWER_RESTART_MARGIN, "battery", "number", DEFAULT_MIN_POWER_RESTART_MARGIN, "W", 0, 200, 5),
     # OPDRACHT-verdeler-opties §2: several sets swap only at this difference in kWh (and ≥ 5 points).
     Field(CONF_SWAP_KWH, "battery", "number", _S.swap_kwh, "kWh", 0, 5, 0.1),
+    # §4: all sets at once (each at least min_power), and the same power for each.
+    Field(CONF_ALL_SETS_ACTIVE, "battery", "bool", False),
+    Field(CONF_EQUAL_POWER, "battery", "bool", False),
     Field(CONF_P1_SOURCE, "sources", "select", P1_SOURCE_SINGLE, options=(P1_SOURCE_SINGLE, P1_SOURCE_PAIR), reload=True, section="meter"),
     Field(CONF_P1_ENTITY, "sources", "entity", device_class="power", optional=True, reload=True, show_if=_P1_SINGLE, section="meter"),
     Field(CONF_P1_IMPORT, "sources", "entity", device_class="power", optional=True, reload=True, show_if=_P1_PAIR, section="meter"),

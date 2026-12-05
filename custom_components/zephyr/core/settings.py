@@ -35,6 +35,10 @@ class Settings:
     swap_kwh: float = 0.4
     """Several sets: a waiting set takes over when it holds this much more (delivering) or less
     (charging) than the worst active one, and at least ``SWAP_SOC`` points (OPDRACHT-verdeler-opties §2)."""
+    all_sets_active: bool = False
+    """Several sets: every set works as soon as each gets at least ``min_power`` (OPDRACHT-verdeler-opties §4)."""
+    equal_power: bool = False
+    """Several sets: the same power for each working set instead of by capacity and SOC."""
     group_fuse: float | None = None
     """A of the circuit the sets share (e.g. B16): their total power stays within
     ``group_fuse × 230 V × fuse_margin``, both directions; None: no limit."""

@@ -30,6 +30,8 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .const import (
+    CONF_ALL_SETS_ACTIVE,
+    CONF_EQUAL_POWER,
     CONF_EXCLUDED_AIRCOS,
     CONF_EXCLUDED_CLIMATE,
     CONF_EXCLUDED_ENERGY,
@@ -1993,6 +1995,8 @@ def settings_from_options(options: Mapping[str, Any]) -> Settings:
     changes.update(_solar(options))
     if options.get(CONF_SWAP_KWH) is not None:
         changes[CONF_SWAP_KWH] = float(options[CONF_SWAP_KWH])
+    changes[CONF_ALL_SETS_ACTIVE] = bool(options.get(CONF_ALL_SETS_ACTIVE, False))
+    changes[CONF_EQUAL_POWER] = bool(options.get(CONF_EQUAL_POWER, False))
     changes.update(
         {k: v for k, v in _limits(options).items() if k in (CONF_MAIN_FUSE, CONF_FUSE_MARGIN, CONF_MAX_GRID_IMPORT, CONF_GROUP_FUSE)}
     )

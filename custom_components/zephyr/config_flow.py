@@ -24,6 +24,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
 
 from .const import (
+    CONF_ALL_SETS_ACTIVE,
     CONF_APPLIANCE_AFTER_WASH,
     CONF_APPLIANCE_ENERGY,
     CONF_APPLIANCE_FROM,
@@ -41,6 +42,7 @@ from .const import (
     CONF_CURTAIL_MODE,
     CONF_CURTAIL_NUMBER,
     CONF_CURTAIL_SWITCH,
+    CONF_EQUAL_POWER,
     CONF_EXCLUDED_CLIMATE,
     CONF_EXCLUDED_ENERGY,
     CONF_EXCLUDED_MODES,
@@ -748,6 +750,8 @@ class ZephyrOptionsFlow(OptionsFlow):
                     for key in (CONF_MAX_CHARGE_POWER, CONF_MAX_DELIVER_POWER)
                 },
                 vol.Required(CONF_SWAP_KWH, default=options.get(CONF_SWAP_KWH, defaults.swap_kwh)): _box(0, 5, 0.1, "kWh"),
+                vol.Required(CONF_ALL_SETS_ACTIVE, default=options.get(CONF_ALL_SETS_ACTIVE, False)): bool,
+                vol.Required(CONF_EQUAL_POWER, default=options.get(CONF_EQUAL_POWER, False)): bool,
                 **{
                     vol.Optional(key, description={"suggested_value": options.get(key)}): _box(20, 300, 5, "W")
                     for key in (CONF_MIN_POWER_DELIVER, CONF_MIN_POWER_CHARGE)
