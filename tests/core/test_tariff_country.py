@@ -76,6 +76,34 @@ def test_grid_areas_and_capacity_tariff() -> None:
     assert table.capacity_tariff("unknown", date(2026, 12, 5)) is None
 
 
-def test_the_shipped_table_has_no_belgium_yet() -> None:
+def test_the_shipped_table_has_flanders_with_the_capacity_tariff_per_period() -> None:
+    """Core 0.11 / P5a: eight Fluvius areas; the period with the last ``from`` up to the day counts, excl. VAT."""
     table = TariffTable(json.loads(SHIPPED.read_text()))
-    assert table.grid_areas() == {}
+    areas = table.grid_areas()
+    assert len(areas["VL"]) == 8 and all(a["operator"] == "Fluvius" for a in areas["VL"])
+    west_2026 = table.capacity_tariff("fluvius_west", date(2026, 12, 15))
+    west_2027 = table.capacity_tariff("fluvius_west", date(2027, 1, 15))
+    assert west_2026 is not None and west_2027 is not None
+    assert west_2026["eur_per_kw_year"] == 57.0995726 and west_2026["incl_vat"] is False
+    assert west_2027["eur_per_kw_year"] == 62.4539829 and west_2027["from"] == "2027-01-01"
+
+
+def test_a_belgian_supplier_gives_no_prices_yet() -> None:
+    """Core 0.11: resolve_rates refuses a BE supplier with the NL rules (WrongCountry); until P5b
+    ZEPHYR computes no tariffs for it and says why (``missing`` = country)."""
+    import pytest
+
+    from zephyr_core.vendor.energieprijzen_core.pricing import resolve_rates
+    from zephyr_core.vendor.energieprijzen_core.tariff_table import ValueMissing, WrongCountry
+
+    data = json.loads(SHIPPED.read_text())
+    with pytest.raises(WrongCountry):
+        resolve_rates(data, "eneco_be", date(2026, 12, 15))
+    with pytest.raises(ValueMissing) as missing:
+        resolve_rates(data, "eneco_be", date(2026, 12, 15), country="BE")
+    assert missing.value.field == "vat"
+    table = TariffTable(data)
+    assert table.tariffs("eneco_be", date(2026, 12, 15)) is None
+    assert table.unsupported("eneco_be") and not table.unsupported("frank_energie") and not table.unsupported("custom")
+    popular = {c["value"] for c in table.supplier_choices() if c["popular"]}
+    assert {"engie_be", "luminus", "eneco_be", "totalenergies", "mega_be", "frank_energie_be"} <= popular

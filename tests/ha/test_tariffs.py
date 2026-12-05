@@ -12,10 +12,11 @@ import pytest
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
+from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
 from custom_components.zephyr.const import DOMAIN
-from custom_components.zephyr.tariff_provider import ISSUE_MISSING, META_URL, SHIPPED, TABLE_URL, TariffProvider
+from custom_components.zephyr.tariff_provider import ISSUE_COUNTRY, ISSUE_MISSING, META_URL, SHIPPED, TABLE_URL, TariffProvider
 
 from .conftest import FakeSets
 from .test_costs import _run, _setup
@@ -71,9 +72,24 @@ async def test_supplier_from_table_and_own_override(hass: HomeAssistant, fake_se
 async def test_missing_export_margin_raises_a_repair(hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory) -> None:
     entry = await _setup(hass, fake_sets, freezer, tariff_supplier="frank_energie")
     issue = ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_MISSING)
-    assert issue is not None and issue.translation_placeholders == {"supplier": "Frank Energie", "fields": "markup_export"}
+    assert issue is not None and issue.translation_placeholders == {"supplier": "Frank Energie (per uur)", "fields": "markup_export"}
     entry.runtime_data.tariffs.apply_options({"tariff_supplier": "frank_energie", "tariff_markup_export": -0.02})  # type: ignore[union-attr]
     assert ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_MISSING) is None
+
+
+async def test_a_belgian_supplier_gives_a_notice_not_prices(
+    hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory
+) -> None:
+    """Core 0.11: WrongCountry is caught; no prices for a Belgian supplier until P5b."""
+    entry = await _setup(hass, fake_sets, freezer, tariff_supplier="eneco_be")
+    tariffs = entry.runtime_data.tariffs
+    assert tariffs is not None
+    assert tariffs.tariffs_for(dt_util.now().date()).missing == ("country",)
+    issue = ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_COUNTRY)
+    assert issue is not None and issue.translation_placeholders == {"supplier": "Eneco (Zon & Wind Dynamisch)"}
+    assert ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_MISSING) is None
+    tariffs.apply_options({"tariff_supplier": "own"})
+    assert ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_COUNTRY) is None
 
 
 async def test_fetch_only_when_meta_changed(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:

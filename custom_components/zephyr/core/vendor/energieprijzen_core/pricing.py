@@ -51,7 +51,7 @@ from .contract import (
     nl_buy_parts,
     to_excl_vat,
 )
-from .tariff_table import ValueMissing, active_period, resolve
+from .tariff_table import ValueMissing, WrongCountry, active_period, resolve
 
 HOUR = timedelta(hours=1)
 
@@ -111,8 +111,15 @@ def resolve_rates(
     *,
     country: str = "NL",
 ) -> SupplierRates:
-    """Rates for ``supplier`` on ``on``; raises ValueMissing if unknown."""
+    """Rates for ``supplier`` on ``on``; raises ValueMissing if unknown.
+
+    Raises WrongCountry if the supplier belongs to another country than
+    ``country`` (a BE supplier is never computed with the NL rules).
+    """
     user = user or {}
+    s_country = table["suppliers"].get(supplier, {}).get("country")
+    if s_country is not None and s_country != country:
+        raise WrongCountry(supplier, s_country, country)
     vat, energy_tax, saldering, country_meta = country_rates(table, on, country)
     meta: list[TariffValueMeta] = list(country_meta)
 

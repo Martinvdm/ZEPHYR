@@ -1050,7 +1050,9 @@
       "fixed": "fixed",
       "variable": "variable"
     },
-    "capacity_tariff": "Capacity tariff: € {eur} per kW per year, at least {min} kW."
+    "capacity_tariff": "Capacity tariff: € {eur} per kW per year, at least {min} kW.",
+    "capacity_tariff_excl": "Capacity tariff: € {eur} per kW per year excl. VAT, at least {min} kW.",
+    "supplier_unsupported": "Prices for Belgian suppliers follow later. For now choose Own tariffs."
   },
   "airco": {
     "blocked": "Air conditioner {kw} · not from the battery",

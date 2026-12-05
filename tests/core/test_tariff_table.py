@@ -21,7 +21,7 @@ def test_shipped_table_offers_all_nl_suppliers() -> None:
     table = parse_table(SHIPPED)
     ids = [key for key, _name in table.choices()]
     assert {"tibber", "zonneplan", "frank_energie", "anwb_energie"} <= set(ids)
-    assert len(ids) == len(SHIPPED["suppliers"])
+    assert len(ids) == sum(1 for s in SHIPPED["suppliers"].values() if s.get("country", "NL") == "NL")
 
 
 def test_own_values_win_and_are_excl_vat() -> None:

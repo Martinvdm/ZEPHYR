@@ -61,6 +61,8 @@ FIRST_FETCH_DELAY = 60.0
 """s after startup before the first check (startup stays fast)."""
 STORAGE_VERSION = 1
 ISSUE_MISSING: Final = "tariff_value_missing"
+ISSUE_COUNTRY: Final = "tariff_country_unsupported"
+"""Core 0.11: a supplier of a country without all-in rules yet (Belgium until P5b)."""
 ISSUE_CORE: Final = "tariff_table_needs_core"
 FIXED_KEYS: Final = {
     "supply": CONF_TARIFF_FIXED_SUPPLY,
@@ -254,7 +256,10 @@ class TariffProvider:
                 user.setdefault("markup_import", 0.0)
                 user.setdefault("markup_export", 0.0)
             tariffs = self.table.tariffs(self.core_supplier, day, user, self.fixed_month)
-            if tariffs is None:
+            if tariffs is None and self.table.unsupported(self.core_supplier):
+                # Core 0.11: no rules for this country yet (Belgium until P5b); no prices, a note.
+                tariffs = Tariffs(fixed_month=self.fixed_month, source="fallback", missing=("country",))
+            elif tariffs is None:
                 # The supplier publishes no import margin and the user has not filled it in (core 0.10: 14 suppliers).
                 tariffs = Tariffs(fixed_month=self.fixed_month, source="fallback", missing=("markup_import",))
         if tariffs is None:
@@ -303,6 +308,20 @@ class TariffProvider:
     def _update_issue(self) -> None:
         """P4 §7: a repair while the supplier does not publish a margin and the user has not filled it in."""
         missing = self.tariffs_for(dt_util.now().date()).missing if self.table is not None else ()
+        if missing == ("country",) and self.table is not None:
+            ir.async_delete_issue(self.hass, DOMAIN, ISSUE_MISSING)
+            name = self.table.data["suppliers"].get(self.supplier, {}).get("name") or self.supplier
+            ir.async_create_issue(
+                self.hass,
+                DOMAIN,
+                ISSUE_COUNTRY,
+                is_fixable=False,
+                severity=ir.IssueSeverity.WARNING,
+                translation_key=ISSUE_COUNTRY,
+                translation_placeholders={"supplier": str(name)},
+            )
+            return
+        ir.async_delete_issue(self.hass, DOMAIN, ISSUE_COUNTRY)
         if missing and self.supplier != TARIFF_OWN:
             if self.supplier == TARIFF_FIXED:
                 name = "Vast of variabel contract"
