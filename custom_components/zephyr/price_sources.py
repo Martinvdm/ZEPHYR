@@ -99,6 +99,13 @@ async def async_sources(hass: HomeAssistant, entry: ZephyrConfigEntry) -> dict[s
     """All price sources found, checked, with the one ZEPHYR recommends."""
     registry = er.async_get(hass)
     current = entry.options.get(CONF_PRICE_ENTITY)
+    # Core 0.12 (P5b): Belgium needs the Belgian day-ahead price (Nord Pool area BE, ENTSO-E
+    # zone BE); EnergyZero and the check against it are Dutch only.
+    from .websocket_api import tariff_country
+
+    runtime = getattr(entry, "runtime_data", None)
+    tariffs = runtime.tariffs if runtime is not None else None
+    country = tariff_country(hass, entry.options, tariffs.table if tariffs is not None else None)
     reference: dict[datetime, float] | None = None
     candidates: list[dict[str, Any]] = []
     listed: set[tuple[str, str | None]] = set()
@@ -119,10 +126,14 @@ async def async_sources(hass: HomeAssistant, entry: ZephyrConfigEntry) -> dict[s
         elif platform == NORDPOOL and (reg.unique_id or "").endswith("-current_price") and reg.config_entry_id:
             item.update({"integration": "Nord Pool", "kind": "nordpool_core", "readable": True})
             area = reg.unique_id.split("-", 1)[0]
+            item["area"] = area
             if reg.entity_id == current and (shown := price_state(hass, current)) is not None and "raw_today" in shown.attributes:
                 slots = [(s.start, s.price) for s in market_slots(shown.attributes)]
             else:
                 slots = await _core_today(hass, reg.config_entry_id, area)
+        elif platform == ENERGYZERO and country != "NL":
+            item.update({"integration": "EnergyZero", "kind": "energyzero", "readable": False, "reason": "country"})
+            slots = None
         elif platform == ENERGYZERO and reg.config_entry_id:
             key: tuple[str, str | None] = (platform, reg.config_entry_id)
             ours = _energyzero_sensor(registry, reg.config_entry_id)
@@ -158,27 +169,29 @@ async def async_sources(hass: HomeAssistant, entry: ZephyrConfigEntry) -> dict[s
             )
         else:
             continue
+        if item.get("area") is not None and str(item["area"]).upper() != country:
+            item["wrong_area"] = True  # e.g. Nord Pool NL with Belgian tariffs
         if slots is not None:
             today = _today(slots)
             item["resolution_minutes"] = resolution_minutes(start for start, _ in today)
-            if reference is None:
+            if country == "NL" and reference is None:
                 reference = await _reference(hass, entry)
-            verdict = classify(hourly(today), reference) if today else Verdict(UNKNOWN, 0)
+            verdict = classify(hourly(today), reference) if today and reference is not None else Verdict(UNKNOWN, 0)
             item["check"] = verdict.as_dict()
             item["status"] = verdict.status
         candidates.append(item)
 
-    def rank(item: dict[str, Any]) -> tuple[int, int, str]:
+    def rank(item: dict[str, Any]) -> tuple[int, int, int, str]:
         kind = item.get("kind")
         order = ORDER.index(kind) if kind in ORDER else len(ORDER)
-        return (0 if item.get("status") == BARE else 1, order, item["entity"])
+        return (1 if item.get("wrong_area") else 0, 0 if item.get("status") == BARE else 1, order, item["entity"])
 
     readable = sorted((c for c in candidates if c.get("readable")), key=rank)
-    recommended = next((c["entity"] for c in readable if c.get("status") == BARE), None)
+    recommended = next((c["entity"] for c in readable if c.get("status") == BARE and not c.get("wrong_area")), None)
     if recommended is None:
-        recommended = next((c["entity"] for c in readable if c.get("status") == UNKNOWN), None)
+        recommended = next((c["entity"] for c in readable if c.get("status") == UNKNOWN and not c.get("wrong_area")), None)
     others = [c for c in candidates if not c.get("readable")]
-    return {"current": current, "recommended": recommended, "candidates": [*readable, *others]}
+    return {"current": current, "recommended": recommended, "candidates": [*readable, *others], "country": country}
 
 
 async def async_check(hass: HomeAssistant, entry: ZephyrConfigEntry) -> dict[str, Any] | None:

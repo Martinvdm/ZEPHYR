@@ -77,3 +77,23 @@ def test_zephyr_fixed_contract_matches_the_vectors(vector: dict) -> None:
             assert sell - part == pytest.approx(expected["sell"], abs=tol)
         else:
             assert sell == pytest.approx(expected["sell"], abs=tol) and part == 0.0
+
+
+@pytest.mark.parametrize("vector", VECTORS["be_vectors"], ids=lambda v: f"be-{v['supplier']}-{v['grid_area']}-{v['date']}")
+def test_zephyr_belgian_tariffs_match_the_vectors(vector: dict) -> None:
+    """Core 0.12 (P5b-1) through ZEPHYR's path: grid area, no net metering, factor on Belpex."""
+    table = parse_table(TABLE)
+    day = dt.date.fromisoformat(vector["date"])
+    tariffs = table.tariffs(vector["supplier"], day, vector["user_values"], grid_area=vector["grid_area"])
+    assert tariffs is not None and tariffs.country == "BE"
+    market = {dt.datetime.fromisoformat(m["start"]): m["price"] for m in vector["market"]}
+    tol = VECTORS["tolerance"] * 10
+    for expected in vector["expected"]:
+        start = dt.datetime.fromisoformat(expected["start"])
+        billed = billed_market(start, market[start], tariffs.resolution_minutes, market.get)
+        assert billed == pytest.approx(expected["market"], abs=tol)
+        assert tariffs.buy(billed) == pytest.approx(expected["buy"], abs=tol), start
+        sell, part = tariffs.sell(billed, start)
+        assert part == 0.0  # no net metering
+        if expected["sell"] is not None:
+            assert sell == pytest.approx(expected["sell"], abs=tol), start

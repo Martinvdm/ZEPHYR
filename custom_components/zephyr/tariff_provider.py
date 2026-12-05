@@ -36,6 +36,7 @@ from .const import (
     CONF_TARIFF_FIXED_MONTH,
     CONF_TARIFF_FIXED_SUPPLY,
     CONF_TARIFF_FIXED_SUPPLY_OFFPEAK,
+    CONF_TARIFF_GRID_AREA,
     CONF_TARIFF_MARKUP_EXPORT,
     CONF_TARIFF_MARKUP_EXPORT_IN_SALDO,
     CONF_TARIFF_MARKUP_IMPORT,
@@ -62,7 +63,9 @@ FIRST_FETCH_DELAY = 60.0
 STORAGE_VERSION = 1
 ISSUE_MISSING: Final = "tariff_value_missing"
 ISSUE_COUNTRY: Final = "tariff_country_unsupported"
-"""Core 0.11: a supplier of a country without all-in rules yet (Belgium until P5b)."""
+"""A contract ZEPHYR has no Belgian rules for yet (a fixed contract in Belgium)."""
+ISSUE_GRID_AREA: Final = "tariff_grid_area_missing"
+"""Core 0.12: Belgian prices need the grid area."""
 ISSUE_CORE: Final = "tariff_table_needs_core"
 FIXED_KEYS: Final = {
     "supply": CONF_TARIFF_FIXED_SUPPLY,
@@ -117,6 +120,8 @@ class TariffProvider:
         self.fixed = fixed_values(options)
         self.offpeak_from = int(options.get(CONF_TARIFF_OFFPEAK_FROM) or 23)
         self.fixed_month = float(options.get(CONF_TARIFF_FIXED_MONTH) or 0.0)
+        self.options: Mapping[str, Any] = dict(options)
+        self.grid_area: str | None = options.get(CONF_TARIFF_GRID_AREA) or None
         self.ignored_own: list[str] = []
         self._warned: set[str] = set()
         """``supplier:field`` already told once that the own amount does not count (kept in the store)."""
@@ -151,6 +156,8 @@ class TariffProvider:
         self.fixed = fixed_values(options)
         self.offpeak_from = int(options.get(CONF_TARIFF_OFFPEAK_FROM) or 23)
         self.fixed_month = float(options.get(CONF_TARIFF_FIXED_MONTH) or 0.0)
+        self.options = dict(options)
+        self.grid_area = options.get(CONF_TARIFF_GRID_AREA) or None
         self._cache.clear()
         self._update_issue()
 
@@ -246,19 +253,26 @@ class TariffProvider:
         if cached is not None:
             return cached
         tariffs: Tariffs | None = None
-        if self.table is not None and self.supplier == TARIFF_FIXED:
+        if self.table is not None and self.supplier == TARIFF_FIXED and self.country() == "BE":
+            # A fixed contract with Belgian rules is not in the core yet: no prices, a note.
+            tariffs = Tariffs(fixed_month=self.fixed_month, source="fallback", missing=("country",), country="BE")
+        elif self.table is not None and self.supplier == TARIFF_FIXED:
             tariffs = self.table.fixed_tariffs(day, self.fixed, self.offpeak_from, self.fixed_month)
             if tariffs is None:
                 tariffs = Tariffs(fixed_month=self.fixed_month, source="fallback", missing=("supply",))
         elif self.table is not None:
             user = self._user_for(day)
+            belgium = self.country() == "BE"
             if self.supplier == TARIFF_OWN:
                 user.setdefault("markup_import", 0.0)
                 user.setdefault("markup_export", 0.0)
-            tariffs = self.table.tariffs(self.core_supplier, day, user, self.fixed_month)
-            if tariffs is None and self.table.unsupported(self.core_supplier):
-                # Core 0.11: no rules for this country yet (Belgium until P5b); no prices, a note.
-                tariffs = Tariffs(fixed_month=self.fixed_month, source="fallback", missing=("country",))
+                if belgium:
+                    user.setdefault("factor", 1.0)
+            tariffs = self.table.tariffs(self.core_supplier, day, user, self.fixed_month, self.grid_area, "BE" if belgium else None)
+            if tariffs is None and (belgium or self.table.supplier_country(self.core_supplier) == "BE"):
+                # Core 0.12: Belgian rules need the grid area, the factor and the import margin.
+                field = self.table.be_missing(self.core_supplier, day, user, self.grid_area) or "grid_area"
+                tariffs = Tariffs(fixed_month=self.fixed_month, source="fallback", missing=(field,), country="BE")
             elif tariffs is None:
                 # The supplier publishes no import margin and the user has not filled it in (core 0.10: 14 suppliers).
                 tariffs = Tariffs(fixed_month=self.fixed_month, source="fallback", missing=("markup_import",))
@@ -268,6 +282,12 @@ class TariffProvider:
             self._cache.clear()
         self._cache[day] = tariffs
         return tariffs
+
+    def country(self) -> str:
+        """The tariff country (stored, else of the supplier, else HA's; NL or BE)."""
+        from .websocket_api import tariff_country
+
+        return tariff_country(self.hass, self.options, self.table)
 
     def _user_for(self, day: date) -> dict[str, float]:
         """The own margins that count on ``day`` (OPDRACHT-eigen-tarieven-apart, 0.8.211).
@@ -308,20 +328,22 @@ class TariffProvider:
     def _update_issue(self) -> None:
         """P4 §7: a repair while the supplier does not publish a margin and the user has not filled it in."""
         missing = self.tariffs_for(dt_util.now().date()).missing if self.table is not None else ()
-        if missing == ("country",) and self.table is not None:
+        if missing in (("country",), ("grid_area",)) and self.table is not None:
             ir.async_delete_issue(self.hass, DOMAIN, ISSUE_MISSING)
+            ir.async_delete_issue(self.hass, DOMAIN, ISSUE_GRID_AREA if missing == ("country",) else ISSUE_COUNTRY)
             name = self.table.data["suppliers"].get(self.supplier, {}).get("name") or self.supplier
             ir.async_create_issue(
                 self.hass,
                 DOMAIN,
-                ISSUE_COUNTRY,
+                ISSUE_COUNTRY if missing == ("country",) else ISSUE_GRID_AREA,
                 is_fixable=False,
                 severity=ir.IssueSeverity.WARNING,
-                translation_key=ISSUE_COUNTRY,
+                translation_key=ISSUE_COUNTRY if missing == ("country",) else ISSUE_GRID_AREA,
                 translation_placeholders={"supplier": str(name)},
             )
             return
         ir.async_delete_issue(self.hass, DOMAIN, ISSUE_COUNTRY)
+        ir.async_delete_issue(self.hass, DOMAIN, ISSUE_GRID_AREA)
         if missing and self.supplier != TARIFF_OWN:
             if self.supplier == TARIFF_FIXED:
                 name = "Vast of variabel contract"

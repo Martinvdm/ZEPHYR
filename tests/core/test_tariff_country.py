@@ -88,22 +88,28 @@ def test_the_shipped_table_has_flanders_with_the_capacity_tariff_per_period() ->
     assert west_2027["eur_per_kw_year"] == 62.4539829 and west_2027["from"] == "2027-01-01"
 
 
-def test_a_belgian_supplier_gives_no_prices_yet() -> None:
-    """Core 0.11: resolve_rates refuses a BE supplier with the NL rules (WrongCountry); until P5b
-    ZEPHYR computes no tariffs for it and says why (``missing`` = country)."""
+def test_a_belgian_supplier_needs_the_grid_area() -> None:
+    """Core 0.12 (P5b-1): Belgian rules with the grid area; WrongCountry stays for the NL rules."""
     import pytest
 
     from zephyr_core.vendor.energieprijzen_core.pricing import resolve_rates
-    from zephyr_core.vendor.energieprijzen_core.tariff_table import ValueMissing, WrongCountry
+    from zephyr_core.vendor.energieprijzen_core.tariff_table import WrongCountry
 
     data = json.loads(SHIPPED.read_text())
     with pytest.raises(WrongCountry):
         resolve_rates(data, "eneco_be", date(2026, 12, 15))
-    with pytest.raises(ValueMissing) as missing:
-        resolve_rates(data, "eneco_be", date(2026, 12, 15), country="BE")
-    assert missing.value.field == "vat"
     table = TariffTable(data)
-    assert table.tariffs("eneco_be", date(2026, 12, 15)) is None
-    assert table.unsupported("eneco_be") and not table.unsupported("frank_energie") and not table.unsupported("custom")
+    assert table.tariffs("eneco_be", date(2026, 12, 15)) is None  # no grid area
+    assert table.be_missing("eneco_be", date(2026, 12, 15), None, None) == "grid_area"
+    t = table.tariffs("eneco_be", date(2026, 12, 15), grid_area="fluvius_west")
+    assert t is not None and t.country == "BE" and t.vat == 6.0 and t.energy_tax == 0.0
+    assert t.factor == 1.02 and t.factor_export == 1.0 and t.network > 0 and t.levies > 0
+    assert t.saldering_until == date.min and t.fixed_month > 0  # data management (+ fee) incl. VAT
+    # Own tariffs in Belgium: Belgian rules with the user's factor and margins.
+    own = table.tariffs(
+        "custom", date(2026, 12, 15), {"markup_import": 0.02, "markup_export": -0.01, "factor": 1.0}, 0.0, "fluvius_west", "BE"
+    )
+    assert own is not None and own.country == "BE" and own.markup_import == 0.02
+    assert not table.unsupported("eneco_be") and not table.unsupported("frank_energie")
     popular = {c["value"] for c in table.supplier_choices() if c["popular"]}
     assert {"engie_be", "luminus", "eneco_be", "totalenergies", "mega_be", "frank_energie_be"} <= popular

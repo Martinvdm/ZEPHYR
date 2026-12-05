@@ -35,6 +35,13 @@ DAYLIGHT_LOCAL_HOURS = (8, 17)
 SALDO_CASE = {"markup_import": 0.02, "markup_export": -0.0218, "markup_export_in_saldo": -0.018}
 
 # Fixed or variable contract (V18): the user's own amounts, excl. VAT.
+BE_USER_VALUES = {"factor": 1.0, "markup_import": 0.02, "markup_export": -0.02, "fixed_per_day": 0.2}
+# Belgian cases (P5b): supplier, user values, grid area.
+BE_CASES = (
+    ("eneco_be", {}, "fluvius_west"),
+    ("eneco_be", {}, "fluvius_antwerpen"),
+    ("engie_be", BE_USER_VALUES, "fluvius_west"),
+)
 FIXED_CASE = {"supply": 0.10, "supply_offpeak": 0.08, "feed_in": 0.05, "feed_in_cost": 0.02}
 
 
@@ -60,8 +67,11 @@ def _r(x: float | None) -> float | None:
     return None if x is None else round(x, DECIMALS)
 
 
-def _compute(table, supplier, day, user, market):
-    rates = resolve_rates(table, supplier, day, user)
+def _compute(table, supplier, day, user, market, grid_area=None):
+    if grid_area is not None:
+        rates = resolve_rates(table, supplier, day, user, country="BE", grid_area=grid_area)
+    else:
+        rates = resolve_rates(table, supplier, day, user)
     pts = price_points(market, rates, vector_daylight)
     return [
         {
@@ -136,6 +146,20 @@ def build_vectors(table: dict[str, Any]) -> dict[str, Any]:
         }
         for day in VECTOR_DAYS
     ]
+    be_vectors = [
+        {
+            "supplier": supplier,
+            "grid_area": area,
+            "date": day.isoformat(),
+            "user_values": dict(user),
+            "market": [
+                {"start": m.start.isoformat(), "end": m.end.isoformat(), "price": m.price} for m in market_day(day)
+            ],
+            "expected": _compute(table, supplier, day, dict(user), market_day(day), area),
+        }
+        for supplier, user, area in BE_CASES
+        for day in VECTOR_DAYS
+    ]
     return {
         "format": 1,
         "core_version": __version__,
@@ -152,6 +176,7 @@ def build_vectors(table: dict[str, Any]) -> dict[str, Any]:
         "units": "EUR/kWh",
         "vectors": vectors,
         "fixed_vectors": fixed_vectors,
+        "be_vectors": be_vectors,
     }
 
 
@@ -172,6 +197,21 @@ def check_vectors(document: dict[str, Any], table: dict[str, Any]) -> list[str]:
             continue
         for g, e in zip(got, v["expected"]):
             for key in ("buy", "sell", "sell_in_saldo"):
+                a, b = g[key], e[key]
+                if (a is None) != (b is None) or (a is not None and abs(a - b) > tol):
+                    errors.append(f"{label} {e['start']} {key}: {a} != {b}")
+    for v in document.get("be_vectors", []):
+        market = [
+            MarketPrice(datetime.fromisoformat(m["start"]), datetime.fromisoformat(m["end"]), m["price"])
+            for m in v["market"]
+        ]
+        got = _compute(table, v["supplier"], date.fromisoformat(v["date"]), v["user_values"], market, v["grid_area"])
+        label = f"BE {v['supplier']} {v['grid_area']} {v['date']}"
+        if len(got) != len(v["expected"]):
+            errors.append(f"{label}: {len(got)} quarters, expected {len(v['expected'])}")
+            continue
+        for g, e in zip(got, v["expected"]):
+            for key in ("buy", "sell"):
                 a, b = g[key], e[key]
                 if (a is None) != (b is None) or (a is not None and abs(a - b) > tol):
                     errors.append(f"{label} {e['start']} {key}: {a} != {b}")

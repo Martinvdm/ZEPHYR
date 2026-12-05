@@ -507,7 +507,11 @@
     },
     "tariff_country_unsupported": {
       "title": "Prijzen voor {supplier} volgen nog",
-      "description": "Prijzen voor Belgische leveranciers volgen nog. Kies voorlopig Eigen tarieven onder Instellingen → Tarieven; tot dan toont ZEPHYR geen prijzen van {supplier}."
+      "description": "Voor een vast of variabel contract in België rekent ZEPHYR nog niet. Kies een dynamische leverancier of Eigen tarieven onder Instellingen → Tarieven."
+    },
+    "tariff_grid_area_missing": {
+      "title": "Kies je netgebied",
+      "description": "Belgische prijzen ({supplier}) hangen af van je netgebied. Kies het onder Instellingen → Tarieven; tot dan toont ZEPHYR geen prijzen."
     },
     "smartmode_reverted": {
       "title": "Set {number} valt steeds terug uit de sturing van ZEPHYR",

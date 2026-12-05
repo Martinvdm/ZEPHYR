@@ -1,7 +1,7 @@
 {
   "format": 2,
   "updated": "2026-12-05",
-  "min_core": "0.8.0",
+  "min_core": "0.12.0",
   "countries": {
     "NL": {
       "vat": [
@@ -47,6 +47,82 @@
       "saldering_until": "2027-01-01"
     },
     "BE": {
+      "vat": [
+        {
+          "from": "2023-04-01",
+          "tariff": {
+            "value": 0.06,
+            "unit": "ratio",
+            "source": "https://www.dekamer.be/FLWB/PDF/55/3151/55K3151006.pdf",
+            "checked": "2026-12-05",
+            "verified": false,
+            "source_incl_vat": false,
+            "note": "Verlaagd btw-tarief 6% voor elektriciteit bij niet-zakelijk (residentieel) gebruik, permanent sinds 1-4-2023; geldt voor alle onderdelen van de factuur waarop btw wordt geheven. Zakelijk gebruik: 21% (niet in de tabel)"
+          }
+        }
+      ],
+      "levies": [
+        {
+          "from": "2026-01-01",
+          "tariff": {
+            "value": 0.04941,
+            "unit": "EUR/kWh",
+            "source": "https://www.fluvius.be/sites/fluvius/files/2025-12/tarieven-fraude-en-zegelbreuk-elektriciteit-fluvius-imewo-01012026-31032026.pdf",
+            "checked": "2026-12-05",
+            "verified": false,
+            "source_incl_vat": false,
+            "note": "Energiebijdrage 0,193 + bijzondere accijns (niet-zakelijk) 4,748 c€/kWh excl. btw, schijf 0-3 en 3-20 MWh/jaar (tarieflijst Fluvius Q1 2026)"
+          }
+        },
+        {
+          "from": "2026-08-01",
+          "tariff": {
+            "value": 0.046,
+            "unit": "EUR/kWh",
+            "source": "https://www.fluvius.be/sites/fluvius/files/2026-07/tarieven-fraude-en-zegelbreuk-elektriciteit-fluvius-imewo-01082026-30092026.pdf",
+            "checked": "2026-12-05",
+            "verified": false,
+            "source_incl_vat": false,
+            "note": "Bijzondere accijns (niet-zakelijk) 4,600 c€/kWh excl. btw; energiebijdrage 0 (opgenomen in de bijzondere accijns). Tarieflijst Fluvius 1-8 t/m 30-9-2026"
+          }
+        },
+        {
+          "from": "2026-11-01",
+          "tariff": {
+            "value": 0.0422,
+            "unit": "EUR/kWh",
+            "source": "https://emis.vito.be/sites/emis/files/legislation/91/2026/sb301026-1.pdf",
+            "checked": "2026-12-05",
+            "verified": false,
+            "source_incl_vat": false,
+            "note": "Wet van 25 oktober 2026 betreffende de energienorm (BS 30-10-2026): bijzondere accijns niet-zakelijk 42,20 EUR/MWh vanaf 1-11-2026; accijns 0"
+          }
+        },
+        {
+          "from": "2027-01-01",
+          "tariff": {
+            "value": 0.0392,
+            "unit": "EUR/kWh",
+            "source": "https://emis.vito.be/sites/emis/files/legislation/91/2026/sb301026-1.pdf",
+            "checked": "2026-12-05",
+            "verified": false,
+            "source_incl_vat": false,
+            "note": "Wet energienorm (BS 30-10-2026): 39,20 EUR/MWh vanaf 1-1-2027"
+          }
+        },
+        {
+          "from": "2028-01-01",
+          "tariff": {
+            "value": 0.0362,
+            "unit": "EUR/kWh",
+            "source": "https://emis.vito.be/sites/emis/files/legislation/91/2026/sb301026-1.pdf",
+            "checked": "2026-12-05",
+            "verified": false,
+            "source_incl_vat": false,
+            "note": "Wet energienorm (BS 30-10-2026): 36,20 EUR/MWh vanaf 1-1-2028"
+          }
+        }
+      ],
       "regions": {
         "VL": {
           "grid_areas": {
@@ -98,6 +174,86 @@
                   },
                   "basis": "Gemiddelde van de maandpieken (hoogste kwartierpiek per maand), minimum 2,5 kW; laagspanning met piekmeting (digitale meter)"
                 }
+              ],
+              "network_tariffs": [
+                {
+                  "from": "2026-01-01",
+                  "kwh": {
+                    "value": 0.0234492,
+                    "unit": "EUR/kWh",
+                    "source": "https://assets.vlaamsenutsregulator.be/2025-11/FA%20-%202026%20-%20ELEK.pdf",
+                    "checked": "2026-12-05",
+                    "verified": false,
+                    "source_incl_vat": false,
+                    "note": "Tarieflijst 2026, laagspanning met piekmeting, excl. btw; 1.2 kWh-tarief"
+                  },
+                  "odv_kwh": {
+                    "value": 0.0254845,
+                    "unit": "EUR/kWh",
+                    "source": "https://assets.vlaamsenutsregulator.be/2025-11/FA%20-%202026%20-%20ELEK.pdf",
+                    "checked": "2026-12-05",
+                    "verified": false,
+                    "source_incl_vat": false,
+                    "note": "Tarieflijst 2026, laagspanning met piekmeting, excl. btw; 4 Openbaredienstverplichtingen, kWh-tarief normaal"
+                  },
+                  "surcharges_kwh": {
+                    "value": 0.001569,
+                    "unit": "EUR/kWh",
+                    "source": "https://assets.vlaamsenutsregulator.be/2025-11/FA%20-%202026%20-%20ELEK.pdf",
+                    "checked": "2026-12-05",
+                    "verified": false,
+                    "source_incl_vat": false,
+                    "note": "Tarieflijst 2026, laagspanning met piekmeting, excl. btw; 5 Toeslagen"
+                  },
+                  "data_management_year": {
+                    "value": 17.85,
+                    "unit": "EUR/year",
+                    "source": "https://assets.vlaamsenutsregulator.be/2025-11/FA%20-%202026%20-%20ELEK.pdf",
+                    "checked": "2026-12-05",
+                    "verified": false,
+                    "source_incl_vat": false,
+                    "note": "Tarieflijst 2026, laagspanning met piekmeting, excl. btw; 3 Databeheer laagspanningsnet"
+                  }
+                },
+                {
+                  "from": "2027-01-01",
+                  "kwh": {
+                    "value": 0.0258686,
+                    "unit": "EUR/kWh",
+                    "source": "https://assets.vlaamsenutsregulator.be/2026-11/Fluvius%20Antwerpen%20elektriciteit%202027.pdf",
+                    "checked": "2026-12-05",
+                    "verified": false,
+                    "source_incl_vat": false,
+                    "note": "Tarieflijst 2027, laagspanning met piekmeting, excl. btw; 1.2 kWh-tarief"
+                  },
+                  "odv_kwh": {
+                    "value": 0.0263927,
+                    "unit": "EUR/kWh",
+                    "source": "https://assets.vlaamsenutsregulator.be/2026-11/Fluvius%20Antwerpen%20elektriciteit%202027.pdf",
+                    "checked": "2026-12-05",
+                    "verified": false,
+                    "source_incl_vat": false,
+                    "note": "Tarieflijst 2027, laagspanning met piekmeting, excl. btw; 4 Openbaredienstverplichtingen, kWh-tarief normaal"
+                  },
+                  "surcharges_kwh": {
+                    "value": 0.0013279,
+                    "unit": "EUR/kWh",
+                    "source": "https://assets.vlaamsenutsregulator.be/2026-11/Fluvius%20Antwerpen%20elektriciteit%202027.pdf",
+                    "checked": "2026-12-05",
+                    "verified": false,
+                    "source_incl_vat": false,
+                    "note": "Tarieflijst 2027, laagspanning met piekmeting, excl. btw; 5 Toeslagen"
+                  },
+                  "data_management_year": {
+                    "value": 18.48,
+                    "unit": "EUR/year",
+                    "source": "https://assets.vlaamsenutsregulator.be/2026-11/Fluvius%20Antwerpen%20elektriciteit%202027.pdf",
+                    "checked": "2026-12-05",
+                    "verified": false,
+                    "source_incl_vat": false,
+                    "note": "Tarieflijst 2027, laagspanning met piekmeting, excl. btw; 3 Databeheer laagspanningsnet"
+                  }
+                }
               ]
             },
             "fluvius_halle_vilvoorde": {
@@ -147,6 +303,86 @@
                     "note": "Minimumbijdrage gelijk aan een piek van 2,5 kW (ook: minimale bijdrage / tarief = 2,5 in de tarieflijst)"
                   },
                   "basis": "Gemiddelde van de maandpieken (hoogste kwartierpiek per maand), minimum 2,5 kW; laagspanning met piekmeting (digitale meter)"
+                }
+              ],
+              "network_tariffs": [
+                {
+                  "from": "2026-01-01",
+                  "kwh": {
+                    "value": 0.0270335,
+                    "unit": "EUR/kWh",
+                    "source": "https://assets.vlaamsenutsregulator.be/2025-11/FHV%20-%202026%20-%20ELEK.pdf",
+                    "checked": "2026-12-05",
+                    "verified": false,
+                    "source_incl_vat": false,
+                    "note": "Tarieflijst 2026, laagspanning met piekmeting, excl. btw; 1.2 kWh-tarief"
+                  },
+                  "odv_kwh": {
+                    "value": 0.0244354,
+                    "unit": "EUR/kWh",
+                    "source": "https://assets.vlaamsenutsregulator.be/2025-11/FHV%20-%202026%20-%20ELEK.pdf",
+                    "checked": "2026-12-05",
+                    "verified": false,
+                    "source_incl_vat": false,
+                    "note": "Tarieflijst 2026, laagspanning met piekmeting, excl. btw; 4 Openbaredienstverplichtingen, kWh-tarief normaal"
+                  },
+                  "surcharges_kwh": {
+                    "value": 0.0017081,
+                    "unit": "EUR/kWh",
+                    "source": "https://assets.vlaamsenutsregulator.be/2025-11/FHV%20-%202026%20-%20ELEK.pdf",
+                    "checked": "2026-12-05",
+                    "verified": false,
+                    "source_incl_vat": false,
+                    "note": "Tarieflijst 2026, laagspanning met piekmeting, excl. btw; 5 Toeslagen"
+                  },
+                  "data_management_year": {
+                    "value": 17.85,
+                    "unit": "EUR/year",
+                    "source": "https://assets.vlaamsenutsregulator.be/2025-11/FHV%20-%202026%20-%20ELEK.pdf",
+                    "checked": "2026-12-05",
+                    "verified": false,
+                    "source_incl_vat": false,
+                    "note": "Tarieflijst 2026, laagspanning met piekmeting, excl. btw; 3 Databeheer laagspanningsnet"
+                  }
+                },
+                {
+                  "from": "2027-01-01",
+                  "kwh": {
+                    "value": 0.0290077,
+                    "unit": "EUR/kWh",
+                    "source": "https://assets.vlaamsenutsregulator.be/2026-11/Fluvius%20Halle-Vilvoorde%20elektriciteit%202027.pdf",
+                    "checked": "2026-12-05",
+                    "verified": false,
+                    "source_incl_vat": false,
+                    "note": "Tarieflijst 2027, laagspanning met piekmeting, excl. btw; 1.2 kWh-tarief"
+                  },
+                  "odv_kwh": {
+                    "value": 0.0251702,
+                    "unit": "EUR/kWh",
+                    "source": "https://assets.vlaamsenutsregulator.be/2026-11/Fluvius%20Halle-Vilvoorde%20elektriciteit%202027.pdf",
+                    "checked": "2026-12-05",
+                    "verified": false,
+                    "source_incl_vat": false,
+                    "note": "Tarieflijst 2027, laagspanning met piekmeting, excl. btw; 4 Openbaredienstverplichtingen, kWh-tarief normaal"
+                  },
+                  "surcharges_kwh": {
+                    "value": 0.0014839,
+                    "unit": "EUR/kWh",
+                    "source": "https://assets.vlaamsenutsregulator.be/2026-11/Fluvius%20Halle-Vilvoorde%20elektriciteit%202027.pdf",
+                    "checked": "2026-12-05",
+                    "verified": false,
+                    "source_incl_vat": false,
+                    "note": "Tarieflijst 2027, laagspanning met piekmeting, excl. btw; 5 Toeslagen"
+                  },
+                  "data_management_year": {
+                    "value": 18.48,
+                    "unit": "EUR/year",
+                    "source": "https://assets.vlaamsenutsregulator.be/2026-11/Fluvius%20Halle-Vilvoorde%20elektriciteit%202027.pdf",
+                    "checked": "2026-12-05",
+                    "verified": false,
+                    "source_incl_vat": false,
+                    "note": "Tarieflijst 2027, laagspanning met piekmeting, excl. btw; 3 Databeheer laagspanningsnet"
+                  }
                 }
               ]
             },
@@ -198,6 +434,86 @@
                   },
                   "basis": "Gemiddelde van de maandpieken (hoogste kwartierpiek per maand), minimum 2,5 kW; laagspanning met piekmeting (digitale meter)"
                 }
+              ],
+              "network_tariffs": [
+                {
+                  "from": "2026-01-01",
+                  "kwh": {
+                    "value": 0.0259311,
+                    "unit": "EUR/kWh",
+                    "source": "https://assets.vlaamsenutsregulator.be/2025-11/FI%20-%202026%20-%20ELEK.pdf",
+                    "checked": "2026-12-05",
+                    "verified": false,
+                    "source_incl_vat": false,
+                    "note": "Tarieflijst 2026, laagspanning met piekmeting, excl. btw; 1.2 kWh-tarief"
+                  },
+                  "odv_kwh": {
+                    "value": 0.0249198,
+                    "unit": "EUR/kWh",
+                    "source": "https://assets.vlaamsenutsregulator.be/2025-11/FI%20-%202026%20-%20ELEK.pdf",
+                    "checked": "2026-12-05",
+                    "verified": false,
+                    "source_incl_vat": false,
+                    "note": "Tarieflijst 2026, laagspanning met piekmeting, excl. btw; 4 Openbaredienstverplichtingen, kWh-tarief normaal"
+                  },
+                  "surcharges_kwh": {
+                    "value": 0.0014355,
+                    "unit": "EUR/kWh",
+                    "source": "https://assets.vlaamsenutsregulator.be/2025-11/FI%20-%202026%20-%20ELEK.pdf",
+                    "checked": "2026-12-05",
+                    "verified": false,
+                    "source_incl_vat": false,
+                    "note": "Tarieflijst 2026, laagspanning met piekmeting, excl. btw; 5 Toeslagen"
+                  },
+                  "data_management_year": {
+                    "value": 17.85,
+                    "unit": "EUR/year",
+                    "source": "https://assets.vlaamsenutsregulator.be/2025-11/FI%20-%202026%20-%20ELEK.pdf",
+                    "checked": "2026-12-05",
+                    "verified": false,
+                    "source_incl_vat": false,
+                    "note": "Tarieflijst 2026, laagspanning met piekmeting, excl. btw; 3 Databeheer laagspanningsnet"
+                  }
+                },
+                {
+                  "from": "2027-01-01",
+                  "kwh": {
+                    "value": 0.0279104,
+                    "unit": "EUR/kWh",
+                    "source": "https://assets.vlaamsenutsregulator.be/2026-11/Fluvius%20Imewo%20elektriciteit%202027.pdf",
+                    "checked": "2026-12-05",
+                    "verified": false,
+                    "source_incl_vat": false,
+                    "note": "Tarieflijst 2027, laagspanning met piekmeting, excl. btw; 1.2 kWh-tarief"
+                  },
+                  "odv_kwh": {
+                    "value": 0.026388,
+                    "unit": "EUR/kWh",
+                    "source": "https://assets.vlaamsenutsregulator.be/2026-11/Fluvius%20Imewo%20elektriciteit%202027.pdf",
+                    "checked": "2026-12-05",
+                    "verified": false,
+                    "source_incl_vat": false,
+                    "note": "Tarieflijst 2027, laagspanning met piekmeting, excl. btw; 4 Openbaredienstverplichtingen, kWh-tarief normaal"
+                  },
+                  "surcharges_kwh": {
+                    "value": 0.0011357,
+                    "unit": "EUR/kWh",
+                    "source": "https://assets.vlaamsenutsregulator.be/2026-11/Fluvius%20Imewo%20elektriciteit%202027.pdf",
+                    "checked": "2026-12-05",
+                    "verified": false,
+                    "source_incl_vat": false,
+                    "note": "Tarieflijst 2027, laagspanning met piekmeting, excl. btw; 5 Toeslagen"
+                  },
+                  "data_management_year": {
+                    "value": 18.48,
+                    "unit": "EUR/year",
+                    "source": "https://assets.vlaamsenutsregulator.be/2026-11/Fluvius%20Imewo%20elektriciteit%202027.pdf",
+                    "checked": "2026-12-05",
+                    "verified": false,
+                    "source_incl_vat": false,
+                    "note": "Tarieflijst 2027, laagspanning met piekmeting, excl. btw; 3 Databeheer laagspanningsnet"
+                  }
+                }
               ]
             },
             "fluvius_kempen": {
@@ -247,6 +563,86 @@
                     "note": "Minimumbijdrage gelijk aan een piek van 2,5 kW (ook: minimale bijdrage / tarief = 2,5 in de tarieflijst)"
                   },
                   "basis": "Gemiddelde van de maandpieken (hoogste kwartierpiek per maand), minimum 2,5 kW; laagspanning met piekmeting (digitale meter)"
+                }
+              ],
+              "network_tariffs": [
+                {
+                  "from": "2026-01-01",
+                  "kwh": {
+                    "value": 0.0263561,
+                    "unit": "EUR/kWh",
+                    "source": "https://assets.vlaamsenutsregulator.be/2025-11/FK%20-%202026%20-%20ELEK.pdf",
+                    "checked": "2026-12-05",
+                    "verified": false,
+                    "source_incl_vat": false,
+                    "note": "Tarieflijst 2026, laagspanning met piekmeting, excl. btw; 1.2 kWh-tarief"
+                  },
+                  "odv_kwh": {
+                    "value": 0.0319098,
+                    "unit": "EUR/kWh",
+                    "source": "https://assets.vlaamsenutsregulator.be/2025-11/FK%20-%202026%20-%20ELEK.pdf",
+                    "checked": "2026-12-05",
+                    "verified": false,
+                    "source_incl_vat": false,
+                    "note": "Tarieflijst 2026, laagspanning met piekmeting, excl. btw; 4 Openbaredienstverplichtingen, kWh-tarief normaal"
+                  },
+                  "surcharges_kwh": {
+                    "value": 0.0015179,
+                    "unit": "EUR/kWh",
+                    "source": "https://assets.vlaamsenutsregulator.be/2025-11/FK%20-%202026%20-%20ELEK.pdf",
+                    "checked": "2026-12-05",
+                    "verified": false,
+                    "source_incl_vat": false,
+                    "note": "Tarieflijst 2026, laagspanning met piekmeting, excl. btw; 5 Toeslagen"
+                  },
+                  "data_management_year": {
+                    "value": 17.85,
+                    "unit": "EUR/year",
+                    "source": "https://assets.vlaamsenutsregulator.be/2025-11/FK%20-%202026%20-%20ELEK.pdf",
+                    "checked": "2026-12-05",
+                    "verified": false,
+                    "source_incl_vat": false,
+                    "note": "Tarieflijst 2026, laagspanning met piekmeting, excl. btw; 3 Databeheer laagspanningsnet"
+                  }
+                },
+                {
+                  "from": "2027-01-01",
+                  "kwh": {
+                    "value": 0.0290814,
+                    "unit": "EUR/kWh",
+                    "source": "https://assets.vlaamsenutsregulator.be/2026-11/Fluvius%20Kempen%20elektriciteit%202027.pdf",
+                    "checked": "2026-12-05",
+                    "verified": false,
+                    "source_incl_vat": false,
+                    "note": "Tarieflijst 2027, laagspanning met piekmeting, excl. btw; 1.2 kWh-tarief"
+                  },
+                  "odv_kwh": {
+                    "value": 0.034385,
+                    "unit": "EUR/kWh",
+                    "source": "https://assets.vlaamsenutsregulator.be/2026-11/Fluvius%20Kempen%20elektriciteit%202027.pdf",
+                    "checked": "2026-12-05",
+                    "verified": false,
+                    "source_incl_vat": false,
+                    "note": "Tarieflijst 2027, laagspanning met piekmeting, excl. btw; 4 Openbaredienstverplichtingen, kWh-tarief normaal"
+                  },
+                  "surcharges_kwh": {
+                    "value": 0.0011709,
+                    "unit": "EUR/kWh",
+                    "source": "https://assets.vlaamsenutsregulator.be/2026-11/Fluvius%20Kempen%20elektriciteit%202027.pdf",
+                    "checked": "2026-12-05",
+                    "verified": false,
+                    "source_incl_vat": false,
+                    "note": "Tarieflijst 2027, laagspanning met piekmeting, excl. btw; 5 Toeslagen"
+                  },
+                  "data_management_year": {
+                    "value": 18.48,
+                    "unit": "EUR/year",
+                    "source": "https://assets.vlaamsenutsregulator.be/2026-11/Fluvius%20Kempen%20elektriciteit%202027.pdf",
+                    "checked": "2026-12-05",
+                    "verified": false,
+                    "source_incl_vat": false,
+                    "note": "Tarieflijst 2027, laagspanning met piekmeting, excl. btw; 3 Databeheer laagspanningsnet"
+                  }
                 }
               ]
             },
@@ -298,6 +694,86 @@
                   },
                   "basis": "Gemiddelde van de maandpieken (hoogste kwartierpiek per maand), minimum 2,5 kW; laagspanning met piekmeting (digitale meter)"
                 }
+              ],
+              "network_tariffs": [
+                {
+                  "from": "2026-01-01",
+                  "kwh": {
+                    "value": 0.0232082,
+                    "unit": "EUR/kWh",
+                    "source": "https://assets.vlaamsenutsregulator.be/2025-11/FL%20-%202026%20-%20ELEK.pdf",
+                    "checked": "2026-12-05",
+                    "verified": false,
+                    "source_incl_vat": false,
+                    "note": "Tarieflijst 2026, laagspanning met piekmeting, excl. btw; 1.2 kWh-tarief"
+                  },
+                  "odv_kwh": {
+                    "value": 0.0266707,
+                    "unit": "EUR/kWh",
+                    "source": "https://assets.vlaamsenutsregulator.be/2025-11/FL%20-%202026%20-%20ELEK.pdf",
+                    "checked": "2026-12-05",
+                    "verified": false,
+                    "source_incl_vat": false,
+                    "note": "Tarieflijst 2026, laagspanning met piekmeting, excl. btw; 4 Openbaredienstverplichtingen, kWh-tarief normaal"
+                  },
+                  "surcharges_kwh": {
+                    "value": 0.0043906,
+                    "unit": "EUR/kWh",
+                    "source": "https://assets.vlaamsenutsregulator.be/2025-11/FL%20-%202026%20-%20ELEK.pdf",
+                    "checked": "2026-12-05",
+                    "verified": false,
+                    "source_incl_vat": false,
+                    "note": "Tarieflijst 2026, laagspanning met piekmeting, excl. btw; 5 Toeslagen"
+                  },
+                  "data_management_year": {
+                    "value": 17.85,
+                    "unit": "EUR/year",
+                    "source": "https://assets.vlaamsenutsregulator.be/2025-11/FL%20-%202026%20-%20ELEK.pdf",
+                    "checked": "2026-12-05",
+                    "verified": false,
+                    "source_incl_vat": false,
+                    "note": "Tarieflijst 2026, laagspanning met piekmeting, excl. btw; 3 Databeheer laagspanningsnet"
+                  }
+                },
+                {
+                  "from": "2027-01-01",
+                  "kwh": {
+                    "value": 0.0256861,
+                    "unit": "EUR/kWh",
+                    "source": "https://assets.vlaamsenutsregulator.be/2026-11/Fluvius%20Limburg%20elektriciteit%202027.pdf",
+                    "checked": "2026-12-05",
+                    "verified": false,
+                    "source_incl_vat": false,
+                    "note": "Tarieflijst 2027, laagspanning met piekmeting, excl. btw; 1.2 kWh-tarief"
+                  },
+                  "odv_kwh": {
+                    "value": 0.0289892,
+                    "unit": "EUR/kWh",
+                    "source": "https://assets.vlaamsenutsregulator.be/2026-11/Fluvius%20Limburg%20elektriciteit%202027.pdf",
+                    "checked": "2026-12-05",
+                    "verified": false,
+                    "source_incl_vat": false,
+                    "note": "Tarieflijst 2027, laagspanning met piekmeting, excl. btw; 4 Openbaredienstverplichtingen, kWh-tarief normaal"
+                  },
+                  "surcharges_kwh": {
+                    "value": 0.0042441,
+                    "unit": "EUR/kWh",
+                    "source": "https://assets.vlaamsenutsregulator.be/2026-11/Fluvius%20Limburg%20elektriciteit%202027.pdf",
+                    "checked": "2026-12-05",
+                    "verified": false,
+                    "source_incl_vat": false,
+                    "note": "Tarieflijst 2027, laagspanning met piekmeting, excl. btw; 5 Toeslagen"
+                  },
+                  "data_management_year": {
+                    "value": 18.48,
+                    "unit": "EUR/year",
+                    "source": "https://assets.vlaamsenutsregulator.be/2026-11/Fluvius%20Limburg%20elektriciteit%202027.pdf",
+                    "checked": "2026-12-05",
+                    "verified": false,
+                    "source_incl_vat": false,
+                    "note": "Tarieflijst 2027, laagspanning met piekmeting, excl. btw; 3 Databeheer laagspanningsnet"
+                  }
+                }
               ]
             },
             "fluvius_midden_vlaanderen": {
@@ -347,6 +823,86 @@
                     "note": "Minimumbijdrage gelijk aan een piek van 2,5 kW (ook: minimale bijdrage / tarief = 2,5 in de tarieflijst)"
                   },
                   "basis": "Gemiddelde van de maandpieken (hoogste kwartierpiek per maand), minimum 2,5 kW; laagspanning met piekmeting (digitale meter)"
+                }
+              ],
+              "network_tariffs": [
+                {
+                  "from": "2026-01-01",
+                  "kwh": {
+                    "value": 0.0248638,
+                    "unit": "EUR/kWh",
+                    "source": "https://assets.vlaamsenutsregulator.be/2025-11/FMV%20-%202026%20-%20ELEK.pdf",
+                    "checked": "2026-12-05",
+                    "verified": false,
+                    "source_incl_vat": false,
+                    "note": "Tarieflijst 2026, laagspanning met piekmeting, excl. btw; 1.2 kWh-tarief"
+                  },
+                  "odv_kwh": {
+                    "value": 0.0236385,
+                    "unit": "EUR/kWh",
+                    "source": "https://assets.vlaamsenutsregulator.be/2025-11/FMV%20-%202026%20-%20ELEK.pdf",
+                    "checked": "2026-12-05",
+                    "verified": false,
+                    "source_incl_vat": false,
+                    "note": "Tarieflijst 2026, laagspanning met piekmeting, excl. btw; 4 Openbaredienstverplichtingen, kWh-tarief normaal"
+                  },
+                  "surcharges_kwh": {
+                    "value": 0.0013038,
+                    "unit": "EUR/kWh",
+                    "source": "https://assets.vlaamsenutsregulator.be/2025-11/FMV%20-%202026%20-%20ELEK.pdf",
+                    "checked": "2026-12-05",
+                    "verified": false,
+                    "source_incl_vat": false,
+                    "note": "Tarieflijst 2026, laagspanning met piekmeting, excl. btw; 5 Toeslagen"
+                  },
+                  "data_management_year": {
+                    "value": 17.85,
+                    "unit": "EUR/year",
+                    "source": "https://assets.vlaamsenutsregulator.be/2025-11/FMV%20-%202026%20-%20ELEK.pdf",
+                    "checked": "2026-12-05",
+                    "verified": false,
+                    "source_incl_vat": false,
+                    "note": "Tarieflijst 2026, laagspanning met piekmeting, excl. btw; 3 Databeheer laagspanningsnet"
+                  }
+                },
+                {
+                  "from": "2027-01-01",
+                  "kwh": {
+                    "value": 0.0279333,
+                    "unit": "EUR/kWh",
+                    "source": "https://assets.vlaamsenutsregulator.be/2026-11/Fluvius%20Midden-Vlaanderen%20elektriciteit%202027.pdf",
+                    "checked": "2026-12-05",
+                    "verified": false,
+                    "source_incl_vat": false,
+                    "note": "Tarieflijst 2027, laagspanning met piekmeting, excl. btw; 1.2 kWh-tarief"
+                  },
+                  "odv_kwh": {
+                    "value": 0.0276716,
+                    "unit": "EUR/kWh",
+                    "source": "https://assets.vlaamsenutsregulator.be/2026-11/Fluvius%20Midden-Vlaanderen%20elektriciteit%202027.pdf",
+                    "checked": "2026-12-05",
+                    "verified": false,
+                    "source_incl_vat": false,
+                    "note": "Tarieflijst 2027, laagspanning met piekmeting, excl. btw; 4 Openbaredienstverplichtingen, kWh-tarief normaal"
+                  },
+                  "surcharges_kwh": {
+                    "value": 0.001108,
+                    "unit": "EUR/kWh",
+                    "source": "https://assets.vlaamsenutsregulator.be/2026-11/Fluvius%20Midden-Vlaanderen%20elektriciteit%202027.pdf",
+                    "checked": "2026-12-05",
+                    "verified": false,
+                    "source_incl_vat": false,
+                    "note": "Tarieflijst 2027, laagspanning met piekmeting, excl. btw; 5 Toeslagen"
+                  },
+                  "data_management_year": {
+                    "value": 18.48,
+                    "unit": "EUR/year",
+                    "source": "https://assets.vlaamsenutsregulator.be/2026-11/Fluvius%20Midden-Vlaanderen%20elektriciteit%202027.pdf",
+                    "checked": "2026-12-05",
+                    "verified": false,
+                    "source_incl_vat": false,
+                    "note": "Tarieflijst 2027, laagspanning met piekmeting, excl. btw; 3 Databeheer laagspanningsnet"
+                  }
                 }
               ]
             },
@@ -398,6 +954,86 @@
                   },
                   "basis": "Gemiddelde van de maandpieken (hoogste kwartierpiek per maand), minimum 2,5 kW; laagspanning met piekmeting (digitale meter)"
                 }
+              ],
+              "network_tariffs": [
+                {
+                  "from": "2026-01-01",
+                  "kwh": {
+                    "value": 0.0280823,
+                    "unit": "EUR/kWh",
+                    "source": "https://assets.vlaamsenutsregulator.be/2025-11/FW%20-%202026%20-%20ELEK.pdf",
+                    "checked": "2026-12-05",
+                    "verified": false,
+                    "source_incl_vat": false,
+                    "note": "Tarieflijst 2026, laagspanning met piekmeting, excl. btw; 1.2 kWh-tarief"
+                  },
+                  "odv_kwh": {
+                    "value": 0.0332887,
+                    "unit": "EUR/kWh",
+                    "source": "https://assets.vlaamsenutsregulator.be/2025-11/FW%20-%202026%20-%20ELEK.pdf",
+                    "checked": "2026-12-05",
+                    "verified": false,
+                    "source_incl_vat": false,
+                    "note": "Tarieflijst 2026, laagspanning met piekmeting, excl. btw; 4 Openbaredienstverplichtingen, kWh-tarief normaal"
+                  },
+                  "surcharges_kwh": {
+                    "value": 0.0018227,
+                    "unit": "EUR/kWh",
+                    "source": "https://assets.vlaamsenutsregulator.be/2025-11/FW%20-%202026%20-%20ELEK.pdf",
+                    "checked": "2026-12-05",
+                    "verified": false,
+                    "source_incl_vat": false,
+                    "note": "Tarieflijst 2026, laagspanning met piekmeting, excl. btw; 5 Toeslagen"
+                  },
+                  "data_management_year": {
+                    "value": 17.85,
+                    "unit": "EUR/year",
+                    "source": "https://assets.vlaamsenutsregulator.be/2025-11/FW%20-%202026%20-%20ELEK.pdf",
+                    "checked": "2026-12-05",
+                    "verified": false,
+                    "source_incl_vat": false,
+                    "note": "Tarieflijst 2026, laagspanning met piekmeting, excl. btw; 3 Databeheer laagspanningsnet"
+                  }
+                },
+                {
+                  "from": "2027-01-01",
+                  "kwh": {
+                    "value": 0.0310589,
+                    "unit": "EUR/kWh",
+                    "source": "https://assets.vlaamsenutsregulator.be/2026-11/Fluvius%20West%20elektriciteit%202027.pdf",
+                    "checked": "2026-12-05",
+                    "verified": false,
+                    "source_incl_vat": false,
+                    "note": "Tarieflijst 2027, laagspanning met piekmeting, excl. btw; 1.2 kWh-tarief"
+                  },
+                  "odv_kwh": {
+                    "value": 0.0353851,
+                    "unit": "EUR/kWh",
+                    "source": "https://assets.vlaamsenutsregulator.be/2026-11/Fluvius%20West%20elektriciteit%202027.pdf",
+                    "checked": "2026-12-05",
+                    "verified": false,
+                    "source_incl_vat": false,
+                    "note": "Tarieflijst 2027, laagspanning met piekmeting, excl. btw; 4 Openbaredienstverplichtingen, kWh-tarief normaal"
+                  },
+                  "surcharges_kwh": {
+                    "value": 0.0016253,
+                    "unit": "EUR/kWh",
+                    "source": "https://assets.vlaamsenutsregulator.be/2026-11/Fluvius%20West%20elektriciteit%202027.pdf",
+                    "checked": "2026-12-05",
+                    "verified": false,
+                    "source_incl_vat": false,
+                    "note": "Tarieflijst 2027, laagspanning met piekmeting, excl. btw; 5 Toeslagen"
+                  },
+                  "data_management_year": {
+                    "value": 18.48,
+                    "unit": "EUR/year",
+                    "source": "https://assets.vlaamsenutsregulator.be/2026-11/Fluvius%20West%20elektriciteit%202027.pdf",
+                    "checked": "2026-12-05",
+                    "verified": false,
+                    "source_incl_vat": false,
+                    "note": "Tarieflijst 2027, laagspanning met piekmeting, excl. btw; 3 Databeheer laagspanningsnet"
+                  }
+                }
               ]
             },
             "fluvius_zenne_dijle": {
@@ -447,6 +1083,86 @@
                     "note": "Minimumbijdrage gelijk aan een piek van 2,5 kW (ook: minimale bijdrage / tarief = 2,5 in de tarieflijst)"
                   },
                   "basis": "Gemiddelde van de maandpieken (hoogste kwartierpiek per maand), minimum 2,5 kW; laagspanning met piekmeting (digitale meter)"
+                }
+              ],
+              "network_tariffs": [
+                {
+                  "from": "2026-01-01",
+                  "kwh": {
+                    "value": 0.0271123,
+                    "unit": "EUR/kWh",
+                    "source": "https://assets.vlaamsenutsregulator.be/2025-11/FZD%20-%202026%20-%20ELEK.pdf",
+                    "checked": "2026-12-05",
+                    "verified": false,
+                    "source_incl_vat": false,
+                    "note": "Tarieflijst 2026, laagspanning met piekmeting, excl. btw; 1.2 kWh-tarief"
+                  },
+                  "odv_kwh": {
+                    "value": 0.0262323,
+                    "unit": "EUR/kWh",
+                    "source": "https://assets.vlaamsenutsregulator.be/2025-11/FZD%20-%202026%20-%20ELEK.pdf",
+                    "checked": "2026-12-05",
+                    "verified": false,
+                    "source_incl_vat": false,
+                    "note": "Tarieflijst 2026, laagspanning met piekmeting, excl. btw; 4 Openbaredienstverplichtingen, kWh-tarief normaal"
+                  },
+                  "surcharges_kwh": {
+                    "value": 0.0020475,
+                    "unit": "EUR/kWh",
+                    "source": "https://assets.vlaamsenutsregulator.be/2025-11/FZD%20-%202026%20-%20ELEK.pdf",
+                    "checked": "2026-12-05",
+                    "verified": false,
+                    "source_incl_vat": false,
+                    "note": "Tarieflijst 2026, laagspanning met piekmeting, excl. btw; 5 Toeslagen"
+                  },
+                  "data_management_year": {
+                    "value": 17.85,
+                    "unit": "EUR/year",
+                    "source": "https://assets.vlaamsenutsregulator.be/2025-11/FZD%20-%202026%20-%20ELEK.pdf",
+                    "checked": "2026-12-05",
+                    "verified": false,
+                    "source_incl_vat": false,
+                    "note": "Tarieflijst 2026, laagspanning met piekmeting, excl. btw; 3 Databeheer laagspanningsnet"
+                  }
+                },
+                {
+                  "from": "2027-01-01",
+                  "kwh": {
+                    "value": 0.028504,
+                    "unit": "EUR/kWh",
+                    "source": "https://assets.vlaamsenutsregulator.be/2026-11/Fluvius%20Zenne-Dijle%20elektriciteit%202027.pdf",
+                    "checked": "2026-12-05",
+                    "verified": false,
+                    "source_incl_vat": false,
+                    "note": "Tarieflijst 2027, laagspanning met piekmeting, excl. btw; 1.2 kWh-tarief"
+                  },
+                  "odv_kwh": {
+                    "value": 0.0283196,
+                    "unit": "EUR/kWh",
+                    "source": "https://assets.vlaamsenutsregulator.be/2026-11/Fluvius%20Zenne-Dijle%20elektriciteit%202027.pdf",
+                    "checked": "2026-12-05",
+                    "verified": false,
+                    "source_incl_vat": false,
+                    "note": "Tarieflijst 2027, laagspanning met piekmeting, excl. btw; 4 Openbaredienstverplichtingen, kWh-tarief normaal"
+                  },
+                  "surcharges_kwh": {
+                    "value": 0.0017023,
+                    "unit": "EUR/kWh",
+                    "source": "https://assets.vlaamsenutsregulator.be/2026-11/Fluvius%20Zenne-Dijle%20elektriciteit%202027.pdf",
+                    "checked": "2026-12-05",
+                    "verified": false,
+                    "source_incl_vat": false,
+                    "note": "Tarieflijst 2027, laagspanning met piekmeting, excl. btw; 5 Toeslagen"
+                  },
+                  "data_management_year": {
+                    "value": 18.48,
+                    "unit": "EUR/year",
+                    "source": "https://assets.vlaamsenutsregulator.be/2026-11/Fluvius%20Zenne-Dijle%20elektriciteit%202027.pdf",
+                    "checked": "2026-12-05",
+                    "verified": false,
+                    "source_incl_vat": false,
+                    "note": "Tarieflijst 2027, laagspanning met piekmeting, excl. btw; 3 Databeheer laagspanningsnet"
+                  }
                 }
               ]
             }
@@ -1248,6 +1964,7 @@
               "from": "2026-12-01",
               "factor": { "value": 1.02, "unit": "ratio", "source": "https://cdn.eneco.be/downloads/nl/general/tk/BC_032_012612_NL_ENECO_POWER_DYNAMIC.pdf", "checked": "2026-12-05", "verified": false, "source_incl_vat": false, "note": "Afname: (0,102 × Belpex-H [EUR/MWh] + 1,027) × 1,06 c€/kWh; 0,102 per EUR/MWh = 1,02 × Belpex in EUR/kWh. Kaart geldig 1-31 december 2026, maandelijks nieuw (patroon BC_032_01JJMM)" },
               "markup_import": { "value": 0.01027, "unit": "EUR/kWh", "source": "https://cdn.eneco.be/downloads/nl/general/tk/BC_032_012612_NL_ENECO_POWER_DYNAMIC.pdf", "checked": "2026-12-05", "verified": false, "source_incl_vat": false, "note": "b = 1,027 c€/kWh excl. 6% btw" },
+              "factor_export": { "value": 1.0, "unit": "ratio", "source": "https://cdn.eneco.be/downloads/nl/general/tk/BC_032_012612_NL_ENECO_POWER_DYNAMIC.pdf", "checked": "2026-12-05", "verified": false, "source_incl_vat": false, "note": "Injectie 0,1 × Belpex-H (EUR/MWh) in c€/kWh = 1,00 × Belpex; btw-vrij" },
               "markup_export": { "value": -0.013, "unit": "EUR/kWh", "source": "https://cdn.eneco.be/downloads/nl/general/tk/BC_032_012612_NL_ENECO_POWER_DYNAMIC.pdf", "checked": "2026-12-05", "verified": false, "source_incl_vat": false, "note": "Injectie 0,1 × Belpex-H − 1,3 c€/kWh, btw-vrij; factor injectie 1,00 (niet 1,02)" },
               "fixed_per_day": { "value": 0.273973, "unit": "EUR/day", "source": "https://cdn.eneco.be/downloads/nl/general/tk/BC_032_012612_NL_ENECO_POWER_DYNAMIC.pdf", "checked": "2026-12-05", "verified": false, "source_incl_vat": true, "note": "Vaste vergoeding 100 EUR/jaar incl. 6% btw (enkelvoudige meter); omgerekend per dag (/365)" },
               "export_rule": "BE: injectie 1,00 × Belpex − 0,013 EUR/kWh, btw-vrij; geen saldering. Groenestroom- en WKK-bijdrage Vlaanderen 1,51 c€/kWh apart op de kaart. Prijs per uur, meting per kwartier (SMR3)."

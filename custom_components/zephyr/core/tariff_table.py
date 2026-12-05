@@ -21,7 +21,7 @@ from .vendor.energieprijzen_core.tariff_table import TableInvalid, ValueMissing,
 
 CUSTOM: Final = "custom"
 """Supplier id for own values only (any id not in the table works the same)."""
-USER_FIELDS: Final = ("markup_import", "markup_export", "markup_export_in_saldo")
+USER_FIELDS: Final = ("markup_import", "markup_export", "markup_export_in_saldo", "factor", "factor_export")
 """Fields the user may override, €/kWh excl. VAT."""
 
 TableError = TableInvalid
@@ -38,8 +38,8 @@ POPULAR: Final = frozenset(
         *("engie_be", "luminus", "eneco_be", "totalenergies", "mega_be", "frank_energie_be"),
     }
 )
-SUPPORTED_COUNTRIES: Final = frozenset({"NL"})
-"""Countries ZEPHYR has the all-in rules for; a Belgian supplier gets no prices until P5b."""
+SUPPORTED_COUNTRIES: Final = frozenset({"NL", "BE"})
+"""Countries ZEPHYR has the all-in rules for (BE since core 0.12, P5b-1)."""
 """The best-known suppliers, first in the panel's list unless the table says otherwise (``popular``)."""
 
 
@@ -129,11 +129,17 @@ class TariffTable:
         day: date,
         user: Mapping[str, float] | None = None,
         fixed_month: float = 0.0,
+        grid_area: str | None = None,
+        country: str | None = None,
     ) -> Tariffs | None:
         """Rates of ``supplier`` on ``day`` with the user's overrides; None when the import
-        margin is unknown and not entered (only possible for ``custom`` without a value)."""
+        margin is unknown and not entered (only possible for ``custom`` without a value).
+        A Belgian supplier needs ``grid_area`` (core 0.12): None without it."""
         values = {k: float(v) for k, v in (user or {}).items() if k in USER_FIELDS and v is not None}
         s = self.data["suppliers"].get(supplier)
+        if (s is not None and s.get("country") == "BE") or (s is None and country == "BE"):
+            return self._be_tariffs(supplier, day, values, fixed_month, grid_area)
+        values = {k: v for k, v in values.items() if k not in ("factor", "factor_export")}
         on = day
         if s is not None and active_period(s["contracts"]["dynamic"]["periods"], day) is None:
             # Before the supplier's first period in the table (e.g. older quarters): its earliest values.
@@ -161,6 +167,49 @@ class TariffTable:
             source=f"{name} (table {self.updated.isoformat()})",
             missing=rates.missing,
         )
+
+    def _be_tariffs(self, supplier: str, day: date, values: dict[str, float], fixed_month: float, grid_area: str | None) -> Tariffs | None:
+        """Core 0.12 (P5b-1): Belgian rules in a Flemish grid area. No net metering; the fixed
+        costs per month are the user's, else the supplier's fee + data management, incl. VAT."""
+        s = self.data["suppliers"].get(supplier) or {}
+        periods = (s.get("contracts") or {}).get("dynamic", {}).get("periods") or []
+        on = day if not periods or active_period(periods, day) is not None else min(date.fromisoformat(p["from"]) for p in periods)
+        try:
+            rates = resolve_rates(self.data, supplier, on, values, country="BE", grid_area=grid_area)
+        except ValueMissing:
+            return None
+        if not fixed_month:
+            per_year = (rates.fixed_per_day or 0.0) * 365 + rates.data_management_per_year
+            fixed_month = round(per_year / 12 * (1 + rates.vat_rate), 4)
+        name = s.get("name") or supplier
+        return Tariffs(
+            energy_tax=0.0,
+            vat=round(rates.vat_rate * 100, 6),
+            markup_import=rates.markup_import,
+            markup_export=rates.markup_export,
+            markup_export_in_saldo=None,
+            solar_bonus=0.0,
+            fixed_month=fixed_month,
+            saldering_until=date.min,  # no net metering in Belgium (digital meter)
+            resolution_minutes=rates.resolution_minutes,
+            source=f"{name} (table {self.updated.isoformat()})",
+            missing=rates.missing,
+            country="BE",
+            factor=rates.factor,
+            factor_export=rates.factor_export,
+            network=rates.network,
+            levies=rates.levies,
+            grid_area=rates.grid_area,
+        )
+
+    def be_missing(self, supplier: str, day: date, user: Mapping[str, float] | None, grid_area: str | None) -> str | None:
+        """Why a Belgian supplier gives no prices: the field the core misses (``grid_area``, ``factor``, …)."""
+        values = {k: float(v) for k, v in (user or {}).items() if k in USER_FIELDS and v is not None}
+        try:
+            resolve_rates(self.data, supplier, day, values, country="BE", grid_area=grid_area)
+        except ValueMissing as err:
+            return str(getattr(err, "field", None) or err)
+        return None
 
     def fixed_tariffs(
         self, day: date, amounts_incl_vat: Mapping[str, float | None], offpeak_from: int = 23, fixed_month: float = 0.0

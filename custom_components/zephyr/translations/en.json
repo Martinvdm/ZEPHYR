@@ -507,7 +507,11 @@
     },
     "tariff_country_unsupported": {
       "title": "Prices for {supplier} follow later",
-      "description": "Prices for Belgian suppliers follow later. For now choose Own tariffs under Settings → Tariffs; ZEPHYR shows no prices of {supplier} until then."
+      "description": "ZEPHYR does not compute a fixed or variable contract in Belgium yet. Choose a dynamic supplier or Own tariffs under Settings → Tariffs."
+    },
+    "tariff_grid_area_missing": {
+      "title": "Choose your grid area",
+      "description": "Belgian prices ({supplier}) depend on your grid area. Choose it under Settings → Tariffs; until then ZEPHYR shows no prices."
     },
     "smartmode_reverted": {
       "title": "Set {number} keeps falling back from ZEPHYR's control",

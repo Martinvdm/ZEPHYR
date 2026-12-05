@@ -98,6 +98,17 @@ class Tariffs:
     """A fixed or variable contract (V18): the user's own amounts instead of the market; None = dynamic."""
     offpeak_from: int = 23
     """Off-peak on weekdays from this hour until 07:00 (and the whole weekend), local time."""
+    country: str = "NL"
+    """BE (core 0.12, P5b): Belgian rules, no net metering; the fields below apply."""
+    factor: float = 1.0
+    """BE: factor on Belpex for import."""
+    factor_export: float = 1.0
+    """BE: factor on Belpex for export."""
+    network: float = 0.0
+    """BE: grid tariffs per kWh of the grid area (kWh tariff + ODV + surcharges), excl. VAT."""
+    levies: float = 0.0
+    """BE: federal levies per kWh, excl. VAT."""
+    grid_area: str | None = None
 
     @property
     def vat_factor(self) -> float:
@@ -105,6 +116,27 @@ class Tariffs:
 
     def _rates(self, saldering: bool) -> Any:
         from .vendor.energieprijzen_core.pricing import SupplierRates
+
+        if self.country == "BE":
+            from .vendor.energieprijzen_core.be import BeRates
+
+            return BeRates(
+                vat_rate=self.vat / 100,
+                factor=self.factor,
+                markup_import=self.markup_import,
+                factor_export=self.factor_export,
+                markup_export=self.markup_export,
+                network=self.network,
+                levies=self.levies,
+                data_management_per_year=0.0,
+                capacity_eur_per_kw_year=0.0,
+                capacity_min_kw=2.5,
+                fixed_per_day=None,
+                grid_area=self.grid_area or "",
+                resolution_minutes=15,  # the caller already averaged the hour (billed_market)
+                meta=(),
+                missing=self.missing,
+            )
 
         return SupplierRates(
             vat_rate=self.vat / 100,
