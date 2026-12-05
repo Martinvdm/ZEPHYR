@@ -751,13 +751,6 @@
         "23": "23:00–07:00 (most used)",
         "21": "21:00–07:00"
       }
-    },
-    "tariff_region": {
-      "options": {
-        "VL": "Flanders",
-        "WAL": "Wallonia",
-        "BRU": "Brussels"
-      }
     }
   },
   "exceptions": {

@@ -581,6 +581,20 @@ def _power_sensor() -> selector.EntitySelector:
     return selector.EntitySelector(selector.EntitySelectorConfig(domain="sensor", device_class=SensorDeviceClass.POWER))
 
 
+_REGION_LABELS: dict[str, tuple[str, str]] = {
+    "VL": ("Flanders", "Vlaanderen"),
+    "WAL": ("Wallonia", "Wallonië"),
+    "BRU": ("Brussels", "Brussel"),
+}
+
+
+def _region_choices(language: str) -> list[selector.SelectOptionDict]:
+    """The Belgian regions with a label in the language of HA (option keys must be lowercase for a
+    translation; the stored values stay VL, WAL and BRU)."""
+    nl = language.startswith("nl")
+    return [selector.SelectOptionDict(value=r, label=_REGION_LABELS[r][1 if nl else 0]) for r in TARIFF_REGIONS]
+
+
 async def supplier_choices(hass: HomeAssistant, entry: ConfigEntry[Any]) -> list[selector.SelectOptionDict]:
     """Own margins plus the suppliers of the central tariff table (B28, P4: no block on unverified values)."""
     from .core.tariff_table import parse_table
@@ -806,7 +820,7 @@ class ZephyrOptionsFlow(OptionsFlow):
                     selector.SelectSelectorConfig(options=list(TARIFF_COUNTRIES), mode=selector.SelectSelectorMode.LIST)
                 ),
                 vol.Optional(CONF_TARIFF_REGION, description={"suggested_value": options.get(CONF_TARIFF_REGION)}): selector.SelectSelector(
-                    selector.SelectSelectorConfig(options=list(TARIFF_REGIONS), translation_key="tariff_region")
+                    selector.SelectSelectorConfig(options=_region_choices(self.hass.config.language))
                 ),
                 vol.Optional(
                     CONF_TARIFF_GRID_AREA, description={"suggested_value": options.get(CONF_TARIFF_GRID_AREA)}
