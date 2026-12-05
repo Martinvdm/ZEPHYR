@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### 0.8.305 — The plan counts the measured efficiency per power band
+- The planner now uses the efficiency the sets have measured per power band (low, middle, high) for charging and delivering, instead of a fixed 93 %. Bands without enough measurements keep 93 %. Until there are measurements the plan is unchanged.
+
 ### 0.8.304 — Shadow mode: the comparison in euros
 - In shadow mode ZEPHYR now prices every quarter: what the current system and ZEPHYR's twin cost on the grid, with that quarter's import and export price.
 - Per day ZEPHYR's cost is corrected for what it left more or less in the battery (average import price of the day × efficiency per kWh), so it cannot win by emptying the battery. The saving is in the diagnostics (`control.twin.days`) and on *Stroom* (`shadow_today`).
