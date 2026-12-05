@@ -231,6 +231,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ZephyrConfigEntry, async
     async_add_entities(ZephyrTotalSensor(runtime, entry, d) for d in TOTAL_SENSORS)
     assert runtime.control is not None
     async_add_entities(ZephyrControlSensor(runtime, entry, d) for d in CONTROL_SENSORS)
+    from .peak_entities import ZephyrMonthPeakSensor, ZephyrQuarterPeakSensor, peak_possible
+
+    if peak_possible(runtime):  # OPDRACHT-capaciteitstarief: only in Flanders
+        async_add_entities([ZephyrQuarterPeakSensor(runtime, entry), ZephyrMonthPeakSensor(runtime, entry)])
     if runtime.planner is not None:
         async_add_entities(ZephyrPlanSensor(runtime.planner, entry, d) for d in PLAN_SENSORS)
     if runtime.costs is not None:

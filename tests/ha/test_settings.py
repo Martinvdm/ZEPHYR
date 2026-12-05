@@ -595,3 +595,37 @@ async def test_peak_shaving_only_in_flanders(hass: HomeAssistant, fake_sets: Fak
     assert control.engine.peak.meter_month_peak_kw == 4.2
     await put({"peak_target_kw": None})
     assert entry.runtime_data.control.engine.peak.target_kw() == 4.2
+
+
+async def test_peak_entities_and_the_card(hass: HomeAssistant, fake_sets: FakeSets, hass_ws_client: WebSocketGenerator) -> None:
+    """OPDRACHT-capaciteitstarief §5/§6: entities only in Flanders; ``zephyr/peak`` for the card."""
+    hass.config.country = "NL"
+    entry = await _install_with_p1(hass, fake_sets)
+    assert hass.states.get("switch.zephyr_peak_shaving") is None  # the Netherlands: no entities
+    hass.config_entries.async_update_entry(entry, options={**entry.options, "tariff_country": "BE", "tariff_region": "VL"})
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    switch = hass.states.get("switch.zephyr_peak_shaving")
+    assert switch is not None and switch.state == "off"
+    await hass.services.async_call("switch", "turn_on", {"entity_id": "switch.zephyr_peak_shaving"}, blocking=True)
+    await hass.async_block_till_done()
+    control = entry.runtime_data.control
+    assert control is not None and control.engine.peak.enabled
+    await hass.services.async_call("number", "set_value", {"entity_id": "number.zephyr_peak_target", "value": 1.0}, blocking=True)
+    await hass.async_block_till_done()
+    assert entry.options["peak_target_kw"] == 2.5  # at least the billed minimum
+    control.async_step()
+    await hass.async_block_till_done()
+    assert hass.states.get("sensor.zephyr_month_peak") is not None
+    assert hass.states.get("sensor.zephyr_quarter_peak_forecast") is not None
+
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id({"type": "zephyr/peak"})
+    card = (await client.receive_json())["result"]
+    assert card["enabled"] is True and card["possible"] is True and card["target_kw"] == 2.5
+    assert card["tariff"]["source"] == "default" and card["tariff"]["eur_per_kw_month"] == pytest.approx(56 * 1.06 / 12, abs=0.01)
+    assert card["reserve"]["source"] == "auto" and card["reserve"]["kwh"] > 0
+    assert set(card) >= {"quarter", "month", "shaved", "failed", "exceeded"}
+    await hass.services.async_call("number", "set_value", {"entity_id": "number.zephyr_peak_target", "value": 0}, blocking=True)
+    await hass.async_block_till_done()
+    assert "peak_target_kw" not in entry.options

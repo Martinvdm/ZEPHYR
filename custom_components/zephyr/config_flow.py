@@ -70,6 +70,7 @@ from .const import (
     CONF_P1_SOURCE,
     CONF_P1_VOLTAGE,
     CONF_PEAK_MONTH_ENTITY,
+    CONF_PEAK_RESERVE,
     CONF_PEAK_SHAVING,
     CONF_PEAK_TARGET,
     CONF_PLAN_ALLOW_EXPORT,
@@ -833,6 +834,7 @@ class ZephyrOptionsFlow(OptionsFlow):
                 ),
                 vol.Required(CONF_PEAK_SHAVING, default=options.get(CONF_PEAK_SHAVING, False)): bool,
                 vol.Optional(CONF_PEAK_TARGET, description={"suggested_value": options.get(CONF_PEAK_TARGET)}): _box(2.5, 25, 0.1, "kW"),
+                vol.Optional(CONF_PEAK_RESERVE, description={"suggested_value": options.get(CONF_PEAK_RESERVE)}): _box(0, 20, 0.1, "kWh"),
                 vol.Optional(
                     CONF_PEAK_MONTH_ENTITY, description={"suggested_value": options.get(CONF_PEAK_MONTH_ENTITY)}
                 ): selector.EntitySelector(selector.EntitySelectorConfig(domain="sensor", device_class="power")),

@@ -359,6 +359,12 @@
       },
       "cycles_total": {
         "name": "Battery cycles"
+      },
+      "quarter_peak_forecast": {
+        "name": "Expected quarter peak"
+      },
+      "month_peak": {
+        "name": "Month peak"
       }
     },
     "binary_sensor": {
@@ -396,6 +402,9 @@
       },
       "vacation": {
         "name": "Vacation"
+      },
+      "peak_shaving": {
+        "name": "Shave the quarter peak"
       }
     },
     "datetime": {
@@ -429,6 +438,9 @@
       },
       "min_power_charge": {
         "name": "Smallest charging power"
+      },
+      "peak_target": {
+        "name": "Target peak"
       }
     }
   },
@@ -602,6 +614,7 @@
           "tariff_grid_area": "Grid area (Belgium)",
           "peak_shaving": "Shave the quarter peak (capacity tariff)",
           "peak_target_kw": "Target peak (kW)",
+          "peak_reserve_kwh": "Reserve for peaks (kWh)",
           "peak_month_entity": "Month peak of the meter"
         },
         "data_description": {
@@ -687,6 +700,7 @@
           "tariff_grid_area": "Your grid operator area; it sets the capacity tariff.",
           "peak_shaving": "Flanders: keeps every quarter's average import under the target peak, with the battery delivering more or charging less from the grid.",
           "peak_target_kw": "Empty: automatic, the month peak so far (at least 2.5 kW); only a new, higher peak is avoided.",
+          "peak_reserve_kwh": "Charge the planner keeps for peaks. Empty: 2 kWh per set, at most 30 % of the usable charge; 0 = none.",
           "peak_month_entity": "Optional: the meter's peak of this month (1-0:1.6.0), e.g. from DSMR or HomeWizard."
         }
       }

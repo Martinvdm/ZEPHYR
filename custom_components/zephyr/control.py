@@ -57,6 +57,7 @@ from .const import (
     CONF_P1_SOURCE,
     CONF_P1_VOLTAGE,
     CONF_PEAK_MONTH_ENTITY,
+    CONF_PEAK_RESERVE,
     CONF_PEAK_SHAVING,
     CONF_PEAK_TARGET,
     CONF_PRICE_ENTITY,
@@ -232,6 +233,7 @@ class ZephyrControl:
         self.engine.wall_of = lambda _now: time.time()
         self._peak_store: Store[dict[str, Any]] = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}.peak")
         self.peak_month_entity: str | None = None
+        self.peak_possible = False
         self.configure_peak(entry.options)
         self.engine.clock = lambda: dt_util.utcnow().isoformat(timespec="seconds")
         self._writes_store: Store[dict[str, Any]] = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}.writes")
@@ -428,8 +430,41 @@ class ZephyrControl:
         """OPDRACHT-capaciteitstarief: quarter peak shaving, only with Belgium (Flanders) in the tariffs."""
         tariffs = self.runtime.tariffs
         active = peak_shaving_active(self.hass, options, tariffs.table if tariffs is not None else None)
+        self.peak_possible = peak_shaving_possible(self.hass, options, tariffs.table if tariffs is not None else None)
         self.engine.peak.configure(active, _kw(options.get(CONF_PEAK_TARGET)))
         self.peak_month_entity = (options.get(CONF_PEAK_MONTH_ENTITY) or None) if active else None
+
+    def peak_tariff(self) -> dict[str, Any]:
+        """The capacity tariff of the chosen grid area (€/kW/year excl. VAT), else the Flemish
+        average; with ``eur_per_kw_month`` incl. VAT (OPDRACHT-capaciteitstarief §4, P5b: 6 %)."""
+        options = self.runtime.options
+        tariffs = self.runtime.tariffs
+        area = options.get(CONF_TARIFF_GRID_AREA)
+        found = None
+        if tariffs is not None and tariffs.table is not None and area:
+            found = tariffs.table.capacity_tariff(str(area), dt_util.now().date())
+        rate = float(found["eur_per_kw_year"]) if found else PEAK_TARIFF_DEFAULT
+        incl = bool(found.get("incl_vat")) if found else False
+        per_year = rate if incl else rate * (1 + PEAK_VAT)
+        return {
+            "eur_per_kw_year": round(rate, 4),
+            "incl_vat": incl,
+            "source": "grid_area" if found else "default",
+            "area": found.get("area") if found else None,
+            "eur_per_kw_month": round(per_year / 12, 4),
+        }
+
+    def peak_reserve_kwh(self, usable_kwh: float, sets: int) -> tuple[float, str]:
+        """kWh the planner keeps for peaks: the setting, else 2 kWh per set (the backtest), at most
+        30 % of the usable energy; 0 when peak shaving is off."""
+        if not self.engine.peak.enabled:
+            return 0.0, "off"
+        value = _kw(self.runtime.options.get(CONF_PEAK_RESERVE))
+        if self.runtime.options.get(CONF_PEAK_RESERVE) is not None and value is None:
+            return 0.0, "user"  # 0 filled in on purpose
+        if value is not None:
+            return min(value, usable_kwh), "user"
+        return min(PEAK_RESERVE_PER_SET * max(sets, 1), usable_kwh * 0.3), "auto"
 
     def _read_meter_peak(self) -> None:
         """The meter's month peak (kW or W), when a sensor is chosen."""
@@ -2072,8 +2107,11 @@ def _kw(value: Any) -> float | None:
 def peak_shaving_active(hass: HomeAssistant, options: Mapping[str, Any], table: Any) -> bool:
     """OPDRACHT-capaciteitstarief: on, and the tariffs are Belgian in Flanders (the region, else the
     grid area's region; neither chosen counts as Flanders). Wallonia and Brussels have no capacity tariff."""
-    if not options.get(CONF_PEAK_SHAVING):
-        return False
+    return bool(options.get(CONF_PEAK_SHAVING)) and peak_shaving_possible(hass, options, table)
+
+
+def peak_shaving_possible(hass: HomeAssistant, options: Mapping[str, Any], table: Any) -> bool:
+    """The tariffs are Belgian in Flanders: the switch can be turned on (OPDRACHT-capaciteitstarief)."""
     from .websocket_api import tariff_country
 
     if tariff_country(hass, options, table) != "BE":
@@ -2101,6 +2139,13 @@ def _total(value: Any) -> int | None:
         return None
     return watts if watts > 0 else None
 
+
+PEAK_TARIFF_DEFAULT: Final = 56.0
+"""€/kW/year excl. VAT without a chosen grid area: about the Flemish average (VREG 2025)."""
+PEAK_VAT: Final = 0.06
+"""Belgian VAT on electricity for households, also on the capacity tariff (P5b)."""
+PEAK_RESERVE_PER_SET: Final = 2.0
+"""kWh per set kept for peaks by default (backtest on Fluvius open data, §11)."""
 
 TWIN_VALUE_ETA: Final = 0.9
 """Efficiency to value the battery content with until the sets have a measured one."""

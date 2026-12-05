@@ -39,6 +39,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ZephyrConfigEntry, async
     entities: list[SwitchEntity] = [ZephyrControlSwitch(entry.runtime_data, entry)]
     if entry.runtime_data.vacation is not None:
         entities.append(ZephyrVacationSwitch(entry.runtime_data.vacation, entry))
+    from .peak_entities import ZephyrPeakSwitch, peak_possible
+
+    if peak_possible(entry.runtime_data):  # OPDRACHT-capaciteitstarief: only in Flanders
+        entities.append(ZephyrPeakSwitch(entry.runtime_data, entry))
     async_add_entities(entities)
 
 

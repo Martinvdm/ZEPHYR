@@ -342,6 +342,12 @@ class BatteryInput:
     eta_out_bands: tuple[tuple[float, float, float], ...] = ()
     """§6: measured efficiency per power band (``energy_counters.band_etas``)."""
     sets: int = 1
+    peak_kw: float | None = None
+    """OPDRACHT-capaciteitstarief §4: the target of quarter peak shaving; None: off."""
+    peak_eur_per_kw: float = 0.0
+    """€ per kW of a new monthly peak (capacity tariff incl. VAT / 12)."""
+    peak_reserve_kwh: float = 0.0
+    """kWh kept for peaks on top of the buffer (B37): never planned to deliver from."""
 
     @property
     def floor(self) -> float:
@@ -351,7 +357,9 @@ class BatteryInput:
     @property
     def reserve_kwh(self) -> float:
         """The buffer (B37) in kWh: never planned to deliver from, refilled when cheap."""
-        return self.capacity_kwh * min(max(self.buffer, 0.0), max(self.max_soc - self.min_soc, 0.0)) / 100
+        usable = self.capacity_kwh * max(self.max_soc - self.min_soc, 0.0) / 100
+        buffer = self.capacity_kwh * min(max(self.buffer, 0.0), max(self.max_soc - self.min_soc, 0.0)) / 100
+        return min(buffer + max(self.peak_reserve_kwh, 0.0), usable)
 
     def battery(self) -> Battery:
         usable = self.capacity_kwh * max(self.max_soc - self.min_soc, 0.0) / 100
@@ -368,6 +376,8 @@ class BatteryInput:
             self.eta_in_bands,
             self.eta_out_bands,
             self.sets,
+            self.peak_kw,
+            self.peak_eur_per_kw,
         )
 
     @property

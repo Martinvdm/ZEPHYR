@@ -506,6 +506,12 @@ class PlanRunner:
             eta_in_bands=band_etas(counters, "in"),
             eta_out_bands=band_etas(counters, "out"),
             sets=max(totals.sets_online, 1),
+            # OPDRACHT-capaciteitstarief §4: a new monthly peak costs, and a reserve for peaks.
+            peak_kw=peak.target_kw() if peak.enabled else None,
+            peak_eur_per_kw=control.peak_tariff()["eur_per_kw_month"] if peak.enabled else 0.0,
+            peak_reserve_kwh=control.peak_reserve_kwh(
+                totals.capacity_kwh * max(settings.max_soc - settings.min_soc, 0.0) / 100, max(totals.sets_online, 1)
+            )[0],
         )
 
     def _solar(self) -> tuple[Callable[[datetime], float], str]:

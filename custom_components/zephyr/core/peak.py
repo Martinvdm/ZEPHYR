@@ -51,6 +51,9 @@ class QuarterResult:
     acted: bool
     shaved_kwh: float
     """Extra battery delivery (or less grid charging) the ceiling asked for this quarter."""
+    reason: str | None = None
+    """Why an exceeded quarter could not be held: ``empty`` or ``max_power``."""
+    month: str | None = None
 
     @property
     def exceeded(self) -> bool:
@@ -64,6 +67,8 @@ class QuarterResult:
             "acted": self.acted,
             "shaved_kwh": round(self.shaved_kwh, 4),
             "exceeded": self.exceeded,
+            "reason": self.reason if self.exceeded else None,
+            "month": self.month,
         }
 
 
@@ -95,6 +100,11 @@ class PeakShaver:
     shaved_count: int = 0
     exceeded_count: int = 0
     """This month."""
+    month_without_kw: float = 0.0
+    """This month: the highest quarter average there would have been without shaving (import +
+    what the battery delivered extra), for "piek bleef … in plaats van …" (§6, §10.7)."""
+    limit_reason: str | None = None
+    """Set by the engine while acting: ``empty`` (nothing to deliver) or ``max_power``."""
 
     # --- configuration ------------------------------------------------------------------------
 
@@ -146,7 +156,8 @@ class PeakShaver:
     def _close_quarter(self) -> None:
         assert self.quarter_start is not None
         avg = self.energy_kwh * 4
-        result = QuarterResult(self.quarter_start, avg, self.target_kw(), self.acted, self.shaved_kwh)
+        result = QuarterResult(self.quarter_start, avg, self.target_kw(), self.acted, self.shaved_kwh, self.limit_reason, self.month)
+        self.month_without_kw = max(self.month_without_kw, avg + self.shaved_kwh * 4)
         if avg > self.month_peak_kw:
             self.month_peak_kw, self.month_peak_at = avg, self.quarter_start
         if self.acted and self.enabled:
@@ -162,6 +173,7 @@ class PeakShaver:
         self.acted = self.missed = False
         self._ceiling_w = None
         self._shaved_w = 0.0
+        self.limit_reason = None
 
     def _new_month(self, month: str) -> None:
         if self.month is not None:
@@ -172,6 +184,7 @@ class PeakShaver:
         self.month_peak_kw, self.month_peak_at = 0.0, None
         self.meter_month_peak_kw = None
         self.shaved_count = self.exceeded_count = 0
+        self.month_without_kw = 0.0
 
     # --- the target and the ceiling ------------------------------------------------------------
 
@@ -244,6 +257,7 @@ class PeakShaver:
                 "avg12_kw": round(sum(billed) / len(billed), 3),
                 "shaved": self.shaved_count,
                 "exceeded": self.exceeded_count,
+                "without_kw": round(max(self.month_without_kw, current), 3),
             },
             "months": dict(months),
             "last": None if self.last is None else self.last.as_dict(),
@@ -259,6 +273,7 @@ class PeakShaver:
             "events": list(self.events),
             "shaved_count": self.shaved_count,
             "exceeded_count": self.exceeded_count,
+            "month_without_kw": self.month_without_kw,
         }
 
     def restore(self, data: dict[str, Any]) -> None:
@@ -271,5 +286,43 @@ class PeakShaver:
             self.events = [e for e in data.get("events") or [] if isinstance(e, dict)][-EVENTS_KEPT:]
             self.shaved_count = int(data.get("shaved_count") or 0)
             self.exceeded_count = int(data.get("exceeded_count") or 0)
+            self.month_without_kw = float(data.get("month_without_kw") or 0.0)
         except (TypeError, ValueError, AttributeError):
             self.month, self.month_peak_kw, self.month_peak_at, self.months = None, 0.0, None, {}
+
+
+def panel_view(view: dict[str, Any], tariff: dict[str, Any]) -> dict[str, Any]:
+    """OPDRACHT-capaciteitstarief §6/§10: what the card *Kwartierpiek* shows, from ``PeakShaver.view``.
+
+    ``saving_eur_year``: the month's peak without shaving minus the real one (each at least
+    2.5 kW) × the capacity tariff per month incl. VAT; ``failed``: the last exceeded quarter of
+    this month with its cost per year."""
+    per_month = float(tariff.get("eur_per_kw_month") or 0.0)
+    month = view["month"]
+    with_kw, without_kw = max(MIN_PEAK_KW, month["peak_kw"]), max(MIN_PEAK_KW, month["without_kw"])
+    events = [e for e in view["events"] if e.get("month") == month["month"]]
+    failed = next((e for e in reversed(events) if e.get("exceeded")), None)
+    return {
+        "enabled": view["enabled"],
+        "target_kw": view["target_kw"],
+        "fixed_target_kw": view["fixed_target_kw"],
+        "quarter": {k: view["quarter"][k] for k in ("now_kw", "forecast_kw", "left_s", "acted", "missed")}
+        | {"target_kw": view["target_kw"]},
+        "month": {k: month[k] for k in ("month", "peak_kw", "at", "avg12_kw", "meter_peak_kw")},
+        "shaved": {
+            "count": month["shaved"],
+            "without_kw": round(without_kw, 2),
+            "with_kw": round(with_kw, 2),
+            "saving_eur_year": round(max(without_kw - with_kw, 0.0) * per_month, 2),
+        },
+        "failed": None
+        if failed is None
+        else {
+            "at": failed["start"],
+            "peak_kw": failed["avg_kw"],
+            "reason": failed.get("reason"),
+            "cost_eur_year": round(max(failed["avg_kw"] - max(MIN_PEAK_KW, failed["target_kw"]), 0.0) * per_month, 2),
+        },
+        "exceeded": month["exceeded"],
+        "tariff": tariff,
+    }

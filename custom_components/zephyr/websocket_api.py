@@ -63,6 +63,7 @@ def async_setup(hass: HomeAssistant) -> None:
     async_register_command(hass, ws_sets)
     async_register_command(hass, ws_sets_offgrid)
     async_register_command(hass, ws_battery_days)
+    async_register_command(hass, ws_peak)
     async_register_command(hass, ws_settings_get)
     async_register_command(hass, ws_settings_set)
     async_register_command(hass, ws_events)
@@ -674,6 +675,29 @@ def ws_sets_update(hass: HomeAssistant, connection: ActiveConnection, msg: dict[
         coordinator.capacity_override = float(override) if override else None
         changed += 1
     connection.send_result(msg["id"], {"changed": changed, "reload": False})
+
+
+@websocket_command({vol.Required("type"): "zephyr/peak"})
+@callback
+def ws_peak(hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]) -> None:
+    """OPDRACHT-capaciteitstarief §6/§10: the card *Kwartierpiek*: the running quarter, the month,
+    what shaving saved, the last quarter that went over, the tariff and the reserve."""
+    from .core.peak import panel_view
+
+    entry = _entry(hass)
+    control = entry.runtime_data.control if entry is not None else None
+    if entry is None or control is None:
+        connection.send_error(msg["id"], "not_loaded", "ZEPHYR is not loaded")
+        return
+    totals = entry.runtime_data.totals()
+    settings = control.engine.settings
+    usable = (totals.capacity_kwh or 0.0) * max(settings.max_soc - settings.min_soc, 0.0) / 100
+    reserve, source = control.peak_reserve_kwh(usable, max(totals.sets_online, 1))
+    view = panel_view(control.engine.peak_view(time.time()), control.peak_tariff())
+    connection.send_result(
+        msg["id"],
+        {**view, "possible": control.peak_possible, "reserve": {"kwh": round(reserve, 2), "source": source}},
+    )
 
 
 @websocket_command({vol.Required("type"): "zephyr/battery_days"})
