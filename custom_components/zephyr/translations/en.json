@@ -493,6 +493,10 @@
       "title": "Tariff missing for {supplier}",
       "description": "{supplier} does not publish this: {fields}. ZEPHYR therefore values export outside net metering at the bare market price. Fill in the export margin under Settings → Tariffs (it is in your contract confirmation or annual bill). This notice goes away once the value is there."
     },
+    "tariff_country_unsupported": {
+      "title": "Prices for {supplier} follow later",
+      "description": "Prices for Belgian suppliers follow later. For now choose Own tariffs under Settings → Tariffs; ZEPHYR shows no prices of {supplier} until then."
+    },
     "smartmode_reverted": {
       "title": "Set {number} keeps falling back from ZEPHYR's control",
       "description": "Set {number} fell back to its own control (smartMode 0) {count} times in the last hour. Each time ZEPHYR has to write its command again. Usual causes: the set restarts (power, wifi, firmware update), the Zendure app, or another system (Gielz, a proxy, an automation) writing to the set. If it is another system: switch it off. This message goes away after an hour without a fall-back."

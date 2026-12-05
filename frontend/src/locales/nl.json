@@ -1050,7 +1050,9 @@
       "fixed": "vast",
       "variable": "variabel"
     },
-    "capacity_tariff": "Capaciteitstarief: € {eur} per kW per jaar, minstens {min} kW."
+    "capacity_tariff": "Capaciteitstarief: € {eur} per kW per jaar, minstens {min} kW.",
+    "capacity_tariff_excl": "Capaciteitstarief: € {eur} per kW per jaar excl. btw, minstens {min} kW.",
+    "supplier_unsupported": "Prijzen voor Belgische leveranciers volgen nog. Kies voorlopig Eigen tarieven."
   },
   "airco": {
     "blocked": "Airco {kw} · niet uit de accu",

@@ -826,6 +826,8 @@ def settings_view(hass: HomeAssistant, entry: ZephyrConfigEntry) -> dict[str, An
         "tariff_country": country,
         "grid_areas": grid_areas,
         "capacity_tariff": capacity,
+        # Core 0.11: a supplier of a country without rules yet (Belgium until P5b): no prices, a note.
+        "supplier_unsupported": bool(table is not None and table.unsupported(str(options.get(CONF_TARIFF_SUPPLIER, "")))),
         "vacation": _vacation(hass, entry),
         "house": runtime.house.view() if runtime.house is not None else [],
         "house_picture": runtime.house.picture_view() if runtime.house is not None else None,

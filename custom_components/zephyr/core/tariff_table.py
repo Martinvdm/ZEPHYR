@@ -17,7 +17,7 @@ from typing import Any, Final
 from .costs import FixedAmounts, Tariffs
 from .vendor.energieprijzen_core.contract import to_excl_vat
 from .vendor.energieprijzen_core.pricing import country_rates, resolve_rates
-from .vendor.energieprijzen_core.tariff_table import TableInvalid, ValueMissing, active_period, validation_errors
+from .vendor.energieprijzen_core.tariff_table import TableInvalid, ValueMissing, WrongCountry, active_period, validation_errors
 
 CUSTOM: Final = "custom"
 """Supplier id for own values only (any id not in the table works the same)."""
@@ -32,7 +32,14 @@ def basic_check(data: Any) -> list[str]:
     return validation_errors(data, schema=False)
 
 
-POPULAR: Final = frozenset({"frank_energie", "tibber", "zonneplan", "anwb_energie", "energyzero", "vattenfall", "eneco", "essent"})
+POPULAR: Final = frozenset(
+    {
+        *("frank_energie", "tibber", "zonneplan", "anwb_energie", "energyzero", "vattenfall", "eneco", "essent"),
+        *("engie_be", "luminus", "eneco_be", "totalenergies", "mega_be", "frank_energie_be"),
+    }
+)
+SUPPORTED_COUNTRIES: Final = frozenset({"NL"})
+"""Countries ZEPHYR has the all-in rules for; a Belgian supplier gets no prices until P5b."""
 """The best-known suppliers, first in the panel's list unless the table says otherwise (``popular``)."""
 
 
@@ -104,6 +111,11 @@ class TariffTable:
             "source": rate.get("source"),
         }
 
+    def unsupported(self, supplier: str) -> bool:
+        """A supplier of a country without rules yet (Belgium until P5b): no prices, a note instead."""
+        country = self.supplier_country(supplier)
+        return country is not None and country not in SUPPORTED_COUNTRIES
+
     def has(self, supplier: str) -> bool:
         return supplier in self.data["suppliers"]
 
@@ -128,7 +140,8 @@ class TariffTable:
             on = min(date.fromisoformat(p["from"]) for p in s["contracts"]["dynamic"]["periods"])
         try:
             rates = resolve_rates(self.data, supplier, on, values)
-        except ValueMissing:
+        except (ValueMissing, WrongCountry):
+            # WrongCountry (core 0.11): a Belgian supplier is never computed with the NL rules.
             return None
         name = self.data["suppliers"].get(supplier, {}).get("name") or supplier
         return Tariffs(

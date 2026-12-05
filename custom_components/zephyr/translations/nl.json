@@ -493,6 +493,10 @@
       "title": "Tarief ontbreekt voor {supplier}",
       "description": "{supplier} publiceert dit niet: {fields}. ZEPHYR rekent teruglevering buiten de saldering daarom met de kale marktprijs. Vul de verkoopvergoeding in onder Instellingen → Tarieven (je vindt hem in je contractbevestiging of op de jaarafrekening). De melding verdwijnt vanzelf zodra de waarde er is."
     },
+    "tariff_country_unsupported": {
+      "title": "Prijzen voor {supplier} volgen nog",
+      "description": "Prijzen voor Belgische leveranciers volgen nog. Kies voorlopig Eigen tarieven onder Instellingen → Tarieven; tot dan toont ZEPHYR geen prijzen van {supplier}."
+    },
     "smartmode_reverted": {
       "title": "Set {number} valt steeds terug uit de sturing van ZEPHYR",
       "description": "Set {number} viel het afgelopen uur {count} keer terug op eigen sturing (smartMode 0). Elke keer moet ZEPHYR zijn opdracht opnieuw schrijven. Gebruikelijke oorzaken: de set herstart (stroom, wifi, firmware-update), de Zendure-app, of een ander systeem (Gielz, een proxy, een automation) schrijft naar de set. Is het een ander systeem: zet dat uit. Deze melding verdwijnt na een uur zonder terugval."

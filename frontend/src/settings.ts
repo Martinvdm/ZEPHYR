@@ -366,8 +366,12 @@ export interface SettingsView {
   /** OPDRACHT-tarieven-land-netgebied: the country the supplier list shows (#359). */
   tariff_country?: string;
   /** The capacity tariff of the chosen Flemish grid area, or null. */
+  /** Core 0.11: the chosen supplier is of a country without rules yet (Belgium until P5b). */
+  supplier_unsupported?: boolean;
   capacity_tariff?: {
     eur_per_kw_year: number;
+    /** false: the amount is excl. VAT (the Flemish tariff lists). */
+    incl_vat?: boolean;
     min_kw?: number;
     from?: string;
     area?: string;
@@ -2823,18 +2827,23 @@ export class ZephyrSettings extends LitElement {
       ${
         this.view?.capacity_tariff && value
           ? html`<div class="muted small">
-              ${this.tr("settings.capacity_tariff", {
-                eur: formatNumber(
-                  this.view.capacity_tariff.eur_per_kw_year,
-                  0.01,
-                  this.locale,
-                ),
-                min: formatNumber(
-                  this.view.capacity_tariff.min_kw ?? 2.5,
-                  0.1,
-                  this.locale,
-                ),
-              })}
+              ${this.tr(
+                this.view.capacity_tariff.incl_vat === false
+                  ? "settings.capacity_tariff_excl"
+                  : "settings.capacity_tariff",
+                {
+                  eur: formatNumber(
+                    this.view.capacity_tariff.eur_per_kw_year,
+                    0.01,
+                    this.locale,
+                  ),
+                  min: formatNumber(
+                    this.view.capacity_tariff.min_kw ?? 2.5,
+                    0.1,
+                    this.locale,
+                  ),
+                },
+              )}
             </div>`
           : nothing
       }
@@ -2867,6 +2876,29 @@ export class ZephyrSettings extends LitElement {
       .filter((c) => !c.country)
       .map((c) => c.value);
     const all = options.filter((o) => !pinned.includes(o.value)).length;
+    // Core 0.11: no rules for Belgian suppliers yet (P5b): no prices, a note.
+    const chosen = (f.choices ?? []).find((c) => c.value === value);
+    const unsupported =
+      (chosen?.country != null && chosen.country !== "NL") ||
+      this.view?.supplier_unsupported === true;
+    return html`${this.supplierPickInner(f, id, value, disabled, options, pinned, all)}${
+      unsupported
+        ? html`<span class="warnline" role="note"
+            >${this.tr("settings.supplier_unsupported")}</span
+          >`
+        : nothing
+    }`;
+  }
+
+  private supplierPickInner(
+    f: SettingField,
+    id: string,
+    value: string | null,
+    disabled: boolean,
+    options: PickOption[],
+    pinned: string[],
+    all: number,
+  ): TemplateResult {
     return html`<zephyr-pick
       id=${id}
       .options=${options}

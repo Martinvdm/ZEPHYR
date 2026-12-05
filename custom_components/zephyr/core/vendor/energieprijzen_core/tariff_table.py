@@ -56,6 +56,20 @@ def core_supports(table: Any, version: str = __version__) -> bool:
         return False
 
 
+class WrongCountry(LookupError):
+    """The supplier belongs to another country than the rules asked for.
+
+    Prevents computing a Belgian supplier with the Dutch rules (or the
+    other way round). Raised by ``pricing.resolve_rates``.
+    """
+
+    def __init__(self, supplier: str, supplier_country: str, country: str) -> None:
+        super().__init__(f"{supplier} is {supplier_country}, not {country}")
+        self.supplier = supplier
+        self.supplier_country = supplier_country
+        self.country = country
+
+
 class ValueMissing(LookupError):
     """A required value is unknown in the table and not entered by the user."""
 
