@@ -1773,6 +1773,8 @@
     "row_rest_none": "no full day yet to estimate from",
     "row_fixed": "Fixed costs",
     "row_fixed_sub": "standing charge and grid operator − energy tax reduction",
+    "row_capacity": "Capacity tariff",
+    "row_capacity_sub": "average monthly peak {kw} kW, incl. VAT",
     "row_fixed_year": "from the log, per day",
     "not_filled": "not filled in",
     "row_kwh": "Imported / exported so far",

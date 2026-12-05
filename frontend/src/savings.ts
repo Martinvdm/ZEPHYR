@@ -484,6 +484,19 @@ export class ZephyrSavings extends LitElement {
             : html`<b>${e(b.fixed_month)}</b>`
         }
       </div>
+      ${
+        b.capacity_month != null
+          ? html`<div class="br">
+              <span
+                >${this.tr("bill.row_capacity")}<small
+                  >${this.tr("bill.row_capacity_sub", {
+                    kw: number(b.capacity_avg_kw ?? 2.5, this.locale, 2),
+                  })}</small
+                ></span
+              ><b>${e(b.capacity_month)}</b>
+            </div>`
+          : nothing
+      }
       <div class="br tot">
         <span>${this.tr("bill.expected_cap", { month: monthName })}</span>
         <b>${b.expected === null ? "–" : this.approx(b.expected)}</b>

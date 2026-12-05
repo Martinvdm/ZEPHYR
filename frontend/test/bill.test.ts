@@ -66,3 +66,22 @@ describe("energy bill (OPDRACHT-energierekening)", () => {
     expect(Object.keys(en.bill).sort()).toEqual(Object.keys(nl.bill).sort());
   });
 });
+
+describe("capacity tariff on the bill (Flanders)", () => {
+  it("counts with the fixed costs in the bar", () => {
+    const plain = billShares(bill())!;
+    const withCap = billShares(
+      bill({ capacity_month: 15, expected: (bill().expected ?? 0) + 15 }),
+    )!;
+    expect(withCap.fixed).toBeGreaterThan(plain.fixed);
+    expect(withCap.soFar + withCap.rest + withCap.fixed).toBeCloseTo(1, 6);
+  });
+  it("has a row text in both languages", async () => {
+    for (const lang of ["nl", "en"]) {
+      const loc = (await import(`../src/locales/${lang}.json`))
+        .default as Record<string, any>;
+      expect(loc.bill.row_capacity).toBeTruthy();
+      expect(loc.bill.row_capacity_sub).toContain("{kw}");
+    }
+  });
+});

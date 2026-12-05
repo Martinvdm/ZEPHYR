@@ -1767,6 +1767,8 @@ var rt = {
 			row_rest_none: "nog geen volledige dag om op te schatten",
 			row_fixed: "Vaste kosten",
 			row_fixed_sub: "vastrecht en netbeheer − vermindering energiebelasting",
+			row_capacity: "Capaciteitstarief",
+			row_capacity_sub: "gemiddelde maandpiek {kw} kW, incl. btw",
 			row_fixed_year: "uit het logboek, per dag",
 			not_filled: "niet ingevuld",
 			row_kwh: "Afgenomen / teruggeleverd tot nu",
@@ -2966,6 +2968,8 @@ var rt = {
 			row_rest_none: "no full day yet to estimate from",
 			row_fixed: "Fixed costs",
 			row_fixed_sub: "standing charge and grid operator − energy tax reduction",
+			row_capacity: "Capacity tariff",
+			row_capacity_sub: "average monthly peak {kw} kW, incl. VAT",
 			row_fixed_year: "from the log, per day",
 			not_filled: "not filled in",
 			row_kwh: "Imported / exported so far",
@@ -14629,7 +14633,7 @@ function qi(e) {
 	let t = [
 		Math.max(e.cost_so_far ?? 0, 0),
 		Math.max(e.rest ?? 0, 0),
-		Math.max(e.fixed_month ?? 0, 0)
+		Math.max(e.fixed_month ?? 0, 0) + Math.max(e.capacity_month ?? 0, 0)
 	], n = t[0] + t[1] + t[2];
 	return n <= 0 ? null : {
 		soFar: t[0] / n,
@@ -14875,6 +14879,13 @@ var Q = class extends T {
         >
         ${e.fixed_month === null ? x`<b class="missing">${this.tr("bill.not_filled")}</b>` : x`<b>${o(e.fixed_month)}</b>`}
       </div>
+      ${e.capacity_month == null ? w : x`<div class="br">
+              <span
+                >${this.tr("bill.row_capacity")}<small
+                  >${this.tr("bill.row_capacity_sub", { kw: O(e.capacity_avg_kw ?? 2.5, this.locale, 2) })}</small
+                ></span
+              ><b>${o(e.capacity_month)}</b>
+            </div>`}
       <div class="br tot">
         <span>${this.tr("bill.expected_cap", { month: t })}</span>
         <b>${e.expected === null ? "–" : this.approx(e.expected)}</b>
