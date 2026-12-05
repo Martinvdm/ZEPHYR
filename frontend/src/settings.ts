@@ -260,6 +260,13 @@ export const MAX_POWER_KEYS = [
   "max_deliver_power",
 ] as const;
 
+/** Settings that only do something with more than one set (OPDRACHT-verdeler-opties). */
+export const MULTI_SET_KEYS = [
+  "swap_kwh",
+  "all_sets_active",
+  "equal_power",
+] as const;
+
 /**
  * The grid guard in Bronnen → Meter (0.8.177): main fuse, margin, circuit and current/voltage per
  * phase. Not *Maximale netafname*: that one stays for everyone (1-12).
@@ -1924,9 +1931,11 @@ export class ZephyrSettings extends LitElement {
     // After saldering (1-1-2027) the markup within it no longer applies (OPDRACHT-ui-tarieven-tabel).
     if (f.key === "tariff_markup_export_in_saldo" && salderingEnded(this.view))
       return false;
-    // Max power (total) and the grid guard: for now only with more than one set (1-12), or once it is set.
+    // Max power (total), the grid guard and the multi-set options: only with more than one set
+    // (1-12, 5-12), or once changed so it can be reset.
     if (
       ((MAX_POWER_KEYS as readonly string[]).includes(f.key) ||
+        (MULTI_SET_KEYS as readonly string[]).includes(f.key) ||
         isGridGuardKey(f.key)) &&
       (this.sets?.sets.length ?? 0) < 2 &&
       !this.isModified(f)
