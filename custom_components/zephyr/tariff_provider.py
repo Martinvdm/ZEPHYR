@@ -31,6 +31,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .const import (
+    CONF_TARIFF_CERTIFICATES,
     CONF_TARIFF_FIXED_FEED_IN,
     CONF_TARIFF_FIXED_FEED_IN_COST,
     CONF_TARIFF_FIXED_MONTH,
@@ -65,6 +66,12 @@ ISSUE_MISSING: Final = "tariff_value_missing"
 ISSUE_COUNTRY: Final = "tariff_country_unsupported"
 """A contract ZEPHYR has no Belgian rules for yet (a fixed contract in Belgium)."""
 ISSUE_GRID_AREA: Final = "tariff_grid_area_missing"
+ISSUE_BE_VALUES: Final = "tariff_supplier_values_missing"
+"""A Belgian supplier without amounts in the table yet (P5b-2): no prices until then."""
+ISSUE_CERTIFICATES: Final = "tariff_certificates_missing"
+"""Core 0.13: the supplier's certificates contribution is unknown: the import price is a bit low."""
+ISSUE_FIXED_FEE: Final = "tariff_fixed_fee_missing"
+"""Core 0.13: the supplier's fixed fee is unknown: the fixed costs per month only have data management."""
 """Core 0.12: Belgian prices need the grid area."""
 ISSUE_CORE: Final = "tariff_table_needs_core"
 FIXED_KEYS: Final = {
@@ -88,6 +95,7 @@ USER_KEYS: Final = {
     "markup_import": CONF_TARIFF_MARKUP_IMPORT,
     "markup_export": CONF_TARIFF_MARKUP_EXPORT,
     "markup_export_in_saldo": CONF_TARIFF_MARKUP_EXPORT_IN_SALDO,
+    "certificates_kwh": CONF_TARIFF_CERTIFICATES,
 }
 
 
@@ -272,6 +280,8 @@ class TariffProvider:
             if tariffs is None and (belgium or self.table.supplier_country(self.core_supplier) == "BE"):
                 # Core 0.12: Belgian rules need the grid area, the factor and the import margin.
                 field = self.table.be_missing(self.core_supplier, day, user, self.grid_area) or "grid_area"
+                if field in ("factor", "markup_import") and self.supplier != TARIFF_OWN:
+                    field = "supplier_values"  # the table has no amounts for this supplier yet (P5b-2)
                 tariffs = Tariffs(fixed_month=self.fixed_month, source="fallback", missing=(field,), country="BE")
             elif tariffs is None:
                 # The supplier publishes no import margin and the user has not filled it in (core 0.10: 14 suppliers).
@@ -328,27 +338,55 @@ class TariffProvider:
     def _update_issue(self) -> None:
         """P4 §7: a repair while the supplier does not publish a margin and the user has not filled it in."""
         missing = self.tariffs_for(dt_util.now().date()).missing if self.table is not None else ()
-        if missing in (("country",), ("grid_area",)) and self.table is not None:
-            ir.async_delete_issue(self.hass, DOMAIN, ISSUE_MISSING)
-            ir.async_delete_issue(self.hass, DOMAIN, ISSUE_GRID_AREA if missing == ("country",) else ISSUE_COUNTRY)
+        blocking: dict[tuple[str, ...], str] = {
+            ("country",): ISSUE_COUNTRY,
+            ("grid_area",): ISSUE_GRID_AREA,
+            ("supplier_values",): ISSUE_BE_VALUES,
+        }
+        chosen = blocking.get(tuple(missing)) if self.table is not None else None
+        for issue in blocking.values():
+            if issue != chosen:
+                ir.async_delete_issue(self.hass, DOMAIN, issue)
+        if chosen is not None and self.table is not None:
+            for issue in (ISSUE_MISSING, ISSUE_CERTIFICATES, ISSUE_FIXED_FEE):
+                ir.async_delete_issue(self.hass, DOMAIN, issue)
             name = self.table.data["suppliers"].get(self.supplier, {}).get("name") or self.supplier
             ir.async_create_issue(
                 self.hass,
                 DOMAIN,
-                ISSUE_COUNTRY if missing == ("country",) else ISSUE_GRID_AREA,
+                chosen,
                 is_fixable=False,
                 severity=ir.IssueSeverity.WARNING,
-                translation_key=ISSUE_COUNTRY if missing == ("country",) else ISSUE_GRID_AREA,
+                translation_key=chosen,
                 translation_placeholders={"supplier": str(name)},
             )
             return
-        ir.async_delete_issue(self.hass, DOMAIN, ISSUE_COUNTRY)
-        ir.async_delete_issue(self.hass, DOMAIN, ISSUE_GRID_AREA)
-        if missing and self.supplier != TARIFF_OWN:
-            if self.supplier == TARIFF_FIXED:
-                name = "Vast of variabel contract"
+        if self.supplier == TARIFF_FIXED:
+            name = "Vast of variabel contract"
+        elif self.table is not None:
+            name = str(self.table.data["suppliers"].get(self.supplier, {}).get("name") or self.supplier)
+        else:
+            name = self.supplier
+        # Core 0.13 (BE): the certificates counted as 0, and no fixed fee in the costs per month.
+        own = self.supplier == TARIFF_OWN
+        for issue, needed in (
+            (ISSUE_CERTIFICATES, "certificates_kwh" in missing and not own),
+            (ISSUE_FIXED_FEE, "fixed_per_day" in missing and not own and not self.fixed_month),
+        ):
+            if needed:
+                ir.async_create_issue(
+                    self.hass,
+                    DOMAIN,
+                    issue,
+                    is_fixable=False,
+                    severity=ir.IssueSeverity.WARNING,
+                    translation_key=issue,
+                    translation_placeholders={"supplier": name},
+                )
             else:
-                name = dict(self.table.choices()).get(self.supplier, self.supplier) if self.table else self.supplier
+                ir.async_delete_issue(self.hass, DOMAIN, issue)
+        missing = tuple(m for m in missing if m not in ("certificates_kwh", "fixed_per_day"))
+        if missing and not own:
             ir.async_create_issue(
                 self.hass,
                 DOMAIN,

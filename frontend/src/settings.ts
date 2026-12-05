@@ -2506,7 +2506,11 @@ export class ZephyrSettings extends LitElement {
           >${this.tr("settings.table_unpublished", { supplier })}</span
         >
         <span class="warnline" role="note"
-          >${this.tr("settings.table_missing_export")}</span
+          >${
+            f.key === "tariff_certificates_kwh"
+              ? this.tr("settings.table_missing_certificates", { supplier })
+              : this.tr("settings.table_missing_export")
+          }</span
         >`;
     const parts: string[] = [];
     parts.push(this.tr(own ? "settings.table_own" : "settings.table_from"));
@@ -2890,10 +2894,28 @@ export class ZephyrSettings extends LitElement {
     const all = options.filter((o) => !pinned.includes(o.value)).length;
     // A fixed contract in Belgium: no rules yet; a note.
     const unsupported = this.view?.supplier_unsupported === true;
+    // Core 0.13: no fixed fee in the table (Belgium) and no own Vast per maand.
+    const noFee =
+      this.view?.tariffs_missing?.includes("fixed_per_day") === true &&
+      !this.fieldByKey("tariff_fixed_month")?.value;
+    const supplierName =
+      (f.choices ?? []).find((c) => c.value === value)?.label ?? value ?? "";
     return html`${this.supplierPickInner(f, id, value, disabled, options, pinned, all)}${
       unsupported
         ? html`<span class="warnline" role="note"
             >${this.tr("settings.supplier_unsupported")}</span
+          >`
+        : nothing
+    }${
+      this.view?.tariffs_missing?.includes("supplier_values")
+        ? html`<span class="warnline" role="note"
+            >${this.tr("settings.supplier_values_missing")}</span
+          >`
+        : nothing
+    }${
+      noFee
+        ? html`<span class="warnline" role="note"
+            >${this.tr("settings.table_missing_fee", { supplier: supplierName })}</span
           >`
         : nothing
     }`;

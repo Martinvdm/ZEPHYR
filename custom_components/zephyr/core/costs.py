@@ -108,6 +108,8 @@ class Tariffs:
     """BE: grid tariffs per kWh of the grid area (kWh tariff + ODV + surcharges), excl. VAT."""
     levies: float = 0.0
     """BE: federal levies per kWh, excl. VAT."""
+    certificates_kwh: float = 0.0
+    """BE (core 0.13): the supplier's contribution for green power and CHP certificates, excl. VAT."""
     grid_area: str | None = None
 
     @property
@@ -128,6 +130,7 @@ class Tariffs:
                 markup_export=self.markup_export,
                 network=self.network,
                 levies=self.levies,
+                certificates=self.certificates_kwh,
                 data_management_per_year=0.0,
                 capacity_eur_per_kw_year=0.0,
                 capacity_min_kw=2.5,

@@ -21,7 +21,7 @@ from .vendor.energieprijzen_core.tariff_table import TableInvalid, ValueMissing,
 
 CUSTOM: Final = "custom"
 """Supplier id for own values only (any id not in the table works the same)."""
-USER_FIELDS: Final = ("markup_import", "markup_export", "markup_export_in_saldo", "factor", "factor_export")
+USER_FIELDS: Final = ("markup_import", "markup_export", "markup_export_in_saldo", "factor", "factor_export", "certificates_kwh")
 """Fields the user may override, €/kWh excl. VAT."""
 
 TableError = TableInvalid
@@ -139,7 +139,7 @@ class TariffTable:
         s = self.data["suppliers"].get(supplier)
         if (s is not None and s.get("country") == "BE") or (s is None and country == "BE"):
             return self._be_tariffs(supplier, day, values, fixed_month, grid_area)
-        values = {k: v for k, v in values.items() if k not in ("factor", "factor_export")}
+        values = {k: v for k, v in values.items() if k not in ("factor", "factor_export", "certificates_kwh")}
         on = day
         if s is not None and active_period(s["contracts"]["dynamic"]["periods"], day) is None:
             # Before the supplier's first period in the table (e.g. older quarters): its earliest values.
@@ -199,6 +199,7 @@ class TariffTable:
             factor_export=rates.factor_export,
             network=rates.network,
             levies=rates.levies,
+            certificates_kwh=rates.certificates,
             grid_area=rates.grid_area,
         )
 

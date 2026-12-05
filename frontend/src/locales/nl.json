@@ -524,6 +524,11 @@
         "help": "Tot 2027, zonder btw. Leeg = de tabel.",
         "more": "Wat je per teruggeleverde kWh binnen de saldering bovenop de marktprijs krijgt, zonder btw. Meestal gelijk aan de inkoopvergoeding (de leverancier geeft die terug). Leeg: de waarde uit de tabel, anders de inkoopvergoeding."
       },
+      "tariff_certificates_kwh": {
+        "label": "Certificaten groene stroom en WKK",
+        "help": "Bijdrage van je leverancier per kWh, excl. btw.",
+        "more": "Vlaamse leveranciers rekenen per kWh een bijdrage voor groenestroom- en WKK-certificaten, meestal rond 1,5 c€/kWh (0,015 €/kWh). Je vindt hem op de tariefkaart. Leeg: de waarde uit de tarieventabel."
+      },
       "tariff_fixed_month": {
         "label": "Vaste kosten per maand",
         "help": "Leveringskosten en netbeheer min heffingskorting.",
@@ -989,6 +994,8 @@
     "table_value": "tabel: {value}",
     "table_unpublished": "Niet gepubliceerd door {supplier}",
     "table_missing_export": "Vul je verkoopvergoeding in (contractbevestiging of jaarafrekening). Tot dan rekent ZEPHYR teruglevering met de kale marktprijs.",
+    "table_missing_certificates": "Vul de bijdrage groene stroom en WKK in. {supplier} vermeldt die op de tariefkaart, meestal rond 1,5 c€/kWh. Tot je die invult, is je afnameprijs iets te laag.",
+    "table_missing_fee": "{supplier} publiceert geen vaste vergoeding in de tabel: de vaste kosten per maand tellen alleen databeheer. Vul Vast per maand in.",
     "target_box": "Doel op het net",
     "target_box_sub": "Waar de accu op mikt. + = afname, − = teruglevering.",
     "target_dir": {
@@ -1058,6 +1065,7 @@
     "capacity_tariff": "Capaciteitstarief: € {eur} per kW per jaar, minstens {min} kW.",
     "capacity_tariff_excl": "Capaciteitstarief: € {eur} per kW per jaar excl. btw, minstens {min} kW.",
     "supplier_unsupported": "Voor een vast of variabel contract in België rekent ZEPHYR nog niet. Kies een dynamische leverancier of Eigen tarieven.",
+    "supplier_values_missing": "De tarieventabel heeft nog geen bedragen voor deze leverancier. Kies voorlopig Eigen tarieven.",
     "grid_area_needed": "Kies je netgebied: zonder netgebied rekent ZEPHYR geen Belgische prijzen."
   },
   "airco": {
