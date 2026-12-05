@@ -57,6 +57,9 @@ FAST_STAGGER: Final = 3.0
 TAKEOVER_W: Final = 50.0
 """A set that charges or delivers at least this much is running: the distributor takes it over."""
 ROUND_W: Final = 10
+EFFICIENT_STEP: Final = 2.0
+"""PU5: at equal SOC the set with the better measured efficiency first, from this many points
+difference (a light preference: small differences are noise)."""
 
 NORMAL: Final = "normal"
 PLANNED: Final = "planned"
@@ -86,6 +89,12 @@ class DistSet:
     """Start time of the model from the device table, until one is learned."""
     cold_startup_s: float | None = None
     """The same from 0 W; None = ``startup_s``."""
+    eta_charge: float | None = None
+    eta_deliver: float | None = None
+    """Measured efficiency of the set (T4 counters); None until learned (PU5)."""
+
+    def eta(self, direction: int) -> float | None:
+        return self.eta_charge if direction > 0 else self.eta_deliver
 
     def limit(self, direction: int) -> float:
         if direction > 0:
@@ -215,10 +224,15 @@ class Distributor:
         return self._states.setdefault(key, _State())
 
     def _rank(self, sets: Sequence[DistSet], direction: int) -> list[DistSet]:
-        def key(s: DistSet) -> tuple[float, float, float, int]:
+        # PU5: only when every set has a measured efficiency; otherwise as before.
+        known = all(s.eta(direction) is not None for s in sets)
+
+        def key(s: DistSet) -> tuple[float, float, float, float, int]:
             pv_first = 0.0 if direction < 0 and s.pv > PV_FIRST_W else 1.0
             soc = s.soc if direction > 0 else -s.soc
-            return (pv_first, round(soc / EQUAL_SOC), -s.limit(direction), s.number)
+            eta = s.eta(direction)
+            efficient = -round((eta or 0.0) * 100 / EFFICIENT_STEP) if known else 0.0
+            return (pv_first, round(soc / EQUAL_SOC), efficient, -s.limit(direction), s.number)
 
         return sorted(sets, key=key)
 

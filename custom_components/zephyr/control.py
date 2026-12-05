@@ -880,6 +880,13 @@ class ZephyrControl:
         return not self.shadow and self.engine.deliberate_grid_charge
 
     def _views(self) -> list[SetView]:
+        energy = self.runtime.energy
+        counters = energy.counters.sets if energy is not None else {}
+
+        def eta(serial: str, direction: str) -> float | None:
+            counter = counters.get(serial)
+            return counter.eta(direction) if counter is not None else None
+
         return [
             SetView(
                 key=key,
@@ -893,6 +900,8 @@ class ZephyrControl:
                 own_max_deliver=c.own.max_deliver,
                 own_min_soc=c.own.min_soc,
                 cap=self.shortfalls[key].cap() if key in self.shortfalls else None,
+                eta_charge=eta(c.serial, "in"),
+                eta_deliver=eta(c.serial, "out"),
             )
             for key, c in self.runtime.coordinators.items()
         ]
