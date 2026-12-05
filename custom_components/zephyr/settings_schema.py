@@ -79,6 +79,7 @@ from .const import (
     CONF_TARGET_GRID_CHARGE,
     CONF_TARGET_GRID_DELIVER,
     CONF_TARIFF_ADVANCE_MONTH,
+    CONF_TARIFF_CERTIFICATES,
     CONF_TARIFF_COUNTRY,
     CONF_TARIFF_FIXED_FEED_IN,
     CONF_TARIFF_FIXED_FEED_IN_COST,
@@ -287,6 +288,8 @@ FIELDS: Final[tuple[Field, ...]] = (
     Field(CONF_TARIFF_MARKUP_IMPORT, "tariffs", "number", None, "€/kWh", -1, 1, "any", optional=True, tariff=True),
     Field(CONF_TARIFF_MARKUP_EXPORT, "tariffs", "number", None, "€/kWh", -1, 1, "any", optional=True, tariff=True),
     Field(CONF_TARIFF_MARKUP_EXPORT_IN_SALDO, "tariffs", "number", None, "€/kWh", -1, 1, "any", optional=True, tariff=True),
+    # Belgium (core 0.13): certificates for green power and CHP; empty = the table's value.
+    Field(CONF_TARIFF_CERTIFICATES, "tariffs", "number", None, "€/kWh", 0, 0.2, "any", optional=True, tariff=True, show_if=_BELGIUM),
     # V18 (core 0.9.0): a fixed or variable contract, the amounts per kWh as on the tariff sheet.
     Field(CONF_TARIFF_FIXED_SUPPLY, "tariffs", "number", None, "€/kWh", 0, 2, "any", optional=True, show_if=_FIXED),
     Field(CONF_TARIFF_FIXED_SUPPLY_OFFPEAK, "tariffs", "number", None, "€/kWh", 0, 2, "any", optional=True, show_if=_FIXED),

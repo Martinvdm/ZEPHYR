@@ -113,3 +113,20 @@ def test_a_belgian_supplier_needs_the_grid_area() -> None:
     assert not table.unsupported("eneco_be") and not table.unsupported("frank_energie")
     popular = {c["value"] for c in table.supplier_choices() if c["popular"]}
     assert {"engie_be", "luminus", "eneco_be", "totalenergies", "mega_be", "frank_energie_be"} <= popular
+
+
+def test_certificates_count_in_the_belgian_import_price() -> None:
+    """Core 0.13: the supplier's green power and CHP contribution, from the table or the user."""
+    import pytest
+
+    table = TariffTable(json.loads(SHIPPED.read_text()))
+    t = table.tariffs("energie_be", date(2026, 12, 15), grid_area="fluvius_imewo")
+    assert t is not None and t.certificates_kwh == pytest.approx(0.0147, abs=1e-4) and "certificates_kwh" not in t.missing
+    own = table.tariffs("energie_be", date(2026, 12, 15), {"certificates_kwh": 0.02}, grid_area="fluvius_imewo")
+    assert own is not None and own.certificates_kwh == 0.02
+    assert own.buy(0.1) - t.buy(0.1) == pytest.approx((0.02 - t.certificates_kwh) * 1.06, abs=1e-9)
+    # Own tariffs in Belgium without the field: counted as 0 and listed as missing.
+    bare = table.tariffs(
+        "custom", date(2026, 12, 15), {"markup_import": 0.0, "markup_export": 0.0, "factor": 1.0}, 0.0, "fluvius_imewo", "BE"
+    )
+    assert bare is not None and bare.certificates_kwh == 0.0 and "certificates_kwh" in bare.missing

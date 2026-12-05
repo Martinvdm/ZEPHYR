@@ -98,6 +98,7 @@ from .const import (
     CONF_TARGET_GRID_CHARGE,
     CONF_TARGET_GRID_DELIVER,
     CONF_TARIFF_ADVANCE_MONTH,
+    CONF_TARIFF_CERTIFICATES,
     CONF_TARIFF_COUNTRY,
     CONF_TARIFF_FIXED_FEED_IN,
     CONF_TARIFF_FIXED_FEED_IN_COST,
@@ -842,6 +843,9 @@ class ZephyrOptionsFlow(OptionsFlow):
                     vol.Optional(key, description={"suggested_value": options.get(key)}): _box(-1, 1, "any", "€/kWh")
                     for key in (CONF_TARIFF_MARKUP_IMPORT, CONF_TARIFF_MARKUP_EXPORT, CONF_TARIFF_MARKUP_EXPORT_IN_SALDO)
                 },
+                vol.Optional(CONF_TARIFF_CERTIFICATES, description={"suggested_value": options.get(CONF_TARIFF_CERTIFICATES)}): _box(
+                    0, 0.2, "any", "€/kWh"
+                ),
                 vol.Optional(CONF_TARIFF_FIXED_SUPPLY, description={"suggested_value": options.get(CONF_TARIFF_FIXED_SUPPLY)}): _box(
                     0, 2, "any", "€/kWh"
                 ),

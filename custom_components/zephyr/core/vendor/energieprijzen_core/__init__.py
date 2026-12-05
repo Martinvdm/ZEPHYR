@@ -6,4 +6,4 @@ No required dependencies. ``jsonschema`` is optional: with it, tables
 are checked against the full JSON Schema; without it, basic checks run.
 """
 
-__version__ = "0.12.0"
+__version__ = "0.13.0"

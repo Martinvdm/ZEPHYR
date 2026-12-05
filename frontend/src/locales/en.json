@@ -524,6 +524,11 @@
         "help": "Until 2027, excl. VAT. Empty = the table.",
         "more": "What you get per exported kWh within net metering on top of the market price, excl. VAT. Usually the import margin (the supplier gives it back). Empty: the table's value, otherwise the import margin."
       },
+      "tariff_certificates_kwh": {
+        "label": "Green power and CHP certificates",
+        "help": "Your supplier's contribution per kWh, excl. VAT.",
+        "more": "Flemish suppliers charge a contribution per kWh for green power and CHP certificates, usually around 1.5 c€/kWh (0.015 €/kWh). It is on the tariff card. Empty: the value from the tariff table."
+      },
       "tariff_fixed_month": {
         "label": "Fixed costs per month",
         "help": "Supply and network costs minus tax credit.",
@@ -989,6 +994,8 @@
     "table_value": "table: {value}",
     "table_unpublished": "Not published by {supplier}",
     "table_missing_export": "Fill in your sell fee (contract confirmation or annual statement). Until then ZEPHYR values export at the bare market price.",
+    "table_missing_certificates": "Fill in the green power and CHP contribution. {supplier} lists it on the tariff card, usually around 1.5 c€/kWh. Until you do, your import price is a bit low.",
+    "table_missing_fee": "{supplier} publishes no fixed fee in the table: the fixed costs per month only hold data management. Fill in Fixed per month.",
     "target_box": "Grid target",
     "target_box_sub": "What the battery aims for. + = import, − = export.",
     "target_dir": {
@@ -1058,6 +1065,7 @@
     "capacity_tariff": "Capacity tariff: € {eur} per kW per year, at least {min} kW.",
     "capacity_tariff_excl": "Capacity tariff: € {eur} per kW per year excl. VAT, at least {min} kW.",
     "supplier_unsupported": "ZEPHYR does not compute a fixed or variable contract in Belgium yet. Choose a dynamic supplier or Own tariffs.",
+    "supplier_values_missing": "The tariff table has no amounts for this supplier yet. For now choose Own tariffs.",
     "grid_area_needed": "Choose your grid area: without it ZEPHYR computes no Belgian prices."
   },
   "airco": {

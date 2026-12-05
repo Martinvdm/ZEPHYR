@@ -5,7 +5,9 @@ grid_area=...)`` and ``pricing.price_points``.
 
 Rules (low voltage, digital meter with peak metering, residential):
 
-- buy = (factor x belpex + markup_import + network + levies) x (1 + vat)
+- buy = (factor x belpex + markup_import + certificates + network + levies)
+  x (1 + vat). certificates = the supplier's bijdrage groene stroom en WKK
+  per kWh (since 0.13.0; unknown counts as 0 and is listed in ``missing``);
   network = kWh tariff + public service obligations (ODV) + surcharges of
   the grid area; levies = federal levies per kWh (bijzondere accijns, which
   absorbed the energiebijdrage on 1-8-2026). VAT 6% (residential).
@@ -16,11 +18,11 @@ Rules (low voltage, digital meter with peak metering, residential):
   management (EUR/year) and the supplier's fixed fee (``fixed_per_day``).
   They are on ``BeRates`` for the consumer's cost overview.
 - ``buy_parts``: markup = (factor - 1) x belpex + markup_import,
-  network, levies, vat; energy_tax 0. ``sell_parts``: markup =
+  network, levies (federal levies + certificates), vat; energy_tax 0. ``sell_parts``: markup =
   (factor_export - 1) x belpex + markup_export. The sum rules hold.
 - User amounts (``user``) win and are excl. VAT: ``factor``,
   ``markup_import``, ``factor_export``, ``markup_export``,
-  ``fixed_per_day``. A missing ``factor`` or ``markup_import`` raises
+  ``fixed_per_day``, ``certificates_kwh``. A missing ``factor`` or ``markup_import`` raises
   ValueMissing; a missing ``markup_export`` only blocks ``sell`` (V17).
 - Capacity tariff: every month peak counts as at least ``min_kw`` (2.5),
   then the rolling average of the last 12 known month peaks
@@ -52,6 +54,7 @@ class BeRates:
     markup_export: float | None  # as received, VAT-free; None = unknown
     network: float  # EUR/kWh excl. VAT: kWh tariff + ODV + surcharges
     levies: float  # EUR/kWh excl. VAT (federal)
+    certificates: float  # EUR/kWh excl. VAT, green power + CHP contribution; 0 if unknown
     data_management_per_year: float  # EUR/year excl. VAT
     capacity_eur_per_kw_year: float  # excl. VAT
     capacity_min_kw: float
@@ -178,6 +181,11 @@ def resolve_be_rates(
     except ValueMissing:
         markup_export = None
         missing.append("markup_export")
+    try:
+        certificates = field("certificates_kwh", convert=True)
+    except ValueMissing:
+        certificates = 0.0
+        missing.append("certificates_kwh")
     fixed: float | None
     try:
         fixed = field("fixed_per_day", convert=True)
@@ -193,6 +201,7 @@ def resolve_be_rates(
         markup_export=markup_export,
         network=network,
         levies=levies,
+        certificates=certificates,
         data_management_per_year=data_management,
         capacity_eur_per_kw_year=cap_rate,
         capacity_min_kw=cap_min,
@@ -213,8 +222,9 @@ def be_price_points(prices: list[MarketPrice], rates: BeRates) -> list[PricePoin
     for mp in source:
         m = mp.price
         markup = (rates.factor - 1.0) * m + rates.markup_import
-        excl = m + markup + rates.network + rates.levies
-        buy_parts = BuyParts(markup=markup, network=rates.network, levies=rates.levies, vat=excl * rates.vat_rate)
+        levies = rates.levies + rates.certificates
+        excl = m + markup + rates.network + levies
+        buy_parts = BuyParts(markup=markup, network=rates.network, levies=levies, vat=excl * rates.vat_rate)
         sell_parts = (
             None
             if rates.markup_export is None

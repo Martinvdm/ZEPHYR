@@ -17,7 +17,10 @@ from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClien
 
 from custom_components.zephyr.const import DOMAIN
 from custom_components.zephyr.tariff_provider import (
+    ISSUE_BE_VALUES,
+    ISSUE_CERTIFICATES,
     ISSUE_COUNTRY,
+    ISSUE_FIXED_FEE,
     ISSUE_GRID_AREA,
     ISSUE_MISSING,
     META_URL,
@@ -107,6 +110,29 @@ async def test_a_belgian_supplier_needs_the_grid_area(hass: HomeAssistant, fake_
     tariffs.apply_options({"tariff_supplier": "own", "tariff_country": "BE", "tariff_grid_area": "fluvius_west"})
     assert tariffs.tariffs_for(dt_util.now().date()).country == "BE"
     assert ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_COUNTRY) is None
+
+
+async def test_belgian_notices_for_what_the_table_lacks(hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory) -> None:
+    """Core 0.13: certificates counted as 0, no fixed fee, a supplier without amounts."""
+    be = {"tariff_country": "BE", "tariff_region": "VL", "tariff_grid_area": "fluvius_west"}
+    entry = await _setup(hass, fake_sets, freezer, tariff_supplier="totalenergies", tariff_fixed_month=0.0, **be)
+    tariffs = entry.runtime_data.tariffs
+    assert tariffs is not None
+    reg = ir.async_get(hass)
+    got = tariffs.tariffs_for(dt_util.now().date())
+    assert got.country == "BE" and "certificates_kwh" in got.missing
+    assert reg.async_get_issue(DOMAIN, ISSUE_CERTIFICATES) is not None
+    assert reg.async_get_issue(DOMAIN, ISSUE_MISSING) is not None  # markup_export
+    tariffs.apply_options({"tariff_supplier": "totalenergies", "tariff_certificates_kwh": 0.015, "tariff_markup_export": -0.01, **be})
+    assert tariffs.tariffs_for(dt_util.now().date()).certificates_kwh == 0.015
+    assert reg.async_get_issue(DOMAIN, ISSUE_CERTIFICATES) is None and reg.async_get_issue(DOMAIN, ISSUE_MISSING) is None
+    # A supplier without amounts in the table yet: no prices, a notice.
+    tariffs.apply_options({"tariff_supplier": "luminus", **be})
+    assert tariffs.tariffs_for(dt_util.now().date()).missing == ("supplier_values",)
+    assert reg.async_get_issue(DOMAIN, ISSUE_BE_VALUES) is not None
+    assert reg.async_get_issue(DOMAIN, ISSUE_FIXED_FEE) is None
+    tariffs.apply_options({"tariff_supplier": "eneco_be", **be})
+    assert reg.async_get_issue(DOMAIN, ISSUE_BE_VALUES) is None
 
 
 async def test_fetch_only_when_meta_changed(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:

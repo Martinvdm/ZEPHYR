@@ -1,7 +1,7 @@
 {
   "format": 2,
-  "updated": "2026-12-05",
-  "min_core": "0.12.0",
+  "updated": "2026-12-06",
+  "min_core": "0.13.0",
   "countries": {
     "NL": {
       "vat": [
@@ -1966,6 +1966,7 @@
               "markup_import": { "value": 0.01027, "unit": "EUR/kWh", "source": "https://cdn.eneco.be/downloads/nl/general/tk/BC_032_012612_NL_ENECO_POWER_DYNAMIC.pdf", "checked": "2026-12-05", "verified": false, "source_incl_vat": false, "note": "b = 1,027 c€/kWh excl. 6% btw" },
               "factor_export": { "value": 1.0, "unit": "ratio", "source": "https://cdn.eneco.be/downloads/nl/general/tk/BC_032_012612_NL_ENECO_POWER_DYNAMIC.pdf", "checked": "2026-12-05", "verified": false, "source_incl_vat": false, "note": "Injectie 0,1 × Belpex-H (EUR/MWh) in c€/kWh = 1,00 × Belpex; btw-vrij" },
               "markup_export": { "value": -0.013, "unit": "EUR/kWh", "source": "https://cdn.eneco.be/downloads/nl/general/tk/BC_032_012612_NL_ENECO_POWER_DYNAMIC.pdf", "checked": "2026-12-05", "verified": false, "source_incl_vat": false, "note": "Injectie 0,1 × Belpex-H − 1,3 c€/kWh, btw-vrij; factor injectie 1,00 (niet 1,02)" },
+              "certificates_kwh": { "value": 0.0151, "unit": "EUR/kWh", "source": "https://cdn.eneco.be/downloads/nl/general/tk/BC_032_012612_NL_ENECO_POWER_DYNAMIC.pdf", "checked": "2026-12-06", "verified": false, "source_incl_vat": true, "note": "Bijdrage groene stroom en WKK Vlaanderen 1,51 c€/kWh; kaart vermeldt alle prijzen incl. 6% btw" },
               "fixed_per_day": { "value": 0.273973, "unit": "EUR/day", "source": "https://cdn.eneco.be/downloads/nl/general/tk/BC_032_012612_NL_ENECO_POWER_DYNAMIC.pdf", "checked": "2026-12-05", "verified": false, "source_incl_vat": true, "note": "Vaste vergoeding 100 EUR/jaar incl. 6% btw (enkelvoudige meter); omgerekend per dag (/365)" },
               "export_rule": "BE: injectie 1,00 × Belpex − 0,013 EUR/kWh, btw-vrij; geen saldering. Groenestroom- en WKK-bijdrage Vlaanderen 1,51 c€/kWh apart op de kaart. Prijs per uur, meting per kwartier (SMR3)."
             }
@@ -1982,12 +1983,14 @@
         "dynamic": {
           "periods": [
             {
-              "from": "2026-12-05",
-              "factor": { "value": null, "unit": "ratio", "source": "https://www.energie.be/", "checked": "2026-12-05", "verified": false, "source_incl_vat": false, "note": "Formule a × Belpex + b nog niet uit de eigen tariefkaart overgenomen; vergelijkers zijn geen bron (inventarisatie 5-12-2026)" },
-              "markup_import": { "value": null, "unit": "EUR/kWh", "source": "https://www.energie.be/", "checked": "2026-12-05", "verified": false, "source_incl_vat": false, "note": "Formule a × Belpex + b nog niet uit de eigen tariefkaart overgenomen; vergelijkers zijn geen bron (inventarisatie 5-12-2026)" },
-              "markup_export": { "value": null, "unit": "EUR/kWh", "source": "https://www.energie.be/", "checked": "2026-12-05", "verified": false, "source_incl_vat": false, "note": "Formule a × Belpex + b nog niet uit de eigen tariefkaart overgenomen; vergelijkers zijn geen bron (inventarisatie 5-12-2026)" },
-              "fixed_per_day": { "value": null, "unit": "EUR/day", "source": "https://www.energie.be/", "checked": "2026-12-05", "verified": false, "source_incl_vat": false, "note": "Formule a × Belpex + b nog niet uit de eigen tariefkaart overgenomen; vergelijkers zijn geen bron (inventarisatie 5-12-2026)" },
-              "export_rule": "BE: injectie volgens eigen formule a × Belpex + b van de leverancier; geen saldering."
+              "from": "2026-12-01",
+              "factor": { "value": 1.02, "unit": "ratio", "source": "https://energie.blob.core.windows.net/cms/assets/November_Tariefkaart_Energie_be_Dynamisch_5f37995f6b.pdf", "checked": "2026-12-06", "verified": false, "source_incl_vat": false, "note": "Tariefkaart december 2026 particulier Vlaanderen: (1,02 × Belpex + 0,34) c€/kWh excl. btw, kwartierbasis" },
+              "markup_import": { "value": 0.0034, "unit": "EUR/kWh", "source": "https://energie.blob.core.windows.net/cms/assets/November_Tariefkaart_Energie_be_Dynamisch_5f37995f6b.pdf", "checked": "2026-12-06", "verified": false, "source_incl_vat": false, "note": "b = 0,34 c€/kWh excl. btw" },
+              "factor_export": { "value": 1.01, "unit": "ratio", "source": "https://energie.blob.core.windows.net/cms/assets/November_Tariefkaart_Energie_be_Dynamisch_5f37995f6b.pdf", "checked": "2026-12-06", "verified": false, "source_incl_vat": false, "note": "Injectie (1,01 × Belpex – 0,98) c€/kWh, kwartierbasis" },
+              "markup_export": { "value": -0.0098, "unit": "EUR/kWh", "source": "https://energie.blob.core.windows.net/cms/assets/November_Tariefkaart_Energie_be_Dynamisch_5f37995f6b.pdf", "checked": "2026-12-06", "verified": false, "source_incl_vat": false, "note": "Injectie −0,98 c€/kWh" },
+              "certificates_kwh": { "value": 0.0156, "unit": "EUR/kWh", "source": "https://energie.blob.core.windows.net/cms/assets/November_Tariefkaart_Energie_be_Dynamisch_5f37995f6b.pdf", "checked": "2026-12-06", "verified": false, "source_incl_vat": true, "note": "GSC 1,17 + WKK 0,39 c€/kWh incl. btw" },
+              "fixed_per_day": { "value": 0.041096, "unit": "EUR/day", "source": "https://energie.blob.core.windows.net/cms/assets/November_Tariefkaart_Energie_be_Dynamisch_5f37995f6b.pdf", "checked": "2026-12-06", "verified": false, "source_incl_vat": true, "note": "Vaste vergoeding 15 €/jaar incl. btw, omgerekend per dag (/365)" },
+              "export_rule": "BE: injectie factor_export × Belpex + markup_export, btw-vrij; geen saldering."
             }
           ]
         }
@@ -2262,12 +2265,13 @@
         "dynamic": {
           "periods": [
             {
-              "from": "2026-12-05",
-              "factor": { "value": null, "unit": "ratio", "source": "https://totalenergies.be/nl/particulieren/elektriciteit-en-aardgas/tariefkaarten", "checked": "2026-12-05", "verified": false, "source_incl_vat": false, "note": "Formule a × Belpex + b nog niet uit de eigen tariefkaart overgenomen; vergelijkers zijn geen bron (inventarisatie 5-12-2026)" },
-              "markup_import": { "value": null, "unit": "EUR/kWh", "source": "https://totalenergies.be/nl/particulieren/elektriciteit-en-aardgas/tariefkaarten", "checked": "2026-12-05", "verified": false, "source_incl_vat": false, "note": "Formule a × Belpex + b nog niet uit de eigen tariefkaart overgenomen; vergelijkers zijn geen bron (inventarisatie 5-12-2026)" },
-              "markup_export": { "value": null, "unit": "EUR/kWh", "source": "https://totalenergies.be/nl/particulieren/elektriciteit-en-aardgas/tariefkaarten", "checked": "2026-12-05", "verified": false, "source_incl_vat": false, "note": "Formule a × Belpex + b nog niet uit de eigen tariefkaart overgenomen; vergelijkers zijn geen bron (inventarisatie 5-12-2026)" },
-              "fixed_per_day": { "value": null, "unit": "EUR/day", "source": "https://totalenergies.be/nl/particulieren/elektriciteit-en-aardgas/tariefkaarten", "checked": "2026-12-05", "verified": false, "source_incl_vat": false, "note": "Formule a × Belpex + b nog niet uit de eigen tariefkaart overgenomen; vergelijkers zijn geen bron (inventarisatie 5-12-2026)" },
-              "export_rule": "BE: injectie volgens eigen formule a × Belpex + b van de leverancier; geen saldering."
+              "from": "2026-12-01",
+              "factor": { "value": 1.024, "unit": "ratio", "source": "https://totalenergies.be/static/marketing-documents/b2c/tariff-card/latest/MYDYNAMIC_ELECTRICITY_VL_NL.pdf", "checked": "2026-12-06", "verified": false, "source_incl_vat": false, "note": "Tariefkaart myDynamic december 2026 Vlaanderen: 0,1024 × BELPEXH (EUR/MWh) + 3,5 c€/kWh excl. btw = 1,024 × Belpex; uurprijs. Gelezen in de browser (pdf niet machinaal leesbaar)" },
+              "markup_import": { "value": 0.035, "unit": "EUR/kWh", "source": "https://totalenergies.be/static/marketing-documents/b2c/tariff-card/latest/MYDYNAMIC_ELECTRICITY_VL_NL.pdf", "checked": "2026-12-06", "verified": false, "source_incl_vat": false, "note": "b = 3,5 c€/kWh excl. btw (controle: 162,40 €/MWh geeft 21,34 c€ incl. btw)" },
+              "markup_export": { "value": null, "unit": "EUR/kWh", "source": "https://totalenergies.be/static/marketing-documents/b2c/tariff-card/latest/MYDYNAMIC_ELECTRICITY_VL_NL.pdf", "checked": "2026-12-06", "verified": false, "source_incl_vat": false, "note": "Injectievoorwaarden niet op de kaart van december 2026 gevonden" },
+              "certificates_kwh": { "value": null, "unit": "EUR/kWh", "source": "https://totalenergies.be/static/marketing-documents/b2c/tariff-card/latest/MYDYNAMIC_ELECTRICITY_VL_NL.pdf", "checked": "2026-12-06", "verified": false, "source_incl_vat": false, "note": "Groenestroombijdrage staat als onderdeel op de kaart, bedrag niet gevonden" },
+              "fixed_per_day": { "value": 0.246575, "unit": "EUR/day", "source": "https://totalenergies.be/static/marketing-documents/b2c/tariff-card/latest/MYDYNAMIC_ELECTRICITY_VL_NL.pdf", "checked": "2026-12-06", "verified": false, "source_incl_vat": true, "note": "Vaste vergoeding 90,00 €/jaar incl. 6% btw, omgerekend per dag (/365)" },
+              "export_rule": "BE: injectie factor_export × Belpex + markup_export, btw-vrij; geen saldering."
             }
           ]
         }
