@@ -13,8 +13,7 @@ Actions (§1):
 * ``N`` deliver what the house needs (zero on the meter);
 * ``X`` deliver at full power, the rest to the grid (only when allowed).
 
-Not yet in this version: calibration penalty (§3.5), efficiency per power band
-(§6, a fixed efficiency per direction is used), PU1, PU2, PU4–PU6 (§12). PU3 (wear
+Not yet in this version: calibration penalty (§3.5), PU1, PU2, PU4–PU6 (§12). PU3 (wear
 cost per kWh) is a setting, off by default until the backtest justifies a value.
 """
 
@@ -126,6 +125,25 @@ class Battery:
     drain_kw: float = 0.0
     """The set's own constant use (kW, battery side), in every slot and every action, also while
     holding (OPDRACHT-herstart-standby §3.2.3)."""
+    eta_in_bands: tuple[tuple[float, float, float], ...] = ()
+    eta_out_bands: tuple[tuple[float, float, float], ...] = ()
+    """§6: measured efficiency per AC power band of one set, ``(low_w, high_w, eta)`` (T4 counters);
+    empty, or a power outside them: ``eta_in``/``eta_out``."""
+    sets: int = 1
+    """Number of sets: a band is looked up with the power of one set (the total spread over as
+    few sets as can do it)."""
+
+    def eta_at(self, charging: bool, kwh: float, hours: float) -> float:
+        """Efficiency at an AC energy of ``kwh`` in ``hours`` (§6, power bands)."""
+        bands = self.eta_in_bands if charging else self.eta_out_bands
+        default = self.eta_in if charging else self.eta_out
+        if not bands or hours <= 0 or kwh <= 0:
+            return default
+        watts = kwh / hours * 1000
+        per_set_max = (self.charge_kw if charging else self.deliver_kw) * 1000 / max(self.sets, 1)
+        if per_set_max > 0 and watts > per_set_max:
+            watts /= min(self.sets, -(-watts // per_set_max))
+        return next((eta for low, high, eta in bands if low <= watts < high), default)
 
 
 BUFFER_MARGIN = 0.15
@@ -196,32 +214,37 @@ def step(slot: Slot, battery: Battery, energy: float, action: Action, load_margi
     # The set charges at most charge_kw in total, solar and grid together (closed-loop backtest 1-12).
     max_in = battery.charge_kw * slot.hours
     share = 1.0 if action is Action.CHARGE else battery.thresholds.stored_share(surplus, slot.hours)
-    into = min(surplus * share, room / battery.eta_in, max_in) if room > 0 and action is not Action.HOLD_EXPORT else 0.0
-    s1 = energy + into * battery.eta_in
+    eta_in = battery.eta_at(True, min(surplus * share, max_in), slot.hours)
+    into = min(surplus * share, room / eta_in, max_in) if room > 0 and action is not Action.HOLD_EXPORT else 0.0
+    s1 = energy + into * eta_in
     spill = surplus - into
     charged, delivered, grid_charged = into, 0.0, 0.0
     imp, exp = need, spill
     if action is Action.CHARGE:
-        extra = min(max_in - into, (battery.capacity_kwh - s1) / battery.eta_in)
+        # §6: the grid part charges at the set's total power (solar and grid together).
+        eta_in = battery.eta_at(True, max_in, slot.hours)
+        extra = min(max_in - into, (battery.capacity_kwh - s1) / eta_in)
         for limit in battery.grid_limits:
             # B.6: not more than the house leaves under the grid limit (else the guard steps in).
             extra = min(extra, limit.room_kwh(slot.hours, need + slot.other_import_kwh))
         extra = max(extra, 0.0)
-        s1 += extra * battery.eta_in
+        s1 += extra * eta_in
         imp += extra
         charged += extra
         grid_charged = extra
     floor = 0.0 if slot.reserve_free else battery.reserve_kwh
     before = s1
     if action is Action.DELIVER:
-        out = min(need, max(s1 - floor, 0.0) * battery.eta_out, battery.deliver_kw * slot.hours)
+        eta_out = battery.eta_at(False, min(need, battery.deliver_kw * slot.hours), slot.hours)
+        out = min(need, max(s1 - floor, 0.0) * eta_out, battery.deliver_kw * slot.hours)
         out *= battery.thresholds.delivered_share(need, slot.hours)
-        s1 -= out / battery.eta_out
+        s1 -= out / eta_out
         imp -= out
         delivered = out
     elif action is Action.EXPORT:
-        out = min(max(s1 - floor, 0.0) * battery.eta_out, battery.deliver_kw * slot.hours)
-        s1 -= out / battery.eta_out
+        eta_out = battery.eta_at(False, battery.deliver_kw * slot.hours, slot.hours)
+        out = min(max(s1 - floor, 0.0) * eta_out, battery.deliver_kw * slot.hours)
+        s1 -= out / eta_out
         house = min(need, out)
         imp -= house
         exp += out - house

@@ -270,3 +270,14 @@ def test_day_balance_against_the_packs() -> None:
     kept = EnergyCounters()
     kept.restore(c.as_dict())
     assert kept.sets["A"].balances[-1]["day"] == "d1" and kept.sets["A"].eta("in") == pytest.approx(0.92, abs=0.001)
+
+
+def test_band_etas_over_all_sets() -> None:
+    from zephyr_core.energy_counters import SetCounter, band_etas
+
+    a, b = SetCounter("A"), SetCounter("B")
+    a.bands = {"2026-12-01": {"low": [0.0, 0.0, 0.3, 0.4]}}  # AC out 0.3, DC out 0.4
+    b.bands = {"2026-12-02": {"low": [0.0, 0.0, 0.5, 0.6], "mid": [0.0, 0.0, 0.2, 0.22]}}
+    out = band_etas([a, b], "out")
+    assert out == ((0.0, 500.0, round(0.8 / 1.0, 4)),)  # mid has too little energy
+    assert band_etas([a, b], "in") == ()

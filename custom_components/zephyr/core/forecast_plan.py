@@ -329,6 +329,10 @@ class BatteryInput:
     """Netgrens B.6 (``grid_limits_for``)."""
     drain_kw: float = 0.0
     """The set's own constant use (kW)."""
+    eta_in_bands: tuple[tuple[float, float, float], ...] = ()
+    eta_out_bands: tuple[tuple[float, float, float], ...] = ()
+    """§6: measured efficiency per power band (``energy_counters.band_etas``)."""
+    sets: int = 1
 
     @property
     def floor(self) -> float:
@@ -352,6 +356,9 @@ class BatteryInput:
             self.thresholds,
             self.grid_limits,
             self.drain_kw,
+            self.eta_in_bands,
+            self.eta_out_bands,
+            self.sets,
         )
 
     @property
