@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### 0.8.307 — Tariffs: country, region and grid area
+- In *Tariffs* the country comes first (Netherlands or Belgium); the panel then lists only the suppliers of that country. Existing installations keep their country (of the supplier, else of Home Assistant).
+- In Belgium two choices come along: the region and the grid area. With a Flemish grid area the panel shows its capacity tariff (€ per kW per year) once the tariff table has it.
+- A supplier of another country or a grid area of another region is refused.
+
 ### 0.8.306 — Small power: what the other control changed
 - When the small-power measurement waits because something else controls the set, the panel now gets what changed (delivering or charging limit, from and to), how long ago, how long it still has to wait, and how often it changed in the last 15 minutes.
 
