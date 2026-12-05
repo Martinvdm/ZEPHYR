@@ -368,3 +368,40 @@ async def test_an_always_on_plug_of_kind_other_stays_in_the_house_profile(
         freezer.move_to(start + timedelta(minutes=15 * (q + 1)))
         planner.quarter_closed(start + timedelta(minutes=15 * q), {"complete": True, "house_kwh": 0.1}, True)
     assert planner.profile.recent[-1][0] == pytest.approx(0.4)  # nothing taken off
+
+
+async def test_start_now_at_the_planned_time(hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory) -> None:
+    """B36 automatic start: at the start of a planned run "start now" and an event, once."""
+    _set_prices(hass)
+    entry = await _setup(hass, fake_sets, freezer, (9, 0), price_entity=PRICE)
+    await _add(hass, entry, "Vaatwasser", "dishwasher", window_from="08:00:00", window_until="20:00:00")
+    events: list[Any] = []
+    hass.bus.async_listen("zephyr_appliance_start", events.append)
+    start_now = "binary_sensor.zephyr_vaatwasser_start_now"
+    assert hass.states.get(start_now).state == "off"
+    fixed = (dt_util.now() + timedelta(minutes=30)).replace(second=0, microsecond=0)
+    await hass.services.async_call("zephyr", "plan_appliance", {"appliance": "vaatwasser", "fixed_start": fixed}, blocking=True)
+    await _tick(hass, freezer, 20 * 60, step=60)
+    assert hass.states.get(start_now).state == "off" and not events
+    await _tick(hass, freezer, 12 * 60, step=60)
+    state = hass.states.get(start_now)
+    assert state.state == "on"
+    assert dt_util.parse_datetime(state.attributes["start"]) == fixed
+    assert len(events) == 1 and events[0].data["appliance"] == "Vaatwasser" and events[0].data["kind"] == "dishwasher"
+    assert dt_util.parse_datetime(events[0].data["finish"]) > fixed
+    # Not again, and off after 30 minutes when nothing ran.
+    await _tick(hass, freezer, 31 * 60, step=60)
+    assert len(events) == 1
+    assert hass.states.get(start_now).state == "off"
+
+
+def test_the_blueprint_is_valid() -> None:
+    from pathlib import Path
+
+    from homeassistant.components.automation.config import AUTOMATION_BLUEPRINT_SCHEMA
+    from homeassistant.components.blueprint.models import Blueprint
+    from homeassistant.util.yaml import load_yaml_dict
+
+    path = Path(__file__).parents[2] / "blueprints/automation/zephyr/start_appliance.yaml"
+    blueprint = Blueprint(load_yaml_dict(path), expected_domain="automation", schema=AUTOMATION_BLUEPRINT_SCHEMA)
+    assert set(blueprint.inputs) == {"start_entity", "ready_entity", "start_actions", "not_ready_actions"}

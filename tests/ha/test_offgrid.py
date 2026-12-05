@@ -80,6 +80,9 @@ async def test_switching_the_socket_writes_only_gridoffmode_and_checks(
     assert socket_writes == [{"gridOffMode": 0}]
     assert (await _sets(client))[0]["offgrid"]["pending"] == "on"
     await _report(hass, fake_sets, freezer, 16, gridOffMode=0)
+    # One more poll: whether the first one falls within 16 s depends on where the clock starts
+    # within the poll interval (failed now and then in CI).
+    await _report(hass, fake_sets, freezer, 15)
     client = await hass_ws_client(hass)
     view = (await _sets(client))[0]["offgrid"]
     assert view["mode"] == "on" and view["pending"] is None and view["failed_at"] is None

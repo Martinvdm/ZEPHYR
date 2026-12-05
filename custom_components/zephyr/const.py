@@ -193,3 +193,7 @@ INSTALLATION_MODEL: Final = {"nl": "Regeling en planner"}
 
 def installation_model(language: str) -> str:
     return INSTALLATION_MODEL.get(language.split("-")[0], "Control and planner")
+
+
+EVENT_APPLIANCE_START: Final = "zephyr_appliance_start"
+"""B36: the start of a planned run has come (appliance, appliance_id, kind, start, finish, done_before)."""
