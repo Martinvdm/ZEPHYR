@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### 0.8.309 — Multi-set options only with more than one set
+- Settings, *Battery and limits*: *Switch between sets at*, *All sets active* and *Equal power per set* are shown only with two or more sets (or when changed).
+
 ### 0.8.308 — Quarter peak shaving (capacity tariff, Flanders)
 New setting under Tariffs, only with Belgium and Flanders: *Shave the quarter peak*. ZEPHYR counts the import of the running clock quarter and keeps its average under the target peak: grid charging goes down first, then the battery delivers, also when the plan holds. Target empty = automatic (the month peak so far, at least 2.5 kW); a fixed target holds the whole month. Optional: the meter's month peak sensor (`1-0:1.6.0`). The planner charges from the grid only under the target. New reasons *Quarter peak shaved* and *Quarter peak exceeded*; target, running quarter and month peaks in the diagnostics.
 
