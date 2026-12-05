@@ -1773,6 +1773,8 @@
     "row_rest_none": "nog geen volledige dag om op te schatten",
     "row_fixed": "Vaste kosten",
     "row_fixed_sub": "vastrecht en netbeheer − vermindering energiebelasting",
+    "row_capacity": "Capaciteitstarief",
+    "row_capacity_sub": "gemiddelde maandpiek {kw} kW, incl. btw",
     "row_fixed_year": "uit het logboek, per dag",
     "not_filled": "niet ingevuld",
     "row_kwh": "Afgenomen / teruggeleverd tot nu",

@@ -236,3 +236,57 @@ def test_the_engine_says_why_a_quarter_could_not_be_held() -> None:
     e = _engine()
     _steps(e, 60, Plan.HOLD, 9000)
     assert e.peak.limit_reason == "max_power"  # the set delivers its maximum (2400 W)
+
+
+# --- the capacity tariff on the bill (Bjorn 5-12: a line of its own) ---------------------------
+
+
+def test_capacity_costs_floor_each_month_and_average_the_known_ones() -> None:
+    from zephyr_core.peak import capacity_costs
+
+    view = {
+        "months": {"2026-10": 2.0, "2026-11": 4.0},
+        "month": {"month": "2026-12", "peak_kw": 3.0, "without_kw": 4.5},
+    }
+    per_month = 60.0 * 1.06 / 12
+    c = capacity_costs(view, per_month, 2026)
+    # 2.0 counts as 2.5 (per month, P5b §4): (2.5 + 4.0 + 3.0) / 3.
+    assert c["avg_kw"] == pytest.approx(3.1667, abs=1e-3)
+    assert c["eur"] == pytest.approx(3.1667 * per_month, abs=0.01)
+    assert c["eur_no_battery"] == pytest.approx((2.5 + 4.0 + 4.5) / 3 * per_month, abs=0.01)
+    # October 2.5; November (2.5 + 4) / 2; December the above.
+    assert c["year_eur"] == pytest.approx((2.5 + 3.25 + 3.1667) * per_month, abs=0.02)
+    assert capacity_costs({"months": {}, "month": {"month": "2026-12", "peak_kw": 0.0}}, per_month, 2026)["avg_kw"] == 2.5
+
+
+def test_the_bill_adds_the_capacity_tariff_as_a_line() -> None:
+    from datetime import date, timedelta
+
+    from zephyr_core.bill import bill
+    from zephyr_core.costs import Tariffs, summarize
+
+    today = date(2026, 12, 15)
+    days = {}
+    d = date(2026, 11, 20)
+    while d < today:
+        days[d.isoformat()] = {
+            "quarters": 96,
+            "priced": 96,
+            "cost": 2.0,
+            "cost_no_battery": 2.5,
+            "import_kwh": 8.0,
+            "export_kwh": 1.0,
+            "fixed": 1.0,
+        }
+        d += timedelta(days=1)
+    month = summarize(days, today.replace(day=1), today, Tariffs())
+    year = summarize(days, today.replace(month=1, day=1), today, Tariffs())
+    capacity = {"avg_kw": 3.0, "eur": 15.9, "eur_no_battery": 19.0, "year_eur": 180.0}
+    without = bill(days, today, 0.5, month, year, 10.0, None)
+    with_cap = bill(days, today, 0.5, month, year, 10.0, None, capacity)
+    assert with_cap["capacity_month"] == 15.9 and with_cap["capacity_avg_kw"] == 3.0
+    assert with_cap["expected"] == pytest.approx(without["expected"] + 15.9)
+    assert with_cap["expected_no_battery"] == pytest.approx(without["expected_no_battery"] + 19.0)
+    assert with_cap["year"]["capacity"] == 180.0
+    assert with_cap["year"]["total"] == pytest.approx(without["year"]["total"] + 180.0)
+    assert without["capacity_month"] is None and without["year"]["capacity"] is None

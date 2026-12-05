@@ -1217,7 +1217,22 @@ def _bill(entry: ZephyrConfigEntry, costs: Any, today: Any) -> dict[str, Any]:
         costs.summary("year"),
         costs.tariffs.tariffs_for(today).fixed_month,
         float(advance) if advance else None,
+        _capacity(entry, today),
     )
+
+
+def _capacity(entry: ZephyrConfigEntry, today: Any) -> dict[str, Any] | None:
+    """The capacity tariff on the bill: only with Belgian tariffs in Flanders, whether peak
+    shaving is on or not (the meter's peak counts anyway)."""
+    from .core.peak import capacity_costs
+
+    control = entry.runtime_data.control
+    if control is None or not control.peak_possible:
+        return None
+    view = control.engine.peak_view(time.time())
+    if view["month"]["month"] is None:
+        return None
+    return capacity_costs(view, control.peak_tariff()["eur_per_kw_month"], today.year)
 
 
 @websocket_command({vol.Required("type"): "zephyr/savings"})

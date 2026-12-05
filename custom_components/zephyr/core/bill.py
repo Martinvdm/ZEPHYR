@@ -47,9 +47,11 @@ def bill(
     year: Summary,
     fixed_month: float,
     advance_month: float | None,
+    capacity: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """``days``: the cost log's day totals (ISO dates); ``today_share``: part of today passed (0–1);
-    ``month`` / ``year``: the summaries of this month and year so far."""
+    ``month`` / ``year``: the summaries of this month and year so far. ``capacity``: the Flemish
+    capacity tariff (``peak.capacity_costs``), a line of its own on top of the fixed costs."""
     days_in_month = calendar.monthrange(today.year, today.month)[1]
     days_passed = today.day - 1
     days_left = days_in_month - days_passed  # today counts as rest
@@ -84,17 +86,21 @@ def bill(
     so_far_no_battery = month.cost_no_battery
     so_far_no_solar = _no_solar(month)
 
-    def expected(cost: float | None, mean_value: float | None) -> float | None:
+    cap_month = float(capacity["eur"]) if capacity else 0.0
+    cap_no_battery = float(capacity["eur_no_battery"]) if capacity else 0.0
+    cap_year = float(capacity["year_eur"]) if capacity else 0.0
+
+    def expected(cost: float | None, mean_value: float | None, cap: float = cap_month) -> float | None:
         if fixed is None or cost is None or mean_value is None or days_passed < MIN_DAYS_PASSED:
             return None
-        return cost + mean_value * rest_days + fixed
+        return cost + mean_value * rest_days + fixed + cap
 
     year_cost = year.cost
     year_fixed = float(year.totals.get("fixed", 0.0))
     year_first = [k for k in days if k >= date(today.year, 1, 1).isoformat()]
 
     def year_total(cost: float | None) -> float | None:
-        return None if fixed is None or cost is None else cost + year_fixed
+        return None if fixed is None or cost is None else cost + year_fixed + cap_year
 
     return {
         "month": today.strftime("%Y-%m"),
@@ -111,8 +117,11 @@ def bill(
         "rest": _r(rest(mean_cost)),
         "fixed_month": _r(fixed),
         "expected": _r(expected(so_far, mean_cost)),
-        "expected_no_battery": _r(expected(so_far_no_battery, mean_no_battery)),
-        "expected_no_solar": _r(expected(so_far_no_solar, mean_no_solar)),
+        "expected_no_battery": _r(expected(so_far_no_battery, mean_no_battery, cap_no_battery)),
+        "expected_no_solar": _r(expected(so_far_no_solar, mean_no_solar, cap_no_battery)),
+        # The capacity tariff (Flanders): a line of its own; null elsewhere.
+        "capacity_month": _r(cap_month) if capacity else None,
+        "capacity_avg_kw": capacity["avg_kw"] if capacity else None,
         "advance_month": _r(advance_month) if advance_month else None,
         "import_kwh": _r(month.totals.get("import_kwh")),
         "export_kwh": _r(month.totals.get("export_kwh")),
@@ -120,6 +129,7 @@ def bill(
             "since": min(year_first) if year_first else None,
             "cost": _r(year_cost),
             "fixed": _r(year_fixed),
+            "capacity": _r(cap_year) if capacity else None,
             "total": _r(year_total(year_cost)),
             "total_no_battery": _r(year_total(year.cost_no_battery)),
             "total_no_solar": _r(year_total(_no_solar(year))),

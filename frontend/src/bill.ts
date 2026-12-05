@@ -4,6 +4,8 @@ export interface BillYear {
   since: string | null;
   cost: number | null;
   fixed: number | null;
+  /** The capacity tariff of the months this year (Flanders); null elsewhere. */
+  capacity?: number | null;
   total: number | null;
   total_no_battery: number | null;
   total_no_solar: number | null;
@@ -28,6 +30,10 @@ export interface Bill {
   expected: number | null;
   expected_no_battery: number | null;
   expected_no_solar: number | null;
+  /** The capacity tariff of this month (Flanders), incl. VAT; null elsewhere. */
+  capacity_month?: number | null;
+  /** The average monthly peak it is billed on (kW). */
+  capacity_avg_kw?: number | null;
   /** Null when the advance payment is not filled in. */
   advance_month: number | null;
   import_kwh: number | null;
@@ -52,7 +58,8 @@ export function billShares(
   const parts = [
     Math.max(b.cost_so_far ?? 0, 0),
     Math.max(b.rest ?? 0, 0),
-    Math.max(b.fixed_month ?? 0, 0),
+    // The capacity tariff (Flanders) counts with the fixed costs in the bar; it has its own row.
+    Math.max(b.fixed_month ?? 0, 0) + Math.max(b.capacity_month ?? 0, 0),
   ];
   const sum = parts[0] + parts[1] + parts[2];
   if (sum <= 0) return null;

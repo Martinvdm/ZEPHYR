@@ -326,3 +326,38 @@ def panel_view(view: dict[str, Any], tariff: dict[str, Any]) -> dict[str, Any]:
         "exceeded": month["exceeded"],
         "tariff": tariff,
     }
+
+
+def capacity_costs(view: dict[str, Any], eur_per_kw_month: float, year: int) -> dict[str, Any]:
+    """The capacity tariff on the energy bill (OPDRACHT-capaciteitstarief, Bjorn 5-12: a line of
+    its own). Per month: the average of the last 12 monthly peaks (each at least 2.5 kW; fewer
+    months: the known ones; P5b §4) × the tariff per kW per month incl. VAT.
+
+    ``eur``: this month; ``eur_no_battery``: with this month's peak as it would have been without
+    shaving; ``year_eur``: the months of ``year`` so far (closed months with the peaks known then)."""
+    months = sorted(view["months"].items())
+    month = view["month"]
+    current = (month["month"], max(MIN_PEAK_KW, month["peak_kw"]))
+    without = (month["month"], max(MIN_PEAK_KW, month.get("without_kw", month["peak_kw"])))
+    history = [(m, max(MIN_PEAK_KW, kw)) for m, kw in months if m != month["month"]]
+
+    def average(upto: list[tuple[str, float]]) -> float:
+        last = upto[-12:]
+        return sum(kw for _, kw in last) / len(last)
+
+    avg = average([*history, current])
+    avg_without = average([*history, without])
+    year_eur = 0.0
+    prefix = f"{year:04d}-"
+    for index, (m, _kw) in enumerate(history):
+        if m.startswith(prefix):
+            year_eur += average(history[: index + 1]) * eur_per_kw_month
+    if str(current[0] or "").startswith(prefix):
+        year_eur += avg * eur_per_kw_month
+    return {
+        "avg_kw": round(avg, 3),
+        "eur": round(avg * eur_per_kw_month, 2),
+        "eur_no_battery": round(avg_without * eur_per_kw_month, 2),
+        "year_eur": round(year_eur, 2),
+        "eur_per_kw_month": round(eur_per_kw_month, 4),
+    }
