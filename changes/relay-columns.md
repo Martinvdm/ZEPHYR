@@ -1,0 +1,2 @@
+### Relay columns filled again
+Diagnostics: *Relay (sent)* shows the switches ZEPHYR sent; *Set itself* and *Total (set)* in *Relay per day* come from what the set reports: `acStatus`, else `packState` (sets without `acStatus`, such as the 2400 AC+, showed "–"). Set card: *Switches* shows what the set did, the tooltip how many ZEPHYR asked. 0 shows as 0. The backend no longer sends `relay`/`relay_24h` as null.

@@ -91,7 +91,10 @@ export interface SetInfo {
   limit_changed_at?: string | null;
   limit_previous?: { charge?: number | null; deliver?: number | null } | null;
   last_full: string | null;
+  /** What the set did (acStatus, else packState). */
   relays_24h: number | null;
+  /** Of which ZEPHYR asked. */
+  relays_commanded_24h?: number | null;
   packs: Pack[];
   /** Set delivers or charges less than asked (OPDRACHT-set-vermogen-temperatuur §2.2). */
   shortfall?: ShortfallView | null;
@@ -867,7 +870,14 @@ export class ZephyrSets extends LitElement {
         ${s.solar_w ? dl(this.tr("sets.solar"), signedWatts(s.solar_w, this.locale).replace("+", "")) : nothing}
         ${dl(this.tr("sets.inverter"), s.enclosure_temp === null ? "–" : `${this.num(s.enclosure_temp)} °C`, tempBand(s.enclosure_temp))}
         ${dl(this.tr("sets.last_full"), lastFull)}
-        ${dl(this.tr("sets.switches"), s.relays_24h === null ? "–" : this.tr("sets.switches_n", { n: s.relays_24h }))}
+        <div
+          title=${s.relays_commanded_24h == null ? nothing : this.tr("sets.switches_tip", { n: s.relays_commanded_24h })}
+        >
+          <dt>${this.tr("sets.switches")}</dt>
+          <dd>
+            ${s.relays_24h == null ? "–" : this.tr("sets.switches_n", { n: s.relays_24h })}
+          </dd>
+        </div>
         ${dl(
           this.tr("sets.limits"),
           s.limits?.min != null && s.limits?.max != null

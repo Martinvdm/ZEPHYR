@@ -14,6 +14,10 @@ the set accepted it, and a command that a newer one replaced before it was sent 
   per day also by cause (``relay_by_cause``: start, stop, direction, standby; ``set``: the rest of
   ``relay``, what the set did on its own);
 - ``pack_state``: changes between idle, charging and delivering in the reports (a check).
+
+What the set did (``set_switches``) is ``relay`` when the set reports ``acStatus``, else
+``pack_state`` (the 2400 AC+ has no ``acStatus``; OPDRACHT-ui-relais-kolommen); ``set_source``
+says which. Without either the key is missing, never ``null``.
 """
 
 from __future__ import annotations
@@ -128,19 +132,31 @@ class SetCounters:
         for cause, count in by_cause.items():
             out[f"flash_{cause}_24h"] = count
         out["flash_by_cause"] = by_cause
-        out["days"] = [self._day_view(day, reported) for day in sorted(self.days)]
+        source = self.set_source()
+        if source is not None:
+            out["set_source"] = source
+            out["set_switches_24h"] = out["relay_24h" if source == "ac_status" else "pack_state_24h"]
+        out["days"] = [self._day_view(day, source) for day in sorted(self.days)]
         return out
 
-    def _day_view(self, day: str, reported: bool) -> dict[str, Any]:
+    def set_source(self) -> str | None:
+        """Where ``set_switches`` comes from: ``ac_status``, ``pack_state`` or None (nothing reported)."""
+        if self.last_ac_status is not None:
+            return "ac_status"
+        return "pack_state" if self.last_pack_state is not None else None
+
+    def _day_view(self, day: str, source: str | None) -> dict[str, Any]:
         totals = self.days[day]
         view: dict[str, Any] = {"day": day, **{name: totals.get(name, 0) for name in KINDS}}
         view["flash_by_cause"] = {k[6:]: v for k, v in totals.items() if k.startswith("flash_")}
         by_cause = {cause: totals.get(f"relay_by_{cause}", 0) for cause in RELAY_CAUSES}
-        if not reported:
-            view["relay"] = None
-        else:
-            by_cause["set"] = max(0, view["relay"] - view["relay_commanded"])
-            if abs(view["relay"] - view["relay_commanded"]) > 2:
+        if source != "ac_status":
+            del view["relay"]
+        if source is not None:
+            did = view["relay" if source == "ac_status" else "pack_state"]
+            view["set_switches"] = did
+            by_cause["set"] = max(0, did - view["relay_commanded"])
+            if abs(did - view["relay_commanded"]) > 2:
                 view["relay_mismatch"] = True
         view["relay_by_cause"] = by_cause
         return view
@@ -156,6 +172,7 @@ class SetCounters:
             "flash_causes": {cause: [round(t + shift, 1) for t in events] for cause, events in self.flash_causes.items()},
             "days": self.days,
             "last_ac_status": self.last_ac_status,
+            "last_pack_state": self.last_pack_state,
         }
 
     def restore(self, data: Mapping[str, Any] | None, now: float, wall: float) -> None:
@@ -191,3 +208,5 @@ class SetCounters:
             del self.days[old]
         if self.last_ac_status is None and data.get("last_ac_status") is not None:
             self.last_ac_status = int(data["last_ac_status"])
+        if self.last_pack_state is None and data.get("last_pack_state") is not None:
+            self.last_pack_state = int(data["last_pack_state"])

@@ -160,3 +160,32 @@ def test_charge_to_deliver_counts_one_and_a_set_stopping_itself_none() -> None:
     day = state.counters.snapshot(50)["days"][-1]
     assert day["relay"] == 1 and day["relay_commanded"] == 1
     assert day["relay_by_cause"]["set"] == 0  # one reported, one own: nothing left for the set
+
+
+def test_without_ac_status_the_set_switches_come_from_the_pack_state() -> None:
+    """OPDRACHT-ui-relais-kolommen: a 2400 AC+ reports no acStatus; packState shows what the set did."""
+    c = SetCounters()
+    c.observe_pack_state(0, 0.0, "d")
+    for t, state in ((10.0, 1), (20.0, 0), (30.0, 2), (40.0, 0)):
+        c.observe_pack_state(state, t, "d")
+    c.record("relay_commanded:start", 10.0, "d")
+    snap = c.snapshot(50.0)
+    assert "relay_24h" not in snap
+    assert snap["set_source"] == "pack_state" and snap["set_switches_24h"] == 4
+    assert snap["relay_commanded_24h"] == 1
+    day = snap["days"][0]
+    assert "relay" not in day  # never null
+    assert day["set_switches"] == 4 and day["relay_by_cause"]["set"] == 3
+    assert day["relay_mismatch"] is True
+    after = SetCounters()
+    after.restore(c.as_dict(50.0, 1_000.0), 50.0, 1_000.0)
+    assert after.set_source() == "pack_state"
+
+
+def test_nothing_reported_gives_no_set_switches() -> None:
+    c = SetCounters()
+    c.record("relay_commanded:start", 0.0, "d")
+    snap = c.snapshot(1.0)
+    assert "set_switches_24h" not in snap and "set_source" not in snap
+    day = snap["days"][0]
+    assert "set_switches" not in day and "relay" not in day and "set" not in day["relay_by_cause"]
