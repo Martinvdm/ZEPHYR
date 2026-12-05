@@ -425,7 +425,12 @@
       "1": "1 phase",
       "3": "3 phases",
       "23": "23:00–07:00 (most used)",
-      "21": "21:00–07:00"
+      "21": "21:00–07:00",
+      "NL": "Netherlands",
+      "BE": "Belgium",
+      "VL": "Flanders",
+      "WAL": "Wallonia",
+      "BRU": "Brussels"
     },
     "fields": {
       "min_soc": {
