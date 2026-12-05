@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### 0.8.302 — All sets active and equal power
+- New settings for several sets (Settings → Battery):
+  - *All sets active*: every set works as soon as each gets at least its smallest power (e.g. three 2400 AC+ from 150 W), instead of one set at low demand. A peak is caught without a cold start.
+  - *Equal power per set*: every working set gets the same power instead of by capacity and charge level.
+- Both off by default: nothing changes until you turn them on.
+
 ### 0.8.301 — Start a planned appliance automatically
 - New per appliance: *Start now* (`binary_sensor.zephyr_<appliance>_start_now`). It turns on at the advised (or your own) start of a planned run, once, for 30 minutes or until the run is seen. ZEPHYR also fires the event `zephyr_appliance_start`. From that moment the start of the run is fixed in the plan.
 - New blueprint *ZEPHYR - start an appliance at the planned time*: starts the appliance via Home Connect, Miele or a smart plug, optionally only when remote start is ready, else e.g. a notification. ZEPHYR itself switches nothing.
