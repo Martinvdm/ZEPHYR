@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### 0.8.318 — Belgian prices (tariff core 0.12)
+ZEPHYR now computes Belgian dynamic contracts with the Belgian rules of the tariff core 0.12: factor on Belpex plus the supplier's margin, the grid tariffs of your Fluvius area, the federal levies and 6 % VAT; export at the supplier's injection price, without net metering. Choose your grid area under Tariffs: without it ZEPHYR shows no Belgian prices and asks for it. Own tariffs in Belgium follow the Belgian rules too; a fixed or variable contract in Belgium follows later. The fixed costs per month default to the supplier's fee and data management. The price source check recommends a Belgian day-ahead price (Nord Pool BE) and no longer compares with EnergyZero in Belgium.
+
 ### 0.8.317 — Capacity tariff on the energy bill (Flanders)
 With Belgian tariffs in Flanders the card *Energierekening* gets a line *Capaciteitstarief*: the average of the last 12 monthly peaks (each at least 2.5 kW; fewer months: the known ones) × the tariff of the grid area incl. 6 % VAT / 12. It counts in the expected bill and the year total; without the battery the month's peak as it would have been without shaving.
 
