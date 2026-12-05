@@ -221,6 +221,9 @@ class SetView:
     """Own maximum of this set (W), the user's setting; None = the device's (OPDRACHT-verdeler-opties §1)."""
     own_min_soc: float | None = None
     """Own minimum SOC (%, B24), above the general one: the set counts as empty there."""
+    eta_charge: float | None = None
+    eta_deliver: float | None = None
+    """Measured efficiency (T4 counters, DC/AC charging, AC/DC delivering); None until learned."""
     cap: tuple[int, float] | None = None
     """OPDRACHT-set-vermogen-temperatuur: during a shortfall (+1 charging, −1 delivering) the W
     the set can do now; the controller and the distributor do not ask more."""
@@ -1438,6 +1441,8 @@ class ZephyrEngine:
                     standby=self._sets.get(v.key, _SetState()).standby,
                     startup_s=startup_time(r.product),
                     cold_startup_s=cold_startup_time(r.product),
+                    eta_charge=v.eta_charge,
+                    eta_deliver=v.eta_deliver,
                 )
             )
         if self.mode in (Mode.FAST_CHARGE, Mode.FAST_DISCHARGE):

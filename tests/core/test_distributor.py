@@ -482,3 +482,24 @@ def test_equal_power_ignores_the_soc() -> None:
     _dist, equal = _all_active(-900, 20, equal=True)
     assert by_soc["a"] < by_soc["c"]  # the fullest set delivers most
     assert equal["a"] == equal["b"] == equal["c"] == -300
+
+
+def test_the_more_efficient_set_first_at_equal_soc() -> None:
+    # PU5: equal SOC, b delivers 4 points more efficiently → b first; 1 point or unknown → as before.
+    def first(eta_a: float | None, eta_b: float | None) -> str:
+        sets = [
+            DistSet("a", 1, 60.0, 1.92, 800, 800, 0.0, eta_deliver=eta_a),
+            DistSet("b", 2, 60.0, 1.92, 800, 800, 0.0, eta_deliver=eta_b),
+        ]
+        dist = Distributor()
+        dist.step(0.0, -300, sets)
+        return dist.active[0]
+
+    assert first(0.84, 0.88) == "b"
+    assert first(0.87, 0.88) == "a"
+    assert first(None, 0.88) == "a"
+    # The SOC still comes first.
+    sets = [DistSet("a", 1, 70.0, 1.92, 800, 800, 0.0, eta_deliver=0.80), DistSet("b", 2, 60.0, 1.92, 800, 800, 0.0, eta_deliver=0.90)]
+    dist = Distributor()
+    dist.step(0.0, -300, sets)
+    assert dist.active[0] == "a"
