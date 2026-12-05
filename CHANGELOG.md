@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### 0.8.316 — Quarter peak: the planner, entities and the card data
+The planner counts a new monthly peak in euros (capacity tariff of the grid area incl. 6 % VAT, per kW per month) and keeps a reserve for peaks: empty = 2 kWh per set, at most 30 % of the usable charge (setting *Reserve for peaks* under Tariffs). New entities in Flanders: *Shave the quarter peak* (switch), *Target peak* (0 = automatic), *Expected quarter peak* and *Month peak*. `zephyr/peak` gives the card *Kwartierpiek* the running quarter, the month, what shaving saved and the last quarter that went over, with its cost per year.
+
 ### 0.8.315 — Tariff core 0.11 and Flanders in the table
 The vendored core of energieprijzen-nl-be is 0.11.0 and the bundled table has the eight Fluvius grid areas with their capacity tariff per year (2026 and 2027; the period with the last start up to today counts, shown excl. VAT) and the Belgian suppliers. Prices for Belgian suppliers follow later: ZEPHYR no longer computes them with the Dutch rules, shows a note under the supplier and a repair, and asks to choose own tariffs for now. Popular in Belgium: ENGIE, Luminus, Eneco, TotalEnergies, Mega and Frank Energie.
 
