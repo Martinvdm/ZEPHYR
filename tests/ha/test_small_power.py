@@ -85,6 +85,13 @@ async def test_refused_with_reasons(hass: HomeAssistant, fake_sets: FakeSets) ->
     assert [r["code"] for r in control.small_power.blocked()] == ["foreign"]
     assert await control.small_power.async_start() == [{"code": "foreign"}]
     assert control.small_power.running is None
+    # With the change itself: what changed, how long ago and how long to wait.
+    from custom_components.zephyr.core.small_power import ForeignChange
+
+    control.foreign_changes.append(ForeignChange(time.monotonic() - 60, "Set 1", "output", 800, 0))
+    detail = control.small_power.blocked()[0]
+    assert detail["limit"] == "output" and (detail["from_w"], detail["to_w"]) == (800, 0)
+    assert 55 <= detail["age_s"] <= 65 and 235 <= detail["wait_s"] <= 245 and detail["count_15m"] == 1
 
 
 async def test_another_controller_aborts_and_keeps_the_steps(hass: HomeAssistant, fake_sets: FakeSets) -> None:

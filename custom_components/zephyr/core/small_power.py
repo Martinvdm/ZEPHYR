@@ -47,6 +47,40 @@ ABORTS: Final = ("foreign", "p1", "load_jump", "soc", "fault", "restart", "user"
 
 
 @dataclass(frozen=True, slots=True)
+class ForeignChange:
+    """A limit change by another system, seen in shadow mode."""
+
+    at: float
+    """Monotonic time."""
+    set: str
+    limit: str
+    """``output`` (delivering) or ``input`` (charging)."""
+    from_w: int
+    to_w: int
+
+
+FOREIGN_WINDOW_S: Final = 900.0
+"""``count_15m``: changes in this window."""
+
+
+def foreign_detail(changes: Sequence[ForeignChange], now: float) -> dict[str, Any]:
+    """OPDRACHT-klein-vermogen-vreemde-sturing: the latest change, how long to wait and how many in 15 min."""
+    if not changes:
+        return {}
+    last = max(changes, key=lambda c: c.at)
+    age = max(0.0, now - last.at)
+    return {
+        "set": last.set,
+        "age_s": round(age),
+        "wait_s": round(max(0.0, FOREIGN_S - age)),
+        "limit": last.limit,
+        "from_w": last.from_w,
+        "to_w": last.to_w,
+        "count_15m": sum(1 for c in changes if now - c.at <= FOREIGN_WINDOW_S),
+    }
+
+
+@dataclass(frozen=True, slots=True)
 class SetCheck:
     """What the preflight needs of one set."""
 

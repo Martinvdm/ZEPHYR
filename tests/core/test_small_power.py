@@ -95,3 +95,26 @@ def test_an_aborted_run_proposes_nothing_and_says_how_far_it_got() -> None:
     assert got["charge"] == {"ok_down_to": None, "lower_tested": False}
     every = [_step(p, abs(p)) for p, _ in STEPS]
     assert partial(every)["deliver"] == {"ok_down_to": 30, "lower_tested": True}
+
+
+def test_foreign_detail_of_the_latest_change() -> None:
+    """OPDRACHT-klein-vermogen-vreemde-sturing: two changes → count 2, the details of the last."""
+    from zephyr_core.small_power import FOREIGN_S, ForeignChange, foreign_detail
+
+    changes = [
+        ForeignChange(at=1000.0, set="Set 1", limit="input", from_w=0, to_w=400),
+        ForeignChange(at=1100.0, set="Set 1", limit="output", from_w=800, to_w=0),
+    ]
+    detail = foreign_detail(changes, 1220.0)
+    assert detail == {
+        "set": "Set 1",
+        "age_s": 120,
+        "wait_s": round(FOREIGN_S - 120),
+        "limit": "output",
+        "from_w": 800,
+        "to_w": 0,
+        "count_15m": 2,
+    }
+    assert foreign_detail(changes, 1100.0 + 2000)["count_15m"] == 0
+    assert foreign_detail(changes, 1100.0 + 2000)["wait_s"] == 0
+    assert foreign_detail([], 0.0) == {}

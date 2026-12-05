@@ -678,6 +678,8 @@ async def test_live_waits_while_another_system_still_drives_the_set(
     with pytest.raises(HomeAssistantError):
         await _switch(hass, True)
     assert [e for e in control.log if e.get("event") == "foreign_in_shadow"]
+    change = control.foreign_changes[-1]  # what changed, for the small-power card
+    assert change.limit in ("input", "output") and change.from_w != change.to_w
     # Five quiet minutes later live can start.
     for _ in range(31):
         await _p1(hass, freezer, 300, seconds=10)
