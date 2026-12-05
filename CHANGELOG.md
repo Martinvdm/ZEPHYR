@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### 0.8.313 — Old house picture removed
+- Settings, *Devices*: the *Old house* picture is no longer offered. Who had it chosen now sees the standard house.
+
 ### 0.8.312 — Tariffs: country, region and supplier search
 - Settings, *Tariffs*: country and region are buttons. Switching the country no longer gets stuck on a supplier of the other country: it moves to *Own tariffs*, and a grid area of another region is cleared.
 - The supplier is a search field with only the suppliers of the chosen country: click for the whole list (well known first, then A–Z), or type to filter.
