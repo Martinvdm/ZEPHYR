@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### 0.8.303 — Most efficient set first
+- With several sets at the same charge level, the set with the better measured efficiency (from the counters) now goes first, from 2 points difference. As long as not every set has a measured efficiency, nothing changes.
+
 ### 0.8.302 — All sets active and equal power
 - New settings for several sets (Settings → Battery):
   - *All sets active*: every set works as soon as each gets at least its smallest power (e.g. three 2400 AC+ from 150 W), instead of one set at low demand. A peak is caught without a cold start.
