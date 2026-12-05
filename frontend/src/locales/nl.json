@@ -1037,7 +1037,19 @@
       "supplier_all_in": "prijs van de leverancier, all-in",
       "currency": "geen euro"
     },
-    "src_change": "Andere bron kiezen ({n} gevonden)"
+    "src_change": "Andere bron kiezen ({n} gevonden)",
+    "grid_area_region_first": "Kies eerst het gewest.",
+    "grid_area_pick": "Kies je netgebied",
+    "supplier_search": "Zoek of kies een leverancier",
+    "supplier_popular": "Bekend",
+    "supplier_all": "Alle leveranciers (A–Z) · {n}",
+    "supplier_none": "Geen leverancier gevonden.",
+    "contract_kind": {
+      "dynamic": "dynamisch",
+      "fixed": "vast",
+      "variable": "variabel"
+    },
+    "capacity_tariff": "Capaciteitstarief: € {eur} per kW per jaar, minstens {min} kW."
   },
   "airco": {
     "blocked": "Airco {kw} · niet uit de accu",

@@ -1037,7 +1037,19 @@
       "supplier_all_in": "supplier price, all-in",
       "currency": "not in euro"
     },
-    "src_change": "Choose another source ({n} found)"
+    "src_change": "Choose another source ({n} found)",
+    "grid_area_region_first": "Choose the region first.",
+    "grid_area_pick": "Choose your grid area",
+    "supplier_search": "Search or choose a supplier",
+    "supplier_popular": "Well known",
+    "supplier_all": "All suppliers (A–Z) · {n}",
+    "supplier_none": "No supplier found.",
+    "contract_kind": {
+      "dynamic": "dynamic",
+      "fixed": "fixed",
+      "variable": "variable"
+    },
+    "capacity_tariff": "Capacity tariff: € {eur} per kW per year, at least {min} kW."
   },
   "airco": {
     "blocked": "Air conditioner {kw} · not from the battery",
