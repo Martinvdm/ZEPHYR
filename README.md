@@ -35,6 +35,7 @@
 - Learns your household consumption per quarter hour, for workdays, weekends and holidays.
 - Charges from the grid only when that is cheaper than waiting, including round-trip losses and battery wear.
 - Takes into account loads you don't want to run on the battery (such as heating with an air conditioner), appliances you plan (washing machine, dryer, dishwasher), a vacation mode, and negative export prices (it can limit your solar inverter then).
+- Can start a planned appliance at the advised time: ZEPHYR turns on *Start now* (`binary_sensor.zephyr_<appliance>_start_now`) and the [start-appliance blueprint](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fcardinal808%2FZEPHYR%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fzephyr%2Fstart_appliance.yaml) starts it via Home Connect, Miele or a smart plug.
 
 **Shows and explains**
 - Its own panel in the Home Assistant sidebar: **Plan**, **Power** (live power flows through your house), **Battery** (state of charge, cells, what the battery did per day), **Savings**, **Settings** and **Diagnostics**. Dutch and English, light and dark.

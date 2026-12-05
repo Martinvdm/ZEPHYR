@@ -371,6 +371,9 @@
       },
       "appliance_running": {
         "name": "Running"
+      },
+      "appliance_start_now": {
+        "name": "Start now"
       }
     },
     "select": {

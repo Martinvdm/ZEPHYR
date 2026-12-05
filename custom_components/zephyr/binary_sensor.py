@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
 from typing import Any
 
 from homeassistant.components.binary_sensor import BinarySensorDeviceClass, BinarySensorEntity
@@ -19,11 +20,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ZephyrConfigEntry, async
     appliances = entry.runtime_data.appliances
     if appliances is not None:
         for appliance in appliances.appliances.values():
+            entities: list[BinarySensorEntity] = [ZephyrApplianceStartSensor(appliances, appliance, entry, "start_now", "binary_sensor")]
             if appliance.power_entity:
-                async_add_entities(
-                    [ZephyrApplianceRunningSensor(appliances, appliance, entry, "running", "binary_sensor")],
-                    config_subentry_id=appliance.id,
-                )
+                entities.append(ZephyrApplianceRunningSensor(appliances, appliance, entry, "running", "binary_sensor"))
+            async_add_entities(entities, config_subentry_id=appliance.id)
     # 0.8.152: "Duur uur" is gone with the price window of zero-meter control; remove the old entity.
     registry = er.async_get(hass)
     old = registry.async_get_entity_id("binary_sensor", DOMAIN, f"{entry.entry_id}_expensive_hour")
@@ -98,3 +98,29 @@ class ZephyrApplianceRunningSensor(ZephyrApplianceEntity, BinarySensorEntity):
     @property
     def is_on(self) -> bool | None:
         return self.appliance.running
+
+
+class ZephyrApplianceStartSensor(ZephyrApplianceEntity, BinarySensorEntity):
+    """On at the start of a planned run, for 30 minutes or until the run is seen (B36 automatic start).
+
+    For an automation that starts the appliance (Home Connect, Miele, a smart plug); ZEPHYR itself
+    switches nothing.
+    """
+
+    _attr_icon = "mdi:play-circle-outline"
+
+    @property
+    def is_on(self) -> bool:
+        return self.manager.starting(self.appliance.id) is not None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        run = self.manager.starting(self.appliance.id)
+        if run is None or run.start is None:
+            return None
+        minutes = int(run.details.get("minutes") or 0)
+        return {
+            "start": run.start.isoformat(),
+            "finish": (run.start + timedelta(minutes=minutes)).isoformat() if minutes else None,
+            "done_before": run.window_end.isoformat(),
+        }

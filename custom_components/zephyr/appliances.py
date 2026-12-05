@@ -28,6 +28,7 @@ from .const import (
     CONF_APPLIANCE_POWER,
     CONF_APPLIANCE_UNTIL,
     DOMAIN,
+    EVENT_APPLIANCE_START,
     LOGGER,
     SUBENTRY_APPLIANCE,
 )
@@ -44,12 +45,14 @@ from .core.appliances import (
     base_power,
     default_profile,
     detect_runs,
+    due_starts,
     hourly_energy,
     judge_run,
     learned_profile,
     merge_runs,
     parts_from_window,
     standard_window,
+    starting,
 )
 
 if TYPE_CHECKING:
@@ -146,6 +149,7 @@ class ApplianceManager:
         self.revision = 0
         self._energy_kwh = 0.0
         self._history: asyncio.Task[None] | None = None
+        self._starting: set[str] = set()
         self._scanned: dict[str, str] = {}
         """Per appliance the plug whose recorder history was read (OPDRACHT-snelle-opstart §3)."""
         """Goes up with every change, so the panel knows when to fetch again."""
@@ -364,9 +368,43 @@ class ApplianceManager:
                     changed = True
         before = len(self.planned)
         self.planned = [p for p in self.planned if p.window_end > now]
-        if changed or len(self.planned) != before:
+        signalled = self._signal_starts(now)
+        starting_now = {a for a in self.appliances if self.starting(a, now) is not None}
+        if starting_now != self._starting:
+            self._starting = starting_now
+            changed = True
+        if changed or signalled or len(self.planned) != before:
             self._save()
-            self._changed()
+            self._changed(replan=changed or len(self.planned) != before)
+
+    def _signal_starts(self, now: datetime) -> bool:
+        """B36 automatic start: at the start of a planned run, say "start now" once (event and
+        ``binary_sensor.zephyr_<appliance>_start``). The start is fixed from then on, so the plan
+        does not move it any more; switching the appliance on is left to an automation."""
+        due = due_starts(self.planned, now)
+        for run in due:
+            appliance = self.appliances.get(run.appliance)
+            if appliance is None or run.start is None:
+                continue
+            run.signalled_at = now
+            run.fixed_start = run.start
+            minutes = int(run.details.get("minutes") or len(appliance.profile()))
+            self.hass.bus.async_fire(
+                EVENT_APPLIANCE_START,
+                {
+                    "appliance": appliance.name,
+                    "appliance_id": appliance.id,
+                    "kind": appliance.kind,
+                    "start": run.start.isoformat(),
+                    "finish": (run.start + timedelta(minutes=minutes)).isoformat(),
+                    "done_before": run.window_end.isoformat(),
+                },
+            )
+            LOGGER.info("Start %s now (planned start %s)", appliance.name, dt_util.as_local(run.start).strftime("%H:%M"))
+        return bool(due)
+
+    def starting(self, appliance_id: str, now: datetime | None = None) -> PlannedRun | None:
+        return starting(self.planned, appliance_id, now or dt_util.utcnow())
 
     def _consume(self, appliance_id: str, started: datetime) -> None:
         """A run seen on the plug fulfils the first planned run of that appliance whose window it started in."""

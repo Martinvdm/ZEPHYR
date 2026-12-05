@@ -1,0 +1,73 @@
+blueprint:
+  name: ZEPHYR - start an appliance at the planned time
+  description: >-
+    Starts a planned appliance (dishwasher, washer, dryer) when ZEPHYR says *Start now*
+    (`binary_sensor.zephyr_<appliance>_start_now`). ZEPHYR chooses the time from the plan
+    (prices, solar and battery); this automation does the starting.
+
+
+    **Home Connect (Bosch, Siemens, Neff):** as start action `home_connect.set_program_and_options`
+    with your dishwasher, `affects_to: active_program` and a program, e.g.
+    `dishcare_dishwasher_program_eco_50`. As ready sensor the *Remote start* binary sensor.
+
+
+    **Miele:** as start action `button.press` on the *Start* button of the appliance, or
+    `miele.set_program`. As ready sensor *Mobile start* or *Remote control*.
+
+
+    **Smart plug:** `switch.turn_on`, only for appliances that continue by themselves after the
+    power comes on.
+
+
+    Leave the dishwasher ready (door closed, remote start on) after you press *Plan* in ZEPHYR.
+  domain: automation
+  source_url: https://github.com/cardinal808/ZEPHYR/blob/main/blueprints/automation/zephyr/start_appliance.yaml
+  input:
+    start_entity:
+      name: ZEPHYR start signal
+      description: The *Start now* sensor of the appliance in ZEPHYR.
+      selector:
+        entity:
+          filter:
+            - integration: zephyr
+              domain: binary_sensor
+    ready_entity:
+      name: Ready for remote start (optional)
+      description: >-
+        A binary sensor that is on when the appliance can be started remotely (Home Connect
+        *Remote start*, Miele *Mobile start*). When it is off, nothing is started and the
+        message actions run instead.
+      default: ""
+      selector:
+        entity:
+          filter:
+            - domain: binary_sensor
+    start_actions:
+      name: Start actions
+      description: What starts the appliance.
+      selector:
+        action: {}
+    not_ready_actions:
+      name: When not ready (optional)
+      description: For example a notification that the appliance could not be started.
+      default: []
+      selector:
+        action: {}
+
+mode: single
+
+triggers:
+  - trigger: state
+    entity_id: !input start_entity
+    from: "off"
+    to: "on"
+
+variables:
+  ready_entity: !input ready_entity
+
+actions:
+  - if:
+      - condition: template
+        value_template: "{{ ready_entity == '' or is_state(ready_entity, 'on') }}"
+    then: !input start_actions
+    else: !input not_ready_actions

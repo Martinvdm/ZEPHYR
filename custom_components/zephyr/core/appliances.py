@@ -401,6 +401,13 @@ class PlannedRun:
     details: dict[str, Any] = field(default_factory=dict)
     parts: tuple[str, ...] = ()
     """Parts of the day the run must lie in (empty: anywhere in the window)."""
+    signalled_at: datetime | None = None
+    """When ZEPHYR said "start now" (B36 automatic start); the start is fixed from then on."""
+
+    @property
+    def start(self) -> datetime | None:
+        """The start to signal: the user's own time, else the advised one."""
+        return self.fixed_start or self.best_start
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -410,11 +417,13 @@ class PlannedRun:
             "fixed_start": None if self.fixed_start is None else self.fixed_start.isoformat(),
             "after": self.after,
             "parts": list(self.parts),
+            "signalled_at": None if self.signalled_at is None else self.signalled_at.isoformat(),
         }
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> PlannedRun:
         fixed = data.get("fixed_start")
+        signalled = data.get("signalled_at")
         return cls(
             data["appliance"],
             datetime.fromisoformat(data["window_start"]),
@@ -422,6 +431,7 @@ class PlannedRun:
             None if fixed is None else datetime.fromisoformat(fixed),
             data.get("after"),
             parts=tuple(data.get("parts") or ()),
+            signalled_at=None if signalled is None else datetime.fromisoformat(signalled),
         )
 
 
@@ -520,3 +530,24 @@ def standard_window(now: datetime, window_from: str | None, window_until: str) -
     if now >= end:
         start, end = start + timedelta(days=1), end + timedelta(days=1)
     return max(start, now), end
+
+
+START_GRACE = timedelta(minutes=30)
+"""A start missed by at most this long (HA was down) is still signalled; "start now" stays on this long."""
+
+
+def due_starts(planned: list[PlannedRun], now: datetime) -> list[PlannedRun]:
+    """Planned runs whose start has come and that were not signalled yet (B36 automatic start)."""
+    return [
+        r
+        for r in planned
+        if r.signalled_at is None and r.start is not None and r.start <= now < r.start + START_GRACE and now < r.window_end
+    ]
+
+
+def starting(planned: list[PlannedRun], appliance: str, now: datetime) -> PlannedRun | None:
+    """The run of this appliance that ZEPHYR said to start in the last ``START_GRACE``."""
+    return next(
+        (r for r in planned if r.appliance == appliance and r.signalled_at is not None and now - r.signalled_at < START_GRACE),
+        None,
+    )

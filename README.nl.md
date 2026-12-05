@@ -35,6 +35,7 @@
 - Leert je huishoudelijk verbruik per kwartier, voor werkdagen, weekenden en feestdagen.
 - Laadt alleen uit het net als dat goedkoper is dan wachten, inclusief rondgangsverlies en slijtage van de accu.
 - Houdt rekening met verbruik dat je niet uit de accu wilt halen (zoals verwarmen met de airco), apparaten die je inplant (wasmachine, droger, vaatwasser), een vakantiemodus en negatieve terugleverprijzen (dan kan het je omvormer begrenzen).
+- Kan een ingepland apparaat op de geadviseerde tijd starten: ZEPHYR zet *Nu starten* aan (`binary_sensor.zephyr_<apparaat>_start_now`) en de [blueprint start apparaat](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fcardinal808%2FZEPHYR%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fzephyr%2Fstart_appliance.yaml) start het via Home Connect, Miele of een slimme stekker.
 
 **Laat zien en legt uit**
 - Een eigen paneel in de zijbalk van Home Assistant: **Plan**, **Stroom** (live stroomflows door je huis), **Accu** (laadpercentage, cellen, wat de accu per dag deed), **Besparing**, **Instellingen** en **Diagnose**. Nederlands en Engels, licht en donker.
