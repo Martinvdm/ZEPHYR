@@ -60,3 +60,33 @@ def test_one_set_is_unchanged() -> None:
     sim.engine.set_live(True, 0.0, [])
     sim.run(120)
     assert sim.engine.distributor.active == []
+
+
+def test_t21_all_sets_active_catches_the_step() -> None:
+    """T21 (SPEC-meerdere-sets §10.3): two sets, demand 300 → 2500 W. With *All sets active* both
+    work from 2 × min_power, and the grid takes less at the step than without the option."""
+    from dataclasses import replace
+
+    def load(t: float) -> float:
+        return 300.0 if t < 300 else 1500.0
+
+    def run(all_active: bool) -> tuple[Simulation, float, int]:
+        settings = replace(Settings(max_soc=95), all_sets_active=all_active, min_power=100)
+        sim = Simulation(load=load, solar=constant(0.0), sets=_sets(2), settings=settings)
+        sim.engine.set_live(True, 0.0, [])
+        counts: dict[int, int] = {}
+
+        def watch(t: float, grid: float, battery: float, result: object) -> None:
+            counts[round(t)] = sum(1 for s in sim.sets if s.power < -50)
+
+        sim.tally = watch  # type: ignore[assignment]
+        tr = sim.run(400)
+        per_s = len(tr.grid) // 400
+        step_wh = sum(max(0.0, g) for g in tr.grid[300 * per_s : 360 * per_s]) / 3600 / per_s
+        return sim, step_wh, counts[290]
+
+    sim, with_option, before = run(True)
+    _plain, without, plain_before = run(False)
+    assert before == 2 and plain_before == 1  # 300 W: two sets of 150 W vs one
+    assert with_option < without
+    assert sim.engine.distributor.diagnostics(400.0)["counts"]["violations"] == 0
