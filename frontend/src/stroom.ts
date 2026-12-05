@@ -375,11 +375,7 @@ export class ZephyrStroom extends LitElement {
     const v = this.view;
     const pic = v?.picture;
     const ar =
-      pic && pic.width && pic.height
-        ? pic.width / pic.height
-        : v?.house_style === "old"
-          ? 1700 / 1225
-          : 1800 / 1150;
+      pic && pic.width && pic.height ? pic.width / pic.height : 1800 / 1150;
     return html`<div class="layout" style=${`--house-ar:${ar.toFixed(4)}`}>
       <zephyr-house
         .sign=${this.sign}
