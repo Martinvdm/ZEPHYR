@@ -415,6 +415,11 @@ class ZephyrEngine:
         self.twin_days: deque[dict[str, Any]] = deque(maxlen=7)
         """Per local day: measured (current system) against the twin (OPDRACHT-tweeling-soc-profiel §2.2)."""
         self._twin_carry: dict[str, Any] | None = None
+        self._twin_eur = [0.0, 0.0]
+        """Grid cost (€) since the start, measured (current system) and ZEPHYR's twin (OPEN 2.13)."""
+        self.twin_content_value: float | None = None
+        """€ per kWh left in the battery at the end of the day (average import price × efficiency):
+        values the difference in content so the twin cannot win by leaving the battery emptier."""
         """The part of today from before a restart (OPDRACHT-tweeling-drift-dagtotalen §B): sums and content at 00:00."""
         self._twin_resyncs_kept: list[dict[str, Any]] = []
         self.twin_self_use_w = 0.0
@@ -911,7 +916,14 @@ class ZephyrEngine:
             "delivered_wh_zephyr": sum(t.delivered_wh for t in self._twins.values()),
             "content_kwh_measured": sum(v.report.soc / 100 * v.capacity_kwh for v in real if v.report is not None),
             "content_kwh_zephyr": sum(t.energy_kwh or 0.0 for t in self._twins.values()),
+            "cost_eur_measured": self._twin_eur[0],
+            "cost_eur_zephyr": self._twin_eur[1],
         }
+
+    def add_twin_cost(self, measured_eur: float, zephyr_eur: float) -> None:
+        """Grid cost of a closed quarter: the current system's (measured) and the twin's."""
+        self._twin_eur[0] += measured_eur
+        self._twin_eur[1] += zephyr_eur
 
     def _twin_day_roll(self, now: float, sets: Sequence[SetView]) -> None:
         """Close the day at local midnight (§2.2) and set the twins equal to the real sets (§2.1)."""
@@ -952,7 +964,7 @@ class ZephyrEngine:
                 out[f"{key}_end"] = round(value, 3)
             else:
                 before = float(carry.get(key) or 0.0) if carry is not None else 0.0
-                out[key] = round(value - start[key] + before, 1)
+                out[key] = round(value - start.get(key, 0.0) + before, 4 if key.startswith("cost_") else 1)
         if carry is not None:
             out["restarted"] = True
         # A twin that ends emptier "wins" on import: the difference in content, to correct for.
@@ -961,6 +973,13 @@ class ZephyrEngine:
             - (out["content_kwh_measured_end"] - out["content_kwh_measured_start"]),
             3,
         )
+        worth = self.twin_content_value
+        if worth is not None:
+            # OPEN 2.13: what the twin left in the battery more (or less) is worth that much later.
+            corrected = out["cost_eur_zephyr"] - out["content_diff_kwh"] * worth
+            out["content_value_eur_kwh"] = round(worth, 4)
+            out["cost_eur_zephyr_corrected"] = round(corrected, 4)
+            out["saving_eur"] = round(out["cost_eur_measured"] - corrected, 4)
         return out
 
     def twin_summary(self) -> dict[str, Any] | None:

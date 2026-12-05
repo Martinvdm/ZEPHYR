@@ -236,3 +236,30 @@ def test_a_fresh_twin_runs_as_the_real_set_does() -> None:
         reasons.append((r.setpoint, r.reason.code))
     assert all(sp <= -1800 for sp, _ in reasons), reasons
     assert ReasonCode.IDLE_SMALL not in {code for _, code in reasons}
+
+
+def test_the_saving_in_euros_values_the_difference_in_content() -> None:
+    """OPEN 2.13: the twin imports less by emptying the battery; valued at €0.25 × 0.9 per kWh
+    left behind, its corrected cost is higher than its grid cost."""
+    e = ZephyrEngine(Settings(min_soc=10, max_soc=100), mode=Mode.ZERO_METER)
+    e.enable_twin()
+    e.day_of = lambda _now: "2026-11-29"
+    real = SetView("a", 1, _real(75.0), True, capacity_kwh=CAP)
+    t = 0.0
+    while t < 2 * 3600:
+        e.p1_reported(t, 600.0)
+        e.step(t, [real])
+        t += 10
+    price = 0.25
+    e.add_twin_cost(e.tally_measured.import_wh / 1000 * price, e.tally_virtual.import_wh / 1000 * price)
+    e.twin_content_value = price * 0.9
+    e.p1_reported(t, 600.0)
+    e.step(t, [real])
+    summary = e.twin_summary()
+    assert summary is not None
+    today = summary["days"][-1]
+    assert today["cost_eur_zephyr"] < today["cost_eur_measured"]
+    expected = today["cost_eur_zephyr"] - today["content_diff_kwh"] * price * 0.9
+    assert today["cost_eur_zephyr_corrected"] == pytest.approx(expected, abs=1e-3)
+    assert today["cost_eur_zephyr_corrected"] > today["cost_eur_zephyr"]
+    assert today["saving_eur"] == pytest.approx(today["cost_eur_measured"] - expected, abs=1e-3)

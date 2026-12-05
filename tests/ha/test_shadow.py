@@ -6,6 +6,7 @@ import time
 from datetime import timedelta
 from typing import Any
 
+import pytest
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant import config_entries
 from homeassistant.core import HomeAssistant
@@ -293,3 +294,27 @@ async def test_failed_starts_raise_an_issue(hass: HomeAssistant, fake_sets: Fake
     control._starts_checked = -1e9
     control._watch_starts(now + 31)
     assert ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_START_FAILURES) is None
+
+
+async def test_twin_cost_per_quarter(hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory) -> None:
+    """OPEN 2.13: each closed quarter prices the grid of the current system and of the twin."""
+    entry = await _install_with_p1(hass, fake_sets)
+    for watts in (300, 320, 310):
+        await _p1(hass, freezer, watts, 5.0)
+    control = entry.runtime_data.control
+    costs = entry.runtime_data.costs
+    engine = control.engine
+    saved = list(costs.current)
+    try:
+        costs.current[:] = [{"start": "2026-12-05T10:00:00+01:00", "buy": 0.30, "sell": 0.10}]
+        control.on_cost_quarter()  # the first: only remembers the tallies
+        engine.tally_measured.import_wh += 1000
+        engine.tally_virtual.import_wh += 400
+        engine.tally_virtual.export_wh += 100
+        costs.current.append({"start": "2026-12-05T10:15:00+01:00", "buy": 0.20, "sell": 0.05})
+        control.on_cost_quarter()
+        control.on_cost_quarter()  # the same quarter again: not counted twice
+        assert engine._twin_eur == pytest.approx([0.20, 0.4 * 0.20 - 0.1 * 0.05], abs=0.005)  # the P1 keeps counting
+        assert engine.twin_content_value == pytest.approx((0.30 + 0.20) / 2 * 0.9)
+    finally:
+        costs.current[:] = saved
