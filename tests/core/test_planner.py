@@ -345,3 +345,21 @@ def test_release_needs_a_real_gain() -> None:
     slots = [Slot(0.25, 0.45, 0.1, 0.4, 0.0), Slot(0.25, 0.40, 0.1, 0.1, 0.0)]
     # 0.40 / (0.93 × 0.93) + 0.05 ≈ 0.51 > 0.45: no gain, no release.
     assert not release_buffer(slots, bat, PlannerSettings(buffer_release_hours=8))[0].reserve_free
+
+
+def test_efficiency_per_power_band() -> None:
+    """§6: the band of one set's power decides the efficiency; outside the bands the fixed one."""
+    from zephyr_core.planner import Action, Battery, Slot, step
+
+    bands = ((0.0, 500.0, 0.80), (500.0, 1500.0, 0.88), (1500.0, 1e9, 0.92))
+    bat = Battery(9.0, 2.4, 2.4, 0.93, 0.93, eta_in_bands=bands, eta_out_bands=bands)
+    assert bat.eta_at(False, 0.075, 0.25) == 0.80  # 300 W
+    assert bat.eta_at(False, 0.25, 0.25) == 0.88  # 1 kW
+    assert bat.eta_at(True, 0.6, 0.25) == 0.92  # 2.4 kW
+    assert Battery(9.0, 2.4, 2.4).eta_at(False, 0.075, 0.25) == 0.93  # no bands
+    # Two sets of 1.2 kW: 2 kW total is 1 kW per set.
+    two = Battery(9.0, 2.4, 2.4, 0.93, 0.93, eta_out_bands=bands, sets=2)
+    assert two.eta_at(False, 0.5, 0.25) == 0.88
+    # Delivering 300 W for a quarter costs the battery 0.075 / 0.80 kWh.
+    r = step(Slot(0.25, 0.3, 0.1, 0.075, 0.0), bat, 5.0, Action.DELIVER)
+    assert r.energy_after == pytest.approx(5.0 - 0.075 / 0.80, abs=1e-6)

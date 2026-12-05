@@ -470,3 +470,23 @@ class EnergyCounters:
                 for c in chosen.values()
             ],
         }
+
+
+def band_etas(counters: Iterable[SetCounter], direction: str) -> tuple[tuple[float, float, float], ...]:
+    """§6 for the planner: per AC power band the efficiency measured over all sets (``in``: DC/AC
+    charging, ``out``: AC/DC delivering), only bands with enough energy."""
+    out = []
+    for low, high, name in BANDS:
+        ac = dc = 0.0
+        for counter in counters:
+            for per_band in counter.bands.values():
+                v = per_band.get(name)
+                if v is not None:
+                    ac += v[0] if direction == "in" else v[2]
+                    dc += v[1] if direction == "in" else v[3]
+        if ac < BAND_MIN_KWH or dc <= 0:
+            continue
+        eta = dc / ac if direction == "in" else ac / dc
+        if ETA_RANGE[0] <= eta <= ETA_RANGE[1]:
+            out.append((low, high, round(eta, 4)))
+    return tuple(out)
