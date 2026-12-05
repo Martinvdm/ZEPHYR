@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### 0.8.315 — Tariff core 0.11 and Flanders in the table
+The vendored core of energieprijzen-nl-be is 0.11.0 and the bundled table has the eight Fluvius grid areas with their capacity tariff per year (2026 and 2027; the period with the last start up to today counts, shown excl. VAT) and the Belgian suppliers. Prices for Belgian suppliers follow later: ZEPHYR no longer computes them with the Dutch rules, shows a note under the supplier and a repair, and asks to choose own tariffs for now. Popular in Belgium: ENGIE, Luminus, Eneco, TotalEnergies, Mega and Frank Energie.
+
 ### 0.8.314 — Relay columns filled again
 Diagnostics: *Relay (sent)* shows the switches ZEPHYR sent; *Set itself* and *Total (set)* in *Relay per day* come from what the set reports: `acStatus`, else `packState` (sets without `acStatus`, such as the 2400 AC+, showed "–"). Set card: *Switches* shows what the set did, the tooltip how many ZEPHYR asked. 0 shows as 0. The backend no longer sends `relay`/`relay_24h` as null.
 
