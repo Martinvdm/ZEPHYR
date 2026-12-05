@@ -1,2 +1,0 @@
-### Capacity tariff on the energy bill (Flanders)
-With Belgian tariffs in Flanders the card *Energierekening* gets a line *Capaciteitstarief*: the average of the last 12 monthly peaks (each at least 2.5 kW; fewer months: the known ones) × the tariff of the grid area incl. 6 % VAT / 12. It counts in the expected bill and the year total; without the battery the month's peak as it would have been without shaving.

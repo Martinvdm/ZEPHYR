@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### 0.8.317 — Capacity tariff on the energy bill (Flanders)
+With Belgian tariffs in Flanders the card *Energierekening* gets a line *Capaciteitstarief*: the average of the last 12 monthly peaks (each at least 2.5 kW; fewer months: the known ones) × the tariff of the grid area incl. 6 % VAT / 12. It counts in the expected bill and the year total; without the battery the month's peak as it would have been without shaving.
+
 ### 0.8.316 — Quarter peak: the planner, entities and the card data
 The planner counts a new monthly peak in euros (capacity tariff of the grid area incl. 6 % VAT, per kW per month) and keeps a reserve for peaks: empty = 2 kWh per set, at most 30 % of the usable charge (setting *Reserve for peaks* under Tariffs). New entities in Flanders: *Shave the quarter peak* (switch), *Target peak* (0 = automatic), *Expected quarter peak* and *Month peak*. `zephyr/peak` gives the card *Kwartierpiek* the running quarter, the month, what shaving saved and the last quarter that went over, with its cost per year.
 
