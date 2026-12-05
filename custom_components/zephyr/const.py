@@ -120,6 +120,11 @@ CONF_TARIFF_SUPPLIER: Final = "tariff_supplier"
 CONF_TARIFF_COUNTRY: Final = "tariff_country"
 CONF_TARIFF_REGION: Final = "tariff_region"
 CONF_TARIFF_GRID_AREA: Final = "tariff_grid_area"
+CONF_PEAK_SHAVING: Final = "peak_shaving"
+CONF_PEAK_TARGET: Final = "peak_target_kw"
+CONF_PEAK_MONTH_ENTITY: Final = "peak_month_entity"
+"""OPDRACHT-capaciteitstarief: quarter peak shaving (Flanders), a fixed target (kW, empty = automatic)
+and the meter's month peak (``1-0:1.6.0``)."""
 TARIFF_COUNTRIES: Final = ("NL", "BE")
 TARIFF_REGIONS: Final = ("VL", "WAL", "BRU")
 TARIFF_OWN: Final = "own"

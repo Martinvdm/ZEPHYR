@@ -52,6 +52,9 @@ from .const import (
     CONF_P1_PHASE_EXPORT,
     CONF_P1_SOURCE,
     CONF_P1_VOLTAGE,
+    CONF_PEAK_MONTH_ENTITY,
+    CONF_PEAK_SHAVING,
+    CONF_PEAK_TARGET,
     CONF_PLAN_ALLOW_EXPORT,
     CONF_PLAN_BUFFER,
     CONF_PLAN_BUFFER_RELEASE,
@@ -274,6 +277,10 @@ FIELDS: Final[tuple[Field, ...]] = (
     Field(CONF_TARIFF_REGION, "tariffs", "select", None, options=TARIFF_REGIONS, optional=True, show_if=_BELGIUM),
     Field(CONF_TARIFF_GRID_AREA, "tariffs", "select", None, optional=True, show_if=_BELGIUM),
     Field(CONF_TARIFF_SUPPLIER, "tariffs", "select", TARIFF_OWN),
+    # OPDRACHT-capaciteitstarief: quarter peak shaving, only in Belgium (Flanders); live.
+    Field(CONF_PEAK_SHAVING, "tariffs", "bool", False, show_if=_BELGIUM),
+    Field(CONF_PEAK_TARGET, "tariffs", "number", None, "kW", 2.5, 25, 0.1, optional=True, show_if=_BELGIUM),
+    Field(CONF_PEAK_MONTH_ENTITY, "tariffs", "entity", device_class="power", optional=True, show_if=_BELGIUM),
     # P4: own margins, € excl. VAT; empty = the value in the central table for the chosen supplier.
     Field(CONF_TARIFF_MARKUP_IMPORT, "tariffs", "number", None, "€/kWh", -1, 1, "any", optional=True, tariff=True),
     Field(CONF_TARIFF_MARKUP_EXPORT, "tariffs", "number", None, "€/kWh", -1, 1, "any", optional=True, tariff=True),

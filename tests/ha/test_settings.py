@@ -568,3 +568,30 @@ async def test_country_follows_the_supplier_or_home_assistant(
     await hass.async_block_till_done()
     await client.send_json_auto_id({"type": "zephyr/settings/get"})
     assert (await client.receive_json())["result"]["tariff_country"] == "NL"  # an existing installation keeps NL
+
+
+async def test_peak_shaving_only_in_flanders(hass: HomeAssistant, fake_sets: FakeSets, hass_ws_client: WebSocketGenerator) -> None:
+    """OPDRACHT-capaciteitstarief: on only with Belgian tariffs in Flanders; the meter's month peak counts."""
+    hass.config.country = "NL"
+    entry = await _install_with_p1(hass, fake_sets)
+    control = entry.runtime_data.control
+    assert control is not None
+    client = await hass_ws_client(hass)
+
+    async def put(changes: dict[str, Any]) -> None:
+        await client.send_json_auto_id({"type": "zephyr/settings/set", "changes": changes})
+        assert (await client.receive_json())["result"]["ok"] is True
+        await hass.async_block_till_done()
+
+    await put({"peak_shaving": True})
+    assert not control.engine.peak.enabled  # the Netherlands
+    await put({"tariff_country": "BE", "tariff_region": "WAL"})
+    assert not entry.runtime_data.control.engine.peak.enabled  # Wallonia: no capacity tariff
+    hass.states.async_set("sensor.month_peak", "4.2", {"unit_of_measurement": "kW", "device_class": "power"})
+    await put({"tariff_region": "VL", "peak_target_kw": 3.5, "peak_month_entity": "sensor.month_peak"})
+    control = entry.runtime_data.control
+    assert control.engine.peak.enabled and control.engine.peak.target_kw() == 3.5
+    control.async_step()
+    assert control.engine.peak.meter_month_peak_kw == 4.2
+    await put({"peak_target_kw": None})
+    assert entry.runtime_data.control.engine.peak.target_kw() == 4.2

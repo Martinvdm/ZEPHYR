@@ -827,6 +827,21 @@
         "label": "Netgebied",
         "help": "Het gebied van je netbeheerder.",
         "more": "Het netgebied bepaalt de nettarieven en in Vlaanderen het capaciteitstarief (€ per kW van je gemiddelde maandpiek)."
+      },
+      "peak_shaving": {
+        "label": "Kwartierpiek afvlakken",
+        "help": "Houdt je kwartierafname onder de doelpiek (capaciteitstarief).",
+        "more": "Vlaanderen rekent het gemiddelde van je laatste 12 maandpieken; een maandpiek is je hoogste gemiddelde afname over één kwartier, minstens 2,5 kW. ZEPHYR telt het lopende kwartier en laat de accu meer leveren, of minder uit het net laden, zodra het kwartier boven het doel zou eindigen. Laden uit het net blijft altijd onder het doel. Alleen in België, Vlaanderen."
+      },
+      "peak_target_kw": {
+        "label": "Doelpiek",
+        "help": "Leeg: de maandpiek tot nu.",
+        "more": "Automatisch (leeg): het hoogste van 2,5 kW en de piek van deze maand tot nu. ZEPHYR voorkomt dan alleen een nieuwe, hogere maandpiek. Een vaste doelpiek (bijv. 3,5 kW) geldt de hele maand; lager dan 2,5 kW levert niets op."
+      },
+      "peak_month_entity": {
+        "label": "Maandpiek van de meter",
+        "help": "Optioneel: de piek van deze maand volgens de meter.",
+        "more": "Een Belgische meter geeft de piek van deze maand (1-0:1.6.0); DSMR en HomeWizard tonen die als sensor. ZEPHYR gaat dan uit van de piek van de meter, ook na een herstart. Zonder sensor telt ZEPHYR de piek zelf."
       }
     },
     "restarting": "ZEPHYR start opnieuw met de nieuwe instellingen…",
@@ -1243,6 +1258,8 @@
       "plan_export": "terugleveren",
       "pulsing_load": "pulserende last",
       "keep_awake": "wakker houden",
+      "peak_shaving": "kwartierpiek",
+      "peak_exceeded": "piek overschreden",
       "plan_hold_export": "vasthouden",
       "reserve_charge": "reserve"
     },

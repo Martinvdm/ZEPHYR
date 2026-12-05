@@ -13,6 +13,7 @@ goes to the first available set until M7c.
 
 from __future__ import annotations
 
+import math
 from collections import deque
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
@@ -28,6 +29,7 @@ from .grid_filter import GridFilter
 from .grid_guard import NOMINAL_V, PHASES, GridGuard, PhaseReading
 from .models import AcMode, GridReverse, SetReport
 from .p1_profile import P1Profile
+from .peak import PeakShaver
 from .planner import Action as PlanAction
 from .pulsing import PulseDetector
 from .settings import Settings
@@ -115,6 +117,8 @@ class ReasonCode(StrEnum):
     PLAN_EXPORT = "plan_export"
     PULSING_LOAD = "pulsing_load"
     KEEP_AWAKE = "keep_awake"
+    PEAK_SHAVING = "peak_shaving"
+    PEAK_EXCEEDED = "peak_exceeded"
 
 
 DELIBERATE_CHARGE = frozenset({ReasonCode.FAST_CHARGE, ReasonCode.RECHARGE_MIN, ReasonCode.RESERVE_CHARGE, ReasonCode.PLAN_CHARGE})
@@ -184,6 +188,14 @@ REASON_TEXT: dict[ReasonCode, tuple[str, str]] = {
     ReasonCode.KEEP_AWAKE: (
         "Demand dipped: the battery stays awake at {power} W (the house uses at least {house} W).",
         "Vraag even weg: de accu blijft wakker op {power} W (het huis gebruikt minstens {house} W).",
+    ),
+    ReasonCode.PEAK_SHAVING: (
+        "Quarter peak: the battery at {power} W keeps this quarter under {target} kW.",
+        "Kwartierpiek: de accu op {power} W houdt dit kwartier onder {target} kW.",
+    ),
+    ReasonCode.PEAK_EXCEEDED: (
+        "Quarter peak above {target} kW: the battery delivers {power} W to keep the new peak low.",
+        "Kwartierpiek boven {target} kW: de accu levert {power} W om de nieuwe piek laag te houden.",
     ),
     ReasonCode.PULSING_LOAD: (
         "Pulsing load (every {period} s, {low}-{high} W): the battery holds the base load, {power} W.",
@@ -318,6 +330,10 @@ class ZephyrEngine:
         self.mode = mode
         self.controller = ZeroMeterController(self.settings)
         self.grid_guard = GridGuard(self.settings.main_fuse, self.settings.fuse_margin, self.settings.max_grid_import)
+        self.peak = PeakShaver()
+        """Quarter peak shaving (OPDRACHT-capaciteitstarief): configured by the HA layer, only in Flanders."""
+        self.wall_of: Callable[[float], float | None] = lambda _now: None
+        """Wall-clock time (s since the epoch) for the clock quarters (set by the HA layer)."""
         self.grid_filter = GridFilter(self.settings)
         self.pulsing = PulseDetector(self.settings.step_threshold)
         """Pulsing load (OPDRACHT-accu-naar-net §3.3): hold the base load instead of following."""
@@ -586,6 +602,10 @@ class ZephyrEngine:
         self._p1_value = value
         self._p1_measured = measured
         self._p1_at = now
+        wall = self.wall_of(now)
+        if wall is not None:
+            day = self.day_of(now)
+            self.peak.observe(wall, None if day is None else day[:7], value)
 
     # --- the step ---------------------------------------------------------
 
@@ -700,8 +720,12 @@ class ZephyrEngine:
             self.controller.reset(now)
         elif self.mode is Mode.FORECAST:
             total, reason = self._forecast(now, primary, usable, blocked)
+            total, reason = self._shave_peak(now, total, reason, primary, usable, discharge_blocked)
         else:
             total, reason = self._zero_meter(now, primary, usable, blocked)
+            total, reason = self._shave_peak(now, total, reason, primary, usable, discharge_blocked)
+        if reason.code not in (ReasonCode.PEAK_SHAVING, ReasonCode.PEAK_EXCEEDED) and not reason.params.get("peak"):
+            self.peak.applied(0.0, 0.0)
         total, reason = self._guard_grid(now, total, reason, usable, phases or ())
         if self.mode is Mode.FORECAST and total and reason.code in (ReasonCode.PLAN_CHARGE, ReasonCode.PLAN_EXPORT):
             self._fixed = total
@@ -737,7 +761,9 @@ class ZephyrEngine:
             self.distributor.reset()
             targets.update(self._recharge)
         elif group is not None and not all_standby and not waiting_for_p1:
-            targets.update(self._distribute(now, total, group, reason, blocked))
+            # Peak shaving delivers also when the plan holds (§3): only the real blocks count then.
+            shaving = reason.code in (ReasonCode.PEAK_SHAVING, ReasonCode.PEAK_EXCEEDED)
+            targets.update(self._distribute(now, total, group, reason, discharge_blocked if shaving else blocked))
         else:
             self.distributor.reset()
             if primary is not None and total:
@@ -769,6 +795,38 @@ class ZephyrEngine:
             battery_power=sum(v.report.battery_power_ac for v in sets if v.report is not None and v.online),
             measured_grid_power=self._p1_measured,
         )
+
+    def peak_view(self, wall: float) -> dict[str, Any]:
+        """Quarter peak shaving now (diagnostics, panel)."""
+        return self.peak.view(wall, self._p1_value)
+
+    def _shave_peak(
+        self, now: float, total: int, reason: Reason, primary: SetView, usable: Sequence[SetView], discharge_blocked: bool
+    ) -> tuple[int, Reason]:
+        """OPDRACHT-capaciteitstarief §3: keep the quarter average under the target. Lowers grid
+        charging first, then lets the battery deliver, also when the plan holds. Charging keeps its
+        reason (with ``peak``), so plan L does not restart; delivering gets ``peak_shaving``."""
+        wall = self.wall_of(now)
+        grid = self._p1_value
+        if wall is None or grid is None or not self.peak.enabled:
+            return total, reason
+        battery = sum(v.report.battery_power_ac for v in usable if v.report is not None)
+        ceiling = self.peak.ceiling(wall, grid, battery)
+        if ceiling is None or total <= ceiling:
+            return total, reason
+        target = round(self.peak.target_kw(), 2)
+        if ceiling >= 0 and reason.code in (ReasonCode.PLAN_CHARGE, ReasonCode.FAST_CHARGE):
+            limited = int(ceiling) // 10 * 10
+            self.peak.applied(total, limited)
+            return limited, Reason(reason.code, {**reason.params, "power": limited, "peak": target})
+        _, deliver, _ = self._group_limits(primary, discharge_blocked)
+        limited = max(math.floor(ceiling / 10) * 10, -(int(deliver) // 10 * 10))
+        if limited >= total:
+            return total, reason
+        self.peak.applied(total, limited)
+        self.controller.reset(now)
+        code = ReasonCode.PEAK_EXCEEDED if self.peak.missed else ReasonCode.PEAK_SHAVING
+        return limited, Reason(code, {"power": abs(limited), "target": target})
 
     def _guard_grid(
         self, now: float, total: int, reason: Reason, usable: Sequence[SetView], phases: Sequence[PhaseReading]

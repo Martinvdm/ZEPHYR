@@ -827,6 +827,21 @@
         "label": "Grid area",
         "help": "Your grid operator area.",
         "more": "The grid area sets the network tariffs and, in Flanders, the capacity tariff (€ per kW of your average monthly peak)."
+      },
+      "peak_shaving": {
+        "label": "Shave the quarter peak",
+        "help": "Keeps your quarter import under the target peak (capacity tariff).",
+        "more": "Flanders bills the average of your last 12 monthly peaks; a monthly peak is your highest average import over one quarter of an hour, at least 2.5 kW. ZEPHYR counts the running quarter and lets the battery deliver more, or charge less from the grid, as soon as the quarter would end above the target. Charging from the grid always stays under the target. Only in Belgium, Flanders."
+      },
+      "peak_target_kw": {
+        "label": "Target peak",
+        "help": "Empty: the month peak so far.",
+        "more": "Automatic (empty): the highest of 2.5 kW and the peak of this month so far. ZEPHYR then only avoids a new, higher monthly peak. A fixed target (e.g. 3.5 kW) holds the whole month; lower than 2.5 kW brings nothing."
+      },
+      "peak_month_entity": {
+        "label": "Month peak of the meter",
+        "help": "Optional: the meter's peak of this month.",
+        "more": "A Belgian meter reports the peak of this month (1-0:1.6.0); DSMR and HomeWizard show it as a sensor. ZEPHYR then starts from the meter's peak, also after a restart. Without it ZEPHYR counts the peak itself."
       }
     },
     "restarting": "ZEPHYR is restarting with the new settings…",
@@ -1243,6 +1258,8 @@
       "plan_export": "exporting",
       "pulsing_load": "pulsing load",
       "keep_awake": "staying awake",
+      "peak_shaving": "quarter peak",
+      "peak_exceeded": "peak exceeded",
       "plan_hold_export": "holding",
       "reserve_charge": "reserve"
     },
