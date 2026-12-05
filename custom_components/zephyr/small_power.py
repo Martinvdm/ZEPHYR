@@ -30,6 +30,7 @@ from .core.small_power import (
     PassiveBands,
     SetCheck,
     abort_reason,
+    foreign_detail,
     partial,
     preflight,
     proposal,
@@ -203,7 +204,11 @@ class SmallPower:
                     foreign_age_s=None if foreign is None else now - foreign,
                 )
             )
-        return preflight(shadow=control.shadow, sets=checks, house_w=self._house_w(), p1_ok=self._p1_ok(), busy=self._busy())
+        out = preflight(shadow=control.shadow, sets=checks, house_w=self._house_w(), p1_ok=self._p1_ok(), busy=self._busy())
+        for item in out:
+            if item["code"] == "foreign":
+                item.update(foreign_detail(list(control.foreign_changes), now))
+        return out
 
     async def async_start(self) -> list[dict[str, Any]]:
         """Start the measurement; returns why not (empty: started)."""

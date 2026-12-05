@@ -97,6 +97,7 @@ from .core.self_use import (
 )
 from .core.settings import Settings
 from .core.shortfall import ShortfallWatch, sample_from
+from .core.small_power import ForeignChange
 from .core.solar_now import CounterPower, total, watts
 from .core.stroom import ZERO_REASONS, RegulationLog, ZeroScore
 from .core.test_summary import IdleSmall, summarize
@@ -241,6 +242,8 @@ class ZephyrControl:
         self._shadow_limits: dict[str, tuple[int | None, int, int]] = {}
         """Per set in shadow mode: report timestamp and limits (in, out) last seen."""
         self.foreign_in_shadow: dict[str, float] = {}
+        self.foreign_changes: deque[ForeignChange] = deque(maxlen=50)
+        """Every limit change by another system (OPDRACHT-klein-vermogen-vreemde-sturing)."""
         """Per set: when (monotonic) its limits last changed in shadow mode without a write of ZEPHYR."""
         self._smartmode_issues: dict[str, int] = {}
         """Per set: does the last checked report show the fall-back to smartMode 0 (one count per fall-back)."""
@@ -1844,6 +1847,17 @@ class ZephyrControl:
                     before=[before[1], before[2]],
                 )
             self.foreign_in_shadow[key] = now
+            d_in, d_out = seen[1] - before[1], seen[2] - before[2]
+            output = abs(d_out) >= abs(d_in)
+            self.foreign_changes.append(
+                ForeignChange(
+                    at=now,
+                    set=coordinator.display_name,
+                    limit="output" if output else "input",
+                    from_w=int(before[2] if output else before[1]),
+                    to_w=int(seen[2] if output else seen[1]),
+                )
+            )
 
     SMARTMODE_ISSUE_AT = 4
     """Fall-backs to smartMode 0 within an hour from which the user gets a repair (scan #4)."""
