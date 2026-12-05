@@ -590,7 +590,10 @@
           "min_power_charge": "Smallest charging power (W)",
           "min_power_restart_margin": "Restart margin (W)",
           "all_sets_active": "All sets active",
-          "equal_power": "Equal power per set"
+          "equal_power": "Equal power per set",
+          "tariff_country": "Country",
+          "tariff_region": "Region (Belgium)",
+          "tariff_grid_area": "Grid area (Belgium)"
         },
         "data_description": {
           "p1_entity": "A meter that reports every second controls best. With corrections (EV, air conditioning) you can choose the corrected sensor of your current setup.",
@@ -669,7 +672,10 @@
           "min_power_charge": "Below this the set stops charging. Empty = the standard of the model.",
           "min_power_restart_margin": "After a stop the demand must be this much above the smallest power before the set starts again.",
           "all_sets_active": "Several sets: every set works as soon as each gets at least its smallest power, instead of adding sets one by one.",
-          "equal_power": "Several sets: every working set gets the same power, instead of by capacity and charge level."
+          "equal_power": "Several sets: every working set gets the same power, instead of by capacity and charge level.",
+          "tariff_country": "The suppliers of this country. Empty: of the supplier, else your Home Assistant country.",
+          "tariff_region": "Flanders, Wallonia or Brussels.",
+          "tariff_grid_area": "Your grid operator area; it sets the capacity tariff."
         }
       }
     },
@@ -744,6 +750,13 @@
       "options": {
         "23": "23:00–07:00 (most used)",
         "21": "21:00–07:00"
+      }
+    },
+    "tariff_region": {
+      "options": {
+        "VL": "Flanders",
+        "WAL": "Wallonia",
+        "BRU": "Brussels"
       }
     }
   },

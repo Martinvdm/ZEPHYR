@@ -812,6 +812,21 @@
         "label": "Equal power per set",
         "help": "Several sets: every working set gets the same power.",
         "more": "Normally the share follows the capacity of each set, and the fuller set delivers more (the emptier set charges more), so the sets stay level. With equal power every set gets the same, whatever its charge level; they then drift apart until one reaches its limit."
+      },
+      "tariff_country": {
+        "label": "Country",
+        "help": "The suppliers of this country.",
+        "more": "ZEPHYR only lists suppliers of this country. Empty: the country of the chosen supplier, else the country of Home Assistant (NL when it is neither NL nor BE)."
+      },
+      "tariff_region": {
+        "label": "Region",
+        "help": "Flanders, Wallonia or Brussels.",
+        "more": "In Belgium grid tariffs and levies differ per region. Only Flanders has a capacity tariff for now."
+      },
+      "tariff_grid_area": {
+        "label": "Grid area",
+        "help": "Your grid operator area.",
+        "more": "The grid area sets the network tariffs and, in Flanders, the capacity tariff (€ per kW of your average monthly peak)."
       }
     },
     "restarting": "ZEPHYR is restarting with the new settings…",
@@ -855,7 +870,9 @@
       "excluded_needs_counter": "The climate entity only works together with the air conditioner's energy counter. Choose the counter or clear the climate entity.",
       "failed": "Saving failed. Please try again.",
       "range": "Choose a value from {min} to {max}{unit}.",
-      "entity_domain": "This field expects a {domain} entity"
+      "entity_domain": "This field expects a {domain} entity",
+      "wrong_country": "This supplier is not in the chosen country.",
+      "wrong_region": "This grid area is not in the chosen region."
     },
     "vac_active": "On vacation",
     "vac_home": "At home",

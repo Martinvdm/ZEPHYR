@@ -75,15 +75,18 @@ from .const import (
     CONF_TARGET_GRID_CHARGE,
     CONF_TARGET_GRID_DELIVER,
     CONF_TARIFF_ADVANCE_MONTH,
+    CONF_TARIFF_COUNTRY,
     CONF_TARIFF_FIXED_FEED_IN,
     CONF_TARIFF_FIXED_FEED_IN_COST,
     CONF_TARIFF_FIXED_MONTH,
     CONF_TARIFF_FIXED_SUPPLY,
     CONF_TARIFF_FIXED_SUPPLY_OFFPEAK,
+    CONF_TARIFF_GRID_AREA,
     CONF_TARIFF_MARKUP_EXPORT,
     CONF_TARIFF_MARKUP_EXPORT_IN_SALDO,
     CONF_TARIFF_MARKUP_IMPORT,
     CONF_TARIFF_OFFPEAK_FROM,
+    CONF_TARIFF_REGION,
     CONF_TARIFF_SUPPLIER,
     CONF_VACATION_AWAY,
     CONF_WORKDAY_ENTITY,
@@ -101,8 +104,10 @@ from .const import (
     OFFPEAK_FROM,
     P1_SOURCE_PAIR,
     P1_SOURCE_SINGLE,
+    TARIFF_COUNTRIES,
     TARIFF_FIXED,
     TARIFF_OWN,
+    TARIFF_REGIONS,
 )
 from .core.settings import Settings
 
@@ -169,6 +174,7 @@ _ZEPHYR_CURTAILS: Final = (CONF_CURTAIL_MODE, (CURTAIL_ZEPHYR,))
 _HAS_COUNTER: Final = (CONF_EXCLUDED_ENERGY, ("*",))
 _HAS_FORECAST: Final = (CONF_PRICE_FORECAST_ENTITY, ("*",))
 _FIXED: Final = (CONF_TARIFF_SUPPLIER, (TARIFF_FIXED,))
+_BELGIUM: Final = (CONF_TARIFF_COUNTRY, ("BE",))
 
 _S = Settings()
 
@@ -263,6 +269,10 @@ FIELDS: Final[tuple[Field, ...]] = (
     ),
     Field(CONF_COST_IMPORT_COUNTERS, "sources", "entities", device_class="energy", optional=True, reload=True, section="counters"),
     Field(CONF_COST_EXPORT_COUNTERS, "sources", "entities", device_class="energy", optional=True, reload=True, section="counters"),
+    # OPDRACHT-tarieven-land-netgebied: country first (filters the suppliers); in Belgium region and grid area.
+    Field(CONF_TARIFF_COUNTRY, "tariffs", "select", None, options=TARIFF_COUNTRIES, optional=True),
+    Field(CONF_TARIFF_REGION, "tariffs", "select", None, options=TARIFF_REGIONS, optional=True, show_if=_BELGIUM),
+    Field(CONF_TARIFF_GRID_AREA, "tariffs", "select", None, optional=True, show_if=_BELGIUM),
     Field(CONF_TARIFF_SUPPLIER, "tariffs", "select", TARIFF_OWN),
     # P4: own margins, € excl. VAT; empty = the value in the central table for the chosen supplier.
     Field(CONF_TARIFF_MARKUP_IMPORT, "tariffs", "number", None, "€/kWh", -1, 1, "any", optional=True, tariff=True),
@@ -335,14 +345,21 @@ def _number(field: Field, value: Any) -> tuple[float | None, str | None]:
     return number, None
 
 
-def _check(field: Field, value: Any, suppliers: Iterable[str], entity_ok: Callable[[str], bool]) -> tuple[Any, str | None]:
+def _check(
+    field: Field, value: Any, suppliers: Iterable[str], entity_ok: Callable[[str], bool], choices: Mapping[str, Iterable[str]] | None = None
+) -> tuple[Any, str | None]:
     """The value to store for one field, or an error code."""
     if field.kind == "number":
         return _number(field, value)
     if field.kind == "bool":
         return (value, None) if isinstance(value, bool) else (None, "not_a_bool")
     if field.kind == "select":
-        allowed = set(field.options) if field.options else set(suppliers)
+        if field.options:
+            allowed = set(field.options)
+        elif choices is not None and field.key in choices:
+            allowed = set(choices[field.key])
+        else:
+            allowed = set(suppliers)
         if field.multiple:
             if not isinstance(value, list) or (not value and not field.may_be_empty):
                 return None, "choose_one"
@@ -396,6 +413,7 @@ def apply_changes(
     *,
     suppliers: Iterable[str] = (TARIFF_OWN,),
     entity_ok: Callable[[str], bool] = lambda _e: True,
+    choices: Mapping[str, Iterable[str]] | None = None,
 ) -> ChangeResult:
     """New options after ``changes`` (key → value) and ``reset`` (keys back to the standard value).
 
@@ -420,7 +438,7 @@ def apply_changes(
             else:
                 errors[key] = "required"
             continue
-        stored, error = _check(field, value, supplier_keys, entity_ok)
+        stored, error = _check(field, value, supplier_keys, entity_ok, choices)
         if error is not None:
             errors[key] = error
         else:

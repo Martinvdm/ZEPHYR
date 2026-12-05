@@ -812,6 +812,21 @@
         "label": "Gelijk vermogen per set",
         "help": "Meerdere sets: elke werkende set krijgt hetzelfde vermogen.",
         "more": "Normaal volgt het aandeel de capaciteit van elke set, en levert de vollere set meer (laadt de legere set meer), zodat de sets gelijk blijven. Met gelijk vermogen krijgt elke set hetzelfde, wat zijn laadniveau ook is; ze lopen dan uit elkaar tot er een zijn grens haalt."
+      },
+      "tariff_country": {
+        "label": "Land",
+        "help": "De leveranciers van dit land.",
+        "more": "ZEPHYR toont alleen leveranciers van dit land. Leeg: het land van de gekozen leverancier, anders het land van Home Assistant (NL als dat geen NL of BE is)."
+      },
+      "tariff_region": {
+        "label": "Gewest",
+        "help": "Vlaanderen, Wallonië of Brussel.",
+        "more": "In België verschillen nettarieven en heffingen per gewest. Alleen Vlaanderen heeft voorlopig een capaciteitstarief."
+      },
+      "tariff_grid_area": {
+        "label": "Netgebied",
+        "help": "Het gebied van je netbeheerder.",
+        "more": "Het netgebied bepaalt de nettarieven en in Vlaanderen het capaciteitstarief (€ per kW van je gemiddelde maandpiek)."
       }
     },
     "restarting": "ZEPHYR start opnieuw met de nieuwe instellingen…",
@@ -855,7 +870,9 @@
       "excluded_needs_counter": "De klimaat-entiteit werkt alleen samen met de energieteller van de airco. Kies de teller of maak de klimaat-entiteit leeg.",
       "failed": "Bewaren lukte niet. Probeer het opnieuw.",
       "range": "Kies een waarde van {min} tot en met {max}{unit}.",
-      "entity_domain": "Dit veld verwacht een {domain}-entiteit"
+      "entity_domain": "Dit veld verwacht een {domain}-entiteit",
+      "wrong_country": "Deze leverancier hoort niet bij het gekozen land.",
+      "wrong_region": "Dit netgebied hoort niet bij het gekozen gewest."
     },
     "vac_active": "Op vakantie",
     "vac_home": "Thuis",

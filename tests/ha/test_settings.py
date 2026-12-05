@@ -207,6 +207,8 @@ def _example(hass: HomeAssistant, key: str, suppliers: list[str]) -> dict[str, A
 @pytest.mark.parametrize("key", list(BY_KEY))
 async def test_settings_set_every_key(hass: HomeAssistant, fake_sets: FakeSets, hass_ws_client: WebSocketGenerator, key: str) -> None:
     """Live fields change without a reload; sources reload ZEPHYR (SPEC-ui §3.4)."""
+    if key == "tariff_grid_area":
+        pytest.skip("the shipped table has no Belgian grid areas yet; see test_country_region_and_grid_area")
     entry = await _install_with_p1(hass, fake_sets)
     runtime = entry.runtime_data
     assert runtime.tariffs is not None and runtime.tariffs.table is not None
@@ -503,3 +505,66 @@ async def test_main_fuse_follows_the_connection(hass: HomeAssistant, fake_sets: 
     fields = {f["key"]: f for g in (await client.receive_json())["result"]["groups"] for f in g["fields"]}
     assert fields["main_fuse"]["value"] is None and fields["main_fuse"]["auto_value"] == 35
     assert "group_fuse" not in fields  # one set: no circuit of the sets
+
+
+async def test_country_region_and_grid_area(hass: HomeAssistant, fake_sets: FakeSets, hass_ws_client: WebSocketGenerator) -> None:
+    """OPDRACHT-tarieven-land-netgebied."""
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, str(Path(__file__).parents[1] / "core"))
+    from test_tariff_country import belgian_table
+
+    from custom_components.zephyr.core.tariff_table import TariffTable
+
+    hass.config.country = "DE"
+    entry = await _install_with_p1(hass, fake_sets)
+    entry.runtime_data.tariffs.table = TariffTable(belgian_table())
+    client = await hass_ws_client(hass)
+
+    async def view() -> dict[str, Any]:
+        await client.send_json_auto_id({"type": "zephyr/settings/get"})
+        return (await client.receive_json())["result"]
+
+    async def put(changes: dict[str, Any]) -> dict[str, Any]:
+        await client.send_json_auto_id({"type": "zephyr/settings/set", "changes": changes})
+        result = (await client.receive_json())["result"]
+        await hass.async_block_till_done()
+        return result
+
+    got = await view()
+    assert got["tariff_country"] == "NL"  # DE is neither NL nor BE
+    fields = {f["key"]: f for g in got["groups"] for f in g["fields"]}
+    choices = {c["value"]: c for c in fields["tariff_supplier"]["choices"]}
+    assert choices["be_dynamic"]["country"] == "BE" and choices["frank_energie"]["country"] == "NL"
+    assert "country" not in choices["own"] and "country" not in choices["fixed"]
+    assert got["capacity_tariff"] is None and [a["value"] for a in got["grid_areas"]["WAL"]] == ["ores_namur"]
+
+    # A Belgian supplier while the country is NL: refused.
+    result = await put({"tariff_supplier": "be_dynamic"})
+    assert result["errors"] == {"tariff_supplier": "wrong_country"}
+    # Belgium, Wallonia, but a Flemish grid area: refused.
+    result = await put({"tariff_country": "BE", "tariff_region": "WAL", "tariff_grid_area": "fluvius_halle_vilvoorde"})
+    assert result["errors"] == {"tariff_grid_area": "wrong_region"}
+    result = await put(
+        {"tariff_country": "BE", "tariff_region": "VL", "tariff_grid_area": "fluvius_halle_vilvoorde", "tariff_supplier": "be_dynamic"}
+    )
+    assert result["ok"] is True
+    entry.runtime_data.tariffs.table = TariffTable(belgian_table())  # the reload read the shipped table again
+    got = await view()
+    assert got["tariff_country"] == "BE"
+    assert got["capacity_tariff"]["eur_per_kw_year"] == 59.1 and got["capacity_tariff"]["min_kw"] == 2.5
+
+
+async def test_country_follows_the_supplier_or_home_assistant(
+    hass: HomeAssistant, fake_sets: FakeSets, hass_ws_client: WebSocketGenerator
+) -> None:
+    hass.config.country = "BE"
+    entry = await _install_with_p1(hass, fake_sets)
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id({"type": "zephyr/settings/get"})
+    assert (await client.receive_json())["result"]["tariff_country"] == "BE"
+    hass.config_entries.async_update_entry(entry, options={**entry.options, "tariff_supplier": "frank_energie"})
+    await hass.async_block_till_done()
+    await client.send_json_auto_id({"type": "zephyr/settings/get"})
+    assert (await client.receive_json())["result"]["tariff_country"] == "NL"  # an existing installation keeps NL
