@@ -382,7 +382,9 @@
     },
     "cycles_before": "Cycles before ZEPHYR",
     "cycles_before_help": "ZEPHYR counts from its installation. Fill in what the set already had (e.g. from the Zendure app) if you want to see the total. Another integration may count cycles differently; small differences are normal. Empty = 0.",
-    "cycles_before_bad": "Enter a number between 0 and 100,000."
+    "cycles_before_bad": "Enter a number between 0 and 100,000.",
+    "calibrating_since": "Calibrating since {since}",
+    "calibrating_note": "The set is correcting its state of charge. Delivering waits until it is done, at the latest until {until}; charging is allowed."
   },
   "settings": {
     "title": "Settings",

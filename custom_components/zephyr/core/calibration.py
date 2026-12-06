@@ -19,7 +19,7 @@ Pure logic, no Home Assistant; the HA layer feeds it the battery state and store
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any, Final
 
@@ -112,3 +112,34 @@ class Calibration:
             "set_calibrating": self.calibrating,
             "last_event": self.last_event,
         }
+
+
+SET_CALIBRATION_MAX: Final = REST_MAX
+"""How long ZEPHYR holds delivering while a set calibrates by itself (``socStatus`` 1)."""
+
+
+@dataclass(slots=True)
+class SetCalibration:
+    """A set that calibrates by itself (``socStatus`` 1), also without a due calibration.
+
+    While it does, the set does not deliver: the battery management is busy at the top of the
+    curve (seen 6-12: a start from standby at 97 % delivered a third of what was asked, one pack
+    resting). At most ``SET_CALIBRATION_MAX`` per episode, so a set stuck on 1 does not block
+    delivering for good.
+    """
+
+    since: dict[str, datetime] = field(default_factory=dict)
+
+    def update(self, key: str, calibrating: bool, now: datetime) -> bool:
+        """Feed one set; True while delivering waits for it."""
+        if not calibrating:
+            self.since.pop(key, None)
+            return False
+        start = self.since.setdefault(key, now)
+        return now - start < SET_CALIBRATION_MAX
+
+    def view(self, key: str) -> dict[str, Any] | None:
+        start = self.since.get(key)
+        if start is None:
+            return None
+        return {"since": start.isoformat(), "until": (start + SET_CALIBRATION_MAX).isoformat()}

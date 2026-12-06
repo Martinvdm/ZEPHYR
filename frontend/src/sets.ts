@@ -98,6 +98,8 @@ export interface SetInfo {
   packs: Pack[];
   /** Set delivers or charges less than asked (OPDRACHT-set-vermogen-temperatuur §2.2). */
   shortfall?: ShortfallView | null;
+  /** The set calibrates by itself (socStatus 1): delivering waits until it is done, at most until ``until``. */
+  calibration?: { since: string; until: string } | null;
   /** Off-grid socket (``gridOffMode``); absent when the set does not report it (OPDRACHT-offgrid-stopcontact). */
   offgrid?: OffGrid | null;
 }
@@ -1051,6 +1053,18 @@ export class ZephyrSets extends LitElement {
         <h2>${this.tr("sets.in_set")}</h2>
         <span class="muted">${this.tr("sets.pack_power_note")}</span>
       </div>
+      ${
+        s.calibration
+          ? html`<div class="sf">
+              <div class="sf-title">
+                ${this.tr("sets.calibrating_since", { since: clock(s.calibration.since, this.locale, this.timeZone) })}
+              </div>
+              <div class="muted">
+                ${this.tr("sets.calibrating_note", { until: clock(s.calibration.until, this.locale, this.timeZone) })}
+              </div>
+            </div>`
+          : nothing
+      }
       <div class="grid">
         ${s.packs.map((p) => {
           const status = p.cell_status;
