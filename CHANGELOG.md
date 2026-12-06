@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### 0.8.327 — An air conditioner that is off shows 0 W
+- An air conditioner whose climate entity is off now shows 0 W in the house picture and the consumers, even when its power or current sensor reports more. Indoor units on one outdoor unit can each report the outdoor unit's current, so a unit that was off showed the power of the one that was on.
+
 ### 0.8.326 — Smallest power measured for the 2400 Pro, fields hidden for measured models
 - The SolarFlow 2400 Pro now has its measured smallest power: 100 W delivering and 100 W charging, never below 30 W and 50 W.
 - Settings, *Battery and limits*: *Smallest delivering power* and *Smallest charging power* are hidden when every set is a measured model (2400 AC+, 2400 Pro) and you did not set them yourself.
