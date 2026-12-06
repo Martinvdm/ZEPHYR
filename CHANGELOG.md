@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### 0.8.344 — Settings: every sensor field the same width, wider while choosing
+- Sensor fields are 280 px at rest, single sensors and lists of sensors alike, and grow to up to 520 px while you choose. The name stays in the field with the entity id below it.
+
 ### 0.8.343 — Solar forecast from Forecast.Solar no longer doubled
 Issue #394, OPDRACHT-zonverwachting-forecast-solar-dubbel.
 - A forecast from the Energy dashboard is aligned to whole hours per source before the sources are added up, and each period is converted with its own length. Before, the shortest step of the day (sunrise at 08:37 → 09:00) was used for every hour, which made the forecast two or more times too high with Forecast.Solar.
