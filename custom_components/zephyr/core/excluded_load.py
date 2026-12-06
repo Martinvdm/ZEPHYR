@@ -200,10 +200,6 @@ class ExcludedLoad:
     def _voltage(self, now: float) -> float:
         return self._valid(self._volts, self._volts_lost, now) or VOLTS
 
-    def meter_reading(self, now: float) -> float | None:
-        """The meter's own reading (W or A) while valid; to compare meters (one outdoor unit)."""
-        return self._valid(self._meter, self._meter_lost, now)
-
     def measured_power(self, now: float) -> float | None:
         """W from the meter (power, or current × voltage × power factor); None without one."""
         value = self._valid(self._meter, self._meter_lost, now)

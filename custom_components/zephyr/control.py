@@ -308,7 +308,9 @@ class ZephyrControl:
         )
         # OPDRACHT-airco-buitenunit-stroom: meters of several counters that report one outdoor unit.
         self.power_share = PowerShare()
-        self.power_share.fixed = configured_power_pairs(self.airco_groups, self._devices_of(self.airco_groups))
+        # Over all large consumers with a meter: also those without a blocked mode (ordinary use).
+        self.consumer_groups: list[MeterGroup] = meter_groups(self.consumers)
+        self.power_share.fixed = configured_power_pairs(self.consumer_groups, self._devices_of(self.consumer_groups))
         self._power_groups: list[tuple[list[str], str]] = []
         self._apply_power_groups()
         self.excluded_energy: str | None = self.aircos[0].energy_entity if self.aircos else None
@@ -706,26 +708,30 @@ class ZephyrControl:
             return
         self._power_groups = groups
         if self.excluded is not None:
-            members = {g.key: [a.id for a in g.members] for g in self.airco_groups}
+            members = {g.key: [a.id for a in g.members] for g in self.consumer_groups}
             self.excluded.set_power_groups([[a for key in keys for a in members.get(key, [key])] for keys, _how in groups])
         if groups:
             LOGGER.info("Air conditioners on one outdoor unit: %s", groups)
 
     def _sample_power_share(self, now: float) -> None:
-        """OPDRACHT-airco-buitenunit-stroom: compare the meters of the counters (W or A)."""
-        if self.excluded is None or len([g for g in self.airco_groups if g.power_entity]) < 2:
+        """OPDRACHT-airco-buitenunit-stroom: compare the meters (W or A) of all large consumers'
+        counters, also those that may run from the battery."""
+        groups = [g for g in self.consumer_groups if g.power_entity]
+        if len(groups) < 2:
             return
-        readings = {}
-        for g in self.airco_groups:
-            if g.power_entity and g.key in self.excluded.loads:
-                load = self.excluded.loads[g.key]
-                readings[g.key] = load.meter_reading(now)
+        readings: dict[str, float | None] = {}
+        for g in groups:
+            state = self.hass.states.get(g.power_entity or "")
+            unit = None if state is None else state.attributes.get("unit_of_measurement")
+            readings[g.key] = (
+                None if state is None or meter_kind(unit, state.attributes.get("device_class")) is None else meter_value(state.state, unit)
+            )
         self.power_share.observe(now, readings)
         self._apply_power_groups()
 
     def power_shared_with(self) -> dict[str, dict[str, Any]]:
         """Per air conditioner the others on the same outdoor unit and how that was found."""
-        members = {g.key: [a.id for a in g.members] for g in self.airco_groups}
+        members = {g.key: [a.id for a in g.members] for g in self.consumer_groups}
         out: dict[str, dict[str, Any]] = {}
         for keys, how in self._power_groups:
             ids = [a for key in keys for a in members.get(key, [key])]
