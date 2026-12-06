@@ -1,58 +1,76 @@
 blueprint:
   name: ZEPHYR - start an appliance at the planned time
   description: >-
-    Starts a planned appliance (dishwasher, washer, dryer) when ZEPHYR says *Start now*
-    (`binary_sensor.zephyr_<appliance>_start_now`). ZEPHYR chooses the time from the plan
-    (prices, solar and battery); this automation does the starting.
+    Starts your dishwasher, washer or dryer at the time ZEPHYR picks (cheapest, most solar).
 
 
-    **Home Connect (Bosch, Siemens, Neff):** as start action `home_connect.set_program_and_options`
-    with your dishwasher, `affects_to: active_program` and a program, e.g.
-    `dishcare_dishwasher_program_eco_50`. As ready sensor the *Remote start* binary sensor.
+    1. Choose the appliance's *Start now* sensor from ZEPHYR.
 
+    2. Add what starts the appliance (examples per brand in step 2).
 
-    **Miele:** as start action `button.press` on the *Start* button of the appliance, or
-    `miele.set_program`. As ready sensor *Mobile start* or *Remote control*.
-
-
-    **Smart plug:** `switch.turn_on`, only for appliances that continue by themselves after the
-    power comes on.
-
-
-    Leave the dishwasher ready (door closed, remote start on) after you press *Plan* in ZEPHYR.
+    3. In ZEPHYR, press *Plan* and leave the appliance ready: door closed, remote start on.
   domain: automation
   source_url: https://github.com/cardinal808/ZEPHYR/blob/main/blueprints/automation/zephyr/start_appliance.yaml
   input:
-    start_entity:
-      name: ZEPHYR start signal
-      description: The *Start now* sensor of the appliance in ZEPHYR.
-      selector:
-        entity:
-          filter:
-            - integration: zephyr
-              domain: binary_sensor
-    ready_entity:
-      name: Ready for remote start (optional)
+    when:
+      name: 1. When
+      icon: mdi:clock-start
+      description: The moment ZEPHYR says start.
+      input:
+        start_entity:
+          name: Start now sensor
+          description: From ZEPHYR, e.g. `binary_sensor.zephyr_dishwasher_start_now`.
+          selector:
+            entity:
+              filter:
+                - integration: zephyr
+                  domain: binary_sensor
+    how:
+      name: 2. How to start
+      icon: mdi:play-circle-outline
       description: >-
-        A binary sensor that is on when the appliance can be started remotely (Home Connect
-        *Remote start*, Miele *Mobile start*). When it is off, nothing is started and the
-        message actions run instead.
-      default: ""
-      selector:
-        entity:
-          filter:
-            - domain: binary_sensor
-    start_actions:
-      name: Start actions
-      description: What starts the appliance.
-      selector:
-        action: {}
-    not_ready_actions:
-      name: When not ready (optional)
+        Depends on the brand:
+
+
+        | Brand | Start action |
+
+        |---|---|
+
+        | **Home Connect** | Bosch, Siemens, Neff: `home_connect.set_program_and_options`,
+        `affects_to: active_program`, program e.g. `dishcare_dishwasher_program_eco_50` |
+
+        | **Miele** | The *Start* button: `button.press`, or `miele.set_program` |
+
+        | **Smart plug** | `switch.turn_on`, only if the appliance continues by itself when the
+        power comes on |
+      input:
+        start_actions:
+          name: Start actions
+          description: What starts the appliance.
+          selector:
+            action: {}
+        ready_entity:
+          name: Ready for remote start (optional)
+          description: >-
+            Only starts when this is on: Home Connect *Remote start*, Miele *Mobile start*.
+            When it is off, the actions of step 3 run instead.
+          default: ""
+          selector:
+            entity:
+              filter:
+                - domain: binary_sensor
+    not_started:
+      name: 3. If it can't start (optional)
+      icon: mdi:bell-alert-outline
+      collapsed: true
       description: For example a notification that the appliance could not be started.
-      default: []
-      selector:
-        action: {}
+      input:
+        not_ready_actions:
+          name: When not ready
+          description: Runs when the appliance is not ready for remote start.
+          default: []
+          selector:
+            action: {}
 
 mode: single
 
