@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### 0.8.347 — Geen reparatie over onleesbare prijzen bij het opstarten
+Bij een herstart heeft de prijssensor van HA's eigen Nord Pool al een waarde voordat ZEPHYR de prijzen per kwartier kan opvragen. Daardoor verscheen kort de reparatie "Prijzen van … niet leesbaar". ZEPHYR maakt die reparatie nu pas aan als de prijzen 10 minuten achter elkaar onleesbaar blijven. Worden ze in de tussentijd leesbaar, dan komt er geen melding.
+
 ### 0.8.346 — No deprecation warning for the device registry
 - The check for sets that also show up in another integration no longer uses the device registry as a mapping. Home Assistant warns about that since 2026.12 and stops supporting it in 2027.9.
 
