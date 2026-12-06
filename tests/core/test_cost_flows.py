@@ -30,7 +30,13 @@ def test_flows_use_the_pack_powers() -> None:
 def test_set_pv_is_solar_not_battery() -> None:
     """500 W from the set's own panels straight to the house, battery idle."""
     pv = _snap(
-        solar_power=500.0, output_home_power=500.0, grid_input_power=0.0, battery_power_ac=-500.0, charge_power_ac=0.0, deliver_power_ac=0.0
+        solar_power=500.0,
+        output_home_power=500.0,
+        grid_input_power=0.0,
+        battery_power_ac=-500.0,
+        ac_exchange=-500.0,
+        charge_power_ac=0.0,
+        deliver_power_ac=0.0,
     )
     flows = cost_flows([pv], now=1.0)
     assert flows is not None and flows.charge == 0.0 and flows.deliver == 0.0 and flows.solar == 500.0

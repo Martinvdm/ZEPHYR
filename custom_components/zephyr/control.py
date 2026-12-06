@@ -1134,7 +1134,7 @@ class ZephyrControl:
             if report is None or self._shortfall_seen.get(key) == report.timestamp:
                 continue
             self._shortfall_seen[key] = report.timestamp
-            self.phase_suggest.report(key, now, report.battery_power_ac)
+            self.phase_suggest.report(key, now, report.ac_exchange)
             watch = self.shortfalls.setdefault(key, ShortfallWatch())
             watch.update(sample_from(report, now, dt_util.utcnow().isoformat(timespec="seconds"), s.min_soc, s.max_soc))
             for kind, period in (("start", watch.started), ("end", watch.ended)):
@@ -1694,6 +1694,9 @@ class ZephyrControl:
                     "set": c.number,
                     "ts": r.timestamp,
                     "battery": round(r.battery_power_ac),
+                    # OPDRACHT-offgrid-niet-als-laden: what the P1 sees, and the off-grid socket.
+                    "ac_exchange": round(r.ac_exchange),
+                    "offgrid_power": round(r.offgrid_power),
                     "home": round(r.output_home_power),
                     "grid_in": round(r.grid_input_power),
                     "dc": round(sum(p.power for p in r.packs)),
@@ -1788,7 +1791,7 @@ class ZephyrControl:
                     **(
                         {
                             "p1_measured": None if result.measured_grid_power is None else round(result.measured_grid_power),
-                            "battery_real": round(sum(v.report.battery_power_ac for v in views if v.report and v.online)),
+                            "battery_real": round(sum(v.report.ac_exchange for v in views if v.report and v.online)),
                             **(self.engine.twin_alignment(now) or {}),
                             **({"soc_twin": round(soc, 1)} if (soc := self.engine.twin_soc()) is not None else {}),
                         }
@@ -1936,7 +1939,7 @@ class ZephyrControl:
                 and writer.last_ac_mode is not None
                 and report.ac_mode is not None
                 and report.ac_mode != writer.last_ac_mode
-                and abs(report.battery_power_ac) >= FAILED_START_W
+                and abs(report.ac_exchange) >= FAILED_START_W
                 and (writer.ac_mode_at is None or now - writer.ac_mode_at >= self.NOT_APPLIED_AFTER)
                 and not settling
             )
@@ -1951,7 +1954,7 @@ class ZephyrControl:
                 continue
             if mismatch and still_old and now - limits_at < self.NOT_APPLIED_AFTER:
                 continue  # the set has not applied the command yet (starting): check the next report
-            if mismatch and still_old and abs(report.battery_power_ac) < FAILED_START_W and self.engine.distributor.blocked(key, now):
+            if mismatch and still_old and abs(report.ac_exchange) < FAILED_START_W and self.engine.distributor.blocked(key, now):
                 # M7c §8: a failed start (a cold battery in the garage that does not start): the
                 # distributor blocked the set and moved on. Not a second controller.
                 self._checked_report[key] = report.timestamp
@@ -2097,7 +2100,7 @@ class ZephyrControl:
             "ac_status": report.ac_status,
             "pack_state": None if report.pack_state is None else int(report.pack_state),
             "soc": report.soc,
-            "power": round(report.battery_power_ac),
+            "power": round(report.ac_exchange),
             "foreign_in_window": len([t for t in self._foreign if now - t <= self.FOREIGN_WINDOW]),
         }
 

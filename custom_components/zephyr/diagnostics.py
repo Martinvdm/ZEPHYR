@@ -258,7 +258,7 @@ def _distributor(control: Any) -> dict[str, Any] | None:
         data = control.runtime.coordinators[key].data if key in control.runtime.coordinators else None
         report = data.report if data is not None else None
         item["setpoint"] = targets.get(key)
-        item["measured_w"] = None if report is None else round(report.battery_power_ac)
+        item["measured_w"] = None if report is None else round(report.ac_exchange)
         item["flash_24h"] = counters.get(key, {}).get("flash_24h")
     view["live"] = not control.shadow
     view["active"] = [number.get(k, "?") for k in view["active"]]
