@@ -1421,7 +1421,7 @@ _POINT = vol.All([vol.Coerce(float)], vol.Length(min=2, max=2))
     {
         vol.Required("type"): "zephyr/house/picture",
         vol.Required("custom"): bool,
-        vol.Optional("style"): vol.In(["default", "alt", "old"]),
+        vol.Optional("style"): vol.In(["default", "alt", "old", "schema"]),
         vol.Optional("items", default=dict): {str: {vol.Optional("box"): _POINT, vol.Optional("point"): _POINT}},
         vol.Optional("hidden", default=list): [str],
     }

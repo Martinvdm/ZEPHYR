@@ -77,6 +77,12 @@ async def test_upload_place_serve_and_remove(
     assert (await client.receive_json())["success"]
     assert stroom_view(entry)["picture"] is None  # a built-in house again, the upload stays
     assert stroom_view(entry)["house_style"] == "alt"
+    # OPDRACHT-ui-nu-zonder-huis: the scheme is a style without a picture; the floors stay.
+    await client.send_json_auto_id({"type": "zephyr/house/picture", "custom": False, "style": "schema", "items": items})
+    assert (await client.receive_json())["success"]
+    assert stroom_view(entry)["house_style"] == "schema" and stroom_view(entry)["picture"] is None
+    await client.send_json_auto_id({"type": "zephyr/house/picture", "custom": False, "style": "alt", "items": items})
+    assert (await client.receive_json())["success"]
     await client.send_json_auto_id({"type": "zephyr/house/picture", "custom": False, "style": "roof"})
     assert not (await client.receive_json())["success"]  # unknown house
     assert settings_view(hass, entry)["house_picture"]["has_image"] is True

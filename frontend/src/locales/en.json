@@ -931,6 +931,7 @@
     "vac_stop": "End vacation",
     "vac_help": "During a vacation the planner uses the standby use and learns it apart; the normal use profile stays clean. An end date is optional.",
     "house_note": "When you usually run your appliances. One tap under Prices and plan lets ZEPHYR pick the cheapest start within this window. Add a new appliance with a smart plug via Devices & services → ZEPHYR → Add appliance. Changing the window reloads ZEPHYR briefly.",
+    "house_floor_scheme": "only with the house picture; kept",
     "house_floor": "Floor",
     "save": "Save",
     "discard": "Cancel",
@@ -1622,6 +1623,9 @@
     "old": "Old house",
     "old_sub": "the picture until now",
     "own_sub": "upload and place",
+    "schema": "Diagram",
+    "schema_sub": "without a picture",
+    "schema_note": "The diagram shows sun, grid, battery and charger around the house, without a picture. Each consumer's floor is kept for when you pick a house again.",
     "alt_note": "In the alternative house, what is in the Attic shows on the 1st floor; the choice per consumer is kept."
   },
   "version": {

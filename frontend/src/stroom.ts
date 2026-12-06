@@ -5,6 +5,7 @@ import { LitElement, css, html, nothing, svg, type TemplateResult } from "lit";
 import { property, state } from "lit/decorators.js";
 
 import "./house";
+import "./scheme";
 import { euro, kwh, percent, watts } from "./format";
 import { t, type Lang } from "./i18n";
 import type { Now } from "./types";
@@ -77,7 +78,7 @@ export interface RegulationView {
 export interface HousePicture {
   custom: boolean;
   /** Built-in house: default (3 storeys), alt (2) or old. */
-  style?: "default" | "alt" | "old";
+  style?: "default" | "alt" | "old" | "schema";
   has_image: boolean;
   version: number;
   width: number;
@@ -299,7 +300,7 @@ export interface StroomView {
   battery_label?: string | null;
   picture?: HousePicture | null;
   /** Built-in house when there is no own picture: default (3 storeys), alt (2) or old. */
-  house_style?: "default" | "alt" | "old";
+  house_style?: "default" | "alt" | "old" | "schema";
   rest_today_kwh?: number | null;
   today: StroomToday;
   zero: ZeroView | null;
@@ -406,6 +407,35 @@ export class ZephyrStroom extends LitElement {
     const pic = v?.picture;
     const ar =
       pic && pic.width && pic.height ? pic.width / pic.height : 1800 / 1150;
+    const scheme = v?.house_style === "schema" && !pic;
+    const routes = v
+      ? this.renderRoutes(v.today)
+      : html`<section class="card skeleton"></section>`;
+    const devices =
+      v && (v.devices?.length || v.airco_set) ? this.renderDevices(v) : nothing;
+    const regulation = v?.regulation
+      ? this.renderRegulation(v.regulation, v.live)
+      : nothing;
+    const zero = v ? this.renderZero(v) : nothing;
+    if (scheme)
+      // No picture to keep in proportion: two columns that each take their own height
+      // (the scheme and the regulation left, today's cards right), no gaps (OPDRACHT-ui-nu-zonder-huis).
+      return html`<div class="layout scheme">
+        <div class="scol">
+          <zephyr-scheme
+            .now=${this.now}
+            .view=${v}
+            .uiLang=${this.uiLang}
+            .locale=${this.locale}
+          ></zephyr-scheme>
+          <div class="o4">${regulation}</div>
+        </div>
+        <div class="scol">
+          <div class="o2">${routes}</div>
+          <div class="o3">${devices}</div>
+          <div class="o5">${zero}</div>
+        </div>
+      </div>`;
     return html`<div class="layout" style=${`--house-ar:${ar.toFixed(4)}`}>
       <zephyr-house
         .sign=${this.sign}
@@ -415,10 +445,7 @@ export class ZephyrStroom extends LitElement {
         .locale=${this.locale}
         .base=${this.base}
       ></zephyr-house>
-      ${v ? this.renderRoutes(v.today) : html`<section class="card skeleton"></section>`}
-      ${v && (v.devices?.length || v.airco_set) ? this.renderDevices(v) : nothing}
-      ${v?.regulation ? this.renderRegulation(v.regulation, v.live) : nothing}
-      ${v ? this.renderZero(v) : nothing}
+      ${routes} ${devices} ${regulation} ${zero}
     </div>`;
   }
 
@@ -902,6 +929,15 @@ export class ZephyrStroom extends LitElement {
       gap: 16px;
       align-items: start;
     }
+    .scol {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      min-width: 0;
+    }
+    .scol > div {
+      display: contents;
+    }
     .card {
       background: var(--z-card);
       border: 1px solid var(--z-border);
@@ -1208,6 +1244,12 @@ export class ZephyrStroom extends LitElement {
         grid-template-rows: auto 1fr;
         align-items: stretch;
       }
+      /* Scheme (no picture): no aspect ratio to keep, the left part simply wider. */
+      .layout.scheme {
+        grid-template-columns: minmax(0, 1.6fr) minmax(360px, 1fr);
+        grid-template-rows: auto;
+        align-items: start;
+      }
       zephyr-house {
         grid-column: 1;
         grid-row: 1 / span 2;
@@ -1218,6 +1260,24 @@ export class ZephyrStroom extends LitElement {
     @media (max-width: 900px) {
       .layout {
         grid-template-columns: minmax(0, 1fr);
+      }
+      /* One column: the scheme, then today's cards, the regulation, the zero score. */
+      .layout.scheme {
+        display: flex;
+        flex-direction: column;
+      }
+      .layout.scheme .scol {
+        display: contents;
+      }
+      .layout.scheme .o2 > *,
+      .layout.scheme .o3 > * {
+        order: 2;
+      }
+      .layout.scheme .o4 > * {
+        order: 4;
+      }
+      .layout.scheme .o5 > * {
+        order: 5;
       }
     }
     @media (max-width: 600px) {

@@ -76,6 +76,21 @@ export function nextUnplaced(
   return null;
 }
 
+/** Thumbnail of the scheme choice: four cards around the house, with lines. */
+const SCHEME_THUMB = html`<svg viewBox="0 0 200 110">
+  <g fill="none" stroke-width="2">
+    <path d="M100 30 V42" stroke="var(--h-sun)" />
+    <path d="M58 70 H80" stroke="var(--h-grid)" />
+    <path d="M142 70 H120" stroke="var(--h-batt)" />
+  </g>
+  <g fill="var(--z-card)" stroke-width="1.5">
+    <rect x="78" y="10" width="44" height="20" rx="4" stroke="var(--h-sun)" />
+    <rect x="14" y="58" width="44" height="24" rx="4" stroke="var(--h-grid)" />
+    <rect x="80" y="42" width="40" height="56" rx="4" stroke="var(--h-house)" />
+    <rect x="142" y="56" width="44" height="28" rx="4" stroke="var(--h-batt)" />
+  </g>
+</svg>`;
+
 @element("zephyr-house-editor")
 export class ZephyrHouseEditor extends LitElement {
   @property({ attribute: false }) picture: HousePicture | null = null;
@@ -144,7 +159,7 @@ export class ZephyrHouseEditor extends LitElement {
         ${(["default", "alt"] as HouseStyle[]).map((st) => {
           // The old house is no longer offered (5-12); a stored "old" counts as the standard one.
           const shown = cur.style === "alt" ? "alt" : "default";
-          const on = !cur.custom && shown === st;
+          const on = !cur.custom && cur.style !== "schema" && shown === st;
           const img = `house-${st === "alt" ? 2 : 3}.webp`;
           return html`<button
             type="button"
@@ -178,8 +193,21 @@ export class ZephyrHouseEditor extends LitElement {
           <b>${this.tr("picture.own")}</b>
           <small>${this.tr("picture.own_sub")}</small>
         </button>
+        <button
+          type="button"
+          role="radio"
+          aria-checked=${!cur.custom && cur.style === "schema"}
+          class=${!cur.custom && cur.style === "schema" ? "opt on" : "opt"}
+          ?disabled=${!edit}
+          @click=${() => this.patch({ custom: false, style: "schema" })}
+        >
+          <span class="thumb scheme" aria-hidden="true">${SCHEME_THUMB}</span>
+          <b>${this.tr("picture.schema")}</b>
+          <small>${this.tr("picture.schema_sub")}</small>
+        </button>
       </div>
       ${!cur.custom && cur.style === "alt" ? html`<p class="muted">${this.tr("picture.alt_note")}</p>` : nothing}
+      ${!cur.custom && cur.style === "schema" ? html`<p class="muted">${this.tr("picture.schema_note")}</p>` : nothing}
       <p class="muted">${this.tr("picture.note")}</p>
       ${this.busy ? html`<p class="muted" role="status">${this.tr("picture.uploading")}</p>` : nothing}
       ${this.error ? html`<p class="err" role="alert">${this.tr("picture.error", { msg: this.error })}</p>` : nothing}
@@ -479,6 +507,14 @@ export class ZephyrHouseEditor extends LitElement {
     }
     .thumb.old {
       background-size: cover;
+    }
+    .thumb.scheme {
+      display: block;
+      background: var(--z-bg);
+    }
+    .thumb.scheme svg {
+      width: 100%;
+      height: 100%;
     }
     .thumb.up {
       display: flex;

@@ -31,8 +31,9 @@ if TYPE_CHECKING:
 STORAGE_VERSION = 1
 AIRCO = "airco"
 # Items of the house picture: each can get a box and a spot on an own picture.
-# Built-in pictures: the default house (3 storeys), the alternative house (2 storeys), the old house.
-HOUSE_STYLES = ("default", "alt", "old")
+# Built-in pictures: the default house (3 storeys), the alternative house (2 storeys), the old house;
+# "schema" is no picture: sun, grid, battery and charger as cards around the house.
+HOUSE_STYLES = ("default", "alt", "old", "schema")
 PICTURE_ITEMS = ("roof", "shed_solar", "battery", "grid", "ev", "home", "attic", "first", "ground", "shed")
 PICTURE_MAX_BYTES = 3_000_000
 _MAGIC = ((b"\xff\xd8\xff", "image/jpeg"), (b"\x89PNG", "image/png"))

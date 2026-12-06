@@ -909,6 +909,8 @@ export class ZephyrSettings extends LitElement {
     // The alternative house has no attic: what is there shows on the 1st floor (the choice stays).
     const pic = this.view?.house_picture;
     const twoStoreys = !pic?.custom && pic?.style === "alt";
+    // The scheme has no floors: the choice is kept for when a house is picked again.
+    const scheme = !pic?.custom && pic?.style === "schema";
     const floors = twoStoreys
       ? ["first", "ground", "shed", "outside"]
       : ["attic", "first", "ground", "shed", "outside"];
@@ -980,16 +982,23 @@ export class ZephyrSettings extends LitElement {
                     </div>`
                   : nothing
               }
-              <label
-                title=${d.kind === "airco" && this.view?.aircos ? this.tr("aircos.floor_there") : ""}
-                >${this.tr("settings.house_floor")}<select
-                  .value=${shownAs(dr.floor)}
-                  ?disabled=${!canEdit || (d.kind === "airco" && Boolean(this.view?.aircos))}
-                  @change=${(e: Event) => set(d.id, { floor: (e.target as HTMLSelectElement).value })}
-                >
-                  ${floors.map((f) => html`<option value=${f} ?selected=${f === shownAs(dr.floor)}>${this.tr(`settings.floors.${f}`)}</option>`)}
-                </select></label
-              >
+              ${
+                scheme
+                  ? html`<span class="muted small floorkept"
+                      >${this.tr("settings.house_floor")}:
+                      ${dr.floor ? this.tr(`settings.floors.${shownAs(dr.floor)}`) : "–"}<br />${this.tr("settings.house_floor_scheme")}</span
+                    >`
+                  : html`<label
+                      title=${d.kind === "airco" && this.view?.aircos ? this.tr("aircos.floor_there") : ""}
+                      >${this.tr("settings.house_floor")}<select
+                        .value=${shownAs(dr.floor)}
+                        ?disabled=${!canEdit || (d.kind === "airco" && Boolean(this.view?.aircos))}
+                        @change=${(e: Event) => set(d.id, { floor: (e.target as HTMLSelectElement).value })}
+                      >
+                        ${floors.map((f) => html`<option value=${f} ?selected=${f === shownAs(dr.floor)}>${this.tr(`settings.floors.${f}`)}</option>`)}
+                      </select></label
+                    >`
+              }
               <label class="check"
                 ><input
                   type="checkbox"
@@ -1514,6 +1523,7 @@ export class ZephyrSettings extends LitElement {
     const many = list.length > 1;
     const pic = this.view?.house_picture;
     const twoStoreys = !pic?.custom && pic?.style === "alt";
+    const scheme = !pic?.custom && pic?.style === "schema";
     const floors = twoStoreys
       ? ["first", "ground", "shed", "outside"]
       : ["attic", "first", "ground", "shed", "outside"];
@@ -1663,26 +1673,34 @@ export class ZephyrSettings extends LitElement {
               ${this.renderSharedMeter(i, canEdit)}
               ${d.kind === "airco" ? this.aircoEntity(i, "climate_entity", canEdit) : nothing}
               <span class="alabel">${this.tr("settings.house_floor")}</span>
-              <div
-                class="chips"
-                role="group"
-                aria-label=${this.tr("settings.house_floor")}
-              >
-                ${floors.map((f) => {
-                  const on =
-                    (twoStoreys && d.floor === "attic" ? "first" : d.floor) ===
-                    f;
-                  return html`<button
-                    type="button"
-                    class=${on ? "chip on" : "chip"}
-                    aria-pressed=${on ? "true" : "false"}
-                    ?disabled=${!canEdit || this.aircoBusy}
-                    @click=${() => this.setAirco(i, { floor: on ? "" : f })}
-                  >
-                    ${this.tr(`settings.floors.${f}`)}
-                  </button>`;
-                })}
-              </div>
+              ${
+                scheme
+                  ? html`<span class="muted small"
+                      >${d.floor ? this.tr(`settings.floors.${d.floor}`) : "–"}
+                      · ${this.tr("settings.house_floor_scheme")}</span
+                    >`
+                  : html`<div
+                      class="chips"
+                      role="group"
+                      aria-label=${this.tr("settings.house_floor")}
+                    >
+                      ${floors.map((f) => {
+                        const on =
+                          (twoStoreys && d.floor === "attic"
+                            ? "first"
+                            : d.floor) === f;
+                        return html`<button
+                          type="button"
+                          class=${on ? "chip on" : "chip"}
+                          aria-pressed=${on ? "true" : "false"}
+                          ?disabled=${!canEdit || this.aircoBusy}
+                          @click=${() => this.setAirco(i, { floor: on ? "" : f })}
+                        >
+                          ${this.tr(`settings.floors.${f}`)}
+                        </button>`;
+                      })}
+                    </div>`
+              }
               ${
                 choosesModes(d)
                   ? this.renderAircoModes(i, d, canEdit)
