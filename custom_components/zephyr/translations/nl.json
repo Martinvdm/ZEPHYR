@@ -540,6 +540,10 @@
     "tariff_supplier_values_missing": {
       "title": "De bedragen van {supplier} volgen nog",
       "description": "De tarieventabel heeft nog geen bedragen voor {supplier}. Tot dan toont ZEPHYR geen prijzen. Kies voorlopig Eigen tarieven onder Instellingen → Tarieven en vul de opslag van je tariefkaart in."
+    },
+    "price_forecast_offset": {
+      "title": "Prijsverwachting van {source} wijkt vast af",
+      "description": "De verwachting van {source} lag op de eerste dag in bijna elk kwartier € {amount} per kWh naast de echte prijs. Dat lijkt op {part} (bijv. energiebelasting die dubbel meetelt). ZEPHYR corrigeert dit niet zelf; kijk de instellingen van de bron na of meld het. De melding verdwijnt als een volgende run klopt."
     }
   },
   "options": {

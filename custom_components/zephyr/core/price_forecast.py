@@ -63,6 +63,8 @@ class Forecast:
     """False when the sensor has a value but nothing could be read (a repair issue)."""
     band_all_in: int = 0
     """Forecast quarters whose band came all-in and was turned back into bare prices."""
+    published: list[tuple[datetime, float]] = field(default_factory=list)
+    """DynTarNL: (start, value) of its published (known) quarters, to tell the kind of its price."""
 
 
 def _scale(unit: str) -> float:
@@ -271,6 +273,10 @@ def parse_dyntarnl(response: Mapping[str, Any] | None) -> Forecast:
     made: datetime | None = None
     dropped = 0
     for row in rows:
+        if isinstance(row, Mapping) and row.get("source") == "published":
+            start, value = _time(row.get("start")), _float(row.get("price_raw"))
+            if start is not None and value is not None:
+                out.published.append((start, value))
         if not isinstance(row, Mapping) or row.get("source") != "forecast":
             continue
         start, end, market = _time(row.get("start")), _time(row.get("end")), _float(row.get("price_raw"))
@@ -297,4 +303,28 @@ def parse_dyntarnl(response: Mapping[str, Any] | None) -> Forecast:
     out.made = made
     if dropped:
         out.issues.append(f"{dropped} forecast quarters with a spread that does not hold the price: price used")
+    return out
+
+
+def converted(forecast: Forecast, convert: Any) -> Forecast:
+    """``forecast`` with ``convert(value)`` applied to market, low and high (OPDRACHT-prijsverwachting
+    §2.1: back to the bare market price)."""
+    out = Forecast(made=forecast.made, issues=list(forecast.issues), readable=forecast.readable, band_all_in=forecast.band_all_in)
+    out.published = list(forecast.published)
+    out.slots = [ForecastSlot(s.start, s.end, convert(s.market), convert(s.low), convert(s.high), s.band) for s in forecast.slots]
+    return out
+
+
+def scaled(forecast: Forecast, scale_for: Any) -> Forecast:
+    """``forecast`` with its band widened around the market price by ``scale_for(slot)`` (§2.3)."""
+    out = Forecast(made=forecast.made, issues=list(forecast.issues), readable=forecast.readable, band_all_in=forecast.band_all_in)
+    out.published = list(forecast.published)
+    for s in forecast.slots:
+        f = scale_for(s)
+        if not s.band or f is None or f == 1.0:
+            out.slots.append(s)
+            continue
+        out.slots.append(
+            ForecastSlot(s.start, s.end, s.market, s.market - f * (s.market - s.low), s.market + f * (s.high - s.market), True)
+        )
     return out
