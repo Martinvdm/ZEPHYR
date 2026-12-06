@@ -208,7 +208,10 @@ class Tariffs:
         A fixed contract without a known feed-in: 0 outside net metering."""
         from .vendor.energieprijzen_core.pricing import sell_in_saldo
 
-        saldering = start.date() < self.saldering_until
+        # By the local day, as the core decides it (``country_rates``: ``on < saldering_until``): the
+        # first quarter of 1-1-2027 starts at 23:00 UTC on 31-12 and has no net metering any more.
+        local_day = start.astimezone(_NL).date() if start.tzinfo is not None else start.date()
+        saldering = local_day < self.saldering_until
         if self.fixed is not None:
             from .vendor.energieprijzen_core.fixed import fixed_sell_in_saldo
 
