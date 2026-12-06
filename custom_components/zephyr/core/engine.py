@@ -236,6 +236,9 @@ class SetView:
     eta_charge: float | None = None
     eta_deliver: float | None = None
     """Measured efficiency (T4 counters, DC/AC charging, AC/DC delivering); None until learned."""
+    calibrating: bool = False
+    """The set calibrates itself (``socStatus`` 1, at most ``SET_CALIBRATION_MAX``): it does not
+    deliver until it is done; charging stays allowed."""
     cap: tuple[int, float] | None = None
     """OPDRACHT-set-vermogen-temperatuur: during a shortfall (+1 charging, −1 delivering) the W
     the set can do now; the controller and the distributor do not ask more."""
@@ -1163,6 +1166,9 @@ class ZephyrEngine:
             charge = min(charge, float(view.own_max_charge))
         if view.own_max_deliver is not None:
             deliver = min(deliver, float(view.own_max_deliver))
+        if view.calibrating:
+            deliver = 0.0
+            why = why or Reason(ReasonCode.CALIBRATING)
         if view.own_min_soc is not None and r.soc <= view.own_min_soc:
             deliver = 0.0  # B24: empty at its own limit; the other sets take over
         if blocked:

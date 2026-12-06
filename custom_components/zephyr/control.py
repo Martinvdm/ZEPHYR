@@ -93,6 +93,7 @@ from .core.aircos import (
     meter_value,
     not_from_battery,
 )
+from .core.calibration import SetCalibration
 from .core.device_table import min_power_floor, min_power_of
 from .core.engine import DEFAULT_GROUP_FUSE, Mode, SetView, StepResult, ZephyrEngine
 from .core.excluded_load import ExcludedLoad, ExcludedLoads, exclusion_for_controller
@@ -220,6 +221,8 @@ class ZephyrControl:
         self.calibration_active = False
         self.calibration_rest = False
         """Calibration (SPEC-planner §3.5): upper limit 100 %; at 100 % no delivering until the set calibrated."""
+        self.set_calibration_watch = SetCalibration()
+        """A set calibrating by itself (``socStatus`` 1): that set does not deliver (at most 2 h)."""
         self.engine.enable_twin()  # shadow mode: a virtual set carries out the commands (core/twin.py)
         self.shadow = True
         self.wanted_live = False
@@ -1063,11 +1066,18 @@ class ZephyrControl:
             counter = counters.get(serial)
             return counter.eta(direction) if counter is not None else None
 
+        wall = dt_util.utcnow()
+
+        def calibrating(key: str, c: Any) -> bool:
+            report = c.data.report if c.data and c.data.online else None
+            return self.set_calibration_watch.update(key, report is not None and report.calibrating, wall)
+
         return [
             SetView(
                 key=key,
                 number=c.number,
                 report=c.data.report if c.data else None,
+                calibrating=calibrating(key, c),
                 online=bool(c.data and c.data.online),
                 capacity_kwh=c.data.capacity.capacity_kwh if c.data and c.data.capacity else 0.0,
                 phase=c.phase,
@@ -1834,6 +1844,7 @@ class ZephyrControl:
         reported power stayed for up to 37 s after a command while P1 had already moved.
         """
         grid_in = home_out = 0
+        calibrating: list[int] = []
         read_age: float | None = None
         content_age: float | None = None
         for coordinator in self.runtime.coordinators.values():
@@ -1842,6 +1853,7 @@ class ZephyrControl:
                 continue
             grid_in += round(data.report.grid_input_power)
             home_out += round(data.report.output_home_power)
+            calibrating.append(int(data.report.calibrating))
             if coordinator.health.last_success is not None:
                 age = now - coordinator.health.last_success
                 read_age = age if read_age is None else max(read_age, age)
@@ -1852,6 +1864,8 @@ class ZephyrControl:
             "ac": [grid_in, home_out],
             "report_age_s": None if read_age is None else round(max(read_age, 0.0), 1),
             "content_age_s": None if content_age is None else round(max(content_age, 0.0), 1),
+            # socStatus per set, only when one calibrates (6-12: was the set calibrating while stuck?)
+            **({"soc_status": calibrating} if any(calibrating) else {}),
         }
 
     @staticmethod

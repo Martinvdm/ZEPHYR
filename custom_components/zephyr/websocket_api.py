@@ -547,6 +547,10 @@ def sets_view(hass: HomeAssistant, entry: ZephyrConfigEntry) -> dict[str, Any]:
                 },
                 # OPDRACHT-tekort-paneel-data: the set does less than its limit (heat); as in the diagnosis.
                 "shortfall": entry.runtime_data.control.shortfall_view(key) if entry.runtime_data.control is not None else None,
+                # The set calibrates by itself (socStatus 1): since when, and until when delivering waits at most.
+                "calibration": entry.runtime_data.control.set_calibration_watch.view(key)
+                if entry.runtime_data.control is not None
+                else None,
             }
         )
     return {"now": dt_util.utcnow().isoformat(), "sets": sets, "activity_24h": _activity(entry)}

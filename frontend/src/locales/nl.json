@@ -382,7 +382,9 @@
     },
     "cycles_before": "Cycli vóór ZEPHYR",
     "cycles_before_help": "ZEPHYR telt vanaf de installatie. Vul hier in wat de set al had (bijv. uit de Zendure-app), als je het totaal wilt zien. Een andere integratie kan cycli anders tellen; kleine verschillen zijn normaal. Leeg = 0.",
-    "cycles_before_bad": "Vul een getal in tussen 0 en 100.000."
+    "cycles_before_bad": "Vul een getal in tussen 0 en 100.000.",
+    "calibrating_since": "Kalibreert sinds {since}",
+    "calibrating_note": "De set stelt zijn laadstand bij. Leveren wacht tot hij klaar is, uiterlijk tot {until}; laden mag wel."
   },
   "settings": {
     "title": "Instellingen",
