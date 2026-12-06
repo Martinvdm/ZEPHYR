@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### 0.8.322 — Clearer blueprint for starting an appliance
+- The blueprint *ZEPHYR - start an appliance at the planned time* now has a short three-step explanation and its fields in numbered sections: *When*, *How to start* (with a table of start actions per brand) and *If it can't start* (collapsed). Existing automations keep working.
+
 ### 0.8.321 — Supplier field stays in place with a note
 - Settings, *Tariffs*: when the tariff table has no amounts for the chosen supplier, the supplier field stays on the right with the note underneath, instead of jumping to the left.
 
