@@ -7381,9 +7381,11 @@ var Bn = [
                         class="soon"
                         title=${this.tr("airco.pending_more")}
                         >${this.tr("airco.on")}</i
-                      >` : w}${n.device && n.device.power_w !== null && n.device.power_w >= 10 ? x` <span class="live"
-                        >${A(n.device.power_w, this.locale)}</span
-                      >` : w}</span
+                      >` : w}${n.device?.meter_note?.kind === "with" ? x` <span class="live"
+                        >${this.tr("house.shared_with", { name: n.device.meter_note.name })}</span
+                      >` : n.device && n.device.power_w !== null && n.device.power_w >= 10 ? x` <span class="live"
+                          >${A(n.device.power_w, this.locale)}</span
+                        >` : w}</span
               >
               <div class="bar">
                 <div

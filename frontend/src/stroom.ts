@@ -798,13 +798,19 @@ export class ZephyrStroom extends LitElement {
                       >`
                     : nothing
                 }${
-                  r.device &&
-                  r.device.power_w !== null &&
-                  r.device.power_w >= 10
+                  r.device?.meter_note?.kind === "with"
                     ? html` <span class="live"
-                        >${watts(r.device.power_w, this.locale)}</span
+                        >${this.tr("house.shared_with", {
+                          name: r.device.meter_note.name,
+                        })}</span
                       >`
-                    : nothing
+                    : r.device &&
+                        r.device.power_w !== null &&
+                        r.device.power_w >= 10
+                      ? html` <span class="live"
+                          >${watts(r.device.power_w, this.locale)}</span
+                        >`
+                      : nothing
                 }</span
               >
               <div class="bar">
