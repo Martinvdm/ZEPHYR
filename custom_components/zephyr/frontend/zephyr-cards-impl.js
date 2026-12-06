@@ -1024,7 +1024,8 @@ var Be = {
 				max_limit: "{set}: {parts} W (niet door ZEPHYR)",
 				max_limit_blocked: "{set}: {parts} W (geblokkeerd, niet door ZEPHYR)",
 				max_charge: "max laden {from} → {to}",
-				max_deliver: "leveren {from} → {to}"
+				max_deliver: "leveren {from} → {to}",
+				packs: "{set}: {from} → {to} packs, {kwh_from} → {kwh_to} kWh"
 			},
 			cause: {
 				standby: "standby",
@@ -2269,7 +2270,8 @@ var Be = {
 				max_limit: "{set}: {parts} W (not by ZEPHYR)",
 				max_limit_blocked: "{set}: {parts} W (blocked, not by ZEPHYR)",
 				max_charge: "max charge {from} → {to}",
-				max_deliver: "deliver {from} → {to}"
+				max_deliver: "deliver {from} → {to}",
+				packs: "{set}: {from} → {to} packs, {kwh_from} → {kwh_to} kWh"
 			},
 			cause: {
 				standby: "standby",

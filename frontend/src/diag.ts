@@ -17,7 +17,8 @@ export interface DiagEvent {
     | "excluded_on"
     | "excluded_off"
     | "flash"
-    | "max_limit";
+    | "max_limit"
+    | "packs";
   code?: string;
   text?: Localized | null;
   setpoint?: number | null;
@@ -30,6 +31,9 @@ export interface DiagEvent {
   /** max_limit: [old, new] W per direction, null when unchanged (0.8.175). */
   charge?: [number | null, number | null] | null;
   deliver?: [number | null, number | null] | null;
+  /** packs: [old, new] pack count and capacity (kWh) of a set. */
+  packs?: [number, number];
+  kwh?: [number, number];
 }
 
 export interface DiagSet {
@@ -223,6 +227,19 @@ export function eventText(
       });
     case "max_limit":
       return maxLimitText(e, lang, locale, names);
+    case "packs": {
+      const kwhFmt = (v: number | undefined) =>
+        new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(
+          v ?? 0,
+        );
+      return t(lang, "diag.event.packs", {
+        set: setText(e.set, lang, names),
+        from: String(e.packs?.[0] ?? "–"),
+        to: String(e.packs?.[1] ?? "–"),
+        kwh_from: kwhFmt(e.kwh?.[0]),
+        kwh_to: kwhFmt(e.kwh?.[1]),
+      });
+    }
     case "smartmode_reverted":
       return t(lang, "diag.event.smartmode_reverted", {
         set: setText(e.set, lang, names),
@@ -276,6 +293,7 @@ export function eventKind(
   if (
     e.kind === "second_controller" ||
     e.kind === "max_limit" ||
+    e.kind === "packs" ||
     e.kind === "smartmode_reverted"
   )
     return "warning";

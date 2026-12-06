@@ -531,3 +531,20 @@ describe("relay columns from the split counters (OPDRACHT-ui-relais-kolommen)", 
     }
   });
 });
+
+describe("a pack added to or removed from a set (packs)", () => {
+  it("says the count and the capacity, as a warning", async () => {
+    const { eventText, eventKind } = await import("../src/diag");
+    const e = {
+      time: "2026-12-06T15:00:00Z",
+      kind: "packs",
+      set: 1,
+      packs: [2, 3],
+      kwh: [3.84, 5.76],
+    } as never;
+    expect(eventText(e, "nl", "nl-NL", { 1: "Schuur" })).toBe(
+      "Schuur: 2 → 3 packs, 3,84 → 5,76 kWh",
+    );
+    expect(eventKind(e)).toBe("warning");
+  });
+});

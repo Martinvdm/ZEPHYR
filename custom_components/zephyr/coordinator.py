@@ -109,6 +109,10 @@ class SetData:
     serial_mismatch: bool
 
 
+PACKS_STABLE = 300.0
+"""s a different pack count must hold before it counts (a pack can drop out of a report briefly)."""
+
+
 class SetCoordinator(DataUpdateCoordinator[SetData]):
     """Reads ``/properties/report`` of one set and keeps the last good report.
 
@@ -132,6 +136,10 @@ class SetCoordinator(DataUpdateCoordinator[SetData]):
         a read can bring the same values again, so this is how old the content is."""
         self._last_raw: Mapping[str, Any] | None = None
         self._unknown_issue_shown: bool | None = None  # None: not checked since start
+        self._packs: tuple[int, float] | None = None
+        """(pack count, capacity kWh) last accepted; None until the first report after the start."""
+        self._packs_candidate: tuple[tuple[int, float], float] | None = None
+        """A different (count, kWh) and since when: accepted after ``PACKS_STABLE`` s."""
         self.history: deque[list[Any]] = deque(maxlen=HISTORY_ROWS)
         """M7a: per HISTORY_EVERY_S a row (time, SOC, AC power + charging, solar, acMode, in/out
         limit), the last 24 h: how another controller spreads power over the sets (diagnostics)."""
@@ -400,11 +408,65 @@ class SetCoordinator(DataUpdateCoordinator[SetData]):
     def unknown_pack_issue_id(self) -> str:
         return f"unknown_pack_{self.subentry_id}"
 
+    @property
+    def pack_issue_id(self) -> str:
+        return f"pack_added_capacity_fixed_{self.subentry_id}"
+
+    def _watch_packs(self, report: SetReport, now: float) -> None:
+        """A pack added or removed: a set event and a log line, and a repair when a pack came while
+        the capacity is filled in by hand (the override wins, so the new pack would not count).
+        A different count must hold ``PACKS_STABLE`` s: a pack can drop out of a report for a moment."""
+        seen = (report.pack_count, set_capacity(report).capacity_kwh)
+        if self._packs is None:
+            self._packs = seen
+            ir.async_delete_issue(self.hass, DOMAIN, self.pack_issue_id)
+            return
+        if seen == self._packs:
+            self._packs_candidate = None
+            return
+        if self._packs_candidate is None or self._packs_candidate[0] != seen:
+            self._packs_candidate = (seen, now)
+            return
+        if now - self._packs_candidate[1] < PACKS_STABLE:
+            return
+        (old_count, old_kwh), (count, kwh) = self._packs, seen
+        self._packs, self._packs_candidate = seen, None
+        details = {"packs": [old_count, count], "kwh": [round(old_kwh, 2), round(kwh, 2)]}
+        self.events.append([now, "packs", details])
+        LOGGER.info("Set %s: %s → %s packs, %.2f → %.2f kWh", self.number, old_count, count, old_kwh, kwh)
+        runtime = getattr(self.config_entry, "runtime_data", None) if self.config_entry is not None else None
+        control = getattr(runtime, "control", None)
+        if control is not None:
+            control.log_packs(self.number, details)
+        planner = getattr(runtime, "planner", None)
+        if planner is not None:
+            planner.async_request("settings")  # plan with the new capacity
+        if self.capacity_override is not None and count > old_count:
+            ir.async_create_issue(
+                self.hass,
+                DOMAIN,
+                self.pack_issue_id,
+                is_fixable=False,
+                severity=ir.IssueSeverity.WARNING,
+                translation_key="pack_added_capacity_fixed",
+                translation_placeholders={
+                    "number": str(self.number),
+                    "old": str(old_count),
+                    "new": str(count),
+                    "override": f"{self.capacity_override:g}",
+                    "measured": f"{kwh:g}",
+                },
+            )
+        elif count < old_count:
+            ir.async_delete_issue(self.hass, DOMAIN, self.pack_issue_id)
+
     def _build(self, mismatch: bool) -> SetData:
         report = self._last_report
         capacity = set_capacity(report, self.capacity_override) if report else None
         if report is not None and capacity is not None:
             self._update_unknown_pack_issue(report, capacity)
+            if self.health.online and not mismatch:
+                self._watch_packs(report, time.monotonic())
         online = self.health.online and not mismatch
         if not online or report is None:
             status = SetStatus.OFFLINE
