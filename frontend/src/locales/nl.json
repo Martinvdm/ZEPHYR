@@ -1276,6 +1276,7 @@
     "appl_kind_more": "Meer over wat als run telt",
     "appl_kind_tip": "Vaatwasser, wasmachine en condensdroger: een run telt alleen met een verwarmingselement en genoeg energie. Een warmtepompdroger heeft geen element nodig.",
     "run_merged": "{n} samengevoegd",
+    "exec_all": "Toon alle {n} dagen",
     "exec_title": "Uitvoering per dag",
     "exec_quarters": "{n} kwartieren",
     "exec_missed": "{n} niet uitgevoerd",
