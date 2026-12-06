@@ -224,7 +224,11 @@ class ExcludedLoad:
     def used_power(self, now: float) -> float:
         """What the air conditioner uses now (W), in any mode: the meter, else the counter's steps.
 
-        OPDRACHT-airco-gemeten-verbruik: the use is not the same as the part the battery may not feed."""
+        OPDRACHT-airco-gemeten-verbruik: the use is not the same as the part the battery may not feed.
+        Every climate off: 0 W, whatever the meter says. Indoor units on one outdoor unit can each
+        report the outdoor unit's current, so a unit that is off would show the other's power (6-12)."""
+        if self.has_climate and self._climates and all(mode == "off" for mode, _ in self._climates.values()):
+            return 0.0
         measured = self.measured_power(now)
         if measured is not None:
             return min(measured, MAX_POWER)

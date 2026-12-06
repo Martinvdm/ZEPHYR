@@ -331,6 +331,9 @@ class StroomDevices:
             power = self._power_entity(consumer.power_entity)
             if power is None and any(p is not None for p in powers):
                 power = sum(p or 0.0 for p in powers)
+            hvac = self._hvac(consumer.climate_entity) if consumer.kind == AIRCO else None
+            if hvac is not None and hvac["mode"] == "off":
+                power = 0.0  # off uses nothing; its meter may report the shared outdoor unit (6-12)
             out.append(
                 {
                     "id": consumer.id,
@@ -343,7 +346,7 @@ class StroomDevices:
                     "today_complete": all(self.counters.complete(e, day) for e in consumer.energy_entities),
                     "from_battery": True,
                     "shared_with": shared.get(consumer.id, []),
-                    **({"hvac": self._hvac(consumer.climate_entity)} if consumer.kind == AIRCO else {}),
+                    **({"hvac": hvac} if consumer.kind == AIRCO else {}),
                 }
             )
         if control is not None and control.excluded is not None:
