@@ -253,6 +253,10 @@ class ZephyrControl:
         """OPDRACHT-offgrid-stopcontact: per set the user's last socket command (wanted, pending,
         tries, failed_at, the mode reported when it failed, writes, last write)."""
         self.shortfalls: dict[str, ShortfallWatch] = {}
+        self._message_ids: dict[str, tuple[int, int | None]] = {}
+        self._message_drop: dict[str, float] = {}
+        self._restart_rewritten: dict[str, float] = {}
+        """§2.4: per set the restart for which ZEPHYR already wrote its own limits again."""
         """OPDRACHT-set-vermogen-temperatuur: per set the periods it did less than its limit."""
         self._shortfall_seen: dict[str, Any] = {}
         """Per set the last limits ZEPHYR wrote before the restart (scan #17)."""
@@ -1908,6 +1912,25 @@ class ZephyrControl:
     """A set that still reports its old limits is starting, not controlled by someone else, until
     this long after the write (start from 0 W with the relay open: 9-17 s, seen 25-11)."""
     FOREIGN_WINDOW = 300.0
+    RESTART_GRACE = 180.0
+    """OPDRACHT-set-hangt-tekort-en-herstart §2.4: after the set comes back online or restarts it
+    may repeat its last limit from before (6-12: 640 W after 7 min off). In this time a different
+    limit is not a second controller; ZEPHYR writes its own once and checks normally after that."""
+
+    def _restart_at(self, key: str, report: Any) -> float | None:
+        """When the set last came back (end of an offline episode) or restarted (``messageId`` dropped)."""
+        coordinator = self.runtime.coordinators[key]
+        back = None
+        episodes = coordinator.health.episodes
+        if episodes and episodes[-1][1] is not None:
+            back = episodes[-1][1]
+        previous = self._message_ids.get(key)
+        if report.message_id is not None:
+            if previous is not None and report.message_id < previous[0]:
+                self._message_drop[key] = time.monotonic()
+            self._message_ids[key] = (report.message_id, report.timestamp)
+        dropped = self._message_drop.get(key)
+        return max((t for t in (back, dropped) if t is not None), default=None)
 
     def _check_reports(self, now: float) -> None:
         for key, writer in self.writers.items():
@@ -1931,6 +1954,21 @@ class ZephyrControl:
             mismatch = limits_sent and (
                 abs(report.input_limit - sent["inputLimit"]) > 20 or abs(report.output_limit - sent["outputLimit"]) > 20
             )
+            restart = self._restart_at(key, report)
+            if mismatch and restart is not None and now - restart < self.RESTART_GRACE and self._restart_rewritten.get(key) != restart:
+                # §2.4: a set just back from offline or a restart repeats its old limit. Write ZEPHYR's
+                # own once; only a difference that comes back after that counts.
+                self._restart_rewritten[key] = restart
+                self._checked_report[key] = report.timestamp
+                writer.send(dict(sent))
+                self._log_event(
+                    "restart_rewrite",
+                    set=self.runtime.coordinators[key].number,
+                    reported=[report.input_limit, report.output_limit],
+                    sent=[sent["inputLimit"], sent["outputLimit"]],
+                    after_s=round(now - restart, 1),
+                )
+                continue
             # Scan #4: acMode as a second signal. In the tester's diagnostics (1–3-12) the set changed
             # acMode only within a minute of ZEPHYR's own command, never by itself. Only while the
             # set runs, and not while ZEPHYR's own acMode may still be on its way.
