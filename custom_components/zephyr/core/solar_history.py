@@ -60,24 +60,70 @@ def parse_detailed_forecast(items: Any) -> list[ForecastPeriod]:
     return out
 
 
+STEP_MINUTES = (15, 30, 60)
+"""The usual step of a forecast is one of these; the median step is rounded to the nearest."""
+
+
+def common_step_hours(starts: Iterable[dt.datetime]) -> float:
+    """The usual step between period starts (the median, as 15/30/60 min); 0.5 h with fewer than two.
+
+    Issue #394: Forecast.Solar starts its day at sunrise (e.g. 08:37) and ends at sunset, so the
+    smallest step (08:37 → 09:00) is not the period length of the other hours.
+    """
+    ordered = sorted(starts)
+    steps = sorted((b - a).total_seconds() / 3600 for a, b in pairwise(ordered) if b > a)
+    if not steps:
+        return 0.5
+    median = steps[len(steps) // 2]
+    return min((m / 60 for m in STEP_MINUTES), key=lambda h: abs(h - median))
+
+
+def period_lengths(starts: list[dt.datetime]) -> list[float]:
+    """Per period its own length in hours: up to the next start, at most the usual step; the last
+    one the usual step. The planner (``solar_per_quarter``) and the day total use the same."""
+    step = common_step_hours(starts)
+    out = []
+    for i, start in enumerate(starts):
+        nxt = starts[i + 1] if i + 1 < len(starts) else None
+        length = step if nxt is None else min((nxt - start).total_seconds() / 3600, step)
+        out.append(max(length, 1 / 60))
+    return out
+
+
+def bin_wh_hours(wh_hours: Mapping[str, Any], *, period_end: bool = False) -> dict[str, float]:
+    """Wh per period start (UTC ISO), the periods aligned to the usual step and summed per step.
+
+    ``period_end``: a key is the end of its period (Forecast.Solar: the value at a time is the
+    energy since the previous key, so sunrise carries 0 Wh and sunset the last part; notes.md).
+    Two sources (an east and a west roof) then add up per hour even when their sunrise differs.
+    """
+    items = sorted((dt.datetime.fromisoformat(k), wh) for k, v in wh_hours.items() if (wh := _num(v)) is not None)
+    if not items:
+        return {}
+    step = dt.timedelta(hours=common_step_hours([t for t, _ in items]))
+    out: dict[str, float] = {}
+    for at, wh in items:
+        anchor = (at - dt.timedelta(microseconds=1) if period_end else at).astimezone(dt.UTC)
+        epoch = dt.datetime(1970, 1, 1, tzinfo=dt.UTC)
+        start = epoch + ((anchor - epoch) // step) * step
+        key = start.isoformat()
+        out[key] = out.get(key, 0.0) + wh
+    return out
+
+
 def periods_from_wh_hours(wh_hours: Mapping[str, float]) -> list[ForecastPeriod]:
-    """The Energy dashboard's forecast (``wh_hours``: start → Wh in that period) as periods in kW."""
+    """The Energy dashboard's forecast (``wh_hours``: start → Wh in that period) as periods in kW,
+    each period with its own length (``period_lengths``), so Σ kW × length = Σ Wh / 1000."""
     items = sorted((dt.datetime.fromisoformat(k), float(v)) for k, v in wh_hours.items() if v is not None)
     if not items:
         return []
-    hours = 1.0
-    if len(items) > 1:
-        steps = [(b[0] - a[0]).total_seconds() / 3600 for a, b in pairwise(items)]
-        hours = max(min(steps), 1 / 60)
-    return [ForecastPeriod(start.isoformat(), wh / 1000 / hours, None, None) for start, wh in items]
+    lengths = period_lengths([t for t, _ in items])
+    return [ForecastPeriod(start.isoformat(), wh / 1000 / hours, None, None) for (start, wh), hours in zip(items, lengths, strict=True)]
 
 
-def _period_hours(periods: list[ForecastPeriod]) -> float:
-    if len(periods) < 2:
-        return 0.5
-    first = dt.datetime.fromisoformat(periods[0].start)
-    second = dt.datetime.fromisoformat(periods[1].start)
-    return max((second - first).total_seconds() / 3600, 1 / 60)
+def forecast_lengths(periods: list[ForecastPeriod]) -> list[float]:
+    """``period_lengths`` of forecast periods (in the order given)."""
+    return period_lengths([dt.datetime.fromisoformat(p.start) for p in periods])
 
 
 def energy_kwh(value: float, unit: str | None) -> float | None:
@@ -97,8 +143,10 @@ class SolarHistory:
         """Day-ahead forecast for ``day``. Returns False when there is nothing to store."""
         if not periods:
             return False
-        hours = _period_hours(periods)
-        total = sum(p.estimate for p in periods) * hours
+        periods = sorted(periods, key=lambda p: dt.datetime.fromisoformat(p.start))
+        lengths = forecast_lengths(periods)
+        hours = common_step_hours(dt.datetime.fromisoformat(p.start) for p in periods)
+        total = sum(p.estimate * h for p, h in zip(periods, lengths, strict=True))
         low = [p.estimate10 for p in periods]
         high = [p.estimate90 for p in periods]
         entry = self.days.setdefault(day, {})
@@ -107,8 +155,12 @@ class SolarHistory:
             "source": source,
             "period_hours": hours,
             "total_kwh": round(total, 3),
-            "total10_kwh": round(sum(v for v in low if v is not None) * hours, 3) if all(v is not None for v in low) else None,
-            "total90_kwh": round(sum(v for v in high if v is not None) * hours, 3) if all(v is not None for v in high) else None,
+            "total10_kwh": round(sum(v * h for v, h in zip(low, lengths, strict=True) if v is not None), 3)
+            if all(v is not None for v in low)
+            else None,
+            "total90_kwh": round(sum(v * h for v, h in zip(high, lengths, strict=True) if v is not None), 3)
+            if all(v is not None for v in high)
+            else None,
             "periods": [[p.start, p.estimate, p.estimate10, p.estimate90] for p in periods],
         }
         self._prune(day)

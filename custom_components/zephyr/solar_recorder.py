@@ -11,7 +11,7 @@ Kept in ZEPHYR's own storage (400 days) and shown in the diagnostics.
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from typing import Any, cast
 
 from homeassistant.core import HomeAssistant, callback
@@ -20,7 +20,14 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .const import CONF_SOLAR_FORECAST, DOMAIN, LOGGER
-from .core.solar_history import ForecastPeriod, SolarHistory, parse_detailed_forecast, periods_from_wh_hours
+from .core.solar_history import (
+    ForecastPeriod,
+    SolarHistory,
+    bin_wh_hours,
+    forecast_lengths,
+    parse_detailed_forecast,
+    periods_from_wh_hours,
+)
 from .solar_counters import counters_view, solar_counter_entities, solar_counter_total
 
 STORAGE_VERSION = 1
@@ -29,6 +36,8 @@ FORECAST_AT = (23, 0, 30)
 
 ENERGY_REFRESH = timedelta(minutes=30)
 """How often the forecast of the Energy dashboard is read again (the sources update hourly or less)."""
+PERIOD_END_DOMAINS = frozenset({"forecast_solar"})
+"""Energy-dashboard forecasts whose times are the end of each period (issue #394, notes.md)."""
 
 
 def solar_entities(entity: str | None) -> list[str]:
@@ -111,9 +120,10 @@ class SolarRecorder:
                 LOGGER.debug("Solar forecast of %s failed: %s", entry.domain, err)
                 continue
             wh_hours: Mapping[str, Any] = cast(Mapping[str, Any], forecast or {}).get("wh_hours") or {}
-            for start, wh in wh_hours.items():
-                key = datetime.fromisoformat(start).astimezone(UTC).isoformat()
-                total[key] = total.get(key, 0.0) + float(wh or 0.0)
+            # Issue #394: aligned to whole periods per source, so sources with another sunrise add
+            # up per hour; Forecast.Solar gives the energy up to each time (notes.md).
+            for key, wh in bin_wh_hours(wh_hours, period_end=entry.domain in PERIOD_END_DOMAINS).items():
+                total[key] = total.get(key, 0.0) + wh
             if entry.domain not in domains:
                 domains.append(entry.domain)
         self._energy_periods = periods_from_wh_hours(total)
@@ -171,6 +181,15 @@ class SolarRecorder:
         else:
             LOGGER.debug("No solar forecast for %s in %s", day, source)
 
+    def _energy_tomorrow(self) -> dict[str, Any] | None:
+        """Issue #394: the Energy dashboard's forecast for tomorrow, as ZEPHYR plans with it."""
+        if self.forecast_entity or not self._energy_periods:
+            return None
+        day = (dt_util.now().date() + timedelta(days=1)).isoformat()
+        periods = [p for p in self._energy_periods if dt_util.as_local(datetime.fromisoformat(p.start)).date().isoformat() == day]
+        lengths = forecast_lengths(periods)
+        return {"kwh": round(sum(p.estimate * h for p, h in zip(periods, lengths, strict=True)), 3), "periods": len(periods)}
+
     def diagnostics(self) -> dict[str, Any]:
         recent = sorted(self.history.days)[-3:]
         return {
@@ -178,6 +197,7 @@ class SolarRecorder:
             "forecast_source": self.source,
             "energy_sources": self.energy_sources,
             "energy_counters": counters_view(self.hass, self.energy_entities),
+            "energy_tomorrow": self._energy_tomorrow(),
             "days_stored": len(self.history.days),
             "summary": self.history.summary(60),
             "recent": {day: self.history.days[day] for day in recent},
