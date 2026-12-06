@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### 0.8.325 — Price forecast: what the chart shows, and how good each source is
+- Plan: an (i) on the chart explains the forecast: the bar is the price the planner uses (the low side), the dashed line the middle forecast, the area the band.
+- Plan: a line when the forecast run is more than 36 hours old at its first quarter, and a line with the adjustment to the last known prices when that option is on.
+- Diagnose: a *Price forecast* card per source and day ahead: order, cheapest and dearest quarters hit, level, mean error, error after adjusting and the share inside the band (raw and calibrated), with the better source in green, the choice and a note on a fixed offset.
+
 ### 0.8.324 — Block name for holding while solar goes to the grid
 - Plan, *Blocks*: a block where the battery holds while solar goes to the grid is called *Holding* instead of showing a text key.
 
