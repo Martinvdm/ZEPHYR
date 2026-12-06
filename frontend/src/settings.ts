@@ -2881,7 +2881,9 @@ export class ZephyrSettings extends LitElement {
     value: string | null,
     disabled: boolean,
   ): TemplateResult {
-    const region = this.fieldByKey("tariff_region")?.value as string | null;
+    const rf = this.fieldByKey("tariff_region");
+    // shown(): the region in the draft, else the stored one, else that of the chosen grid area.
+    const region = rf ? ((this.shown(rf) as string | null) ?? null) : null;
     const areas = region ? (f.grid_areas?.[region] ?? []) : [];
     if (!region)
       return html`<span class="muted small"
@@ -2938,8 +2940,9 @@ export class ZephyrSettings extends LitElement {
     value: string | null,
     disabled: boolean,
   ): TemplateResult {
+    const cf = this.fieldByKey("tariff_country");
     const country =
-      (this.fieldByKey("tariff_country")?.value as string | null) ??
+      (cf ? (this.shown(cf) as string | null) : null) ??
       this.view?.tariff_country ??
       null;
     const options: PickOption[] = (f.choices ?? [])

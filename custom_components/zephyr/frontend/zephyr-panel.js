@@ -11397,8 +11397,8 @@ var X = class extends T {
         >` : w;
 	}
 	gridArea(e, t, n, r) {
-		let i = this.fieldByKey("tariff_region")?.value, a = i ? e.grid_areas?.[i] ?? [] : [];
-		return i ? x`<div class="areapick">
+		let i = this.fieldByKey("tariff_region"), a = i ? this.shown(i) ?? null : null, o = a ? e.grid_areas?.[a] ?? [] : [];
+		return a ? x`<div class="areapick">
       <select
         id=${t}
         .value=${pr(n ?? "")}
@@ -11408,7 +11408,7 @@ var X = class extends T {
         <option value="" ?selected=${!n}>
           ${this.tr("settings.grid_area_pick")}
         </option>
-        ${a.map((e) => x`<option value=${e.value} ?selected=${e.value === n}>
+        ${o.map((e) => x`<option value=${e.value} ?selected=${e.value === n}>
               ${e.label}
             </option>`)}
       </select>
@@ -11424,19 +11424,19 @@ var X = class extends T {
         >${this.gridAreaNeeded()}`;
 	}
 	supplierPick(e, t, n, r) {
-		let i = this.fieldByKey("tariff_country")?.value ?? this.view?.tariff_country ?? null, a = (e.choices ?? []).filter((e) => !e.country || !i || e.country === i || e.value === n).map((e) => ({
+		let i = this.fieldByKey("tariff_country"), a = (i ? this.shown(i) : null) ?? this.view?.tariff_country ?? null, o = (e.choices ?? []).filter((e) => !e.country || !a || e.country === a || e.value === n).map((e) => ({
 			value: e.value,
 			label: e.label ?? this.tr("settings.own"),
 			popular: e.popular,
 			meta: e.kind ? this.tr(`settings.contract_kind.${e.kind}`) : void 0
-		})), o = (e.choices ?? []).filter((e) => !e.country).map((e) => e.value), s = a.filter((e) => !o.includes(e.value)).length, c = this.view?.supplier_unsupported === !0, l = this.view?.tariffs_missing?.includes("fixed_per_day") === !0 && !this.fieldByKey("tariff_fixed_month")?.value, u = (e.choices ?? []).find((e) => e.value === n)?.label ?? n ?? "";
+		})), s = (e.choices ?? []).filter((e) => !e.country).map((e) => e.value), c = o.filter((e) => !s.includes(e.value)).length, l = this.view?.supplier_unsupported === !0, u = this.view?.tariffs_missing?.includes("fixed_per_day") === !0 && !this.fieldByKey("tariff_fixed_month")?.value, d = (e.choices ?? []).find((e) => e.value === n)?.label ?? n ?? "";
 		return x`<div class="areapick supplier">
-      ${this.supplierPickInner(e, t, n, r, a, o, s)}${c ? x`<span class="warnline" role="note"
+      ${this.supplierPickInner(e, t, n, r, o, s, c)}${l ? x`<span class="warnline" role="note"
               >${this.tr("settings.supplier_unsupported")}</span
             >` : w}${this.view?.tariffs_missing?.includes("supplier_values") ? x`<span class="warnline" role="note"
               >${this.tr("settings.supplier_values_missing")}</span
-            >` : w}${l ? x`<span class="warnline" role="note"
-              >${this.tr("settings.table_missing_fee", { supplier: u })}</span
+            >` : w}${u ? x`<span class="warnline" role="note"
+              >${this.tr("settings.table_missing_fee", { supplier: d })}</span
             >` : w}
     </div>`;
 	}

@@ -1,2 +1,3 @@
 ### Settings: what ZEPHYR uses when a field is empty
 Fields that are empty but still have a value in use now send it along, so the panel can show *back to automatic* and recognise a value equal to it: the country (stored choice apart from the derived one), the region of the chosen grid area, the target peak and the reserve for peaks, the fixed costs per month in Belgium (supplier fee + data management) and the off-peak rate of a fixed contract (the supply rate).
+- Settings: the grid-area list and the supplier list follow the region and country you just picked, and without a stored region the one of the chosen grid area.
