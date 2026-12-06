@@ -106,3 +106,11 @@ def test_start_time_per_model() -> None:
     assert startup_time("SolarFlow 2400 Pro") == 10.0
     assert startup_time("solarFlow2400AC+") is None  # not measured: the setting's value
     assert startup_time("unknown") is None
+
+
+def test_min_power_of_the_2400_pro_is_measured() -> None:
+    # MEET-W9 §8.4: deliver 100 W (86 %), charge 100 W (no step reached 80 %); floor 30 / 50 W.
+    from zephyr_core.device_table import min_power_floor, min_power_of
+
+    assert min_power_of("SolarFlow 2400 Pro") == (100, 100, "model")
+    assert min_power_floor("SolarFlow 2400 Pro") == (30, 50)

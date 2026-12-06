@@ -132,6 +132,8 @@ export interface SettingField {
   /** Empty = automatic: the value ZEPHYR then uses, and how it is built (max power, OPDRACHT-ui-setgrenzen). */
   auto_value?: number | null;
   auto_parts?: number[] | null;
+  /** Smallest power: "model" when every set is a measured model (MEET-W9), else "default". */
+  auto_source?: "model" | "default" | null;
 }
 
 export interface SettingsGroup {
@@ -1966,6 +1968,14 @@ export class ZephyrSettings extends LitElement {
       ((MULTI_SET_KEYS as readonly string[]).includes(f.key) ||
         isGridGuardKey(f.key)) &&
       (this.sets?.sets.length ?? 0) < 2 &&
+      !this.isModified(f)
+    )
+      return false;
+    // Smallest deliver and charge power (6-12): measured for every set's model, so nothing to
+    // choose. Shown again for an unmeasured model, or once changed so it can be reset.
+    if (
+      (f.key === "min_power_deliver" || f.key === "min_power_charge") &&
+      f.auto_source === "model" &&
       !this.isModified(f)
     )
       return false;
