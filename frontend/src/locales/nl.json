@@ -170,7 +170,8 @@
     "title_tomorrow": "Blokken morgen",
     "title_both": "Blokken, 48 uur",
     "none_tomorrow": "Nog geen blokken voor morgen.",
-    "solar": "laadt ± {kwh} met zon"
+    "solar": "laadt ± {kwh} met zon",
+    "what_hold_export": "Vasthouden"
   },
   "why": {
     "title": "Waarom dit plan",

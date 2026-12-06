@@ -848,7 +848,8 @@ var rt = {
 			title_tomorrow: "Blokken morgen",
 			title_both: "Blokken, 48 uur",
 			none_tomorrow: "Nog geen blokken voor morgen.",
-			solar: "laadt ± {kwh} met zon"
+			solar: "laadt ± {kwh} met zon",
+			what_hold_export: "Vasthouden"
 		},
 		why: {
 			title: "Waarom dit plan",
@@ -2049,7 +2050,8 @@ var rt = {
 			title_tomorrow: "Blocks tomorrow",
 			title_both: "Blocks, 48 hours",
 			none_tomorrow: "No blocks for tomorrow yet.",
-			solar: "charges ± {kwh} from solar"
+			solar: "charges ± {kwh} from solar",
+			what_hold_export: "Holding"
 		},
 		why: {
 			title: "Why this plan",
