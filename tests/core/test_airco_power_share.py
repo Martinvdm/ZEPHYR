@@ -99,3 +99,10 @@ def test_the_kwh_stay_per_unit() -> None:
     living.observe_climate("heat", "heating", 1.0, "airco")
     living.observe_counter(1.0, 600.0)
     assert loads.measured_by_id() == {"airco": pytest.approx(1.0), "airco_2": 0.0}
+
+
+def test_readings_of_ordinary_consumers_count_as_well() -> None:
+    """The detector does not care whether a unit may run from the battery: keys are meter groups."""
+    share = PowerShare()
+    _observe(share, {"airco": 1.4, "airco_2": 1.4, "heat_pump": 3.0}, 15)
+    assert share.groups() == [(["airco", "airco_2"], EQUAL_READINGS)]

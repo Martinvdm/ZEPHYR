@@ -324,6 +324,7 @@ class StroomDevices:
         # A shared meter over all large consumers: an air conditioner without blocked modes is an
         # ordinary consumer, but still shares its meter (OPDRACHT-airco-standen, shared meter).
         shared = shared_with(control.consumers) if control is not None else {}
+        power_shared = control.power_shared_with() if control is not None else {}
         for consumer in self.ordinary():
             # OPDRACHT-verbruikers-temperatuur: a heat pump the battery may feed is an ordinary consumer.
             kwh = [self.counters.today(e, day) for e in consumer.energy_entities]
@@ -346,12 +347,13 @@ class StroomDevices:
                     "today_complete": all(self.counters.complete(e, day) for e in consumer.energy_entities),
                     "from_battery": True,
                     "shared_with": shared.get(consumer.id, []),
+                    # OPDRACHT-airco-buitenunit-stroom: also an ordinary consumer can share an outdoor unit.
+                    "power_shared_with": power_shared.get(consumer.id, {}).get("with", []),
                     **({"hvac": hvac} if consumer.kind == AIRCO else {}),
                 }
             )
         if control is not None and control.excluded is not None:
             now_m = time.monotonic()
-            power_shared = control.power_shared_with()
             for airco in control.aircos:
                 load = control.excluded.loads[airco.id]
                 used = None if aircos_today_kwh is None else aircos_today_kwh.get(airco.id, 0.0)

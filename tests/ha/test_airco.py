@@ -457,3 +457,34 @@ async def test_two_counters_on_one_power_meter_count_the_outdoor_unit_once(
     diag = await async_get_config_entry_diagnostics(hass, entry)
     aircos = diag["control"]["excluded_load"]["aircos"]
     assert aircos[1]["power_shared_with"] == ["1"] and aircos[1]["power_shared_how"] == "same_entity"
+
+
+async def test_an_ordinary_consumer_on_the_same_outdoor_unit_is_grouped_too(
+    hass: HomeAssistant, fake_sets: FakeSets, hass_ws_client: WebSocketGenerator
+) -> None:
+    """A unit without a blocked mode (may run from the battery) and one with: still one outdoor unit."""
+    from custom_components.zephyr.websocket_api import stroom_view
+
+    _energy(hass, 115.0)
+    _climate(hass, "heat", "heating")
+    hass.states.async_set("sensor.slaap_kwh", "20.0", {"unit_of_measurement": "kWh"})
+    hass.states.async_set("climate.slaap", "heat", {"hvac_action": "heating"})
+    hass.states.async_set("sensor.buiten_a", "1.4", {"unit_of_measurement": "A", "device_class": "current"})
+    entry = await _install_with_p1(hass, fake_sets)
+    client = await hass_ws_client(hass)
+    first = {"name": "Woonkamer", "energy_entity": ENERGY, "climate_entity": CLIMATE, "power_entity": "sensor.buiten_a"}
+    second = {
+        "name": "Slaapkamer",
+        "energy_entity": "sensor.slaap_kwh",
+        "climate_entity": "climate.slaap",
+        "power_entity": "sensor.buiten_a",
+        "excluded_modes": [],
+    }
+    await client.send_json_auto_id({"type": "zephyr/aircos/update", "aircos": [first, second]})
+    assert (await client.receive_json())["result"]["ok"]
+    await hass.async_block_till_done()
+    control = entry.runtime_data.control
+    assert control is not None
+    assert control.power_shared_with()["airco_2"] == {"with": ["airco"], "how": "same_entity"}
+    devices = {d["id"]: d for d in stroom_view(entry)["devices"] if d["kind"] == "airco"}
+    assert devices["airco_2"]["power_shared_with"] == ["airco"] and devices["airco"]["power_shared_with"] == ["airco_2"]
