@@ -16,6 +16,7 @@ from datetime import datetime, timedelta
 from functools import partial
 from typing import TYPE_CHECKING, Any, Final
 
+from homeassistant.components import persistent_notification
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP, RESTART_EXIT_CODE, STATE_UNAVAILABLE, STATE_UNKNOWN, UnitOfEnergy, UnitOfPower
 from homeassistant.core import Event, EventStateChangedData, EventStateReportedData, HomeAssistant, State, callback
 from homeassistant.exceptions import HomeAssistantError
@@ -257,6 +258,8 @@ class ZephyrControl:
         tries, failed_at, the mode reported when it failed, writes, last write)."""
         self.shortfalls: dict[str, ShortfallWatch] = {}
         """OPDRACHT-set-vermogen-temperatuur: per set the periods it did less than its limit."""
+        self._stuck_notified: set[str] = set()
+        """Sets with a notification for a stuck shortfall (§2.2)."""
         self._shortfall_seen: dict[str, Any] = {}
         """Per set the last limits ZEPHYR wrote before the restart (scan #17)."""
         self.live_since: float | None = None
@@ -1163,6 +1166,58 @@ class ZephyrControl:
                         pack_temp_c=info["pack_temp_max_c"],
                         cause=info["cause"],
                     )
+            if watch.became_stuck is not None:
+                p = watch.became_stuck
+                # §2.5: to judge later whether "full battery + start from standby" is the pattern.
+                self._log_event(
+                    "shortfall",
+                    set=c.number,
+                    phase="stuck",
+                    measured_w=round(p.sum_w / max(p.count, 1)),
+                    asked_w=None if p.asked_w is None else round(p.asked_w),
+                    soc=report.soc,
+                    max_soc=s.max_soc,
+                    from_standby=p.from_standby,
+                    packs=p.packs_start,
+                )
+            self._notify_stuck(key, c, watch, report, now)
+
+    STUCK_NOTIFY_S: Final = 600.0
+
+    def _notify_stuck(self, key: str, c: Any, watch: ShortfallWatch, report: Any, now: float) -> None:
+        """OPDRACHT-set-hangt-tekort-en-herstart §2.2: after 10 min ``stuck`` a notification in HA;
+        it goes away when the period ends (the set does what it is asked again)."""
+        p = watch.period
+        notification_id = f"{DOMAIN}_stuck_{key}"
+        if p is None or not p.stuck:
+            if key in self._stuck_notified:
+                self._stuck_notified.discard(key)
+                persistent_notification.async_dismiss(self.hass, notification_id)
+            return
+        if key in self._stuck_notified or now - p.start_at < self.STUCK_NOTIFY_S:
+            return
+        self._stuck_notified.add(key)
+        measured = report.output_home_power if p.direction < 0 else report.grid_input_power
+        values = {
+            "name": c.display_name,
+            "min": round((now - p.start_at) / 60),
+            "w": round(measured),
+            "asked": round(p.asked_w or p.limit_w),
+        }
+        if self.hass.config.language.startswith("nl"):
+            title = "ZEPHYR: set lijkt vast te zitten"
+            text = (
+                "{name} {verb} al {min} min {w} W terwijl ZEPHYR {asked} W vraagt. De set lijkt vast te zitten. "
+                "Herstart de set: uit met de knop (6 s), 3 minuten wachten, weer aan."
+            ).format(verb="levert" if p.direction < 0 else "laadt", **values)
+        else:
+            title = "ZEPHYR: set seems stuck"
+            text = (
+                "{name} has been {verb} {w} W for {min} min while ZEPHYR asks {asked} W. The set seems stuck. "
+                "Restart the set: off with the button (6 s), wait 3 minutes, on again."
+            ).format(verb="delivering" if p.direction < 0 else "charging", **values)
+        persistent_notification.async_create(self.hass, text, title=title, notification_id=notification_id)
+        self._log_event("shortfall", set=c.number, phase="notified", **{k: v for k, v in values.items() if k != "name"})
 
     # --- off-grid socket (OPDRACHT-offgrid-stopcontact, OPDRACHT-offgrid-paneel-data) -------
 

@@ -38,6 +38,8 @@ export interface Pack {
   soc: number;
   energy_kwh: number | null;
   power_w: number;
+  /** packData.state: 0 = rest, 1 = charging, 2 = delivering; absent with an older backend. */
+  state?: number | null;
   temp: number | null;
   cell_min_v: number | null;
   cell_max_v: number | null;
@@ -130,7 +132,18 @@ export interface ShortfallPeriod {
   pack_temp_start_c: number | null;
   inv_temp_max_c: number | null;
   pack_temp_max_c: number | null;
-  cause: "heat" | "low_soc" | "unknown";
+  cause: "heat" | "low_soc" | "stuck" | "unknown";
+  /** Stuck: the highest W ZEPHYR asked while the set stayed flat (OPDRACHT-set-hangt-tekort-en-herstart). */
+  asked_w?: number | null;
+  /** The period began shortly after the set came from standby. */
+  from_standby?: boolean;
+  /** The packs when the period began: power, state, highest cell voltage. */
+  packs_start?: {
+    power_w: number;
+    state: number | null;
+    cell_max_v: number | null;
+    soc: number;
+  }[];
 }
 
 export interface ShortfallView {
@@ -228,6 +241,24 @@ export function builtInName(
  * Display name of a pack: "2400 Pro" (the built-in battery, after its set; "Ingebouwd" without a
  * model), "AB3000L 2" (number only when the model occurs more than once).
  */
+/**
+ * A pack that rests while its set charges or delivers (6-12: one of four packs stood still at 0 W
+ * while the set hung at 445 W). Not near the end of the direction: there a resting pack is normal.
+ * +1: the set charges, −1: it delivers, 0: the pack takes part (or nothing to judge).
+ */
+export function packIdle(
+  pack: Pack,
+  set: Pick<SetInfo, "online" | "power_w" | "limits">,
+): -1 | 0 | 1 {
+  if (!set.online || set.power_w === null || Math.abs(set.power_w) < 100)
+    return 0;
+  if (pack.state !== 0 || Math.abs(pack.power_w) >= 10) return 0;
+  const min = set.limits?.min ?? 10;
+  const max = set.limits?.max ?? 100;
+  if (set.power_w < 0) return pack.soc > min + 3 ? -1 : 0;
+  return pack.soc < max - 3 ? 1 : 0;
+}
+
 export function packName(
   pack: Pack,
   packs: Pack[],
@@ -1017,7 +1048,7 @@ export class ZephyrSets extends LitElement {
         <div class="sf-title">
           ${this.tr(`sets.sf.now_${a.direction}`, {
             w: kw(now),
-            limit: kw(a.limit_w),
+            limit: kw(a.cause === "stuck" && a.asked_w ? a.asked_w : a.limit_w),
             since: clock(a.start, this.locale, this.timeZone),
           })}
         </div>
@@ -1068,6 +1099,7 @@ export class ZephyrSets extends LitElement {
       <div class="grid">
         ${s.packs.map((p) => {
           const status = p.cell_status;
+          const idle = packIdle(p, s);
           return html`<div class="pack ${s.online ? "" : "off"}">
             <div class="ph">
               <strong>${packName(p, s.packs, this.uiLang, s.model)}</strong
@@ -1087,7 +1119,18 @@ export class ZephyrSets extends LitElement {
             <dl>
               <div>
                 <dt>${this.tr("sets.power")}</dt>
-                <dd>${signedWatts(p.power_w, this.locale)}</dd>
+                <dd>
+                  ${signedWatts(p.power_w, this.locale)}
+                  ${
+                    idle
+                      ? html`<span
+                          class="tag imbalance"
+                          title=${this.tr(idle < 0 ? "sets.pack_idle_deliver" : "sets.pack_idle_charge")}
+                          >${this.tr("sets.pack_idle")}</span
+                        >`
+                      : nothing
+                  }
+                </dd>
               </div>
               <div>
                 <dt>${this.tr("sets.temp")}</dt>
