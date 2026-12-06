@@ -460,7 +460,7 @@ class ZephyrEngine:
         twin was told. Back to shadow: a fresh twin. The counters stay (B33): they cover the
         last hour and 24 hours whatever the mode, and the flash safety net needs them.
         """
-        measured = sum(v.report.battery_power_ac for v in sets if v.report is not None and v.online)
+        measured = sum(v.report.ac_exchange for v in sets if v.report is not None and v.online)
         self._sets = {key: _SetState(counters=state.counters, adopt=live) for key, state in self._sets.items()}
         self.adopted = {}
         self.first_commands = {}
@@ -792,7 +792,7 @@ class ZephyrEngine:
             p1_ok=p1_ok,
             p1_interval=None if self._p1_interval is None else round(self._p1_interval, 1),
             mode_finished=finished,
-            battery_power=sum(v.report.battery_power_ac for v in sets if v.report is not None and v.online),
+            battery_power=sum(v.report.ac_exchange for v in sets if v.report is not None and v.online),
             measured_grid_power=self._p1_measured,
         )
 
@@ -810,7 +810,7 @@ class ZephyrEngine:
         grid = self._p1_value
         if wall is None or grid is None or not self.peak.enabled:
             return total, reason
-        battery = sum(v.report.battery_power_ac for v in usable if v.report is not None)
+        battery = sum(v.report.ac_exchange for v in usable if v.report is not None)
         ceiling = self.peak.ceiling(wall, grid, battery)
         if ceiling is None or total <= ceiling:
             return total, reason
@@ -845,7 +845,7 @@ class ZephyrEngine:
         by_phase = self._phase_groups(usable, phases)
         if by_phase is not None:
             return self._guard_phases(now, total, reason, usable, phases, by_phase)
-        charging = sum(max(v.report.battery_power_ac, 0.0) for v in usable if v.report is not None)
+        charging = sum(max(v.report.ac_exchange, 0.0) for v in usable if v.report is not None)
         cap = guard.step(now, phases, self._p1_measured, charging, self.day_of(now))
         guard.release(float(total))
         if cap is None or total <= cap:
@@ -878,7 +878,7 @@ class ZephyrEngine:
         """Per phase: only the sets on an overloaded phase charge less; each set's share of its
         phase's cap goes to the distributor."""
         guard = self.grid_guard
-        charging = {p: sum(max(v.report.battery_power_ac, 0.0) for v in vs if v.report is not None) for p, vs in groups.items()}
+        charging = {p: sum(max(v.report.ac_exchange, 0.0) for v in vs if v.report is not None) for p, vs in groups.items()}
         caps = guard.step_phases(now, phases, charging, self.day_of(now))
         if not caps:
             return total, reason
@@ -911,8 +911,8 @@ class ZephyrEngine:
         while self._twin_empty and now - self._twin_empty[0][0] > 86400:
             self._twin_empty.popleft()
         self._real_at = now
-        self._real_battery = sum(v.report.battery_power_ac for v in sets if v.report is not None and v.online)
-        self._real_power = {v.key: v.report.battery_power_ac for v in sets if v.report is not None and v.online}
+        self._real_battery = sum(v.report.ac_exchange for v in sets if v.report is not None and v.online)
+        self._real_power = {v.key: v.report.ac_exchange for v in sets if v.report is not None and v.online}
         self._real_reports = {v.key: v.report for v in sets if v.report is not None and v.online}
         self._battery_history.append((now, self._real_battery))
         while self._battery_history and now - self._battery_history[0][0] > BATTERY_HISTORY_FOR:
@@ -929,9 +929,9 @@ class ZephyrEngine:
                 # A fresh twin (start, restart, back to shadow) runs as the real set does now,
                 # like live takes over (B35): before it stood at 0 W and waited for a start while
                 # the house used 2 kW (4-12, 14 s after a restart).
-                if abs(v.report.battery_power_ac) >= TWIN_ADOPT_W:
-                    twin.adopt(now, v.report.battery_power_ac)
-                    adopted += v.report.battery_power_ac
+                if abs(v.report.ac_exchange) >= TWIN_ADOPT_W:
+                    twin.adopt(now, v.report.ac_exchange)
+                    adopted += v.report.ac_exchange
             twin.settings = self.settings
             twin.capacity_kwh = v.capacity_kwh
             twin.self_use_w = self.twin_self_use_w / max(1, len(sets))
@@ -1214,7 +1214,7 @@ class ZephyrEngine:
             return None
         if report_age is None or report_age >= s.p1_stale_after:
             return None
-        battery = sum(v.report.battery_power_ac for v in usable if v.report is not None)
+        battery = sum(v.report.ac_exchange for v in usable if v.report is not None)
         probe = self._probe
         expected = probe["setpoint"] if probe is not None and probe.get("fixed") else fixed
         if abs(battery - expected) >= max(PROBE_FOLLOW_W, 0.05 * abs(expected)):
@@ -1263,7 +1263,7 @@ class ZephyrEngine:
         target = s.target_grid_deliver if sp < 0 else s.target_grid_charge
         if abs(self._p1_measured - target) > s.deadband and abs(self._p1_measured) > s.deadband:
             return None  # the last value was not balanced: a real silence
-        battery = sum(v.report.battery_power_ac for v in usable if v.report is not None)
+        battery = sum(v.report.ac_exchange for v in usable if v.report is not None)
         if abs(battery - sp) >= PROBE_FOLLOW_W:
             return None
         # Less delivering (or less charging): the meter goes towards import and must answer.
@@ -1391,7 +1391,7 @@ class ZephyrEngine:
             self.controller.reset(now)
             return power, Reason(ReasonCode.RECHARGE_MIN, {"power": power})
 
-        battery = sum(v.report.battery_power_ac for v in usable if v.report is not None)
+        battery = sum(v.report.ac_exchange for v in usable if v.report is not None)
         grid = self._controller_grid(now, battery)
         # B41: the part of the excluded load the battery would deliver for stays on the grid.
         excluded = exclusion_for_controller(self._excluded_load, grid, battery)
@@ -1516,7 +1516,7 @@ class ZephyrEngine:
                     capacity_kwh=v.capacity_kwh,
                     max_charge=charge,
                     max_deliver=deliver,
-                    power=r.battery_power_ac,
+                    power=r.ac_exchange,
                     pv=r.solar_power,
                     standby=self._sets.get(v.key, _SetState()).standby,
                     startup_s=startup_time(r.product),
@@ -1682,7 +1682,7 @@ class ZephyrEngine:
         one direction to the other. Before the first command the set's own report is the start."""
         old = state.relay_state
         if old is None:
-            power = r.battery_power_ac
+            power = r.ac_exchange
             old = 1 if power > 50 else -1 if power < -50 else 0
         state.relay_state = new
         if new == old:

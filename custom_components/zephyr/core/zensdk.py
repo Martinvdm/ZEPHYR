@@ -189,7 +189,9 @@ def parse_report(data: Mapping[str, Any]) -> SetReport:
         solar_power=_power(props, "solarInputPower"),
         solar_power_inputs=solar_inputs,
         offgrid_power=_power(props, "gridOffPower"),
-        battery_power_ac=grid_in - home_out,
+        ac_exchange=grid_in - home_out,
+        # OPDRACHT-offgrid-niet-als-laden: what the off-grid socket uses is not charging.
+        battery_power_ac=grid_in - home_out - max(_power(props, "gridOffPower"), 0.0),
         battery_power_dc=battery_dc,
         ac_mode=_enum(AcMode, _int(props, "acMode")),
         input_limit=_int(props, "inputLimit") or 0,

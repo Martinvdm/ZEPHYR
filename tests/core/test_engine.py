@@ -447,7 +447,7 @@ def _virtual_after_step_of_other_controller(stepped: bool) -> tuple[float, dict[
     e.enable_twin()
 
     def view(watts: float) -> SetView:
-        return dataclasses.replace(base, report=dataclasses.replace(base.report, battery_power_ac=watts))
+        return dataclasses.replace(base, report=dataclasses.replace(base.report, battery_power_ac=watts, ac_exchange=watts))
 
     for t in range(0, 11):
         battery = -570.0 if stepped and t >= 4 else -650.0
@@ -490,10 +490,23 @@ def test_shadow_takeover_writes_nothing_to_the_sets_that_stand_still() -> None:
 
     base = parse_report(load_fixture("deliver_760"))
     idle = dataclasses.replace(
-        base, battery_power_ac=0.0, output_home_power=0.0, deliver_power_ac=0.0, output_limit=0, input_limit=0, smart_mode=0
+        base,
+        battery_power_ac=0.0,
+        ac_exchange=0.0,
+        output_home_power=0.0,
+        deliver_power_ac=0.0,
+        output_limit=0,
+        input_limit=0,
+        smart_mode=0,
     )
     running = dataclasses.replace(
-        base, battery_power_ac=-470.0, output_home_power=470.0, deliver_power_ac=470.0, output_limit=470, ac_mode=AcMode.DELIVER
+        base,
+        battery_power_ac=-470.0,
+        ac_exchange=-470.0,
+        output_home_power=470.0,
+        deliver_power_ac=470.0,
+        output_limit=470,
+        ac_mode=AcMode.DELIVER,
     )
     views = [
         SetView("1", 1, dataclasses.replace(idle, soc=72.0), True, capacity_kwh=3.84),

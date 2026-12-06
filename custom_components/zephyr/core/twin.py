@@ -317,7 +317,7 @@ class TwinSet:
             self._eta_in = charge if charge is not None else ETA_IN
             self._eta_out = deliver if deliver is not None else ETA_OUT
         soc = self.soc
-        if soc is None or abs(self.power - real.battery_power_ac) >= DRIFT_SAME_W:
+        if soc is None or abs(self.power - real.ac_exchange) >= DRIFT_SAME_W:
             self._drift_prev = None
         else:
             d = soc - real.soc
@@ -339,7 +339,9 @@ class TwinSet:
         relay = 0 if self.standby else 2 if self.ac_mode is AcMode.CHARGE else 1
         view = replace(
             real,
-            battery_power_ac=p,
+            # The twin's power is what it exchanges with the house; the off-grid socket keeps what it uses.
+            ac_exchange=p,
+            battery_power_ac=p - max(real.offgrid_power, 0.0),
             grid_input_power=charge,
             output_home_power=deliver,
             charge_power_ac=charge,

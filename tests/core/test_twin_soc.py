@@ -20,7 +20,7 @@ CAP = 8.16
 def _real(soc: float, power: float = 0.0) -> SetReport:
     """The real set: standing still at ``soc`` (another system drives it)."""
     r = parse_report(load_fixture("standby"))
-    return replace(r, soc=soc, battery_power_ac=power, min_soc=10.0, max_soc=100.0)
+    return replace(r, soc=soc, battery_power_ac=power, ac_exchange=power, min_soc=10.0, max_soc=100.0)
 
 
 def _deliver(twin: TwinSet, now: float, watts: int) -> None:

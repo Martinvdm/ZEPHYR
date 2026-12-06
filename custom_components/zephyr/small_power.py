@@ -171,7 +171,7 @@ class SmallPower:
             for coordinator in self.control.runtime.coordinators.values():
                 report = coordinator.data.report if coordinator.data is not None else None
                 if report is not None:
-                    at_p1 += report.battery_power_ac
+                    at_p1 += report.ac_exchange
         return p1 - at_p1  # P1 + what the sets deliver − what they charge
 
     def _settle_s(self) -> float:

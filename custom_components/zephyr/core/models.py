@@ -92,11 +92,16 @@ class SetReport:
     solar_power_inputs: tuple[float, ...]
     offgrid_power: float
 
+    ac_exchange: float
+    """What the set exchanges with the house wiring (``gridInputPower − outputHomePower``): + taking,
+    − giving. The P1 sees this: everything that balances against the P1 uses it. It includes what
+    the set passes through to its off-grid socket from the grid (OPDRACHT-offgrid-niet-als-laden).
+    Includes solar from the set's own PV inputs (SPEC-basis §3.1)."""
     battery_power_ac: float
-    """Net AC exchange of the set with the house: + charging, − delivering.
-
-    Includes solar from the set's own PV inputs (SPEC-basis §3.1).
-    """
+    """Charging (+) or delivering (−) of the battery on the AC side: ``ac_exchange`` minus what the
+    off-grid socket uses (a negative ``gridOffPower`` feeds in and is not subtracted). A fridge on
+    the off-grid socket fed from the grid is not charging; fed from the battery it is delivering.
+    For status, sensors, totals and the flow."""
     battery_power_dc: float | None
     """Sum of the packs' battery-side power: + charging, − delivering."""
 
