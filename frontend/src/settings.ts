@@ -295,6 +295,34 @@ export function isGridGuardKey(key: string): boolean {
   );
 }
 
+/**
+ * Hidden with one set: the multi-set options and the grid guard, unless changed or holding a
+ * sensor (`kept`), so it can still be changed or cleared (OPDRACHT-ui-netbewaking-velden-en-sensorveld §1).
+ */
+export function onlyWithMoreSets(
+  key: string,
+  sets: number,
+  kept: boolean,
+): boolean {
+  return (
+    ((MULTI_SET_KEYS as readonly string[]).includes(key) ||
+      isGridGuardKey(key)) &&
+    sets < 2 &&
+    !kept
+  );
+}
+
+/**
+ * A sensor field that holds a sensor, stored or in the draft (a field just cleared stays until
+ * saved). Not the same as isModified: a chosen sensor is no deviation from a standard.
+ */
+export function filledEntity(f: SettingField, shown: unknown): boolean {
+  if (f.kind !== "entity" && f.kind !== "entities") return false;
+  const filled = (v: unknown) =>
+    Array.isArray(v) ? v.length > 0 : typeof v === "string" && v !== "";
+  return filled(f.value) || filled(shown);
+}
+
 /** Saldering has ended: the backend says so with `saldering_until: null` (an older backend sends nothing). */
 export function salderingEnded(view: SettingsView | null | undefined): boolean {
   return !!view && "saldering_until" in view && view.saldering_until === null;
@@ -2005,10 +2033,11 @@ export class ZephyrSettings extends LitElement {
     // The grid guard and the multi-set options: only with more than one set (1-12, 5-12), or
     // once changed so it can be reset. Max power (total) shows always: also useful with one set.
     if (
-      ((MULTI_SET_KEYS as readonly string[]).includes(f.key) ||
-        isGridGuardKey(f.key)) &&
-      (this.sets?.sets.length ?? 0) < 2 &&
-      !this.isModified(f)
+      onlyWithMoreSets(
+        f.key,
+        this.sets?.sets.length ?? 0,
+        this.isModified(f) || filledEntity(f, this.shown(f)),
+      )
     )
       return false;
     // Smallest deliver and charge power (6-12): measured for every set's model, so nothing to
@@ -3224,34 +3253,41 @@ export class ZephyrSettings extends LitElement {
           name: this.friendlyName(value) ?? value,
         })
       : null;
-    return html`<span class="entityrow">
-      ${this.picker(
-        f,
-        id,
-        current ? choiceLabel(current) : "",
-        disabled,
-        (entityId, raw) => {
-          if (entityId) this.change(f, entityId);
-          else if (!raw.trim()) {
-            if (f.optional) this.change(f, null);
-            else this.localError(f, "required");
-          } else this.localError(f, "entity_missing");
-        },
-      )}
-      ${
-        value && f.optional
-          ? html`<button
-              type="button"
-              class="clear"
-              ?disabled=${disabled}
-              aria-label=${this.tr("settings.clear")}
-              @click=${() => this.change(f, null)}
-            >
-              ×
-            </button>`
-          : nothing
-      }
-    </span>`;
+    // OPDRACHT-ui-netbewaking-velden-en-sensorveld §2: the name in the field, the full id below it.
+    const named = current && current.name !== current.id;
+    return html`<span
+      class="entitycol"
+      title=${current ? choiceLabel(current) : ""}
+      ><span class="entityrow">
+        ${this.picker(
+          f,
+          id,
+          current ? (named ? current.name : current.id) : "",
+          disabled,
+          (entityId, raw) => {
+            if (entityId) this.change(f, entityId);
+            else if (!raw.trim()) {
+              if (f.optional) this.change(f, null);
+              else this.localError(f, "required");
+            } else this.localError(f, "entity_missing");
+          },
+        )}
+        ${
+          value && f.optional
+            ? html`<button
+                type="button"
+                class="clear"
+                ?disabled=${disabled}
+                aria-label=${this.tr("settings.clear")}
+                @click=${() => this.change(f, null)}
+              >
+                ×
+              </button>`
+            : nothing
+        }
+      </span>
+      ${named && this.pickFor !== id ? html`<small class="eid">${current.id}</small>` : nothing}</span
+    >`;
   }
 
   private entities(
@@ -3652,6 +3688,7 @@ export class ZephyrSettings extends LitElement {
       font: inherit;
       font-weight: 600;
       cursor: pointer;
+      text-align: left;
     }
     ul.house {
       list-style: none;
@@ -4144,10 +4181,33 @@ export class ZephyrSettings extends LitElement {
       align-items: center;
       gap: 6px;
     }
+    /* Wide enough for long sensor names (OPDRACHT-ui-netbewaking-velden-en-sensorveld §2). */
     input.pick {
       width: 280px;
       max-width: 70vw;
       text-align: left;
+    }
+    .entityrow > .pickwrap {
+      flex: 0 0 auto;
+      width: clamp(280px, 32vw, 520px);
+      max-width: 70vw;
+    }
+    /* A sensor field keeps its width; the help text next to it wraps instead. */
+    .control:has(.entitycol) {
+      flex-shrink: 0;
+    }
+    .entitycol {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 3px;
+      min-width: 0;
+    }
+    .eid {
+      font-size: 11.5px;
+      color: var(--z-muted);
+      word-break: break-all;
+      padding-left: 2px;
     }
     .clear,
     .x {
@@ -4435,6 +4495,25 @@ export class ZephyrSettings extends LitElement {
       }
       .control {
         width: 100%;
+      }
+      .entitycol,
+      .entityrow,
+      .control .pickwrap {
+        width: 100%;
+      }
+      .entityrow {
+        display: flex;
+      }
+      .control .pickwrap,
+      .entityrow > .pickwrap {
+        flex: 1;
+        width: auto;
+        max-width: none;
+        min-width: 0;
+      }
+      input.pick {
+        width: 100%;
+        max-width: none;
       }
     }
   `;
