@@ -91,7 +91,10 @@ MODELS: Final[dict[str, ModelInfo]] = {
         # MEET-W9 §8.3 (measured 4-12-2026): 30-150 W reached stably both ways; efficiency
         # delivering 84-89 % from 50 W (70.5 % at 30 W), charging 87 % at 100 W (63 % at 50 W).
         _model("solarFlow2400AC+", "SolarFlow 2400 AC+", 2400, 2400, min_power=(50, 100), min_floor=(30, 50)),
-        _model("solarFlow2400Pro", "SolarFlow 2400 Pro", 2400, 2400, startup_s=10.0),  # measured
+        # MEET-W9 §8.4 (5-12): deliver 86 % at 100 W, 75 % at 75 W; charge below 80 % at every step.
+        _model(
+            "solarFlow2400Pro", "SolarFlow 2400 Pro", 2400, 2400, startup_s=10.0, min_power=(100, 100), min_floor=(30, 50)
+        ),  # start measured
         _model("solarFlow4000AC+", "SolarFlow 4000 AC+", 2400, 2400),
     )
 }
