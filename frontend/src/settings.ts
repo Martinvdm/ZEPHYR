@@ -2900,25 +2900,29 @@ export class ZephyrSettings extends LitElement {
       !this.fieldByKey("tariff_fixed_month")?.value;
     const supplierName =
       (f.choices ?? []).find((c) => c.value === value)?.label ?? value ?? "";
-    return html`${this.supplierPickInner(f, id, value, disabled, options, pinned, all)}${
-      unsupported
-        ? html`<span class="warnline" role="note"
-            >${this.tr("settings.supplier_unsupported")}</span
-          >`
-        : nothing
-    }${
-      this.view?.tariffs_missing?.includes("supplier_values")
-        ? html`<span class="warnline" role="note"
-            >${this.tr("settings.supplier_values_missing")}</span
-          >`
-        : nothing
-    }${
-      noFee
-        ? html`<span class="warnline" role="note"
-            >${this.tr("settings.table_missing_fee", { supplier: supplierName })}</span
-          >`
-        : nothing
-    }`;
+    // One column, right-aligned like every other field: the notes go under the field, so the
+    // field does not jump to the left when there is a note (6-12).
+    return html`<div class="areapick supplier">
+      ${this.supplierPickInner(f, id, value, disabled, options, pinned, all)}${
+        unsupported
+          ? html`<span class="warnline" role="note"
+              >${this.tr("settings.supplier_unsupported")}</span
+            >`
+          : nothing
+      }${
+        this.view?.tariffs_missing?.includes("supplier_values")
+          ? html`<span class="warnline" role="note"
+              >${this.tr("settings.supplier_values_missing")}</span
+            >`
+          : nothing
+      }${
+        noFee
+          ? html`<span class="warnline" role="note"
+              >${this.tr("settings.table_missing_fee", { supplier: supplierName })}</span
+            >`
+          : nothing
+      }
+    </div>`;
   }
 
   private supplierPickInner(
@@ -3946,6 +3950,10 @@ export class ZephyrSettings extends LitElement {
       gap: 6px;
       flex-wrap: wrap;
       justify-content: flex-end;
+    }
+    .areapick.supplier .warnline {
+      max-width: 420px;
+      text-align: left;
     }
     .areapick {
       display: flex;
