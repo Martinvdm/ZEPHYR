@@ -1,4 +1,5 @@
 // ZEPHYR panel (M6, SPEC-ui). UI-1: header, menu and the three cards of *Now* on the Plan screen.
+import type { ForecastPanelView } from "./forecast-quality";
 import {
   type LinkEvent,
   type LinkStatus,
@@ -126,6 +127,8 @@ export class ZephyrPanel extends LitElement {
   @state() private setsView?: SetsView;
   @state() private selfUse?: SelfUseView;
   @state() private smallPower?: SmallPowerView;
+  /** OPDRACHT-prijsverwachting §2.6: the forecast quality per source (Diagnose). */
+  @state() private forecastQuality?: ForecastPanelView;
   @state() private batteryDays?: BatteryDaysView;
   private batteryDaysAt = 0;
   @state() private settingsView?: SettingsView;
@@ -519,6 +522,13 @@ export class ZephyrPanel extends LitElement {
     }
     await this.loadSelfUse();
     await this.loadSmallPower();
+    try {
+      this.forecastQuality = await this.hass.callWS<ForecastPanelView>({
+        type: "zephyr/price_forecast",
+      });
+    } catch {
+      this.forecastQuality = undefined; // an older backend or no planner: no card
+    }
   }
 
   /** Small power (OPDRACHT-meting-klein-vermogen): no card with an older backend. */
@@ -1210,6 +1220,7 @@ export class ZephyrPanel extends LitElement {
         .setNames=${setNames(this.setsView)}
         .selfUseAct=${this.selfUseAct}
         .smallPower=${this.smallPower}
+        .forecast=${this.forecastQuality}
         .smallPowerAct=${this.smallPowerAct}
       ></zephyr-diagnostics>`;
     }

@@ -150,7 +150,15 @@
     "fc_label": "Forecast",
     "fc_stats": "avg. {avg} · lowest {lowat} · highest {at}",
     "fc_info": "for information only",
-    "legend_price_bands": "Price: cheap · normal · dear"
+    "legend_price_bands": "Price: cheap · normal · dear",
+    "fc_info_label": "What the forecast in the chart means",
+    "fc_info_bar_low": "Bar: the price the planner uses, the low side of the forecast.",
+    "fc_info_bar_mid": "Bar: the price the planner uses, the middle forecast.",
+    "fc_info_line": "Dashed line: the middle forecast.",
+    "fc_info_band": "Area: the band from low to high. About 8 in 10 prices fall inside it.",
+    "fc_info_careful": "The planner is careful and uses the low side of the forecast.",
+    "fc_old": "Forecast of {when}: {h} hours old at the first forecast quarter.",
+    "fc_anchor": "Adjusted by {d} to the last known prices, fading over 24 hours."
   },
   "blocks": {
     "title": "Blocks",
@@ -1896,5 +1904,36 @@
     "state_del": "Delivering",
     "state_chg": "Charging",
     "state_idle": "Idle"
+  },
+  "fq": {
+    "title": "Price forecast",
+    "ahead": "Days ahead",
+    "day": "Day {n}",
+    "sub": "Per source, day {n} ahead, over the last 14 days. Green = better.",
+    "rank_corr": "Order (rank correlation)",
+    "cheap_hit": "8 cheapest quarters hit",
+    "dear_hit": "8 dearest quarters hit",
+    "level_bias": "Level (mean offset)",
+    "mean_error": "Mean error",
+    "mean_error_anchored": "Error after adjusting",
+    "band": "Inside the band (raw → calibrated)",
+    "choice": "Choice:",
+    "advice": "{name} is better ({why}). ZEPHYR does not switch by itself.",
+    "no_advice": "no advice yet, {n} of the {of} days with both sources.",
+    "anchor_hint": "If the error after adjusting is lower for day 1 and 2, turn on adjusting in Settings → Sources.",
+    "offset": "{name} is ± {amount} {dir} in every quarter: looks like {part}. There is a repair message in Home Assistant.",
+    "too_high": "too high",
+    "too_low": "too low",
+    "part": {
+      "energy_tax_incl_vat": "the energy tax incl. VAT",
+      "energy_tax": "the energy tax",
+      "vat_on_market": "VAT on the market price"
+    },
+    "why": {
+      "suspect_offset": "the other has a fixed offset",
+      "rank_corr": "better order",
+      "level_bias": "better level",
+      "mean_error": "smaller error"
+    }
   }
 }

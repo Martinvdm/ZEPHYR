@@ -20,6 +20,7 @@ import {
   forecastDays,
   forecastMode,
   forecastPaths,
+  OLD_RUN_H,
   bar,
   currentIndex,
   dayOf,
@@ -84,6 +85,8 @@ export class ZephyrPricesPlan extends LitElement {
   /** Chosen period; the panel keeps it, so the cards below follow it too. */
   @property({ attribute: false }) period: Period = storedPeriod();
   @state() private sel: number | null = null;
+  /** The (i) on the chart: what the bars, the dashed line and the band of the forecast mean. */
+  @state() private fcInfo = false;
 
   private scrolledFor = "";
 
@@ -159,7 +162,22 @@ export class ZephyrPricesPlan extends LitElement {
     if (this.embedded) return this.renderEmbedded(view, quarters);
     return html`<section class="card" aria-label=${this.tr("plan.title")}>
       <div class="head">
-        <h2>${this.tr("plan.title")} · ${this.tr(title)}</h2>
+        <h2>
+          ${this.tr("plan.title")} · ${this.tr(title)}
+          ${
+            view.price_forecast?.slots.length
+              ? html`<button
+                  type="button"
+                  class=${this.fcInfo ? "info on" : "info"}
+                  aria-expanded=${this.fcInfo ? "true" : "false"}
+                  aria-label=${this.tr("plan.fc_info_label")}
+                  @click=${() => (this.fcInfo = !this.fcInfo)}
+                >
+                  i
+                </button>`
+              : nothing
+          }
+        </h2>
         <div class="tabs" role="group" aria-label=${this.tr("plan.period")}>
           ${PERIODS.map(
             ([period, key]) =>
@@ -174,6 +192,7 @@ export class ZephyrPricesPlan extends LitElement {
           )}
         </div>
       </div>
+      ${this.fcInfo ? this.forecastInfo(view) : nothing}
       <div class="prices">
         <div class="cell now">
           <span class="cap"
@@ -364,6 +383,20 @@ export class ZephyrPricesPlan extends LitElement {
     return notes.length ? html`${notes}` : nothing;
   }
 
+  /** §2.6: what the forecast in the chart means, behind the (i) on the title. */
+  private forecastInfo(view: PlanView): TemplateResult {
+    const low = view.price_forecast?.value !== "mid";
+    return html`<div class="fcinfo" role="note">
+      <p>
+        <span class="fsw fbar"></span
+        >${this.tr(low ? "plan.fc_info_bar_low" : "plan.fc_info_bar_mid")}
+      </p>
+      <p><span class="fsw fdash"></span>${this.tr("plan.fc_info_line")}</p>
+      <p><span class="fsw fband2"></span>${this.tr("plan.fc_info_band")}</p>
+      ${low ? html`<p class="muted">${this.tr("plan.fc_info_careful")}</p>` : nothing}
+    </div>`;
+  }
+
   /** The jeroen.nl forecast: one small line per day past the chart, with what it does and the source. */
   private forecastNotes(
     view: PlanView,
@@ -380,11 +413,31 @@ export class ZephyrPricesPlan extends LitElement {
         >${this.tr("plan.fc_source", { name: f.source.name })}</span
       >`;
     const days = forecastDays(f.slots, shown, this.timeZone);
+    // §2.6: an old run, and the alignment with the last known prices.
+    const extra = html`${
+      f.made && (f.run_age_h ?? 0) > OLD_RUN_H
+        ? html`<p class="fcline">
+            ${this.tr("plan.fc_old", {
+              when: `${day(f.made, this.locale, this.timeZone)} ${clock(f.made, this.locale, this.timeZone)}`,
+              h: Math.round(f.run_age_h ?? 0),
+            })}
+          </p>`
+        : nothing
+    }${
+      f.anchor && Math.abs(f.anchor.d) >= 0.005
+        ? html`<p class="fcline">
+            ${this.tr("plan.fc_anchor", {
+              d: `${f.anchor.d > 0 ? "+" : "−"}${euro(Math.abs(f.anchor.d), this.locale)}`,
+            })}
+          </p>`
+        : nothing
+    }`;
     if (!days.length)
       return html`<p class="fcline">
-        <b>${this.tr("plan.fc_label")}</b>${tail}
-      </p>`;
-    return html`${days.map(
+          <b>${this.tr("plan.fc_label")}</b>${tail}
+        </p>
+        ${extra}`;
+    return html`${extra}${days.map(
       (d, i) =>
         html`<p class="fcline">
           <b
@@ -732,6 +785,56 @@ export class ZephyrPricesPlan extends LitElement {
     css`
       :host {
         display: block;
+      }
+      h2 .info {
+        margin-left: 6px;
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        border: 1px solid var(--z-accent, #7fa7dc);
+        background: transparent;
+        color: var(--z-accent, #7fa7dc);
+        font: italic 600 12px/1 serif;
+        cursor: pointer;
+        vertical-align: 2px;
+      }
+      h2 .info.on {
+        background: var(--z-accent-soft, rgba(127, 167, 220, 0.2));
+      }
+      .fcinfo {
+        background: var(--z-accent-soft, rgba(127, 167, 220, 0.12));
+        border-radius: 8px;
+        padding: 8px 12px;
+        margin: 0 0 10px;
+        font-size: 12.5px;
+      }
+      .fcinfo p {
+        margin: 3px 0;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .fcinfo .muted {
+        color: var(--z-muted);
+      }
+      .fcinfo .fsw {
+        flex: none;
+        width: 18px;
+        height: 10px;
+        border-radius: 2px;
+      }
+      .fcinfo .fsw.fbar {
+        background: var(--z-bar);
+        opacity: 0.55;
+      }
+      .fcinfo .fsw.fdash {
+        height: 0;
+        border-top: 2px dashed var(--z-text);
+        border-radius: 0;
+      }
+      .fcinfo .fsw.fband2 {
+        background: var(--z-accent, #7fa7dc);
+        opacity: 0.3;
       }
       .card {
         background: var(--z-card);
