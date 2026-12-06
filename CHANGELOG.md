@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### 0.8.328 — Card Nu in shadow mode: every row from what ZEPHYR would do
+- Stroom, card *Nu* in shadow mode: the battery power in the title and the rows (battery → house, solar → battery, grid → house) now all come from what ZEPHYR would do, like the computed P1. Before, the battery rows showed the real battery, so the rows did not add up to the house use.
+- Under the P1: *Computed · measured: grid +917 W, battery 0 W*, so you see what really happens.
+- Stroom: a heat pump without a name is called *Heat pump* instead of showing a text key.
+
 ### 0.8.327 — An air conditioner that is off shows 0 W
 - An air conditioner whose climate entity is off now shows 0 W in the house picture and the consumers, even when its power or current sensor reports more. Indoor units on one outdoor unit can each report the outdoor unit's current, so a unit that was off showed the power of the one that was on.
 
