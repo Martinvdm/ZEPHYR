@@ -42,7 +42,8 @@
     "p1_computed": "Computed",
     "p1_measured": "measured",
     "p1_computed_hint": "Computed: what the meter would show if ZEPHYR were in control. Measured now: {measured}.",
-    "curtail_shadow": "Would curtail to {pct} % now (shadow mode: writes nothing)."
+    "curtail_shadow": "Would curtail to {pct} % now (shadow mode: writes nothing).",
+    "p1_measured_both": "measured: grid {grid}, battery {battery}"
   },
   "battery": {
     "title": "Battery",
@@ -1524,7 +1525,8 @@
     "unit_cooling": "{name} cooling",
     "unit_on": "{name} on",
     "unit_idle": "{name} idle",
-    "unit_off": "{name} off"
+    "unit_off": "{name} off",
+    "kind_heat_pump": "Heat pump"
   },
   "appl": {
     "title": "Plan appliances",

@@ -720,7 +720,8 @@ var rt = {
 			p1_computed: "Berekend",
 			p1_measured: "gemeten",
 			p1_computed_hint: "Berekend: wat de meter zou tonen als ZEPHYR stuurde. Gemeten nu: {measured}.",
-			curtail_shadow: "Zou nu afknijpen naar {pct} % (schaduwmodus: schrijft niets)."
+			curtail_shadow: "Zou nu afknijpen naar {pct} % (schaduwmodus: schrijft niets).",
+			p1_measured_both: "gemeten: net {grid}, accu {battery}"
 		},
 		battery: {
 			title: "Accu",
@@ -1504,7 +1505,8 @@ var rt = {
 			unit_cooling: "{name} koelt",
 			unit_on: "{name} aan",
 			unit_idle: "{name} rust",
-			unit_off: "{name} uit"
+			unit_off: "{name} uit",
+			kind_heat_pump: "Warmtepomp"
 		},
 		appl: {
 			title: "Apparaten plannen",
@@ -1961,7 +1963,8 @@ var rt = {
 			p1_computed: "Computed",
 			p1_measured: "measured",
 			p1_computed_hint: "Computed: what the meter would show if ZEPHYR were in control. Measured now: {measured}.",
-			curtail_shadow: "Would curtail to {pct} % now (shadow mode: writes nothing)."
+			curtail_shadow: "Would curtail to {pct} % now (shadow mode: writes nothing).",
+			p1_measured_both: "measured: grid {grid}, battery {battery}"
 		},
 		battery: {
 			title: "Battery",
@@ -2745,7 +2748,8 @@ var rt = {
 			unit_cooling: "{name} cooling",
 			unit_on: "{name} on",
 			unit_idle: "{name} idle",
-			unit_off: "{name} off"
+			unit_off: "{name} off",
+			kind_heat_pump: "Heat pump"
 		},
 		appl: {
 			title: "Plan appliances",
@@ -16359,8 +16363,11 @@ function da(e) {
 		}
 	];
 }
+function fa(e) {
+	return e.live || e.grid_w === null || e.grid_measured_w === null || e.grid_measured_w === void 0 || e.battery_w === null ? e.battery_w : e.battery_w + e.grid_w - e.grid_measured_w;
+}
 // src/zephyr-panel.ts
-var fa = "/zephyr_static", pa = [
+var pa = "/zephyr_static", ma = [
 	[
 		"Inter",
 		400,
@@ -16382,11 +16389,11 @@ var fa = "/zephyr_static", pa = [
 		"space-grotesk-latin-700-normal.woff2"
 	]
 ];
-function ma(e) {
+function ha(e) {
 	let t = "zephyr-fonts";
 	if (document.getElementById(t)) return;
 	let n = document.createElement("style");
-	n.id = t, n.textContent = pa.map(([t, n, r]) => `@font-face{font-family:"${t}";font-style:normal;font-weight:${n};font-display:swap;src:url("${e}/fonts/${r}") format("woff2");}`).join("\n"), document.head.appendChild(n);
+	n.id = t, n.textContent = ma.map(([t, n, r]) => `@font-face{font-family:"${t}";font-style:normal;font-weight:${n};font-display:swap;src:url("${e}/fonts/${r}") format("woff2");}`).join("\n"), document.head.appendChild(n);
 }
 var $ = class extends T {
 	constructor(...e) {
@@ -16549,7 +16556,7 @@ var $ = class extends T {
 		};
 	}
 	get base() {
-		return this.panel?.config?.static ?? fa;
+		return this.panel?.config?.static ?? pa;
 	}
 	get uiLang() {
 		return it(this.hass?.locale?.language ?? this.hass?.language);
@@ -16564,7 +16571,7 @@ var $ = class extends T {
 		return F(this.uiLang, e, t);
 	}
 	connectedCallback() {
-		super.connectedCallback(), ma(this.base), this.clockTimer = window.setInterval(() => this.clockMs = Date.now(), 3e4), this.planTimer = window.setInterval(() => void this.loadPlan(!0), 3e5), this.hass && this.subscribe();
+		super.connectedCallback(), ha(this.base), this.clockTimer = window.setInterval(() => this.clockMs = Date.now(), 3e4), this.planTimer = window.setInterval(() => void this.loadPlan(!0), 3e5), this.hass && this.subscribe();
 	}
 	disconnectedCallback() {
 		super.disconnectedCallback(), window.clearInterval(this.clockTimer), window.clearInterval(this.planTimer), window.clearInterval(this.setsTimer), window.clearTimeout(this.retryTimer), this.watch(void 0), this.stop();
@@ -17358,7 +17365,7 @@ var $ = class extends T {
     </article>`;
 	}
 	renderNow(e) {
-		let t = e.action ?? "standby", n = e.battery_w !== null && Math.abs(e.battery_w) >= 10 ? ` · ${A(e.battery_w, this.locale).replace(" ", "\xA0")}` : "", r = e.grid_w === null ? [] : da(yn(e.solar_w, e.grid_w, e.battery_w).paths), i = oa(e.reason_code);
+		let t = e.action ?? "standby", n = fa(e), r = n !== null && Math.abs(n) >= 10 ? ` · ${A(n, this.locale).replace(" ", "\xA0")}` : "", i = e.grid_w === null ? [] : da(yn(e.solar_w, e.grid_w, n).paths), a = oa(e.reason_code);
 		return x`<article class="card">
       <div class="label">
         <span class="dot" style="background:${L(t)}"></span
@@ -17366,16 +17373,16 @@ var $ = class extends T {
       </div>
       <div class="now-top">
         <div class="big">
-          ${e.action ? this.tr(`action.${t}`) + n : this.tr("now.waiting")}
+          ${e.action ? this.tr(`action.${t}`) + r : this.tr("now.waiting")}
         </div>
-        ${e.grid_w === null ? w : this.renderP1(e.grid_w, e.live ? null : e.grid_measured_w ?? null)}
+        ${e.grid_w === null ? w : this.renderP1(e.grid_w, e.live ? null : e.grid_measured_w ?? null, e.battery_w)}
       </div>
-      ${r.length ? this.renderNowRows(r) : w}
+      ${i.length ? this.renderNowRows(i) : w}
       ${this.renderAirco(e)}
       ${e.curtail?.writing === !1 && e.curtail.wanted !== null && e.curtail.wanted !== void 0 ? x`<p class="nownote">
               ${this.tr("now.curtail_shadow", { pct: Math.round(e.curtail.wanted) })}
             </p>` : w}
-      ${i !== "hide" && e.reason ? x`<p class=${i === "warn" ? "nownote warn" : "nownote"}>
+      ${a !== "hide" && e.reason ? x`<p class=${a === "warn" ? "nownote warn" : "nownote"}>
               ${e.reason[this.uiLang]}
             </p>` : w}
       ${e.live ? w : x`<div class="foot"><span>${this.tr("now.shadow_note")}</span></div>`}
@@ -17427,18 +17434,21 @@ var $ = class extends T {
       </tbody>
     </table>`;
 	}
-	renderP1(e, t) {
-		let n = ua(e, this.locale), r = t === null ? null : ua(t, this.locale).text, i = r === null ? "" : this.tr("now.p1_computed_hint").replace("{measured}", r);
-		return x`<div class="p1 ${n.kind}">
-      <strong>${n.text}</strong>
-      <span>${this.tr(`now.p1_${n.kind}`)}</span>
-      ${r === null ? w : x`<span
+	renderP1(e, t, n = null) {
+		let r = ua(e, this.locale), i = t === null ? null : ua(t, this.locale).text, a = i === null ? "" : this.tr("now.p1_computed_hint").replace("{measured}", i);
+		return x`<div class="p1 ${r.kind}">
+      <strong>${r.text}</strong>
+      <span>${this.tr(`now.p1_${r.kind}`)}</span>
+      ${i === null ? w : x`<span
               class="measured"
               tabindex="0"
-              title=${i}
-              aria-label=${i}
-              >${this.tr("now.p1_computed")} · ${this.tr("now.p1_measured")}
-              ${r}</span
+              title=${a}
+              aria-label=${a}
+              >${this.tr("now.p1_computed")} ·
+              ${n === null ? `${this.tr("now.p1_measured")} ${i}` : this.tr("now.p1_measured_both", {
+			grid: i,
+			battery: ua(n, this.locale).text
+		})}</span
             >`}
     </div>`;
 	}

@@ -73,6 +73,7 @@ import { flows } from "./flow";
 import {
   NOW_ROW_MIN_W,
   nowNote,
+  nowBattery,
   nowRows,
   p1Display,
   versionState,
@@ -1733,14 +1734,16 @@ export class ZephyrPanel extends LitElement {
 
   private renderNow(now: Now): TemplateResult {
     const action = now.action ?? "standby";
+    // Shadow mode: every row from the computed scenario, like the title and the P1 (6-12).
+    const battery = nowBattery(now);
     const power =
-      now.battery_w !== null && Math.abs(now.battery_w) >= 10
-        ? ` · ${watts(now.battery_w, this.locale).replace(" ", "\u00a0")}`
+      battery !== null && Math.abs(battery) >= 10
+        ? ` · ${watts(battery, this.locale).replace(" ", "\u00a0")}`
         : "";
     // One measurement for all flows; five fixed rows so the card does not jump (0.8.90).
     const rows =
       now.grid_w !== null
-        ? nowRows(flows(now.solar_w, now.grid_w, now.battery_w).paths)
+        ? nowRows(flows(now.solar_w, now.grid_w, battery).paths)
         : [];
     const note = nowNote(now.reason_code);
     return html`<article class="card">
@@ -1752,7 +1755,7 @@ export class ZephyrPanel extends LitElement {
         <div class="big">
           ${now.action ? this.tr(`action.${action}`) + power : this.tr("now.waiting")}
         </div>
-        ${now.grid_w !== null ? this.renderP1(now.grid_w, now.live ? null : (now.grid_measured_w ?? null)) : nothing}
+        ${now.grid_w !== null ? this.renderP1(now.grid_w, now.live ? null : (now.grid_measured_w ?? null), now.battery_w) : nothing}
       </div>
       ${rows.length ? this.renderNowRows(rows) : nothing}
       ${this.renderAirco(now)}
@@ -1845,7 +1848,11 @@ export class ZephyrPanel extends LitElement {
     </table>`;
   }
 
-  private renderP1(gridW: number, measuredW: number | null): TemplateResult {
+  private renderP1(
+    gridW: number,
+    measuredW: number | null,
+    batteryW: number | null = null,
+  ): TemplateResult {
     const p = p1Display(gridW, this.locale);
     // Shadow mode: the value is computed (OPDRACHT-p1-profiel §7.3); the real meter next to it.
     const measured =
@@ -1865,8 +1872,15 @@ export class ZephyrPanel extends LitElement {
               tabindex="0"
               title=${hint}
               aria-label=${hint}
-              >${this.tr("now.p1_computed")} · ${this.tr("now.p1_measured")}
-              ${measured}</span
+              >${this.tr("now.p1_computed")} ·
+              ${
+                batteryW === null
+                  ? `${this.tr("now.p1_measured")} ${measured}`
+                  : this.tr("now.p1_measured_both", {
+                      grid: measured,
+                      battery: p1Display(batteryW, this.locale).text,
+                    })
+              }</span
             >`
       }
     </div>`;

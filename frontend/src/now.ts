@@ -117,7 +117,8 @@ export const NOW_ROW_MIN_W = 1;
 export type NowSource = "sun" | "batt" | "grid" | "sun_grid" | "sun_batt";
 
 export interface NowRow {
-  key: "solar_house" | "battery_house" | "grid_house" | "to_battery" | "to_grid";
+  key:
+    "solar_house" | "battery_house" | "grid_house" | "to_battery" | "to_grid";
   from: NowSource;
   to: "house" | "battery" | "grid";
   w: number;
@@ -135,13 +136,42 @@ export function nowRows(paths: Record<string, number>): NowRow[] {
   const solarGrid = p("solar_grid");
   const battGrid = p("battery_grid");
   const on = (w: number): boolean => w >= NOW_ROW_MIN_W;
-  const toBattery: NowSource = on(solarBatt) && on(gridBatt) ? "sun_grid" : on(gridBatt) ? "grid" : "sun";
-  const toGrid: NowSource = on(solarGrid) && on(battGrid) ? "sun_batt" : on(battGrid) ? "batt" : "sun";
+  const toBattery: NowSource =
+    on(solarBatt) && on(gridBatt) ? "sun_grid" : on(gridBatt) ? "grid" : "sun";
+  const toGrid: NowSource =
+    on(solarGrid) && on(battGrid) ? "sun_batt" : on(battGrid) ? "batt" : "sun";
   return [
     { key: "solar_house", from: "sun", to: "house", w: p("solar_house") },
     { key: "battery_house", from: "batt", to: "house", w: p("battery_house") },
     { key: "grid_house", from: "grid", to: "house", w: p("grid_house") },
-    { key: "to_battery", from: toBattery, to: "battery", w: solarBatt + gridBatt },
+    {
+      key: "to_battery",
+      from: toBattery,
+      to: "battery",
+      w: solarBatt + gridBatt,
+    },
     { key: "to_grid", from: toGrid, to: "grid", w: solarGrid + battGrid },
   ];
+}
+
+/**
+ * The battery power on the card *Nu* (+ charging, − delivering). Live: the measured power. Shadow
+ * mode: what ZEPHYR would do, from the same house use as the computed P1 (OPDRACHT-ui-nu-kaart-
+ * schaduwmodus): grid − battery is the same in both, so battery' = battery + grid' − grid.
+ */
+export function nowBattery(now: {
+  live: boolean;
+  grid_w: number | null;
+  grid_measured_w?: number | null;
+  battery_w: number | null;
+}): number | null {
+  if (
+    now.live ||
+    now.grid_w === null ||
+    now.grid_measured_w === null ||
+    now.grid_measured_w === undefined ||
+    now.battery_w === null
+  )
+    return now.battery_w;
+  return now.battery_w + now.grid_w - now.grid_measured_w;
 }

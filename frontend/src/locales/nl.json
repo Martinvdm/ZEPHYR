@@ -42,7 +42,8 @@
     "p1_computed": "Berekend",
     "p1_measured": "gemeten",
     "p1_computed_hint": "Berekend: wat de meter zou tonen als ZEPHYR stuurde. Gemeten nu: {measured}.",
-    "curtail_shadow": "Zou nu afknijpen naar {pct} % (schaduwmodus: schrijft niets)."
+    "curtail_shadow": "Zou nu afknijpen naar {pct} % (schaduwmodus: schrijft niets).",
+    "p1_measured_both": "gemeten: net {grid}, accu {battery}"
   },
   "battery": {
     "title": "Accu",
@@ -1524,7 +1525,8 @@
     "unit_cooling": "{name} koelt",
     "unit_on": "{name} aan",
     "unit_idle": "{name} rust",
-    "unit_off": "{name} uit"
+    "unit_off": "{name} uit",
+    "kind_heat_pump": "Warmtepomp"
   },
   "appl": {
     "title": "Apparaten plannen",

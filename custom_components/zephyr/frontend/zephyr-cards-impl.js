@@ -601,7 +601,8 @@ var Be = {
 			p1_computed: "Berekend",
 			p1_measured: "gemeten",
 			p1_computed_hint: "Berekend: wat de meter zou tonen als ZEPHYR stuurde. Gemeten nu: {measured}.",
-			curtail_shadow: "Zou nu afknijpen naar {pct} % (schaduwmodus: schrijft niets)."
+			curtail_shadow: "Zou nu afknijpen naar {pct} % (schaduwmodus: schrijft niets).",
+			p1_measured_both: "gemeten: net {grid}, accu {battery}"
 		},
 		battery: {
 			title: "Accu",
@@ -1385,7 +1386,8 @@ var Be = {
 			unit_cooling: "{name} koelt",
 			unit_on: "{name} aan",
 			unit_idle: "{name} rust",
-			unit_off: "{name} uit"
+			unit_off: "{name} uit",
+			kind_heat_pump: "Warmtepomp"
 		},
 		appl: {
 			title: "Apparaten plannen",
@@ -1842,7 +1844,8 @@ var Be = {
 			p1_computed: "Computed",
 			p1_measured: "measured",
 			p1_computed_hint: "Computed: what the meter would show if ZEPHYR were in control. Measured now: {measured}.",
-			curtail_shadow: "Would curtail to {pct} % now (shadow mode: writes nothing)."
+			curtail_shadow: "Would curtail to {pct} % now (shadow mode: writes nothing).",
+			p1_measured_both: "measured: grid {grid}, battery {battery}"
 		},
 		battery: {
 			title: "Battery",
@@ -2626,7 +2629,8 @@ var Be = {
 			unit_cooling: "{name} cooling",
 			unit_on: "{name} on",
 			unit_idle: "{name} idle",
-			unit_off: "{name} off"
+			unit_off: "{name} off",
+			kind_heat_pump: "Heat pump"
 		},
 		appl: {
 			title: "Plan appliances",
