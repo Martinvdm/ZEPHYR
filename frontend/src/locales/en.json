@@ -1081,7 +1081,11 @@
     "capacity_tariff_excl": "Capacity tariff: € {eur} per kW per year excl. VAT, at least {min} kW.",
     "supplier_unsupported": "ZEPHYR does not compute a fixed or variable contract in Belgium yet. Choose a dynamic supplier or Own tariffs.",
     "supplier_values_missing": "The tariff table has no amounts for this supplier yet. For now choose Own tariffs.",
-    "grid_area_needed": "Choose your grid area: without it ZEPHYR computes no Belgian prices."
+    "grid_area_needed": "Choose your grid area: without it ZEPHYR computes no Belgian prices.",
+    "own_value": "Own value",
+    "back_table": "back to the table ({value})",
+    "back_auto": "back to automatic ({value})",
+    "back_default": "back to the standard ({value})"
   },
   "airco": {
     "blocked": "Air conditioner {kw} · not from the battery",

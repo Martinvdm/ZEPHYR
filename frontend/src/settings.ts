@@ -829,9 +829,6 @@ export class ZephyrSettings extends LitElement {
       aria-label=${this.tr(`settings.groups.${g.key}`)}
     >
       ${sections.map((s) => {
-        const changed = g.fields.some(
-          (f) => f.section === s && (this.isModified(f) || f.key in this.draft),
-        );
         return html`<button
           type="button"
           role="tab"
@@ -842,7 +839,7 @@ export class ZephyrSettings extends LitElement {
             this.tip = null;
           }}
         >
-          ${this.tr(`settings.sections.${s}`)}${changed ? html`<i class="dot" aria-hidden="true"></i>` : nothing}
+          ${this.tr(`settings.sections.${s}`)}
         </button>`;
       })}
     </div>`;
@@ -2267,7 +2264,6 @@ export class ZephyrSettings extends LitElement {
             >
               i
             </button>
-            ${this.isModified(f) ? html`<span class="dot" title=${this.defaultText(f)}></span>` : nothing}
             ${f.key in this.draft ? html`<span class="pending">${this.tr("settings.not_saved")}</span>` : nothing}
             ${this.saved === f.key ? html`<span class="saved" role="status">${this.tr("settings.saved")}</span>` : nothing}
           </div>
@@ -2564,12 +2560,38 @@ export class ZephyrSettings extends LitElement {
     return this.tr(`settings.errors.${code}`);
   }
 
-  private defaultText(f: SettingField): string {
-    const value =
-      f.default == null && f.auto_value != null
-        ? this.tr("settings.auto")
-        : this.display(f, f.default);
-    return this.tr("settings.default", { value });
+  /**
+   * Where "back" goes for an own value (6-12, no more dot and "standard: empty"): the table, the
+   * automatic value, the standard, or empty. Null for a field you always fill in yourself (an amount
+   * without standard, table or automatic value): there is nothing to go back to.
+   */
+  private returnTo(f: SettingField): string | null {
+    // Choosing a supplier, country, region or grid area is a choice, not an own value.
+    if (f.key.startsWith("tariff_") && f.kind === "select") return null;
+    if (f.table?.value != null)
+      return this.tr("settings.back_table", {
+        value: formatNumber(f.table.value, f.step, this.locale),
+      });
+    if (f.auto_value != null)
+      return this.tr("settings.back_auto", {
+        value: this.display(f, f.auto_value),
+      });
+    if (f.default != null && !(Array.isArray(f.default) && !f.default.length))
+      return this.tr("settings.back_default", {
+        value: this.display(f, f.default),
+      });
+    return null;
+  }
+
+  /** An own value: changed, not equal to what ZEPHYR would use itself, and something to go back to. */
+  private isOwn(f: SettingField): boolean {
+    if (!this.isModified(f) || this.returnTo(f) === null) return false;
+    const v = this.shown(f);
+    if (f.table?.value != null && sameValue(Number(v), f.table.value))
+      return false;
+    if (f.auto_value != null && sameValue(Number(v), f.auto_value))
+      return false;
+    return true;
   }
 
   private display(f: SettingField, value: unknown): string {
@@ -2602,8 +2624,7 @@ export class ZephyrSettings extends LitElement {
 
   private meta(f: SettingField): TemplateResult | typeof nothing {
     const parts: string[] = [];
-    const modified = this.isModified(f);
-    if (modified) parts.push(this.defaultText(f));
+    const own = this.isOwn(f);
     const st = f.status;
     if (st) {
       if (st.state === "unset") parts.push(this.tr("settings.status.unset"));
@@ -2643,26 +2664,32 @@ export class ZephyrSettings extends LitElement {
       else parts.push(this.tr("settings.status.ok"));
     }
     const canReset =
-      modified &&
+      own &&
       this.editable &&
       !(f.key in this.draft && this.draft[f.key] === RESET);
-    if (!parts.length && !canReset) return nothing;
+    if (!parts.length && !own) return nothing;
     const cls =
       st && st.state !== "ok" && st.state !== "unset" ? "meta warn" : "meta";
-    return html`<span class=${cls}
-      >${parts.join(" · ")}${
-        canReset
-          ? html` <button
-              type="button"
-              class="link"
-              ?disabled=${this.busy}
-              @click=${() => this.reset(f)}
-            >
-              ${this.tr("settings.reset")}
-            </button>`
-          : nothing
-      }</span
-    >`;
+    // 6-12: no dot and no "standard: empty"; an own value says where "back" goes.
+    return html`${
+      own
+        ? html`<span class="meta own"
+            >${this.tr("settings.own_value")}${
+              canReset
+                ? html` ·
+                    <button
+                      type="button"
+                      class="link"
+                      ?disabled=${this.busy}
+                      @click=${() => this.reset(f)}
+                    >
+                      ${this.returnTo(f)}
+                    </button>`
+                : nothing
+            }</span
+          >`
+        : nothing
+    }${parts.length ? html`<span class=${cls}>${parts.join(" · ")}</span>` : nothing}`;
   }
 
   private control(f: SettingField, id: string): TemplateResult {
@@ -3434,6 +3461,9 @@ export class ZephyrSettings extends LitElement {
       line-height: 1.6;
       white-space: pre-line;
       max-width: 640px;
+    }
+    .meta.own {
+      color: var(--z-warn-text, #d9b48a);
     }
     .meta {
       font-size: 12px;
