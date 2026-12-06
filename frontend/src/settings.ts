@@ -1146,7 +1146,7 @@ export class ZephyrSettings extends LitElement {
     canEdit: boolean,
   ): TemplateResult | typeof nothing {
     const info = this.shared[i];
-    if (!info?.mates.length) return nothing;
+    if (!info?.mates.length) return this.renderOutdoorUnit(i);
     const names = info.mates.map((j) => this.sharedNames(j)).join(", ");
     if (info.counterDiffers) {
       const j = info.mates.find(
@@ -1178,6 +1178,22 @@ export class ZephyrSettings extends LitElement {
     return html`<span></span>
       <div class="afield">
         <p class="snote">${this.tr("aircos.shared_ok", { names })}</p>
+      </div>`;
+  }
+
+  /** OPDRACHT-airco-buitenunit-stroom: the power meter reports one outdoor unit with others. */
+  private renderOutdoorUnit(i: number): TemplateResult | typeof nothing {
+    const d = this.aircoList()[i];
+    const ids =
+      this.view?.aircos?.find((a) => a.id === d.id)?.power_shared_with ?? [];
+    if (!ids.length) return nothing;
+    const names = this.aircoList()
+      .filter((x) => ids.includes(x.id))
+      .map((x) => x.name || x.id)
+      .join(", ");
+    return html`<span></span>
+      <div class="afield">
+        <p class="snote">${this.tr("aircos.outdoor_ok", { names })}</p>
       </div>`;
   }
 

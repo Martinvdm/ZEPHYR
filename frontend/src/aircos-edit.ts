@@ -30,6 +30,8 @@ export interface AircoSetting {
   energy_entities?: string[];
   /** Airco: the climate modes in which it is kept off the battery; empty = never (OPDRACHT-airco-standen). */
   excluded_modes?: string[];
+  /** OPDRACHT-airco-buitenunit-stroom: ids whose power meter reports the same outdoor unit. */
+  power_shared_with?: string[];
 }
 
 /** The climate modes an airco can be kept off the battery in, in display order. */

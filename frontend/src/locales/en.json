@@ -1530,7 +1530,8 @@
     "unit_on": "{name} on",
     "unit_idle": "{name} idle",
     "unit_off": "{name} off",
-    "kind_heat_pump": "Heat pump"
+    "kind_heat_pump": "Heat pump",
+    "outdoor_note": "power measured at the outdoor unit, together with {names}"
   },
   "appl": {
     "title": "Plan appliances",
@@ -1768,7 +1769,8 @@
     "modes_label": "Not from the battery when",
     "modes_on": "In these modes never from the battery; solar or the grid supplies it. In other modes it may run from the battery.",
     "modes_none": "No mode chosen: may always run from the battery. ZEPHYR still counts and forecasts it.",
-    "estimate_note": "Without a power or current meter ZEPHYR estimates the power from the counter."
+    "estimate_note": "Without a power or current meter ZEPHYR estimates the power from the counter.",
+    "outdoor_ok": "Reports the same current as {names} (outdoor unit). ZEPHYR counts it once; the kWh stay per unit."
   },
   "bill": {
     "title": "Energy bill · {period}",

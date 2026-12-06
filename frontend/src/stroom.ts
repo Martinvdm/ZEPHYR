@@ -105,6 +105,9 @@ export interface HouseDevice {
   blocked_modes?: string[];
   /** Air conditioners on the same meter: power and kWh are of the whole meter. */
   shared_with?: string[];
+  /** OPDRACHT-airco-buitenunit-stroom: own counter, but the power meter reports one outdoor unit
+   * with these: the power is split like a shared meter, the kWh stay per unit. */
+  power_shared_with?: string[];
   /** Air conditioner: its own climate state (a shared meter cannot tell the units apart). */
   hvac?: { mode: string; action: string | null } | null;
   /** Set by splitMeters (house picture): what a unit on a shared meter shows instead of watts. */
@@ -185,7 +188,11 @@ export function meterShare(
   all: HouseDevice[],
   tr: (key: string) => string,
 ): MeterShare {
-  const ids = new Set([d.id, ...(d.shared_with ?? [])]);
+  const ids = new Set([
+    d.id,
+    ...(d.shared_with ?? []),
+    ...(d.power_shared_with ?? []),
+  ]);
   const group = all.filter((x) => ids.has(x.id));
   if (group.length < 2) return { kind: "w", w: d.power_w };
   const states = group.map((x) => hvacState(x.hvac));
@@ -212,12 +219,35 @@ export function splitMeters(
   tr: (key: string) => string,
 ): HouseDevice[] {
   return all.map((d) => {
-    if (!d.shared_with?.length) return d;
+    if (!d.shared_with?.length && !d.power_shared_with?.length) return d;
     const share = meterShare(d, all, tr);
     return share.kind === "w"
       ? { ...d, power_w: share.w }
       : { ...d, power_w: 0, meter_note: share };
   });
+}
+
+/** splitMeters for the consumer rows: only the outdoor-unit groups; a shared meter is joined by perMeter. */
+export function splitOutdoor(
+  all: HouseDevice[],
+  tr: (key: string) => string,
+): HouseDevice[] {
+  const split = splitMeters(all, tr);
+  return split.map((d, i) => (all[i].shared_with?.length ? all[i] : d));
+}
+
+/** The names of the other units on the same outdoor unit, for the note under a consumer row. */
+export function outdoorMates(
+  d: HouseDevice,
+  all: HouseDevice[],
+  tr: (key: string) => string,
+): string[] {
+  const ids = d.power_shared_with ?? [];
+  const names = all
+    .filter((x) => ids.includes(x.id))
+    .map((x) => deviceName(x, tr));
+  const { rest } = commonLead([deviceName(d, tr), ...names]);
+  return rest.slice(1);
 }
 
 /** The excluded kWh of the air conditioners today, a shared meter once; null without data. */
@@ -725,7 +755,9 @@ export class ZephyrStroom extends LitElement {
   private renderDevices(v: StroomView): TemplateResult {
     const tr = (k: string): string => this.tr(k);
     const all = deviceRows(
-      perMeter(v.devices ?? [], tr),
+      // One outdoor unit: its power once, at the unit that runs (as in the picture). A shared meter
+      // keeps its power: perMeter joins those rows into one.
+      perMeter(splitOutdoor(v.devices ?? [], tr), tr),
       v.rest_today_kwh ?? null,
     );
     // Many consumers: the 6 largest and the rest of the house, the others behind a button.
@@ -766,13 +798,19 @@ export class ZephyrStroom extends LitElement {
                       >`
                     : nothing
                 }${
-                  r.device &&
-                  r.device.power_w !== null &&
-                  r.device.power_w >= 10
+                  r.device?.meter_note?.kind === "with"
                     ? html` <span class="live"
-                        >${watts(r.device.power_w, this.locale)}</span
+                        >${this.tr("house.shared_with", {
+                          name: r.device.meter_note.name,
+                        })}</span
                       >`
-                    : nothing
+                    : r.device &&
+                        r.device.power_w !== null &&
+                        r.device.power_w >= 10
+                      ? html` <span class="live"
+                          >${watts(r.device.power_w, this.locale)}</span
+                        >`
+                      : nothing
                 }</span
               >
               <div class="bar">
@@ -791,7 +829,20 @@ export class ZephyrStroom extends LitElement {
                 }</span
               >
             </div>
-            ${r.device?.units ? this.renderUnits(r.device.units) : nothing}`,
+            ${r.device?.units ? this.renderUnits(r.device.units) : nothing}
+            ${
+              !r.device?.units && r.device?.power_shared_with?.length
+                ? html`<div class="units">
+                    <span
+                      >${this.tr("stroom.outdoor_note", {
+                        names: outdoorMates(r.device, v.devices ?? [], tr).join(
+                          ", ",
+                        ),
+                      })}</span
+                    >
+                  </div>`
+                : nothing
+            }`,
       )}
       ${
         long
