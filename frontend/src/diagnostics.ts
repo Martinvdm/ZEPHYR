@@ -37,7 +37,14 @@ import {
   type DiagSet,
 } from "./diag";
 import { iconKey } from "./appliances";
-import { clock, day, kwh, number, percent, sameDay } from "./format";
+import { clock, day, euro, kwh, number, percent, sameDay } from "./format";
+import {
+  QUALITY_ROWS,
+  bestSource,
+  daysAhead,
+  shownSources,
+  type ForecastPanelView,
+} from "./forecast-quality";
 import { t, type Lang } from "./i18n";
 import {
   diverges,
@@ -77,6 +84,9 @@ export class ZephyrDiagnostics extends LitElement {
   @property() locale = "en";
   @property() timeZone = "UTC";
   @property({ attribute: false }) appliances?: AppliancesView;
+  /** OPDRACHT-prijsverwachting §2.6: the quality of the price forecast per source. */
+  @property({ attribute: false }) forecast?: ForecastPanelView;
+  @state() private fqDay = "1";
   @state() private peakInfo = false;
   @state() private runsOpen = new Set<string>();
   @state() private kindTip: string | null = null;
@@ -199,6 +209,7 @@ export class ZephyrDiagnostics extends LitElement {
         <div class="col">
           ${this.selfUse?.shadow || this.selfUse?.source ? this.safe(() => this.renderSelfUse(this.selfUse!)) : nothing}
           ${this.smallPower ? this.safe(() => this.renderSmallPower(this.smallPower!)) : nothing}
+          ${this.forecast && shownSources(this.forecast).length ? this.safe(() => this.renderForecast(this.forecast!)) : nothing}
           ${view?.peaks ? this.renderPeaks(view.peaks) : nothing}
           <section class="card" aria-labelledby="wr-title">
             ${view ? this.renderCounters(view) : html`<div class="skeleton"></div>`}
@@ -239,6 +250,125 @@ export class ZephyrDiagnostics extends LitElement {
   }
 
   /** One card that fails must not leave the whole tab empty (bug 04-12: Diagnose went black). */
+  /** Card *Prijsvoorspelling*: the measures per source and day ahead, the choice, an offset. */
+  private renderForecast(v: ForecastPanelView): TemplateResult {
+    const names = shownSources(v);
+    const days = daysAhead(v);
+    const ahead = days.includes(this.fqDay) ? this.fqDay : (days[0] ?? "1");
+    const q = (name: string) => v.sources[name].quality[ahead];
+    const fmt = (key: string, value: number): string => {
+      if (key === "rank_corr") return number(value, this.locale, 2);
+      if (key === "cheap_hit" || key === "dear_hit")
+        return percent(value * 100, this.locale);
+      if (key === "level_bias")
+        return `${value > 0 ? "+" : ""}${euro(value, this.locale)}`;
+      return `€ ${number(value, this.locale, 3)}`;
+    };
+    const band = (name: string): string => {
+      const r = q(name)?.inside_band_raw;
+      const s = q(name)?.inside_band_scaled;
+      if (r == null) return "–";
+      return s == null
+        ? percent(r * 100, this.locale)
+        : `${percent(r * 100, this.locale)} → ${percent(s * 100, this.locale)}`;
+    };
+    const choice = v.compare?.choice;
+    const offsets = names.filter((n) => v.sources[n].suspect_offset);
+    return html`<section class="card fq" aria-labelledby="fq-title">
+      <div class="head">
+        <h2 id="fq-title">${this.tr("fq.title")}</h2>
+        ${
+          days.length > 1
+            ? html`<div
+                class="tabs"
+                role="group"
+                aria-label=${this.tr("fq.ahead")}
+              >
+                ${days.map(
+                  (d) =>
+                    html`<button
+                      type="button"
+                      class=${d === ahead ? "on" : ""}
+                      aria-pressed=${d === ahead ? "true" : "false"}
+                      @click=${() => (this.fqDay = d)}
+                    >
+                      ${this.tr("fq.day", { n: d })}
+                    </button>`,
+                )}
+              </div>`
+            : nothing
+        }
+      </div>
+      <p class="muted">${this.tr("fq.sub", { n: ahead })}</p>
+      <table class="fqt">
+        <thead>
+          <tr>
+            <th></th>
+            ${names.map((n) => html`<th>${v.sources[n].name}</th>`)}
+          </tr>
+        </thead>
+        <tbody>
+          ${QUALITY_ROWS.map((row) => {
+            const values = Object.fromEntries(
+              names.map((n) => [
+                n,
+                q(n)?.[row.key] as number | null | undefined,
+              ]),
+            );
+            if (names.every((n) => values[n] == null)) return nothing;
+            const best = bestSource(values, row.better);
+            return html`<tr>
+              <td>${this.tr(`fq.${row.key}`)}</td>
+              ${names.map(
+                (n) =>
+                  html`<td class=${best === n ? "best" : ""}>
+                    ${values[n] == null ? "–" : fmt(row.key, values[n] as number)}
+                  </td>`,
+              )}
+            </tr>`;
+          })}
+          <tr>
+            <td>${this.tr("fq.band")}</td>
+            ${names.map((n) => html`<td>${band(n)}</td>`)}
+          </tr>
+        </tbody>
+      </table>
+      ${
+        names.length > 1
+          ? html`<p class="fqpick">
+              <b>${this.tr("fq.choice")}</b>
+              ${
+                choice?.advice
+                  ? this.tr("fq.advice", {
+                      name: v.sources[choice.better]?.name ?? choice.better,
+                      why: choice.reasons
+                        .map((r) => this.tr(`fq.why.${r.split(":")[0]}`))
+                        .join(", "),
+                    })
+                  : this.tr("fq.no_advice", { n: v.compare?.days ?? 0, of: 14 })
+              }
+            </p>`
+          : nothing
+      }
+      ${
+        q(names[0])?.mean_error_anchored != null && !v.anchor_on
+          ? html`<p class="muted small">${this.tr("fq.anchor_hint")}</p>`
+          : nothing
+      }
+      ${offsets.map((n) => {
+        const o = v.sources[n].suspect_offset!;
+        return html`<p class="warnline" role="note">
+          ${this.tr("fq.offset", {
+            name: v.sources[n].name,
+            amount: euro(Math.abs(o.amount), this.locale),
+            dir: this.tr(o.amount > 0 ? "fq.too_high" : "fq.too_low"),
+            part: this.tr(`fq.part.${o.part.replace(/^minus_/, "")}`),
+          })}
+        </p>`;
+      })}
+    </section>`;
+  }
+
   private safe(
     render: () => TemplateResult | typeof nothing,
   ): TemplateResult | typeof nothing {
@@ -1919,6 +2049,43 @@ export class ZephyrDiagnostics extends LitElement {
       display: flex;
       flex-direction: column;
       gap: 10px;
+    }
+    .fqt {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      font-variant-numeric: tabular-nums;
+    }
+    .fqt th,
+    .fqt td {
+      padding: 5px 8px;
+      text-align: right;
+      border-top: 1px solid var(--z-border);
+    }
+    .fqt th {
+      color: var(--z-muted);
+      font-weight: 500;
+    }
+    .fqt td:first-child,
+    .fqt th:first-child {
+      text-align: left;
+      color: var(--z-muted);
+    }
+    .fqt td.best {
+      color: var(--z-good-text, #8fd19e);
+      font-weight: 600;
+    }
+    .fqpick {
+      margin: 10px 0 0;
+      font-size: 13px;
+    }
+    .fq .warnline {
+      margin: 10px 0 0;
+      padding: 7px 10px;
+      border-left: 3px solid var(--z-warn, #e3a86b);
+      border-radius: 4px;
+      background: rgba(227, 168, 107, 0.12);
+      font-size: 12.5px;
     }
     .tabs {
       display: inline-flex;

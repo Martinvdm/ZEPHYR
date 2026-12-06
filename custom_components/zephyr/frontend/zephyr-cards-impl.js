@@ -709,7 +709,15 @@ var Be = {
 			fc_label: "Verwacht",
 			fc_stats: "gem. {avg} · laagst {lowat} · hoogst {at}",
 			fc_info: "alleen ter info",
-			legend_price_bands: "Prijs: goedkoop · normaal · duur"
+			legend_price_bands: "Prijs: goedkoop · normaal · duur",
+			fc_info_label: "Wat de verwachting in de grafiek betekent",
+			fc_info_bar_low: "Staaf: de prijs waarmee de planner rekent, de lage kant van de verwachting.",
+			fc_info_bar_mid: "Staaf: de prijs waarmee de planner rekent, de middelste verwachting.",
+			fc_info_line: "Stippellijn: de middelste verwachting.",
+			fc_info_band: "Vlak: de band van laag tot hoog. Ongeveer 8 van de 10 prijzen vallen erbinnen.",
+			fc_info_careful: "De planner rekent voorzichtig met de lage kant van de verwachting.",
+			fc_old: "Verwachting van {when}: {h} uur oud bij het eerste verwachte kwartier.",
+			fc_anchor: "Bijgesteld met {d} op de laatste echte prijzen, aflopend over 24 uur."
 		},
 		blocks: {
 			title: "Blokken",
@@ -1757,6 +1765,37 @@ var Be = {
 			state_del: "Leveren",
 			state_chg: "Laden",
 			state_idle: "Stil"
+		},
+		fq: {
+			title: "Prijsvoorspelling",
+			ahead: "Dagen vooruit",
+			day: "Dag {n}",
+			sub: "Per bron, dag {n} vooruit, over de laatste 14 dagen. Groen = beter.",
+			rank_corr: "Volgorde (rangcorrelatie)",
+			cheap_hit: "8 goedkoopste kwartieren geraakt",
+			dear_hit: "8 duurste kwartieren geraakt",
+			level_bias: "Niveau (gemiddelde afwijking)",
+			mean_error: "Gemiddelde fout",
+			mean_error_anchored: "Fout na bijstellen",
+			band: "Binnen de band (ruw → geijkt)",
+			choice: "Keuze:",
+			advice: "{name} is beter ({why}). ZEPHYR wisselt niet zelf.",
+			no_advice: "nog geen advies, {n} van de {of} dagen met beide bronnen.",
+			anchor_hint: "Is de fout na bijstellen voor dag 1 en 2 lager, zet dan in Instellingen → Bronnen het bijstellen aan.",
+			offset: "{name} ligt elk kwartier ± {amount} {dir}: lijkt op {part}. Er staat een melding in Home Assistant.",
+			too_high: "te hoog",
+			too_low: "te laag",
+			part: {
+				energy_tax_incl_vat: "de energiebelasting incl. btw",
+				energy_tax: "de energiebelasting",
+				vat_on_market: "de btw over de marktprijs"
+			},
+			why: {
+				suspect_offset: "de ander heeft een vaste afwijking",
+				rank_corr: "betere volgorde",
+				level_bias: "beter niveau",
+				mean_error: "kleinere fout"
+			}
 		}
 	},
 	en: {
@@ -1911,7 +1950,15 @@ var Be = {
 			fc_label: "Forecast",
 			fc_stats: "avg. {avg} · lowest {lowat} · highest {at}",
 			fc_info: "for information only",
-			legend_price_bands: "Price: cheap · normal · dear"
+			legend_price_bands: "Price: cheap · normal · dear",
+			fc_info_label: "What the forecast in the chart means",
+			fc_info_bar_low: "Bar: the price the planner uses, the low side of the forecast.",
+			fc_info_bar_mid: "Bar: the price the planner uses, the middle forecast.",
+			fc_info_line: "Dashed line: the middle forecast.",
+			fc_info_band: "Area: the band from low to high. About 8 in 10 prices fall inside it.",
+			fc_info_careful: "The planner is careful and uses the low side of the forecast.",
+			fc_old: "Forecast of {when}: {h} hours old at the first forecast quarter.",
+			fc_anchor: "Adjusted by {d} to the last known prices, fading over 24 hours."
 		},
 		blocks: {
 			title: "Blocks",
@@ -2959,6 +3006,37 @@ var Be = {
 			state_del: "Delivering",
 			state_chg: "Charging",
 			state_idle: "Idle"
+		},
+		fq: {
+			title: "Price forecast",
+			ahead: "Days ahead",
+			day: "Day {n}",
+			sub: "Per source, day {n} ahead, over the last 14 days. Green = better.",
+			rank_corr: "Order (rank correlation)",
+			cheap_hit: "8 cheapest quarters hit",
+			dear_hit: "8 dearest quarters hit",
+			level_bias: "Level (mean offset)",
+			mean_error: "Mean error",
+			mean_error_anchored: "Error after adjusting",
+			band: "Inside the band (raw → calibrated)",
+			choice: "Choice:",
+			advice: "{name} is better ({why}). ZEPHYR does not switch by itself.",
+			no_advice: "no advice yet, {n} of the {of} days with both sources.",
+			anchor_hint: "If the error after adjusting is lower for day 1 and 2, turn on adjusting in Settings → Sources.",
+			offset: "{name} is ± {amount} {dir} in every quarter: looks like {part}. There is a repair message in Home Assistant.",
+			too_high: "too high",
+			too_low: "too low",
+			part: {
+				energy_tax_incl_vat: "the energy tax incl. VAT",
+				energy_tax: "the energy tax",
+				vat_on_market: "VAT on the market price"
+			},
+			why: {
+				suspect_offset: "the other has a fixed offset",
+				rank_corr: "better order",
+				level_bias: "better level",
+				mean_error: "smaller error"
+			}
 		}
 	}
 };
@@ -3381,7 +3459,7 @@ function bt() {
 }
 var J = class extends k {
 	constructor(...e) {
-		super(...e), this.uiLang = "en", this.locale = "en", this.timeZone = "UTC", this.narrow = !1, this.runs = [], this.embedded = !1, this.opts = {}, this.period = bt(), this.sel = null, this.scrolledFor = "";
+		super(...e), this.uiLang = "en", this.locale = "en", this.timeZone = "UTC", this.narrow = !1, this.runs = [], this.embedded = !1, this.opts = {}, this.period = bt(), this.sel = null, this.fcInfo = !1, this.scrolledFor = "";
 	}
 	tr(e, t = {}) {
 		return N(this.uiLang, e, t);
@@ -3414,7 +3492,18 @@ var J = class extends k {
 		let t = this.visible(), n = U(e.quarters, 0, this.timeZone), r = U(e.quarters, 1, this.timeZone), i = W(n), a = W(r), o = G(e.quarters), s = o >= 0 ? e.quarters[o] : void 0, c = this.period === "today" ? "plan.title_today" : this.period === "tomorrow" ? "plan.title_tomorrow" : "plan.title_both";
 		return this.embedded ? this.renderEmbedded(e, t) : w`<section class="card" aria-label=${this.tr("plan.title")}>
       <div class="head">
-        <h2>${this.tr("plan.title")} · ${this.tr(c)}</h2>
+        <h2>
+          ${this.tr("plan.title")} · ${this.tr(c)}
+          ${e.price_forecast?.slots.length ? w`<button
+                  type="button"
+                  class=${this.fcInfo ? "info on" : "info"}
+                  aria-expanded=${this.fcInfo ? "true" : "false"}
+                  aria-label=${this.tr("plan.fc_info_label")}
+                  @click=${() => this.fcInfo = !this.fcInfo}
+                >
+                  i
+                </button>` : E}
+        </h2>
         <div class="tabs" role="group" aria-label=${this.tr("plan.period")}>
           ${yt.map(([e, t]) => w`<button
                 type="button"
@@ -3426,6 +3515,7 @@ var J = class extends k {
               </button>`)}
         </div>
       </div>
+      ${this.fcInfo ? this.forecastInfo(e) : E}
       <div class="prices">
         <div class="cell now">
           <span class="cap"
@@ -3549,14 +3639,33 @@ var J = class extends k {
           </button>
         </p>`), n.length ? w`${n}` : E;
 	}
+	forecastInfo(e) {
+		let t = e.price_forecast?.value !== "mid";
+		return w`<div class="fcinfo" role="note">
+      <p>
+        <span class="fsw fbar"></span
+        >${this.tr(t ? "plan.fc_info_bar_low" : "plan.fc_info_bar_mid")}
+      </p>
+      <p><span class="fsw fdash"></span>${this.tr("plan.fc_info_line")}</p>
+      <p><span class="fsw fband2"></span>${this.tr("plan.fc_info_band")}</p>
+      ${t ? w`<p class="muted">${this.tr("plan.fc_info_careful")}</p>` : E}
+    </div>`;
+	}
 	forecastNotes(e, t) {
 		let n = e.price_forecast;
 		if (!n || !n.slots.length) return E;
 		let r = Xe(n), i = w` · ${this.tr(`plan.${r}`, { action: this.tr(`plan.fc_action_${n.compare?.action_with ?? "H"}`) })} ·
       <span class="src"
         >${this.tr("plan.fc_source", { name: n.source.name })}</span
-      >`, a = Ze(n.slots, t, this.timeZone);
-		return a.length ? w`${a.map((e, t) => w`<p class="fcline">
+      >`, a = Ze(n.slots, t, this.timeZone), o = w`${n.made && (n.run_age_h ?? 0) > 36 ? w`<p class="fcline">
+            ${this.tr("plan.fc_old", {
+			when: `${V(n.made, this.locale, this.timeZone)} ${B(n.made, this.locale, this.timeZone)}`,
+			h: Math.round(n.run_age_h ?? 0)
+		})}
+          </p>` : E}${n.anchor && Math.abs(n.anchor.d) >= .005 ? w`<p class="fcline">
+            ${this.tr("plan.fc_anchor", { d: `${n.anchor.d > 0 ? "+" : "−"}${F(Math.abs(n.anchor.d), this.locale)}` })}
+          </p>` : E}`;
+		return a.length ? w`${o}${a.map((e, t) => w`<p class="fcline">
           <b
             >${this.tr("plan.fc_label")}
             ${V(e.max.start, this.locale, this.timeZone)}</b
@@ -3568,8 +3677,9 @@ var J = class extends k {
 			at: B(e.max.start, this.locale, this.timeZone)
 		})}${t === a.length - 1 ? i : E}
         </p>`)}` : w`<p class="fcline">
-        <b>${this.tr("plan.fc_label")}</b>${i}
-      </p>`;
+          <b>${this.tr("plan.fc_label")}</b>${i}
+        </p>
+        ${o}`;
 	}
 	chart(e) {
 		let t = e.length, n = dt(this.view?.quarters ?? e, this.timeZone), r = tt(e), i = e.length ? new Date(e[0].start).getTime() : 0, a = e.length ? new Date(e[t - 1].start).getTime() : 0;
@@ -3796,6 +3906,56 @@ var J = class extends k {
 		this.styles = [o`
       :host {
         display: block;
+      }
+      h2 .info {
+        margin-left: 6px;
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        border: 1px solid var(--z-accent, #7fa7dc);
+        background: transparent;
+        color: var(--z-accent, #7fa7dc);
+        font: italic 600 12px/1 serif;
+        cursor: pointer;
+        vertical-align: 2px;
+      }
+      h2 .info.on {
+        background: var(--z-accent-soft, rgba(127, 167, 220, 0.2));
+      }
+      .fcinfo {
+        background: var(--z-accent-soft, rgba(127, 167, 220, 0.12));
+        border-radius: 8px;
+        padding: 8px 12px;
+        margin: 0 0 10px;
+        font-size: 12.5px;
+      }
+      .fcinfo p {
+        margin: 3px 0;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .fcinfo .muted {
+        color: var(--z-muted);
+      }
+      .fcinfo .fsw {
+        flex: none;
+        width: 18px;
+        height: 10px;
+        border-radius: 2px;
+      }
+      .fcinfo .fsw.fbar {
+        background: var(--z-bar);
+        opacity: 0.55;
+      }
+      .fcinfo .fsw.fdash {
+        height: 0;
+        border-top: 2px dashed var(--z-text);
+        border-radius: 0;
+      }
+      .fcinfo .fsw.fband2 {
+        background: var(--z-accent, #7fa7dc);
+        opacity: 0.3;
       }
       .card {
         background: var(--z-card);
@@ -4360,7 +4520,7 @@ var J = class extends k {
     `];
 	}
 };
-q([A({ attribute: !1 })], J.prototype, "view", void 0), q([A({ attribute: !1 })], J.prototype, "uiLang", void 0), q([A()], J.prototype, "locale", void 0), q([A()], J.prototype, "timeZone", void 0), q([A({ type: Boolean })], J.prototype, "narrow", void 0), q([A({ attribute: !1 })], J.prototype, "runs", void 0), q([A({ type: Boolean })], J.prototype, "embedded", void 0), q([A({ attribute: !1 })], J.prototype, "opts", void 0), q([A({ attribute: !1 })], J.prototype, "period", void 0), q([j()], J.prototype, "sel", void 0), J = q([M("zephyr-prices-plan")], J);
+q([A({ attribute: !1 })], J.prototype, "view", void 0), q([A({ attribute: !1 })], J.prototype, "uiLang", void 0), q([A()], J.prototype, "locale", void 0), q([A()], J.prototype, "timeZone", void 0), q([A({ type: Boolean })], J.prototype, "narrow", void 0), q([A({ attribute: !1 })], J.prototype, "runs", void 0), q([A({ type: Boolean })], J.prototype, "embedded", void 0), q([A({ attribute: !1 })], J.prototype, "opts", void 0), q([A({ attribute: !1 })], J.prototype, "period", void 0), q([j()], J.prototype, "sel", void 0), q([j()], J.prototype, "fcInfo", void 0), J = q([M("zephyr-prices-plan")], J);
 // src/set-edit.ts
 var Y = class extends k {
 	constructor(...e) {

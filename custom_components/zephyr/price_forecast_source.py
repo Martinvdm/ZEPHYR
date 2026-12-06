@@ -509,6 +509,30 @@ class PriceForecastSource:
             out["choice"] = choice
         return out
 
+    def panel(self, actual: Callable[[datetime], float | None]) -> dict[str, Any]:
+        """§2.6, Diagnose: the quality per source and day ahead, the comparison and the choice, and a
+        fixed offset per source. Error figures only, no forecast values (jeroen.nl's are private)."""
+        return {
+            "mode": self.mode,
+            "uses_dyntarnl": self.uses_dyntarnl,
+            "anchor_on": self.anchor_on,
+            "sources": {
+                "jeroen": {
+                    "name": SOURCE["name"],
+                    "runs": len(self.runs),
+                    "quality": self.quality(actual),
+                    "suspect_offset": self.offsets.get("jeroen"),
+                },
+                DYNTARNL: {
+                    "name": DYNTARNL_SOURCE["name"],
+                    "runs": len(self.dyntarnl_runs),
+                    "quality": self.quality(actual, runs=self.dyntarnl_runs),
+                    "suspect_offset": self.offsets.get(DYNTARNL),
+                },
+            },
+            "compare": self.compare_sources(actual),
+        }
+
     def diagnostics(self, actual: Callable[[datetime], float | None]) -> dict[str, Any]:
         """Summaries only: the raw forecast stays private (jeroen.nl terms)."""
         ext, forecast = self.last, self.forecast
@@ -552,11 +576,18 @@ class PriceForecastSource:
 
     def chart(self) -> dict[str, Any] | None:
         """The forecast quarters used, with the band, for the panel's price chart (§3.5)."""
-        ext = self.last
+        ext, forecast = self.last, self.forecast
         if ext is None or not ext.used:
             return None
+        made = None if forecast is None or forecast.made is None else forecast.made
         return {
             "source": DYNTARNL_SOURCE if self.uses_dyntarnl else SOURCE,
             "value": self.value,
+            # §2.6: how old the run is at its first used quarter, and the alignment when applied.
+            "made": None if made is None else made.isoformat(),
+            "run_age_h": None if made is None else round((ext.used[0].start - made).total_seconds() / 3600, 1),
+            "anchor": None
+            if self.anchor is None or not self.anchor_on or self.anchor.basis == "none"
+            else {"d": round(self.anchor.d, 4), "basis": self.anchor.basis},
             "slots": [{"start": s.start.isoformat(), "market": s.market, "low": s.low, "high": s.high} for s in ext.used],
         }

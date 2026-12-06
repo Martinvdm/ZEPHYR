@@ -150,7 +150,15 @@
     "fc_label": "Verwacht",
     "fc_stats": "gem. {avg} · laagst {lowat} · hoogst {at}",
     "fc_info": "alleen ter info",
-    "legend_price_bands": "Prijs: goedkoop · normaal · duur"
+    "legend_price_bands": "Prijs: goedkoop · normaal · duur",
+    "fc_info_label": "Wat de verwachting in de grafiek betekent",
+    "fc_info_bar_low": "Staaf: de prijs waarmee de planner rekent, de lage kant van de verwachting.",
+    "fc_info_bar_mid": "Staaf: de prijs waarmee de planner rekent, de middelste verwachting.",
+    "fc_info_line": "Stippellijn: de middelste verwachting.",
+    "fc_info_band": "Vlak: de band van laag tot hoog. Ongeveer 8 van de 10 prijzen vallen erbinnen.",
+    "fc_info_careful": "De planner rekent voorzichtig met de lage kant van de verwachting.",
+    "fc_old": "Verwachting van {when}: {h} uur oud bij het eerste verwachte kwartier.",
+    "fc_anchor": "Bijgesteld met {d} op de laatste echte prijzen, aflopend over 24 uur."
   },
   "blocks": {
     "title": "Blokken",
@@ -1896,5 +1904,36 @@
     "state_del": "Leveren",
     "state_chg": "Laden",
     "state_idle": "Stil"
+  },
+  "fq": {
+    "title": "Prijsvoorspelling",
+    "ahead": "Dagen vooruit",
+    "day": "Dag {n}",
+    "sub": "Per bron, dag {n} vooruit, over de laatste 14 dagen. Groen = beter.",
+    "rank_corr": "Volgorde (rangcorrelatie)",
+    "cheap_hit": "8 goedkoopste kwartieren geraakt",
+    "dear_hit": "8 duurste kwartieren geraakt",
+    "level_bias": "Niveau (gemiddelde afwijking)",
+    "mean_error": "Gemiddelde fout",
+    "mean_error_anchored": "Fout na bijstellen",
+    "band": "Binnen de band (ruw → geijkt)",
+    "choice": "Keuze:",
+    "advice": "{name} is beter ({why}). ZEPHYR wisselt niet zelf.",
+    "no_advice": "nog geen advies, {n} van de {of} dagen met beide bronnen.",
+    "anchor_hint": "Is de fout na bijstellen voor dag 1 en 2 lager, zet dan in Instellingen → Bronnen het bijstellen aan.",
+    "offset": "{name} ligt elk kwartier ± {amount} {dir}: lijkt op {part}. Er staat een melding in Home Assistant.",
+    "too_high": "te hoog",
+    "too_low": "te laag",
+    "part": {
+      "energy_tax_incl_vat": "de energiebelasting incl. btw",
+      "energy_tax": "de energiebelasting",
+      "vat_on_market": "de btw over de marktprijs"
+    },
+    "why": {
+      "suspect_offset": "de ander heeft een vaste afwijking",
+      "rank_corr": "betere volgorde",
+      "level_bias": "beter niveau",
+      "mean_error": "kleinere fout"
+    }
   }
 }

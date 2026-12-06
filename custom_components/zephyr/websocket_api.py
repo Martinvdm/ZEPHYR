@@ -60,6 +60,7 @@ def async_setup(hass: HomeAssistant) -> None:
     async_register_command(hass, ws_plan)
     async_register_command(hass, ws_sets_update)
     async_register_command(hass, ws_price_sources)
+    async_register_command(hass, ws_price_forecast)
     async_register_command(hass, ws_sets)
     async_register_command(hass, ws_sets_offgrid)
     async_register_command(hass, ws_battery_days)
@@ -1912,6 +1913,18 @@ async def ws_costs_csv(hass: HomeAssistant, connection: ActiveConnection, msg: d
         msg["id"],
         {"filename": f"zephyr_costs_{start.isoformat()}_{end.isoformat()}.csv", "rows": len(records), "csv": to_csv(records)},
     )
+
+
+@websocket_command({vol.Required("type"): "zephyr/price_forecast"})
+@callback
+def ws_price_forecast(hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]) -> None:
+    """How good the price forecast is, per source and day ahead (OPDRACHT-prijsverwachting §2.6)."""
+    entry = _entry(hass)
+    planner = None if entry is None else entry.runtime_data.planner
+    if planner is None:
+        connection.send_error(msg["id"], "not_loaded", "ZEPHYR or its planner is not loaded")
+        return
+    connection.send_result(msg["id"], planner.forecast_panel())
 
 
 @websocket_command({vol.Required("type"): "zephyr/price_sources"})

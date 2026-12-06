@@ -146,6 +146,11 @@ export interface PriceForecast {
   mode: "indicative" | "use";
   value: "low" | "mid";
   slots: ForecastSlot[];
+  /** OPDRACHT-prijsverwachting §2.6: when the run was made, its age at the first used quarter, and
+   * the alignment with the last known prices when that option is on. */
+  made?: string | null;
+  run_age_h?: number | null;
+  anchor?: { d: number; basis: string } | null;
   compare: {
     action_without: string;
     action_with: string;
@@ -197,6 +202,9 @@ export function forecastPaths(
   flush();
   return out;
 }
+
+/** A run older than this at its first used quarter gets a line under the chart (§2.6). */
+export const OLD_RUN_H = 36;
 
 /** What the forecast does for the plan, as a text key under `plan.` (one short phrase). */
 export function forecastMode(

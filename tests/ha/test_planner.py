@@ -740,6 +740,12 @@ async def test_price_forecast_indicative(hass: HomeAssistant, fake_sets: FakeSet
         assert slot["buy_low"] <= slot["buy"] <= slot["buy_high"]
         assert slot["low"] == pytest.approx(slot["market"] - 0.03, abs=1e-4)
         assert slot["high"] == pytest.approx(slot["market"] + 0.05, abs=1e-4)
+    # OPDRACHT-prijsverwachting §2.6: the run's age for the chart, no alignment while the option is off.
+    assert view["price_forecast"]["made"] is not None and view["price_forecast"]["run_age_h"] > 5
+    assert view["price_forecast"]["anchor"] is None
+    panel = planner.forecast_panel()
+    assert set(panel["sources"]) == {"jeroen", "dyntarnl"} and panel["sources"]["jeroen"]["runs"] == 1
+    assert panel["anchor_on"] is False and "slots" not in panel["sources"]["jeroen"]
 
     hass.states.async_set(JEROEN, "0.36", {"unit_of_measurement": "€/kWh"})  # a value, but nothing to read
     await _tick(hass, freezer, 70)

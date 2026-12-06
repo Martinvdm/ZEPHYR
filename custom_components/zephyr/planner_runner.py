@@ -1248,6 +1248,10 @@ class PlanRunner:
         today = tariffs.tariffs_for(dt_util.now().date())
         return today.energy_tax, today.vat / 100
 
+    def forecast_panel(self) -> dict[str, Any]:
+        """The quality of the price forecast for the Diagnose tab (OPDRACHT-prijsverwachting §2.6)."""
+        return self.price_forecast.panel(self._actual_market)
+
     def _actual_market(self, moment: datetime) -> float | None:
         """The real (Nord Pool) market price of a past quarter, from the cost log (forecast quality)."""
         costs = self.runtime.costs
