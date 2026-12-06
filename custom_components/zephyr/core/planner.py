@@ -205,6 +205,9 @@ class Step:
     """Solar surplus that fits neither the house nor the battery (exported, or curtailed at a negative price)."""
     buffer_used: float = 0.0
     """Energy taken from the buffer in this slot (kWh in the battery; only in a ``reserve_free`` slot)."""
+    drain_short: float = 0.0
+    """The set's own use that found the battery empty (kWh): it still happens (below min_SOC or
+    from the grid), so the plan values it like any kWh at the bottom (OPDRACHT-planner-buffer-bijvullen-laat)."""
 
 
 def step(slot: Slot, battery: Battery, energy: float, action: Action, load_margin: float = 0.0, curtail: bool = False) -> Step:
@@ -261,9 +264,11 @@ def step(slot: Slot, battery: Battery, energy: float, action: Action, load_margi
         battery_export = exp - spill if action is Action.EXPORT else 0.0
         cost = imp * slot.buy - battery_export * slot.sell
         exp = battery_export
-    s1 -= battery.drain_kw * slot.hours  # the set's own use (§3.2.3)
+    drain = battery.drain_kw * slot.hours  # the set's own use (§3.2.3)
+    short = max(drain - max(s1, 0.0), 0.0)
+    s1 -= drain
     used = max(min(before, battery.reserve_kwh) - s1, 0.0) if slot.reserve_free else 0.0
-    return Step(max(min(s1, battery.capacity_kwh), 0.0), imp, exp, cost, charged, delivered, grid_charged, spill, used)
+    return Step(max(min(s1, battery.capacity_kwh), 0.0), imp, exp, cost, charged, delivered, grid_charged, spill, used, short)
 
 
 @dataclass(slots=True)
@@ -349,6 +354,12 @@ def plan(
     def end_value(e: float) -> float:
         return -(min(e, reserve) * reserve_price + max(e - reserve, 0.0) * end_price)
 
+    # 6-12: the set's own use goes on when the battery is empty. Without a price for it an empty
+    # buffer looked free and a full one cost its own use at ``reserve_price``, so the plan kept the
+    # buffer empty until the end of the horizon (and dropped the night charging). Its own use at
+    # the bottom now costs what a kWh at the bottom is worth, full or empty alike.
+    bottom_price = reserve_price if reserve > 0 else end_price
+
     # §3.5: a second layer for "the battery was full somewhere in the horizon"; without it the
     # calibration penalty is paid at the end. Without a penalty one layer is enough.
     calibrate = cfg.calibration_penalty > 0
@@ -386,7 +397,9 @@ def plan(
                 for a in options:
                     r = step(slot, battery, e, a, cfg.load_margin, cfg.curtail)
                     later = future[reached(done, r.energy_after)][_group(a)]
-                    row.append((a, r.cost + _choice(cfg, r, slot, battery) + _interp(later, r.energy_after, cap, n)))
+                    row.append(
+                        (a, r.cost + _choice(cfg, r, slot, battery) + r.drain_short * bottom_price + _interp(later, r.energy_after, cap, n))
+                    )
                 after.append(row)
             current[done] = {prev: [min(v + switch(prev, a) for a, v in row) for row in after] for prev in GROUPS}
         tables.append(current)
@@ -402,7 +415,13 @@ def plan(
         for a in options:
             r = step(slot, battery, energy, a, cfg.load_margin, cfg.curtail)
             later = tables[t + 1][reached(done, r.energy_after)][_group(a)]
-            total = r.cost + _choice(cfg, r, slot, battery) + switch(prev, a) + _interp(later, r.energy_after, cap, n)
+            total = (
+                r.cost
+                + _choice(cfg, r, slot, battery)
+                + r.drain_short * bottom_price
+                + switch(prev, a)
+                + _interp(later, r.energy_after, cap, n)
+            )
             if best is None or total < best[0] - 1e-12:
                 best = (total, a, r)
         assert best is not None
