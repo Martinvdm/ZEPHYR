@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### 0.8.330 — Settings: no more dots and "standard: empty"
+- Settings: the orange dot and the line *standard: empty · Reset to standard* are gone. A field you changed yourself now says *Own value · back to the table (0,02)*, *back to automatic (2,400 W)* or *back to the standard (95 %)*, so you see where it goes.
+- A value equal to what ZEPHYR would use itself (the table amount, the automatic value), a chosen supplier, country or grid area, and an amount you always fill in yourself (such as the monthly instalment) get no line.
+
 ### 0.8.329 — Air conditioners on one outdoor unit: power once
 Indoor units with their own energy counter whose power or current sensor reports the outdoor unit are now recognised: the same sensor, the same device, or the same reading for half an hour. ZEPHYR then counts the outdoor unit's power once (also for what the battery may not feed); the kWh stay per unit. The diagnostics show `power_shared_with` and how it was found.
 
