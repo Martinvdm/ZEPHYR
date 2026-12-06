@@ -181,6 +181,7 @@ def parse_report(data: Mapping[str, Any]) -> SetReport:
         serial=str(data.get("sn", "")),
         product=str(data.get("product", "")),
         timestamp=_int(data, "timestamp"),
+        message_id=_int(data, "messageId"),
         soc=soc,
         grid_input_power=grid_in,
         output_home_power=home_out,

@@ -141,6 +141,8 @@ class SetReport:
     packs: tuple[PackReport, ...] = field(default_factory=tuple)
     grid_off_mode: int | None = None
     """``gridOffMode`` of the off-grid socket: 0 on, 1 economic, 2 off; None when the set has none."""
+    message_id: int | None = None
+    """``messageId`` of the report: counts up; a drop means the set restarted."""
 
     @property
     def max_pack_temperature(self) -> float | None:
