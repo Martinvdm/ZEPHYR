@@ -10036,7 +10036,7 @@ var X = class extends T {
 		return !!(this.view?.can_edit && this.save && !this.reloading);
 	}
 	shown(e) {
-		if (!(e.key in this.draft)) return e.value;
+		if (!(e.key in this.draft)) return e.value ?? (e.key === "tariff_country" || e.key === "tariff_region" ? e.auto_value ?? null : e.value);
 		let t = this.draft[e.key];
 		return t === Gr ? e.default : t;
 	}
@@ -11231,30 +11231,32 @@ var X = class extends T {
     >` : w;
 	}
 	autoLine(e) {
-		if (e.auto_value == null) return w;
+		if (typeof e.auto_value != "number") return w;
+		let t = e.auto_value;
 		if (e.key === "main_fuse") {
-			let t = this.shown(e);
-			if (t != null && t !== "") return w;
-			let n = this.fieldByKey("grid_phases"), r = n ? String(this.shown(n)) === "3" : !1;
+			let n = this.shown(e);
+			if (n != null && n !== "") return w;
+			let r = this.fieldByKey("grid_phases"), i = r ? String(this.shown(r)) === "3" : !1;
 			return x`<span class="src"
-        >${this.tr(r ? "settings.auto_fuse_3" : "settings.auto_fuse_1", { a: Y(e.auto_value, 1, this.locale) })}</span
+        >${this.tr(i ? "settings.auto_fuse_3" : "settings.auto_fuse_1", { a: Y(t, 1, this.locale) })}</span
       >`;
 		}
 		if (e.key === "group_fuse") {
-			let t = this.shown(e);
-			return t != null && t !== "" ? w : x`<span class="src"
-        >${this.tr("settings.auto_group_fuse", { a: Y(e.auto_value, 1, this.locale) })}</span
+			let n = this.shown(e);
+			return n != null && n !== "" ? w : x`<span class="src"
+        >${this.tr("settings.auto_group_fuse", { a: Y(t, 1, this.locale) })}</span
       >`;
 		}
-		let t = (e) => `${Y(e, 1, this.locale)} W`, n = this.shown(e), r = n != null && n !== "";
-		if (r && Number(n) > e.auto_value) return x`<span class="warnline" role="note"
-        >${this.tr("settings.auto_above", { w: t(e.auto_value) })}</span
+		if (e.unit !== "W") return w;
+		let n = (e) => `${Y(e, 1, this.locale)} W`, r = this.shown(e), i = r != null && r !== "";
+		if (i && Number(r) > t) return x`<span class="warnline" role="note"
+        >${this.tr("settings.auto_above", { w: n(t) })}</span
       >`;
-		let i = e.auto_parts ?? [], a = i.length > 1 && i.every((e) => e === i[0]), o = i.length > 1 ? a ? `${i.length} × ${t(i[0])}` : i.map(t).join(" + ") : null;
+		let a = e.auto_parts ?? [], o = a.length > 1 && a.every((e) => e === a[0]), s = a.length > 1 ? o ? `${a.length} × ${n(a[0])}` : a.map(n).join(" + ") : null;
 		return x`<span class="src"
-      >${this.tr(r ? "settings.auto_own" : o ? "settings.auto_sets" : "settings.auto_set", {
-			w: t(e.auto_value),
-			build: o ?? ""
+      >${this.tr(i ? "settings.auto_own" : s ? "settings.auto_sets" : "settings.auto_set", {
+			w: n(t),
+			build: s ?? ""
 		})}</span
     >`;
 	}
@@ -11397,8 +11399,8 @@ var X = class extends T {
         >` : w;
 	}
 	gridArea(e, t, n, r) {
-		let i = this.fieldByKey("tariff_region")?.value, a = i ? e.grid_areas?.[i] ?? [] : [];
-		return i ? x`<div class="areapick">
+		let i = this.fieldByKey("tariff_region"), a = i ? this.shown(i) ?? null : null, o = a ? e.grid_areas?.[a] ?? [] : [];
+		return a ? x`<div class="areapick">
       <select
         id=${t}
         .value=${pr(n ?? "")}
@@ -11408,7 +11410,7 @@ var X = class extends T {
         <option value="" ?selected=${!n}>
           ${this.tr("settings.grid_area_pick")}
         </option>
-        ${a.map((e) => x`<option value=${e.value} ?selected=${e.value === n}>
+        ${o.map((e) => x`<option value=${e.value} ?selected=${e.value === n}>
               ${e.label}
             </option>`)}
       </select>
@@ -11424,19 +11426,19 @@ var X = class extends T {
         >${this.gridAreaNeeded()}`;
 	}
 	supplierPick(e, t, n, r) {
-		let i = this.fieldByKey("tariff_country")?.value ?? this.view?.tariff_country ?? null, a = (e.choices ?? []).filter((e) => !e.country || !i || e.country === i || e.value === n).map((e) => ({
+		let i = this.fieldByKey("tariff_country"), a = (i ? this.shown(i) : null) ?? this.view?.tariff_country ?? null, o = (e.choices ?? []).filter((e) => !e.country || !a || e.country === a || e.value === n).map((e) => ({
 			value: e.value,
 			label: e.label ?? this.tr("settings.own"),
 			popular: e.popular,
 			meta: e.kind ? this.tr(`settings.contract_kind.${e.kind}`) : void 0
-		})), o = (e.choices ?? []).filter((e) => !e.country).map((e) => e.value), s = a.filter((e) => !o.includes(e.value)).length, c = this.view?.supplier_unsupported === !0, l = this.view?.tariffs_missing?.includes("fixed_per_day") === !0 && !this.fieldByKey("tariff_fixed_month")?.value, u = (e.choices ?? []).find((e) => e.value === n)?.label ?? n ?? "";
+		})), s = (e.choices ?? []).filter((e) => !e.country).map((e) => e.value), c = o.filter((e) => !s.includes(e.value)).length, l = this.view?.supplier_unsupported === !0, u = this.view?.tariffs_missing?.includes("fixed_per_day") === !0 && !this.fieldByKey("tariff_fixed_month")?.value, d = (e.choices ?? []).find((e) => e.value === n)?.label ?? n ?? "";
 		return x`<div class="areapick supplier">
-      ${this.supplierPickInner(e, t, n, r, a, o, s)}${c ? x`<span class="warnline" role="note"
+      ${this.supplierPickInner(e, t, n, r, o, s, c)}${l ? x`<span class="warnline" role="note"
               >${this.tr("settings.supplier_unsupported")}</span
             >` : w}${this.view?.tariffs_missing?.includes("supplier_values") ? x`<span class="warnline" role="note"
               >${this.tr("settings.supplier_values_missing")}</span
-            >` : w}${l ? x`<span class="warnline" role="note"
-              >${this.tr("settings.table_missing_fee", { supplier: u })}</span
+            >` : w}${u ? x`<span class="warnline" role="note"
+              >${this.tr("settings.table_missing_fee", { supplier: d })}</span
             >` : w}
     </div>`;
 	}

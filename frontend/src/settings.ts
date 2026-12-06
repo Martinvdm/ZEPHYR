@@ -130,7 +130,8 @@ export interface SettingField {
   /** Subtab within a long group (0.8.85). */
   section?: string | null;
   /** Empty = automatic: the value ZEPHYR then uses, and how it is built (max power, OPDRACHT-ui-setgrenzen). */
-  auto_value?: number | null;
+  /** What ZEPHYR uses when the field is empty (a number; for country and region a choice). */
+  auto_value?: number | string | null;
   auto_parts?: number[] | null;
   /** Smallest power: "model" when every set is a measured model (MEET-W9), else "default". */
   auto_source?: "model" | "default" | null;
@@ -526,7 +527,15 @@ export class ZephyrSettings extends LitElement {
   }
 
   private shown(f: SettingField): unknown {
-    if (!(f.key in this.draft)) return f.value;
+    // Country and region: without a stored choice, the one ZEPHYR takes (auto_value), so the
+    // Belgian fields and the chosen button follow it (OPDRACHT-instellingen-eigen-waarde §2).
+    if (!(f.key in this.draft))
+      return (
+        f.value ??
+        (f.key === "tariff_country" || f.key === "tariff_region"
+          ? (f.auto_value ?? null)
+          : f.value)
+      );
     const v = this.draft[f.key];
     return v === RESET ? f.default : v;
   }
@@ -2460,7 +2469,8 @@ export class ZephyrSettings extends LitElement {
 
   /** "Automatisch: 2 400 W (3 × 800 W, zoals de sets melden)", or a hint when the own value is higher. */
   private autoLine(f: SettingField): TemplateResult | typeof nothing {
-    if (f.auto_value == null) return nothing;
+    if (typeof f.auto_value !== "number") return nothing;
+    const auto = f.auto_value;
     if (f.key === "main_fuse") {
       // Empty = by the connection (1 × 35 A, 3 × 25 A).
       const v = this.shown(f);
@@ -2469,7 +2479,7 @@ export class ZephyrSettings extends LitElement {
       const three = phases ? String(this.shown(phases)) === "3" : false;
       return html`<span class="src"
         >${this.tr(three ? "settings.auto_fuse_3" : "settings.auto_fuse_1", {
-          a: formatNumber(f.auto_value, 1, this.locale),
+          a: formatNumber(auto, 1, this.locale),
         })}</span
       >`;
     }
@@ -2479,16 +2489,18 @@ export class ZephyrSettings extends LitElement {
       if (v !== null && v !== undefined && v !== "") return nothing;
       return html`<span class="src"
         >${this.tr("settings.auto_group_fuse", {
-          a: formatNumber(f.auto_value, 1, this.locale),
+          a: formatNumber(auto, 1, this.locale),
         })}</span
       >`;
     }
+    // The lines below are about watts (set limits, smallest power); other units only get "terug naar".
+    if (f.unit !== "W") return nothing;
     const w = (v: number) => `${formatNumber(v, 1, this.locale)} W`;
     const v = this.shown(f);
     const own = v !== null && v !== undefined && v !== "";
-    if (own && Number(v) > f.auto_value)
+    if (own && Number(v) > auto)
       return html`<span class="warnline" role="note"
-        >${this.tr("settings.auto_above", { w: w(f.auto_value) })}</span
+        >${this.tr("settings.auto_above", { w: w(auto) })}</span
       >`;
     const parts = f.auto_parts ?? [];
     const same = parts.length > 1 && parts.every((p) => p === parts[0]);
@@ -2505,7 +2517,7 @@ export class ZephyrSettings extends LitElement {
           : build
             ? "settings.auto_sets"
             : "settings.auto_set",
-        { w: w(f.auto_value), build: build ?? "" },
+        { w: w(auto), build: build ?? "" },
       )}</span
     >`;
   }
@@ -2869,7 +2881,9 @@ export class ZephyrSettings extends LitElement {
     value: string | null,
     disabled: boolean,
   ): TemplateResult {
-    const region = this.fieldByKey("tariff_region")?.value as string | null;
+    const rf = this.fieldByKey("tariff_region");
+    // shown(): the region in the draft, else the stored one, else that of the chosen grid area.
+    const region = rf ? ((this.shown(rf) as string | null) ?? null) : null;
     const areas = region ? (f.grid_areas?.[region] ?? []) : [];
     if (!region)
       return html`<span class="muted small"
@@ -2926,8 +2940,9 @@ export class ZephyrSettings extends LitElement {
     value: string | null,
     disabled: boolean,
   ): TemplateResult {
+    const cf = this.fieldByKey("tariff_country");
     const country =
-      (this.fieldByKey("tariff_country")?.value as string | null) ??
+      (cf ? (this.shown(cf) as string | null) : null) ??
       this.view?.tariff_country ??
       null;
     const options: PickOption[] = (f.choices ?? [])

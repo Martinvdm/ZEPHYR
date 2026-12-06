@@ -481,7 +481,12 @@ class ZephyrControl:
             return 0.0, "user"  # 0 filled in on purpose
         if value is not None:
             return min(value, usable_kwh), "user"
-        return min(PEAK_RESERVE_PER_SET * max(sets, 1), usable_kwh * 0.3), "auto"
+        return self.peak_reserve_auto(usable_kwh, sets), "auto"
+
+    @staticmethod
+    def peak_reserve_auto(usable_kwh: float, sets: int) -> float:
+        """The automatic reserve for peaks: 2 kWh per set, at most 30 % of the usable charge."""
+        return min(PEAK_RESERVE_PER_SET * max(sets, 1), usable_kwh * 0.3)
 
     def _read_meter_peak(self) -> None:
         """The meter's month peak (kW or W), when a sensor is chosen."""

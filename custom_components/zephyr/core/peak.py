@@ -191,6 +191,10 @@ class PeakShaver:
     def target_kw(self) -> float:
         if self.fixed_target_kw is not None:
             return self.fixed_target_kw
+        return self.auto_target_kw()
+
+    def auto_target_kw(self) -> float:
+        """The automatic target: the month peak so far (the meter's when higher), at least 2.5 kW."""
         return max(MIN_PEAK_KW, self.month_peak_kw, self.meter_month_peak_kw or 0.0)
 
     def forecast_kw(self, wall: float, grid_w: float) -> float | None:

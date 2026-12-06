@@ -629,3 +629,36 @@ async def test_peak_entities_and_the_card(hass: HomeAssistant, fake_sets: FakeSe
     await hass.services.async_call("number", "set_value", {"entity_id": "number.zephyr_peak_target", "value": 0}, blocking=True)
     await hass.async_block_till_done()
     assert "peak_target_kw" not in entry.options
+
+
+async def test_settings_send_what_zephyr_uses_when_empty(
+    hass: HomeAssistant, fake_sets: FakeSets, hass_ws_client: WebSocketGenerator
+) -> None:
+    """OPDRACHT-instellingen-eigen-waarde: ``auto_value`` for fields that are empty but used."""
+    hass.config.country = "BE"
+    entry = await _install_with_p1(hass, fake_sets)
+    client = await hass_ws_client(hass)
+
+    async def fields() -> dict[str, dict[str, Any]]:
+        await client.send_json_auto_id({"type": "zephyr/settings/get"})
+        view = (await client.receive_json())["result"]
+        return {f["key"]: f for g in view["groups"] for f in g["fields"]}
+
+    got = await fields()
+    assert got["tariff_country"]["value"] is None and got["tariff_country"]["auto_value"] == "BE"  # from HA
+    assert got["peak_target_kw"]["auto_value"] == 2.5
+    assert got["peak_reserve_kwh"]["auto_value"] is not None
+    for changes in ({"tariff_country": "NL"}, {"tariff_country": "BE", "tariff_grid_area": "fluvius_west", "tariff_supplier": "eneco_be"}):
+        await client.send_json_auto_id({"type": "zephyr/settings/set", "changes": changes})
+        assert (await client.receive_json())["result"]["ok"] is True
+        await hass.async_block_till_done()
+    got = await fields()
+    assert got["tariff_country"]["value"] == "BE" and got["tariff_country"]["auto_value"] == "BE"
+    assert got["tariff_region"]["auto_value"] == "VL"  # the grid area's region
+    assert got["tariff_fixed_month"]["auto_value"] > 0  # fee + data management incl. VAT
+    await client.send_json_auto_id({"type": "zephyr/settings/set", "changes": {"tariff_supplier": "fixed", "tariff_fixed_supply": 0.30}})
+    assert (await client.receive_json())["result"]["ok"] is True
+    await hass.async_block_till_done()
+    got = await fields()
+    assert got["tariff_fixed_supply_offpeak"]["auto_value"] == 0.30
+    assert entry.options["tariff_country"] == "BE"

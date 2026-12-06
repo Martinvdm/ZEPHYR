@@ -768,7 +768,19 @@ def _source_status(hass: HomeAssistant, entry: ZephyrConfigEntry, key: str, valu
 
 def settings_view(hass: HomeAssistant, entry: ZephyrConfigEntry) -> dict[str, Any]:
     """Groups, fields, values and source status for the screen Instellingen (SPEC-ui §3.4)."""
-    from .const import CONF_TARIFF_COUNTRY, CONF_TARIFF_GRID_AREA, CONF_TARIFF_SUPPLIER, TARIFF_FIXED, TARIFF_OWN
+    from .const import (
+        CONF_PEAK_RESERVE,
+        CONF_PEAK_TARGET,
+        CONF_TARIFF_COUNTRY,
+        CONF_TARIFF_FIXED_MONTH,
+        CONF_TARIFF_FIXED_SUPPLY,
+        CONF_TARIFF_FIXED_SUPPLY_OFFPEAK,
+        CONF_TARIFF_GRID_AREA,
+        CONF_TARIFF_REGION,
+        CONF_TARIFF_SUPPLIER,
+        TARIFF_FIXED,
+        TARIFF_OWN,
+    )
     from .settings_schema import FIELDS, GROUPS, is_modified
 
     options = dict(entry.options)
@@ -806,7 +818,12 @@ def settings_view(hass: HomeAssistant, entry: ZephyrConfigEntry) -> dict[str, An
             if field.key == CONF_TARIFF_SUPPLIER:
                 item["choices"] = suppliers
             if field.key == CONF_TARIFF_COUNTRY:
-                item["value"] = country
+                # OPDRACHT-instellingen-eigen-waarde §2: the stored choice, and what ZEPHYR takes without one.
+                item["value"] = options.get(CONF_TARIFF_COUNTRY) or None
+                item["auto_value"] = tariff_country(hass, {k: v for k, v in options.items() if k != CONF_TARIFF_COUNTRY}, table)
+            if field.key == CONF_TARIFF_REGION and table is not None and area:
+                # The region of the chosen grid area (what ZEPHYR uses when no region is stored).
+                item["auto_value"] = table.grid_area_region(area)
             if field.key == CONF_TARIFF_GRID_AREA:
                 item["grid_areas"] = grid_areas
             if field.tariff:
@@ -832,6 +849,21 @@ def settings_view(hass: HomeAssistant, entry: ZephyrConfigEntry) -> dict[str, An
                 from .core.engine import DEFAULT_GROUP_FUSE
 
                 item["auto_value"] = DEFAULT_GROUP_FUSE if len(runtime.coordinators) > 1 else None
+            if field.key == CONF_PEAK_TARGET and runtime.control is not None:
+                # Empty = automatic: the month peak so far, at least 2.5 kW.
+                item["auto_value"] = round(runtime.control.engine.peak.auto_target_kw(), 2)
+            if field.key == CONF_PEAK_RESERVE and runtime.control is not None:
+                # Empty = 2 kWh per set, at most 30 % of the usable charge.
+                totals = runtime.totals()
+                settings = runtime.control.engine.settings
+                usable = (totals.capacity_kwh or 0.0) * max(settings.max_soc - settings.min_soc, 0.0) / 100
+                item["auto_value"] = round(runtime.control.peak_reserve_auto(usable, max(totals.sets_online, 1)), 2)
+            if field.key == CONF_TARIFF_FIXED_MONTH and provider is not None:
+                # Belgium: empty = the supplier's fee + data management incl. VAT; Netherlands: none.
+                item["auto_value"] = provider.auto_fixed_month(dt_util.now().date())
+            if field.key == CONF_TARIFF_FIXED_SUPPLY_OFFPEAK and options.get(CONF_TARIFF_FIXED_SUPPLY) is not None:
+                # Empty = one rate: the supply rate also off-peak.
+                item["auto_value"] = options.get(CONF_TARIFF_FIXED_SUPPLY)
             if field.key == "main_fuse":
                 # Empty = by the connection (1 × 35 A, 3 × 25 A): the panel shows it as the automatic value.
                 from .control import main_fuse
