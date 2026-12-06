@@ -1525,7 +1525,8 @@
     "unit_cooling": "{name} koelt",
     "unit_on": "{name} aan",
     "unit_idle": "{name} rust",
-    "unit_off": "{name} uit"
+    "unit_off": "{name} uit",
+    "kind_heat_pump": "Warmtepomp"
   },
   "appl": {
     "title": "Apparaten plannen",

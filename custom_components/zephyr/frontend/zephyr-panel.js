@@ -1505,7 +1505,8 @@ var rt = {
 			unit_cooling: "{name} koelt",
 			unit_on: "{name} aan",
 			unit_idle: "{name} rust",
-			unit_off: "{name} uit"
+			unit_off: "{name} uit",
+			kind_heat_pump: "Warmtepomp"
 		},
 		appl: {
 			title: "Apparaten plannen",
@@ -2747,7 +2748,8 @@ var rt = {
 			unit_cooling: "{name} cooling",
 			unit_on: "{name} on",
 			unit_idle: "{name} idle",
-			unit_off: "{name} off"
+			unit_off: "{name} off",
+			kind_heat_pump: "Heat pump"
 		},
 		appl: {
 			title: "Plan appliances",

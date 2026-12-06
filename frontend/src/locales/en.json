@@ -1525,7 +1525,8 @@
     "unit_cooling": "{name} cooling",
     "unit_on": "{name} on",
     "unit_idle": "{name} idle",
-    "unit_off": "{name} off"
+    "unit_off": "{name} off",
+    "kind_heat_pump": "Heat pump"
   },
   "appl": {
     "title": "Plan appliances",
