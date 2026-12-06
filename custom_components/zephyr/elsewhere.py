@@ -78,9 +78,23 @@ def _integration(hass: HomeAssistant, device: dr.DeviceEntry) -> str:
     return next((domain for domain in _domains(device) if domain != DOMAIN), "?")
 
 
+def _all_devices(hass: HomeAssistant) -> list[dr.DeviceEntry]:
+    """All devices, without using ``registry.devices`` as a mapping (deprecated from HA 2026.12).
+
+    Iterating it gives the entries in newer versions and the ids in older ones (HA 2026.1+)."""
+    registry = dr.async_get(hass)
+    out = []
+    items: list[Any] = list(registry.devices)  # entries (new) or ids (old)
+    for item in items:
+        device = item if isinstance(item, dr.DeviceEntry) else registry.async_get(str(item))
+        if device is not None:
+            out.append(device)
+    return out
+
+
 def sets_elsewhere(hass: HomeAssistant, coordinators: Mapping[str, SetCoordinator]) -> list[dict[str, Any]]:
     """Every set of ZEPHYR that also shows up as a device of another integration."""
-    devices = [d for d in dr.async_get(hass).devices.values() if DOMAIN not in _domains(d) and _active(hass, d)]
+    devices = [d for d in _all_devices(hass) if DOMAIN not in _domains(d) and _active(hass, d)]
     found: list[dict[str, Any]] = []
     for coordinator in coordinators.values():
         serial = coordinator.serial.strip().lower()
