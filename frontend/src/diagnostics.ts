@@ -77,6 +77,9 @@ export type ExportResult = { path: string; rows: number };
 /** Gaps shown before *Toon alle* (the energy counters). */
 const GAPS_SHOWN = 5;
 
+/** Days of the plan's execution shown before "Show all" (the newest first). */
+const EXEC_SHOWN = 3;
+
 @element("zephyr-diagnostics")
 export class ZephyrDiagnostics extends LitElement {
   @property({ attribute: false }) view?: EventsView;
@@ -91,6 +94,7 @@ export class ZephyrDiagnostics extends LitElement {
   @state() private runsOpen = new Set<string>();
   @state() private kindTip: string | null = null;
   @state() private allGapsOpen = false;
+  @state() private allExecOpen = false;
   @property({ type: Boolean }) admin = false;
   @property({ attribute: false }) download?: () => Promise<void>;
   @property({ attribute: false }) exportCosts?: () => Promise<ExportResult>;
@@ -196,7 +200,10 @@ export class ZephyrDiagnostics extends LitElement {
                 this.planCheck || view?.profile
                   ? html`<div class="g2">
                       ${this.planCheck ? this.renderCheck(this.planCheck) : nothing}
-                      ${view?.profile ? this.renderProfile(view.profile) : nothing}
+                      <div class="col">
+                        ${view?.profile ? this.renderProfile(view.profile) : nothing}
+                        ${this.planCheck ? this.safe(() => this.renderConsumersCard(this.planCheck!)) : nothing}
+                      </div>
                     </div>`
                   : nothing
               }
@@ -205,15 +212,17 @@ export class ZephyrDiagnostics extends LitElement {
       }
       <h2 class="sec">${this.tr("diag.sec_measure")}</h2>
       <div class="g2">
-        ${view?.energy ? this.renderEnergy(view.energy) : nothing}
+        <div class="col">
+          ${view?.energy ? this.renderEnergy(view.energy) : nothing}
+          <section class="card" aria-labelledby="wr-title">
+            ${view ? this.renderCounters(view) : html`<div class="skeleton"></div>`}
+          </section>
+          ${view?.peaks ? this.renderPeaks(view.peaks) : nothing}
+        </div>
         <div class="col">
           ${this.selfUse?.shadow || this.selfUse?.source ? this.safe(() => this.renderSelfUse(this.selfUse!)) : nothing}
           ${this.smallPower ? this.safe(() => this.renderSmallPower(this.smallPower!)) : nothing}
           ${this.forecast && shownSources(this.forecast).length ? this.safe(() => this.renderForecast(this.forecast!)) : nothing}
-          ${view?.peaks ? this.renderPeaks(view.peaks) : nothing}
-          <section class="card" aria-labelledby="wr-title">
-            ${view ? this.renderCounters(view) : html`<div class="skeleton"></div>`}
-          </section>
         </div>
       </div>
       <h2 class="sec">${this.tr("diag.sec_log")}</h2>
@@ -1291,12 +1300,7 @@ export class ZephyrDiagnostics extends LitElement {
         ),
       ),
     );
-    const dayLabel = (iso: string) =>
-      new Intl.DateTimeFormat(this.locale, {
-        weekday: "short",
-        day: "numeric",
-        timeZone: "UTC",
-      }).format(new Date(`${iso}T12:00:00Z`));
+    const dayLabel = (iso: string) => this.checkDay(iso);
     return html`<section class="card check" aria-labelledby="pc-title">
       <h2 id="pc-title">${this.tr("diag.check_title")}</h2>
       <p class="muted">
@@ -1388,9 +1392,28 @@ export class ZephyrDiagnostics extends LitElement {
                   ><i class="sw act"></i>${this.tr("diag.check_actual")}</span
                 >
               </div>
-              ${this.safe(() => this.renderExecution(pc, dayLabel))}
-              ${this.safe(() => this.renderConsumers(pc, dayLabel))}`
+              ${this.safe(() => this.renderExecution(pc, dayLabel))}`
       }
+    </section>`;
+  }
+
+  private checkDay(iso: string): string {
+    return new Intl.DateTimeFormat(this.locale, {
+      weekday: "short",
+      day: "numeric",
+      timeZone: "UTC",
+    }).format(new Date(`${iso}T12:00:00Z`));
+  }
+
+  /** The large consumers as their own card next to the plan check (beside the usage profile). */
+  private renderConsumersCard(
+    pc: PlanCheckView,
+  ): TemplateResult | typeof nothing {
+    if (pc.summary.days === 0) return nothing;
+    const body = this.renderConsumers(pc, (iso) => this.checkDay(iso));
+    if (body === nothing) return nothing;
+    return html`<section class="card cons" aria-labelledby="cons-title">
+      ${body}
     </section>`;
   }
 
@@ -1423,7 +1446,7 @@ export class ZephyrDiagnostics extends LitElement {
       .filter((d) => d.consumers?.length)
       .slice(-7)
       .reverse();
-    return html`<h3>${this.tr("diag.cons_title")}</h3>
+    return html`<h2 id="cons-title">${this.tr("diag.cons_title")}</h2>
       <p class="muted small">${this.tr("diag.cons_intro")}</p>
       <table class="ctable">
         <thead>
@@ -1506,11 +1529,12 @@ export class ZephyrDiagnostics extends LitElement {
     pc: PlanCheckView,
     dayLabel: (iso: string) => string,
   ): TemplateResult | typeof nothing {
-    const days = pc.days
+    const every = pc.days
       .filter((d) => d.actions || d.plan_changed)
       .slice(-7)
       .reverse();
-    if (!days.length) return nothing;
+    if (!every.length) return nothing;
+    const days = this.allExecOpen ? every : every.slice(0, EXEC_SHOWN);
     const dur = (s: number) =>
       s >= 90
         ? this.tr("diag.exec_min", { n: Math.round(s / 60) })
@@ -1589,7 +1613,19 @@ export class ZephyrDiagnostics extends LitElement {
               }
             </li>`,
         )}
-      </ul>`;
+      </ul>
+      ${
+        every.length > EXEC_SHOWN
+          ? html`<button
+              type="button"
+              class="linkish"
+              aria-expanded=${this.allExecOpen ? "true" : "false"}
+              @click=${() => (this.allExecOpen = !this.allExecOpen)}
+            >
+              ${this.allExecOpen ? this.tr("diag.energy_gaps_less") : this.tr("diag.exec_all", { n: every.length })}
+            </button>`
+          : nothing
+      }`;
   }
 
   private renderProfile(p: ProfileView): TemplateResult {
@@ -1708,7 +1744,8 @@ export class ZephyrDiagnostics extends LitElement {
       display: grid;
       grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
       gap: 16px;
-      align-items: stretch;
+      /* Each card as high as its content: no stretched empty space next to a long neighbour. */
+      align-items: start;
     }
     .col {
       display: flex;

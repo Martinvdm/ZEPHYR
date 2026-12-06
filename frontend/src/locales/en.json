@@ -1276,6 +1276,7 @@
     "appl_kind_more": "More about what counts as a run",
     "appl_kind_tip": "Dishwasher, washing machine and condenser dryer: a run only counts with a heating element and enough energy. A heat-pump dryer needs no element.",
     "run_merged": "{n} merged",
+    "exec_all": "Show all {n} days",
     "exec_title": "Execution per day",
     "exec_quarters": "{n} quarters",
     "exec_missed": "{n} not carried out",
