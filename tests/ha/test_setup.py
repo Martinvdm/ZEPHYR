@@ -279,3 +279,36 @@ async def test_installation_device_name_and_ids(hass: HomeAssistant, fake_sets: 
     assert hass.states.get("sensor.zephyr_state_of_charge") is not None
     ids = [e.entity_id for e in er.async_entries_for_device(er.async_get(hass), device.id)]
     assert ids and not [i for i in ids if "applica" in i]
+
+
+async def test_a_pack_added_is_logged_and_flags_a_fixed_capacity(
+    hass: HomeAssistant, fake_sets: FakeSets, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A set with an extra pack: a set event and a log line; with the capacity filled in by hand a
+    repair (the override wins, so the new pack would not count)."""
+    import copy
+
+    from custom_components.zephyr import coordinator as coordinator_module
+
+    monkeypatch.setattr(coordinator_module, "PACKS_STABLE", 0.0)
+    data = fake_sets.add("10.0.0.10", "standby")
+    entry = await _install(hass)
+    subentry_id = next(iter(entry.subentries))
+    coordinator = entry.runtime_data.coordinators[subentry_id]
+    coordinator.capacity_override = 5.0
+    before = len(data["packData"])
+    extra = copy.deepcopy(data["packData"][-1])
+    extra["sn"] = extra["sn"][:-1] + "9"
+    data["packData"].append(extra)
+    data["properties"]["packNum"] = before + 1
+    await coordinator.async_refresh()  # a new count: a candidate
+    await coordinator.async_refresh()  # still there: accepted
+    await hass.async_block_till_done()
+    kinds = [e for e in coordinator.events if e[1] == "packs"]
+    assert kinds and kinds[-1][2]["packs"] == [before, before + 1]
+    assert kinds[-1][2]["kwh"][1] > kinds[-1][2]["kwh"][0]
+    control = entry.runtime_data.control
+    assert control is not None and any(line.get("event") == "packs" for line in control.log_file.log)
+    issue = ir.async_get(hass).async_get_issue(DOMAIN, f"pack_added_capacity_fixed_{subentry_id}")
+    assert issue is not None and issue.translation_placeholders["new"] == str(before + 1)
+    assert issue.translation_placeholders["override"] == "5"

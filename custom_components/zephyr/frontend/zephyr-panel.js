@@ -1143,7 +1143,8 @@ var rt = {
 				max_limit: "{set}: {parts} W (niet door ZEPHYR)",
 				max_limit_blocked: "{set}: {parts} W (geblokkeerd, niet door ZEPHYR)",
 				max_charge: "max laden {from} → {to}",
-				max_deliver: "leveren {from} → {to}"
+				max_deliver: "leveren {from} → {to}",
+				packs: "{set}: {from} → {to} packs, {kwh_from} → {kwh_to} kWh"
 			},
 			cause: {
 				standby: "standby",
@@ -2389,7 +2390,8 @@ var rt = {
 				max_limit: "{set}: {parts} W (not by ZEPHYR)",
 				max_limit_blocked: "{set}: {parts} W (blocked, not by ZEPHYR)",
 				max_charge: "max charge {from} → {to}",
-				max_deliver: "deliver {from} → {to}"
+				max_deliver: "deliver {from} → {to}",
+				packs: "{set}: {from} → {to} packs, {kwh_from} → {kwh_to} kWh"
 			},
 			cause: {
 				standby: "standby",
@@ -12803,6 +12805,16 @@ function yi(e, t, n, r = {}) {
 			cause: F(t, `diag.cause.${e.cause ?? ""}`)
 		});
 		case "max_limit": return bi(e, t, n, r);
+		case "packs": {
+			let i = (e) => new Intl.NumberFormat(n, { maximumFractionDigits: 2 }).format(e ?? 0);
+			return F(t, "diag.event.packs", {
+				set: vi(e.set, t, r),
+				from: String(e.packs?.[0] ?? "–"),
+				to: String(e.packs?.[1] ?? "–"),
+				kwh_from: i(e.kwh?.[0]),
+				kwh_to: i(e.kwh?.[1])
+			});
+		}
 		case "smartmode_reverted": return F(t, "diag.event.smartmode_reverted", {
 			set: vi(e.set, t, r),
 			count: String(e.count ?? 0)
@@ -12824,7 +12836,7 @@ function bi(e, t, n, r = {}) {
 	});
 }
 function xi(e) {
-	return e.kind === "mode" ? "mode" : e.kind === "live" || e.kind === "shadow" || e.kind === "test" || e.kind === "test_end" ? "live" : e.kind === "excluded_on" || e.kind === "excluded_off" ? "airco" : e.kind === "flash" ? "write" : e.kind === "second_controller" || e.kind === "max_limit" || e.kind === "smartmode_reverted" ? "warning" : "control";
+	return e.kind === "mode" ? "mode" : e.kind === "live" || e.kind === "shadow" || e.kind === "test" || e.kind === "test_end" ? "live" : e.kind === "excluded_on" || e.kind === "excluded_off" ? "airco" : e.kind === "flash" ? "write" : e.kind === "second_controller" || e.kind === "max_limit" || e.kind === "packs" || e.kind === "smartmode_reverted" ? "warning" : "control";
 }
 var Si = [
 	[/^no P1 sensor chosen$/, "no_p1"],

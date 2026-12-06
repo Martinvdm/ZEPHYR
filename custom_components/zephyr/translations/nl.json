@@ -544,6 +544,10 @@
     "price_forecast_offset": {
       "title": "Prijsverwachting van {source} wijkt vast af",
       "description": "De verwachting van {source} lag op de eerste dag in bijna elk kwartier € {amount} per kWh naast de echte prijs. Dat lijkt op {part} (bijv. energiebelasting die dubbel meetelt). ZEPHYR corrigeert dit niet zelf; kijk de instellingen van de bron na of meld het. De melding verdwijnt als een volgende run klopt."
+    },
+    "pack_added_capacity_fixed": {
+      "title": "Set {number}: pack erbij, maar de capaciteit is met de hand ingevuld",
+      "description": "Set {number} heeft nu {new} packs in plaats van {old}. De capaciteit staat met de hand op {override} kWh, dus ZEPHYR telt de nieuwe pack niet mee. Volgens de packs: {measured} kWh. Maak de capaciteit leeg of pas hem aan onder Instellingen → Sets → set {number}."
     }
   },
   "options": {

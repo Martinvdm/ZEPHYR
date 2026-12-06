@@ -544,6 +544,10 @@
     "price_forecast_offset": {
       "title": "Price forecast of {source} is off by a fixed amount",
       "description": "The forecast of {source} was off by € {amount} per kWh in almost every quarter of its first day. That looks like {part} (e.g. energy tax counted twice). ZEPHYR does not correct this itself; check the source's settings or report it. The notice goes away once a next run is right."
+    },
+    "pack_added_capacity_fixed": {
+      "title": "Set {number}: a pack added, but the capacity is filled in by hand",
+      "description": "Set {number} now has {new} packs instead of {old}. Its capacity is filled in by hand ({override} kWh), so ZEPHYR does not count the new pack. Measured from the packs: {measured} kWh. Clear or change the capacity under Settings → Sets → set {number}."
     }
   },
   "options": {

@@ -1711,6 +1711,10 @@ class ZephyrControl:
         """A set's maximum changed by another system (OPDRACHT-setgrenzen-melding §1): a log line."""
         self._log_event("max_limit", set=number, **details)
 
+    def log_packs(self, number: int, details: dict[str, list[Any]]) -> None:
+        """A pack added to or removed from a set: a log line with the count and the capacity."""
+        self._log_event("packs", set=number, **details)
+
     def _log_event(self, event: str, **extra: Any) -> None:
         self.log_file.add({"time": dt_util.utcnow().isoformat(timespec="seconds"), "event": event, **extra})
 
