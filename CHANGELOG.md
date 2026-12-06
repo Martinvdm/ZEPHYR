@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### 0.8.320 — Net metering ends at local midnight
+Net metering now ends with the local day, as the tariff core decides it: the first quarter of 1 January 2027 (23:00 UTC on 31 December) already counts without net metering. Before, that first hour still counted with it.
+
 ### 0.8.319 — Belgium: green power and CHP certificates (tariff core 0.13)
 The Belgian import price now includes the supplier's contribution for green power and CHP certificates (about 1.5 c€/kWh). New field under Tariffs (Belgium): *Green power and CHP certificates*, with the table value as default. When the table has no value ZEPHYR counts 0 and asks you to fill it in; when the supplier's fixed fee is unknown it says the fixed costs only hold data management. A Belgian supplier without amounts in the table yet gives a notice instead of prices.
 
