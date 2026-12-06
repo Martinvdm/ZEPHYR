@@ -154,6 +154,7 @@ def _excluded(control: Any) -> dict[str, Any] | None:
     now = time.monotonic()
     items = []
     shared = shared_with(control.aircos)
+    power_shared = control.power_shared_with()
     for airco in control.aircos:
         load = loads.loads[airco.id]
         diag = load.diagnostics(now)
@@ -171,6 +172,8 @@ def _excluded(control: Any) -> dict[str, Any] | None:
                 "quality": _airco_quality(diag),
                 # Shared meter: power_w is that of the whole meter; do not add these up.
                 "shared_with": shared.get(airco.id, []),
+                # OPDRACHT-airco-buitenunit-stroom: own counter, but the meter reports the outdoor unit.
+                "power_shared_with": power_shared.get(airco.id, {}).get("with", []),
             }
         )
     first = loads.first.diagnostics(now)
@@ -250,6 +253,8 @@ def _aircos_view(hass: HomeAssistant, entry: ZephyrConfigEntry) -> list[dict[str
                 # OPDRACHT-airco-gedeelde-meter §3, §5: the others on the same counter, and a warning
                 # when shared meters do not add up (power_differs / power_shared).
                 "shared_with": shared.get(airco.id, []),
+                # OPDRACHT-airco-buitenunit-stroom: the meter reports the outdoor unit of these too.
+                "power_shared_with": (control.power_shared_with() if control is not None else {}).get(airco.id, {}).get("with", []),
                 "meter_warning": warnings.get(airco.id),
                 "suggestions": _airco_suggestions(hass, [airco.energy_entity, airco.climate_entity or ""]),
             }

@@ -103,6 +103,7 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ZephyrC
     if control is not None:
         result = control.result
         shared = shared_with(control.aircos)
+        power_shared = control.power_shared_with()
         warnings = meter_warnings(control.aircos)
         settings_now = control.engine.settings
         defaults_now = Settings()
@@ -191,6 +192,11 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ZephyrC
                         # Shared counter (multi-split): numbers of the other air conditioners, not ids.
                         "shares_meter_with": [str(control.aircos.index(o) + 1) for o in control.aircos if o.id in shared.get(a.id, [])],
                         "meter_warning": warnings.get(a.id),
+                        # OPDRACHT-airco-buitenunit-stroom: one outdoor unit, numbers and how it was found.
+                        "power_shared_with": [
+                            str(control.aircos.index(o) + 1) for o in control.aircos if o.id in power_shared.get(a.id, {}).get("with", [])
+                        ],
+                        "power_shared_how": power_shared.get(a.id, {}).get("how"),
                         **control.excluded.loads[a.id].diagnostics(time.monotonic()),
                     }
                     for a in control.aircos

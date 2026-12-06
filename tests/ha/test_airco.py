@@ -413,3 +413,47 @@ async def test_shared_meter_without_modes_still_counts_once(
     assert {d["id"]: d["hvac"]["mode"] for d in devices} == {"airco": "heat", "airco_2": "off"}
     same = [{**d, "today_kwh": 0.7} for d in devices]
     assert known_today_kwh(same) == pytest.approx(0.7)
+
+
+async def test_two_counters_on_one_power_meter_count_the_outdoor_unit_once(
+    hass: HomeAssistant, fake_sets: FakeSets, hass_ws_client: WebSocketGenerator
+) -> None:
+    """OPDRACHT-airco-buitenunit-stroom: own counters, one meter for the outdoor unit (same entity):
+    the power once, the kWh per unit; ``power_shared_with`` in the views and the diagnostics."""
+    from custom_components.zephyr.diagnostics import async_get_config_entry_diagnostics
+    from custom_components.zephyr.websocket_api import stroom_view
+
+    _energy(hass, 115.0)
+    _climate(hass, "heat", "heating")
+    hass.states.async_set("sensor.slaap_kwh", "20.0", {"unit_of_measurement": "kWh"})
+    hass.states.async_set("climate.slaap", "heat", {"hvac_action": "heating"})
+    hass.states.async_set("sensor.buiten_w", "300", {"unit_of_measurement": "W", "device_class": "power"})
+    entry = await _install_with_p1(hass, fake_sets)
+    client = await hass_ws_client(hass)
+    first = {"name": "Woonkamer", "energy_entity": ENERGY, "climate_entity": CLIMATE, "power_entity": "sensor.buiten_w"}
+    second = {
+        "name": "Slaapkamer",
+        "energy_entity": "sensor.slaap_kwh",
+        "climate_entity": "climate.slaap",
+        "power_entity": "sensor.buiten_w",
+    }
+    await client.send_json_auto_id({"type": "zephyr/aircos/update", "aircos": [first, second]})
+    assert (await client.receive_json())["result"]["ok"]
+    await hass.async_block_till_done()
+    control = entry.runtime_data.control
+    assert control is not None and control.excluded is not None
+    hass.states.async_set("sensor.buiten_w", "310", {"unit_of_measurement": "W", "device_class": "power"})
+    await hass.async_block_till_done()
+
+    assert control.power_shared_with() == {
+        "airco": {"with": ["airco_2"], "how": "same_entity"},
+        "airco_2": {"with": ["airco"], "how": "same_entity"},
+    }
+    now = __import__("time").monotonic()
+    assert control.excluded.used_power(now) == pytest.approx(310)  # not 620
+    assert control.excluded.power(now) == pytest.approx(310)
+    devices = {d["id"]: d for d in stroom_view(entry)["devices"] if d["kind"] == "airco"}
+    assert devices["airco"]["power_shared_with"] == ["airco_2"] and devices["airco"]["shared_with"] == []
+    diag = await async_get_config_entry_diagnostics(hass, entry)
+    aircos = diag["control"]["excluded_load"]["aircos"]
+    assert aircos[1]["power_shared_with"] == ["1"] and aircos[1]["power_shared_how"] == "same_entity"

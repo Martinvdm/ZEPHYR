@@ -269,3 +269,109 @@ def meter_warnings(aircos: list[AircoConfig]) -> dict[str, str]:
         if a.power_entity and len(by_power[a.power_entity]) > 1:
             out.setdefault(a.id, POWER_SHARED)
     return out
+
+
+# --- one outdoor unit, several meters (OPDRACHT-airco-buitenunit-stroom) -------------------------
+
+EQUAL_WINDOW: Final = 1800.0
+"""s: readings over the last 30 minutes."""
+EQUAL_MIN: Final = 20
+"""Equal readings in the window before two meters are one outdoor unit."""
+EQUAL_NONZERO: Final = 5
+"""Of which this many above ``EQUAL_FLOOR``: two meters that are both 0 say nothing."""
+EQUAL_FLOOR: Final = 0.05
+"""A or kW·1000… : in the meter's own unit (A or W) a reading this small counts as 0."""
+EQUAL_TOLERANCE: Final = 0.005
+"""Relative: equal within 0.5 %."""
+SAMPLE_EVERY: Final = 30.0
+"""s between two samples of a pair."""
+DIFF_HOLD: Final = 60.0
+"""s a difference must last to count: two meters of one unit update a few seconds apart."""
+EQUAL_READINGS: Final = "equal_readings"
+SAME_DEVICE: Final = "same_device"
+SAME_ENTITY: Final = "same_entity"
+
+
+class PowerShare:
+    """Meters (per meter group) that report the same outdoor unit: always the same reading.
+
+    ``observe`` takes the readings of all meters now (W or A, None when away); a pair is one unit
+    after ``EQUAL_MIN`` equal samples in 30 minutes, ``EQUAL_NONZERO`` of them not 0, and no
+    difference that lasted ``DIFF_HOLD``. A lasting difference splits it at once."""
+
+    def __init__(self) -> None:
+        self._samples: dict[tuple[str, str], list[tuple[float, bool]]] = {}
+        self._last: dict[tuple[str, str], float] = {}
+        self._diff_since: dict[tuple[str, str], float] = {}
+        self.fixed: dict[tuple[str, str], str] = {}
+        """Pairs known from the configuration (``same_entity``, ``same_device``)."""
+
+    def observe(self, now: float, readings: Mapping[str, float | None]) -> None:
+        keys = sorted(k for k, v in readings.items() if v is not None)
+        for i, a in enumerate(keys):
+            for b in keys[i + 1 :]:
+                pair = (a, b)
+                va, vb = float(readings[a] or 0.0), float(readings[b] or 0.0)
+                equal = abs(va - vb) <= EQUAL_TOLERANCE * max(abs(va), abs(vb), EQUAL_FLOOR)
+                if not equal:
+                    since = self._diff_since.setdefault(pair, now)
+                    if now - since >= DIFF_HOLD:
+                        self._samples[pair] = []  # a real difference: not one unit
+                    continue
+                self._diff_since.pop(pair, None)
+                if now - self._last.get(pair, -SAMPLE_EVERY) < SAMPLE_EVERY:
+                    continue
+                self._last[pair] = now
+                nonzero = max(va, vb) > EQUAL_FLOOR
+                samples = [s for s in self._samples.get(pair, []) if now - s[0] <= EQUAL_WINDOW]
+                samples.append((now, nonzero))
+                self._samples[pair] = samples
+
+    def _shared(self, pair: tuple[str, str]) -> bool:
+        samples = self._samples.get(pair, [])
+        return len(samples) >= EQUAL_MIN and sum(1 for _, nz in samples if nz) >= EQUAL_NONZERO
+
+    def pairs(self) -> dict[tuple[str, str], str]:
+        """The pairs that are one unit, with how that was found."""
+        out = dict(self.fixed)
+        for pair in self._samples:
+            if pair not in out and self._shared(pair):
+                out[pair] = EQUAL_READINGS
+        return out
+
+    def groups(self) -> list[tuple[list[str], str]]:
+        """Connected keys (two or more), sorted, with how (the configuration before readings)."""
+        parent: dict[str, str] = {}
+
+        def find(x: str) -> str:
+            while parent.setdefault(x, x) != x:
+                x = parent[x]
+            return x
+
+        found = self.pairs()
+        for a, b in found:
+            parent[find(a)] = find(b)
+        members: dict[str, list[str]] = {}
+        for key in parent:
+            members.setdefault(find(key), []).append(key)
+        out = []
+        for keys in members.values():
+            if len(keys) > 1:
+                hows = {how for (a, b), how in found.items() if a in keys}
+                how = next((h for h in (SAME_ENTITY, SAME_DEVICE) if h in hows), EQUAL_READINGS)
+                out.append((sorted(keys), how))
+        return sorted(out)
+
+
+def configured_power_pairs(groups: list[MeterGroup], device_of: Mapping[str, str | None]) -> dict[tuple[str, str], str]:
+    """Meter groups whose power meter is the same entity, or on the same device (outdoor unit)."""
+    out: dict[tuple[str, str], str] = {}
+    with_meter = [g for g in groups if g.power_entity]
+    for i, a in enumerate(with_meter):
+        for b in with_meter[i + 1 :]:
+            pair = tuple(sorted((a.key, b.key)))
+            if a.power_entity == b.power_entity:
+                out[pair] = SAME_ENTITY  # type: ignore[index]
+            elif (device := device_of.get(a.power_entity or "")) is not None and device == device_of.get(b.power_entity or ""):
+                out[pair] = SAME_DEVICE  # type: ignore[index]
+    return out
