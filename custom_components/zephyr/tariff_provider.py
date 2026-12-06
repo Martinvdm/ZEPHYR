@@ -293,6 +293,19 @@ class TariffProvider:
         self._cache[day] = tariffs
         return tariffs
 
+    def auto_fixed_month(self, day: date) -> float | None:
+        """What *Vast per maand* is when left empty: in Belgium the supplier's fee + data management
+        incl. VAT (core 0.12); None in the Netherlands (no amount then)."""
+        if self.table is None or self.country() != "BE" or self.supplier == TARIFF_FIXED:
+            return None
+        user = self._user_for(day)
+        if self.supplier == TARIFF_OWN:
+            user.setdefault("markup_import", 0.0)
+            user.setdefault("markup_export", 0.0)
+            user.setdefault("factor", 1.0)
+        tariffs = self.table.tariffs(self.core_supplier, day, user, 0.0, self.grid_area, "BE")
+        return None if tariffs is None else round(tariffs.fixed_month, 2)
+
     def country(self) -> str:
         """The tariff country (stored, else of the supplier, else HA's; NL or BE)."""
         from .websocket_api import tariff_country

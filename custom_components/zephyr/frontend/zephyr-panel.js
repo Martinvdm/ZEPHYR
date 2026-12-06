@@ -10034,7 +10034,7 @@ var X = class extends T {
 		return !!(this.view?.can_edit && this.save && !this.reloading);
 	}
 	shown(e) {
-		if (!(e.key in this.draft)) return e.value;
+		if (!(e.key in this.draft)) return e.value ?? (e.key === "tariff_country" || e.key === "tariff_region" ? e.auto_value ?? null : e.value);
 		let t = this.draft[e.key];
 		return t === Gr ? e.default : t;
 	}
@@ -11229,30 +11229,32 @@ var X = class extends T {
     >` : w;
 	}
 	autoLine(e) {
-		if (e.auto_value == null) return w;
+		if (typeof e.auto_value != "number") return w;
+		let t = e.auto_value;
 		if (e.key === "main_fuse") {
-			let t = this.shown(e);
-			if (t != null && t !== "") return w;
-			let n = this.fieldByKey("grid_phases"), r = n ? String(this.shown(n)) === "3" : !1;
+			let n = this.shown(e);
+			if (n != null && n !== "") return w;
+			let r = this.fieldByKey("grid_phases"), i = r ? String(this.shown(r)) === "3" : !1;
 			return x`<span class="src"
-        >${this.tr(r ? "settings.auto_fuse_3" : "settings.auto_fuse_1", { a: Y(e.auto_value, 1, this.locale) })}</span
+        >${this.tr(i ? "settings.auto_fuse_3" : "settings.auto_fuse_1", { a: Y(t, 1, this.locale) })}</span
       >`;
 		}
 		if (e.key === "group_fuse") {
-			let t = this.shown(e);
-			return t != null && t !== "" ? w : x`<span class="src"
-        >${this.tr("settings.auto_group_fuse", { a: Y(e.auto_value, 1, this.locale) })}</span
+			let n = this.shown(e);
+			return n != null && n !== "" ? w : x`<span class="src"
+        >${this.tr("settings.auto_group_fuse", { a: Y(t, 1, this.locale) })}</span
       >`;
 		}
-		let t = (e) => `${Y(e, 1, this.locale)} W`, n = this.shown(e), r = n != null && n !== "";
-		if (r && Number(n) > e.auto_value) return x`<span class="warnline" role="note"
-        >${this.tr("settings.auto_above", { w: t(e.auto_value) })}</span
+		if (e.unit !== "W") return w;
+		let n = (e) => `${Y(e, 1, this.locale)} W`, r = this.shown(e), i = r != null && r !== "";
+		if (i && Number(r) > t) return x`<span class="warnline" role="note"
+        >${this.tr("settings.auto_above", { w: n(t) })}</span
       >`;
-		let i = e.auto_parts ?? [], a = i.length > 1 && i.every((e) => e === i[0]), o = i.length > 1 ? a ? `${i.length} × ${t(i[0])}` : i.map(t).join(" + ") : null;
+		let a = e.auto_parts ?? [], o = a.length > 1 && a.every((e) => e === a[0]), s = a.length > 1 ? o ? `${a.length} × ${n(a[0])}` : a.map(n).join(" + ") : null;
 		return x`<span class="src"
-      >${this.tr(r ? "settings.auto_own" : o ? "settings.auto_sets" : "settings.auto_set", {
-			w: t(e.auto_value),
-			build: o ?? ""
+      >${this.tr(i ? "settings.auto_own" : s ? "settings.auto_sets" : "settings.auto_set", {
+			w: n(t),
+			build: s ?? ""
 		})}</span
     >`;
 	}
