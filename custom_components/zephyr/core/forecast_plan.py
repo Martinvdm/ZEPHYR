@@ -28,7 +28,7 @@ from .appliances import PlannedRun, place_runs
 from .battery_model import NO_THRESHOLDS, Thresholds
 from .planner import Action, Battery, GridLimit, Plan, PlannerSettings, Slot, Step, plan, step
 from .price_window import PriceSlot, parse_nordpool_raw
-from .solar_history import ForecastPeriod
+from .solar_history import ForecastPeriod, period_lengths
 
 QUARTER: Final = timedelta(minutes=15)
 MIN_BLOCK_KWH: Final = 0.1
@@ -265,12 +265,15 @@ def solar_per_quarter(periods: Iterable[ForecastPeriod]) -> dict[datetime, float
     """kWh per quarter start (UTC) from forecast periods (kW, usually half-hour periods)."""
     items = sorted(((datetime.fromisoformat(p.start), p.estimate) for p in periods), key=lambda item: item[0])
     out: dict[datetime, float] = {}
-    for i, (start, kw) in enumerate(items):
-        end = items[i + 1][0] if i + 1 < len(items) else start + timedelta(minutes=30)
-        end = min(end, start + timedelta(hours=1))
+    lengths = period_lengths([start for start, _ in items])
+    for (start, kw), hours in zip(items, lengths, strict=True):
+        # Each period over its own length (issue #394): up to the next start, at most the usual
+        # step; the last one the usual step. Part of a quarter counts in part.
+        end = start + timedelta(hours=hours)
         t = start
         while t < end:
-            out[t] = max(kw, 0.0) * QUARTER.total_seconds() / 3600
+            part = min(end - t, QUARTER)
+            out[t] = out.get(t, 0.0) + max(kw, 0.0) * part.total_seconds() / 3600
             t += QUARTER
     return out
 

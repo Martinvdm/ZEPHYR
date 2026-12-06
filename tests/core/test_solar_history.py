@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import datetime as dt
 
+import pytest
+
 from zephyr_core.solar_history import SolarHistory, energy_kwh, parse_detailed_forecast
 
 TZ = dt.timezone(dt.timedelta(hours=1))
@@ -86,3 +88,78 @@ def test_energy_dashboard_forecast_in_kw() -> None:
     half = periods_from_wh_hours({"2026-11-28T11:00:00+00:00": 400, "2026-11-28T11:30:00+00:00": 600})
     assert [p.estimate for p in half] == [0.8, 1.2]
     assert periods_from_wh_hours({}) == []
+
+
+# --- issue #394: Forecast.Solar via the Energy dashboard came out twice as high -----------------
+
+FS_DAY = {  # Forecast.Solar style (UTC): sunrise 07:37, sunset 15:28; each value is the energy up to that time
+    "2026-12-07T07:37:00+00:00": 0,
+    "2026-12-07T08:00:00+00:00": 100,
+    "2026-12-07T09:00:00+00:00": 500,
+    "2026-12-07T10:00:00+00:00": 800,
+    "2026-12-07T11:00:00+00:00": 900,
+    "2026-12-07T12:00:00+00:00": 800,
+    "2026-12-07T13:00:00+00:00": 500,
+    "2026-12-07T14:00:00+00:00": 300,
+    "2026-12-07T15:00:00+00:00": 100,
+    "2026-12-07T15:28:00+00:00": 20,
+}
+
+
+def _kwh_planned(periods: list) -> float:
+    from zephyr_core.forecast_plan import solar_per_quarter
+
+    return sum(solar_per_quarter(periods).values())
+
+
+def test_forecast_solar_with_sunrise_and_sunset_keeps_its_energy() -> None:
+    from zephyr_core.solar_history import bin_wh_hours, periods_from_wh_hours
+
+    binned = bin_wh_hours(FS_DAY, period_end=True)
+    assert binned["2026-12-07T07:00:00+00:00"] == 100  # 07:37 (0) and up to 08:00 (100)
+    assert binned["2026-12-07T10:00:00+00:00"] == 900  # the energy up to 11:00
+    assert binned["2026-12-07T15:00:00+00:00"] == 20
+    periods = periods_from_wh_hours(binned)
+    assert {p.start[11:16]: round(p.estimate, 3) for p in periods}["10:00"] == 0.9  # kW per whole hour = Wh/1000
+    assert _kwh_planned(periods) == pytest.approx(sum(FS_DAY.values()) / 1000)
+
+
+def test_a_sunrise_on_the_half_hour_is_not_doubled() -> None:
+    """Before: the smallest step (07:30 → 08:00) divided every hour by 0.5."""
+    from zephyr_core.solar_history import periods_from_wh_hours
+
+    raw = {"2026-12-07T07:30:00+00:00": 50, "2026-12-07T08:00:00+00:00": 400, "2026-12-07T09:00:00+00:00": 800}
+    periods = periods_from_wh_hours(raw)
+    assert [round(p.estimate, 3) for p in periods] == [0.1, 0.4, 0.8]
+    assert _kwh_planned(periods) == pytest.approx(1.25)
+    # Also unaligned (start keys as they come), each period over its own length.
+    odd = periods_from_wh_hours({"2026-12-07T07:37:00+00:00": 46, **{k: v for k, v in raw.items() if k[11:13] != "07"}})
+    assert _kwh_planned(odd) == pytest.approx(1.246)
+
+
+def test_east_and_west_with_another_sunrise_add_up_per_hour() -> None:
+    from zephyr_core.solar_history import bin_wh_hours, periods_from_wh_hours
+
+    west = {
+        "2026-12-07T07:52:00+00:00": 0,
+        "2026-12-07T08:00:00+00:00": 20,
+        "2026-12-07T09:00:00+00:00": 200,
+        "2026-12-07T15:40:00+00:00": 60,
+    }
+    total: dict[str, float] = {}
+    for series in (FS_DAY, west):
+        for key, wh in bin_wh_hours(series, period_end=True).items():
+            total[key] = total.get(key, 0.0) + wh
+    assert total["2026-12-07T07:00:00+00:00"] == 120 and total["2026-12-07T08:00:00+00:00"] == 700
+    periods = periods_from_wh_hours(total)
+    assert _kwh_planned(periods) == pytest.approx((sum(FS_DAY.values()) + 280) / 1000)
+
+
+def test_the_day_total_uses_each_period_length() -> None:
+    from zephyr_core.solar_history import bin_wh_hours, periods_from_wh_hours
+
+    h = SolarHistory()
+    periods = periods_from_wh_hours(bin_wh_hours(FS_DAY, period_end=True))
+    assert h.record_forecast("2026-12-07", "2026-12-06T23:00:30+01:00", "energy:forecast_solar", periods)
+    assert h.days["2026-12-07"]["forecast"]["total_kwh"] == pytest.approx(4.02)
+    assert h.days["2026-12-07"]["forecast"]["period_hours"] == 1.0

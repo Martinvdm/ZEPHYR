@@ -56,8 +56,14 @@ async def test_planner_uses_the_energy_dashboard_forecast(hass: HomeAssistant, f
 
         solar = entry.runtime_data.solar
         assert solar.source == "energy:forecast_solar,helios_forecast"
-        first = solar.forecast_periods()[0]
-        assert (first.start, first.estimate) == (dt_util.as_utc(noon).isoformat(), 3.0)
+        # Issue #394: Forecast.Solar's times are the end of each hour (its 12:00 is 11–12); the
+        # other source's are the start. Per hour: 11:00 2 kWh, 12:00 2 + 1, 13:00 1.
+        periods = {p.start: p.estimate for p in solar.forecast_periods()}
+        assert periods == {
+            dt_util.as_utc(noon - timedelta(hours=1)).isoformat(): 2.0,
+            dt_util.as_utc(noon).isoformat(): 3.0,
+            dt_util.as_utc(noon + timedelta(hours=1)).isoformat(): 1.0,
+        }
 
         diag = await async_get_config_entry_diagnostics(hass, entry)
         planner = diag["planner"]
@@ -65,6 +71,7 @@ async def test_planner_uses_the_energy_dashboard_forecast(hass: HomeAssistant, f
         assert planner["inputs"]["solar_forecast_source"] == "energy:forecast_solar,helios_forecast"
         row = next(r for r in planner["timeline"] if datetime.fromisoformat(r["start"]) == noon)
         assert row["solar"] == 0.75  # 3 kWh in the hour = 0.75 kWh per quarter
+        assert diag["solar"]["energy_tomorrow"] == {"kwh": 6.0, "periods": 3}
 
         # The day-ahead forecast is stored for the solar history too (B31).
         solar.record_forecast(dt_util.now().replace(hour=23))
