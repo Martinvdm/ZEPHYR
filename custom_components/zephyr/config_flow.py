@@ -200,7 +200,7 @@ class ZephyrConfigFlow(ConfigFlow, domain=DOMAIN):
     """Install ZEPHYR by adding the first set (by hand or via discovery)."""
 
     VERSION = 1
-    MINOR_VERSION = 5
+    MINOR_VERSION = 6
 
     def __init__(self) -> None:
         self._host: str | None = None
@@ -771,8 +771,11 @@ class ZephyrOptionsFlow(OptionsFlow):
                     CONF_SOLAR_FORECAST, description={"suggested_value": options.get(CONF_SOLAR_FORECAST) or solar_forecast}
                 ): selector.EntitySelector(selector.EntitySelectorConfig(domain="sensor")),
                 vol.Optional(
-                    CONF_SOLAR_ENERGY, description={"suggested_value": options.get(CONF_SOLAR_ENERGY) or solar_energy}
-                ): selector.EntitySelector(selector.EntitySelectorConfig(domain="sensor", device_class=SensorDeviceClass.ENERGY)),
+                    CONF_SOLAR_ENERGY,
+                    description={"suggested_value": options.get(CONF_SOLAR_ENERGY) or ([solar_energy] if solar_energy else None)},
+                ): selector.EntitySelector(
+                    selector.EntitySelectorConfig(domain="sensor", device_class=SensorDeviceClass.ENERGY, multiple=True)
+                ),
                 vol.Optional(CONF_SOLAR_POWER, description={"suggested_value": options.get(CONF_SOLAR_POWER)}): (
                     selector.EntitySelector(
                         selector.EntitySelectorConfig(domain="sensor", device_class=SensorDeviceClass.POWER, multiple=True)

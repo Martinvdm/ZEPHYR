@@ -307,7 +307,7 @@ class PlanRunner:
         return {
             "import": sorted(costs.import_counters) if costs is not None else [],
             "export": sorted(costs.export_counters) if costs is not None else [],
-            "solar": costs.solar_entity if costs is not None else None,
+            "solar": sorted(costs.solar_entities) if costs is not None else [],
             "battery": self._battery_entity(),
             "aircos": sorted({a.energy_entity for a in self.aircos if a.energy_entity}),
             "plugs": self._plugs(),
@@ -522,7 +522,7 @@ class PlanRunner:
         forecast = solar_per_quarter(solar.forecast_periods() if solar is not None else [])
         if forecast:
             return lambda t: forecast.get(t, 0.0), "forecast"
-        if solar is not None and solar.energy_entity:
+        if solar is not None and solar.energy_entities:
             yesterday: dict[date, dict[int, float]] = {}
 
             def from_yesterday(t: datetime) -> float:
@@ -1012,7 +1012,7 @@ class PlanRunner:
             self._fill_reason = "no_recorder"
             return 0
         battery = self._battery_entity()
-        solar = costs.solar_entity
+        solar = costs.solar_entities
         excluded = self.excluded_entity
         appliances = self.runtime.appliances
         # §4: not waiting for the plugs' history; the background fill runs once more after it.
@@ -1022,7 +1022,7 @@ class PlanRunner:
             *costs.import_counters,
             *costs.export_counters,
             battery,
-            *([solar] if solar else []),
+            *solar,
             *dict.fromkeys(a.energy_entity for a in self.aircos),
         ]
         end = dt_util.now().replace(minute=0, second=0, microsecond=0)
@@ -1046,7 +1046,7 @@ class PlanRunner:
 
         imports = [by_hour(e, "change") for e in costs.import_counters]
         exports = [by_hour(e, "change") for e in costs.export_counters]
-        solar_rows = by_hour(solar, "change") if solar else None
+        solar_parts = [by_hour(e, "change") for e in solar]
         battery_rows = by_hour(battery, "mean")
         if not battery_rows:
             # §5: without the battery's history no hour is complete; say so instead of nothing.
@@ -1058,7 +1058,8 @@ class PlanRunner:
         hours: list[HourEnergy] = []
         for key, mean_w in battery_rows.items():
             parts = [rows.get(key) for rows in imports + exports]
-            sun = solar_rows.get(key) if solar_rows is not None else 0.0
+            suns = [rows.get(key) for rows in solar_parts]
+            sun = None if any(s is None for s in suns) else sum(s for s in suns if s is not None)
             if any(p is None for p in parts) or sun is None:
                 continue
             begin = dt_util.utc_from_timestamp(key)
@@ -1119,7 +1120,7 @@ class PlanRunner:
             return
         today = dt_util.now().date()
         records = await costs.async_records(today - timedelta(days=LEARN_FROM_DAYS), today)
-        solar_known = costs.solar_entity is not None
+        solar_known = bool(costs.solar_entities)
         for record in records:
             self._learn_quarter(datetime.fromisoformat(record["start"]), record, solar_known)
         if records:

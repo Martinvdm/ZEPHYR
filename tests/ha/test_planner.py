@@ -239,7 +239,7 @@ async def test_profile_first_fill_from_the_recorder(
         price_entity=PRICE,
         cost_import_counters=[imp],
         cost_export_counters=[exp],
-        solar_energy_entity=solar,
+        solar_energy_entities=[solar],
     )
     planner = entry.runtime_data.planner
     assert asked and set(asked[-1]) == {imp, exp, solar, "sensor.zephyr_power"}
@@ -276,7 +276,7 @@ def _fake_stats_factory(asked: list[list[str]], battery: bool = True, gate: Any 
 COUNTERS = {
     "cost_import_counters": ["sensor.meter_import"],
     "cost_export_counters": ["sensor.meter_export"],
-    "solar_energy_entity": "sensor.solar_energy",
+    "solar_energy_entities": ["sensor.solar_energy"],
 }
 
 

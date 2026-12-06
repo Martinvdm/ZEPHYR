@@ -62,7 +62,7 @@ def test_series_to_hours_needs_every_counter() -> None:
         "sun": {t0: 0.5, t1: 0.6},
         "price": {t0: 0.21, t1: 0.22},
     }
-    hours = series_to_hours([t0, t1], series, ["imp1", "imp2"], ["exp"], lambda t: 0.0, lambda t: 0.1, "sun", "price")
+    hours = series_to_hours([t0, t1], series, ["imp1", "imp2"], ["exp"], lambda t: 0.0, lambda t: 0.1, ["sun"], "price")
     assert hours[0].import_kwh == pytest.approx(0.3) and hours[0].market == 0.21
     assert hours[1].import_kwh is None  # imp2 has no value for t1
     assert hours[1].solar_kwh == 0.6 and hours[1].discharge_kwh == 0.1

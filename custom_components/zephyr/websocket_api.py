@@ -1240,7 +1240,12 @@ def savings_view(entry: ZephyrConfigEntry) -> dict[str, Any]:
         "prices_final": costs.prices_final,
         "backfilled_days": sum(1 for v in stored.values() if v.get("source") is not None),
         "can_backfill": bool(costs.import_counters and costs.export_counters),
-        "defaults": {"solar_entity": costs.solar_entity, "price_entity": _backfill_price(costs)},
+        # One counter: as before; more counters: the list (the dialog picks one, so it stays empty).
+        "defaults": {
+            "solar_entity": costs.solar_entities[0] if len(costs.solar_entities) == 1 else None,
+            "solar_entities": costs.solar_entities,
+            "price_entity": _backfill_price(costs),
+        },
         "saldering_until": tariffs.saldering_until.isoformat() if tariffs.saldering_until > today else None,
         "bill": _bill(entry, costs, today),
     }
@@ -1501,7 +1506,7 @@ def ws_stroom(hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, 
         vol.Optional("first"): str,
         vol.Optional("charge_entity"): str,
         vol.Optional("discharge_entity"): str,
-        vol.Optional("solar_entity"): vol.Any(None, str),
+        vol.Optional("solar_entity"): vol.Any(None, str, [str]),
         vol.Optional("price_entity"): vol.Any(None, str),
         vol.Optional("soc_entity"): vol.Any(None, str),
     }
@@ -1532,7 +1537,8 @@ async def ws_savings_backfill(hass: HomeAssistant, connection: ActiveConnection,
     if not entities["charge_entity"] or not entities["discharge_entity"]:
         connection.send_result(msg["id"], {"ok": False, "error": "no_battery_counters"})
         return
-    missing = [e for e in entities.values() if e and e != "energyzero" and hass.states.get(e) is None]
+    flat = [x for v in entities.values() for x in (v if isinstance(v, list) else [v])]
+    missing = [e for e in flat if e and e != "energyzero" and hass.states.get(e) is None]
     if missing:
         connection.send_result(msg["id"], {"ok": False, "error": "entity_missing", "entities": missing})
         return
@@ -1541,7 +1547,7 @@ async def ws_savings_backfill(hass: HomeAssistant, connection: ActiveConnection,
         first,
         entities["charge_entity"],
         entities["discharge_entity"],
-        entities["solar_entity"],
+        [entities["solar_entity"]] if isinstance(entities["solar_entity"], str) else list(entities["solar_entity"] or []),
         entities["price_entity"],
         entities["soc_entity"],
         capacity,

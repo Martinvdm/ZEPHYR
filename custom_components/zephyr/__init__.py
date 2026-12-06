@@ -28,6 +28,7 @@ from .const import (
     CONF_P1_PHASE,
     CONF_P1_PHASE_EXPORT,
     CONF_PRICE_ENTITY,
+    CONF_SOLAR_ENERGY,
     CONF_TARIFF_MARKUP_EXPORT,
     CONF_TARIFF_MARKUP_IMPORT,
     CONF_TARIFF_SUPPLIER,
@@ -35,6 +36,7 @@ from .const import (
     GRID_PHASES_ONE,
     GRID_PHASES_THREE,
     LOGGER,
+    OLD_SOLAR_ENERGY,
     REMOVED_PRICE_WINDOW_KEYS,
     SUBENTRY_SET,
     TARIFF_OWN,
@@ -269,6 +271,8 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry[Any]) -> b
 
     1.4: grid connection (one or three phases), from the per-phase sensors already filled in.
 
+    1.6: the solar production counter becomes a list (``solar_energy_entities``).
+
     1.3 (P4): energy tax and VAT come from the central table, the solar bonus from the supplier;
     the margins are overrides (empty = the table's value). With a supplier the old margin fields
     (always stored, often 0) are dropped, so the table applies; own tariffs keep theirs."""
@@ -296,6 +300,13 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry[Any]) -> b
         # 1.5 (0.8.152): zero-meter control no longer has a price window or a reserve (1-12).
         options = {k: v for k, v in entry.options.items() if k not in REMOVED_PRICE_WINDOW_KEYS}
         hass.config_entries.async_update_entry(entry, options=options, minor_version=5)
+    if entry.minor_version < 6:
+        # 1.6 (OPDRACHT-zonteller-meerdere): the solar counter becomes a list of counters.
+        options = {k: v for k, v in entry.options.items() if k != OLD_SOLAR_ENERGY}
+        old = entry.options.get(OLD_SOLAR_ENERGY)
+        if old and CONF_SOLAR_ENERGY not in options:
+            options[CONF_SOLAR_ENERGY] = [old] if isinstance(old, str) else list(old)
+        hass.config_entries.async_update_entry(entry, options=options, minor_version=6)
     return True
 
 

@@ -130,7 +130,7 @@ def series_to_hours(
     export_ids: list[str],
     charge: Callable[[datetime], float | None],
     discharge: Callable[[datetime], float | None],
-    solar_id: str | None,
+    solar_ids: list[str],
     price_id: str | None,
     stored: Callable[[datetime], float | None] | None = None,
 ) -> list[HourInput]:
@@ -149,12 +149,12 @@ def series_to_hours(
                 export_kwh=total(export_ids, t),
                 charge_kwh=charge(t),
                 discharge_kwh=discharge(t),
-                solar_kwh=series.get(solar_id, {}).get(t) if solar_id else None,
+                solar_kwh=total(solar_ids, t),
                 market=series.get(price_id, {}).get(t) if price_id else None,
                 stored_kwh=None if stored is None else stored(t),
             )
         )
-    if solar_id:
+    if solar_ids:
         _fill_solar(out)
     return out
 

@@ -135,7 +135,7 @@ async def test_migration_turns_the_test_phase_setting_off(hass: HomeAssistant) -
     entry = MockConfigEntry(domain=DOMAIN, version=1, minor_version=1, options={"live_off_after_restart": True, "p1_entity": P1})
     entry.add_to_hass(hass)
     assert await async_migrate_entry(hass, entry)
-    assert entry.minor_version == 5 and entry.options["live_off_after_restart"] is False and entry.options["p1_entity"] == P1
+    assert entry.minor_version == 6 and entry.options["live_off_after_restart"] is False and entry.options["p1_entity"] == P1
 
 
 async def test_migration_drops_table_fields(hass: HomeAssistant) -> None:
@@ -152,7 +152,7 @@ async def test_migration_drops_table_fields(hass: HomeAssistant) -> None:
     entry = MockConfigEntry(domain=DOMAIN, version=1, minor_version=2, options=options)
     entry.add_to_hass(hass)
     assert await async_migrate_entry(hass, entry)
-    assert entry.minor_version == 5 and dict(entry.options) == {"tariff_supplier": "tibber", "tariff_fixed_month": 5.0, "grid_phases": "1"}
+    assert entry.minor_version == 6 and dict(entry.options) == {"tariff_supplier": "tibber", "tariff_fixed_month": 5.0, "grid_phases": "1"}
     own = MockConfigEntry(domain=DOMAIN, version=1, minor_version=2, options={"tariff_markup_import": 0.02, "tariff_vat": 21.0})
     own.add_to_hass(hass)
     assert await async_migrate_entry(hass, own)
@@ -167,7 +167,7 @@ async def test_migration_sets_the_grid_connection_from_the_phase_sensors(hass: H
     for entry in (three, one, kept):
         entry.add_to_hass(hass)
         assert await async_migrate_entry(hass, entry)
-        assert entry.minor_version == 5
+        assert entry.minor_version == 6
     assert three.options["grid_phases"] == "3"
     assert one.options["grid_phases"] == "1"
     assert kept.options["grid_phases"] == "1" and kept.options["p1_l1_entity"] == "sensor.l1"
@@ -237,4 +237,4 @@ async def test_migration_drops_the_price_window(hass: HomeAssistant) -> None:
     entry = MockConfigEntry(domain=DOMAIN, version=1, minor_version=4, options=options)
     entry.add_to_hass(hass)
     assert await async_migrate_entry(hass, entry)
-    assert entry.minor_version == 5 and dict(entry.options) == {"p1_entity": P1, "grid_phases": "1", "min_soc": 15}
+    assert entry.minor_version == 6 and dict(entry.options) == {"p1_entity": P1, "grid_phases": "1", "min_soc": 15}
