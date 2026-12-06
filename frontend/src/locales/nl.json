@@ -931,6 +931,7 @@
     "vac_stop": "Vakantie uitzetten",
     "vac_help": "Tijdens een vakantie rekent de planner met het sluimerverbruik en leert hij dat apart; het gewone verbruiksprofiel blijft schoon. Een einddatum is optioneel.",
     "house_note": "Wanneer je je apparaten meestal laat draaien. Met één tik onder Prijzen en plan kiest ZEPHYR de goedkoopste start binnen dit venster. Een nieuw apparaat met slimme stekker voeg je toe via Apparaten en diensten → ZEPHYR → Apparaat toevoegen. Het venster wijzigen herlaadt ZEPHYR even.",
+    "house_floor_scheme": "alleen bij het huisplaatje; blijft bewaard",
     "house_floor": "Verdieping",
     "save": "Opslaan",
     "discard": "Annuleren",
@@ -1622,6 +1623,9 @@
     "old": "Oud huis",
     "old_sub": "het plaatje tot nu toe",
     "own_sub": "uploaden en plaatsen",
+    "schema": "Schema",
+    "schema_sub": "zonder plaatje",
+    "schema_note": "Bij het schema staan zon, net, accu en laadpaal om het huis, zonder plaatje. De verdieping per verbruiker blijft bewaard voor als je weer een huis kiest.",
     "alt_note": "Bij het alternatieve huis staat wat op Zolder staat op de 1e verdieping; de keuze per verbruiker blijft bewaard."
   },
   "version": {
