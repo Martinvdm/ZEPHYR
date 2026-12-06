@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### 0.8.333 — Diagnostics: less empty space
+- Diagnostics: cards are as high as their content, no longer stretched to the card next to them.
+- *Measurement and set* in two even columns: energy counters, write actions and short peaks on the left; self-use measurement, small power and price forecast on the right.
+- *Large consumers: expected and measured* is its own card under the usage profile.
+- *Execution per day* shows the last 3 days, with *Show all n days*.
+
 ### 0.8.332 — Panel: indoor units on one outdoor unit
 - House picture: indoor units whose current sensors report the same outdoor unit get its power once, at the unit that is on; a unit that is off shows 0 W, and with both on the second says which unit it shares with.
 - *Consumers today*: these units stay separate rows with their own kWh, the power once, and a note *power measured at the outdoor unit, together with …*.
