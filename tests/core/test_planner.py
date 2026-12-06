@@ -363,3 +363,29 @@ def test_efficiency_per_power_band() -> None:
     # Delivering 300 W for a quarter costs the battery 0.075 / 0.80 kWh.
     r = step(Slot(0.25, 0.3, 0.1, 0.075, 0.0), bat, 5.0, Action.DELIVER)
     assert r.energy_after == pytest.approx(5.0 - 0.075 / 0.80, abs=1e-6)
+
+
+def _empty_buffer_case(drain_kw: float) -> tuple[float, float]:
+    """6-12 (OPDRACHT-planner-buffer-bijvullen-laat): the buffer is empty at 21:30. Tonight is cheap
+    (€ 0.343) and certain, tomorrow evening dear (€ 0.451), the end of the horizon € 0.366.
+    Returns kWh charged tonight and at the end of the horizon."""
+    slots = (
+        [Slot(0.25, 0.343, 0.0, 0.1, 0.0)] * 6
+        + [Slot(0.25, 0.42, 0.0, 0.1, 0.0)] * 67
+        + [Slot(0.25, 0.451, 0.0, 0.15, 0.0)] * 19
+        + [Slot(0.25, 0.366, 0.0, 0.12, 0.0)] * 9
+    )
+    battery = Battery(9.94, 2.4, 2.4, 0.93, 0.93, reserve_kwh=1.1, drain_kw=drain_kw)
+    cfg = PlannerSettings(grid_charge_cost=0.01, charge_start_cost=0.02, wear_cost=0.01, buffer_release_hours=8, load_margin=0.05)
+    steps = plan(slots, battery, 0.0, cfg, previous=Action.HOLD).steps
+    return sum(s.grid_charged for s in steps[:6]), sum(s.grid_charged for s in steps[-9:])
+
+
+def test_the_sets_own_use_does_not_push_the_buffer_refill_to_the_end() -> None:
+    """Before: the own use (10.8 W) of a refilled buffer cost € 1.19/kWh at the end of the horizon,
+    while an empty battery used nothing; the plan kept the buffer empty for 24 h, refilled it at the
+    end of the horizon and dropped the night charging."""
+    assert _empty_buffer_case(0.0) == (pytest.approx(3.6, abs=0.05), pytest.approx(0.0, abs=0.05))
+    tonight, end = _empty_buffer_case(0.0108)
+    assert tonight == pytest.approx(3.6, abs=0.05)  # as without own use
+    assert end == pytest.approx(0.0, abs=0.05)  # no refill at the end
