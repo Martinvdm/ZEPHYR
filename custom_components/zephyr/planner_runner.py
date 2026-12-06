@@ -120,6 +120,9 @@ FILL_RETRY = timedelta(hours=24)
 PLUG_HISTORY_WAIT = 900.0
 """s the background fill waits for the plugs' recorder history before it fills once more (§4)."""
 ISSUE_PRICE_FORMAT = "price_format"
+# HA's own Nord Pool answers its action only once it has loaded: at a restart the sensor has a
+# value before ZEPHYR can read its prices. The repair waits until they stay unreadable this long.
+PRICE_FORMAT_GRACE = timedelta(minutes=10)
 ISSUE_BUFFER = "buffer_not_refilled"
 ISSUE_PROFILE_LOW = "profile_too_low"
 BUFFER_ALERT_AFTER = timedelta(minutes=30)
@@ -202,6 +205,7 @@ class PlanRunner:
         """The hour being collected for the profile: ``start`` (ISO local), ``kwh``, ``quarters``."""
         self.reserve: list[PriceSlot] = []
         """Saved prices (§2.1): used after midnight when the source has none for now yet."""
+        self._format_bad_since: datetime | None = None  # prices unreadable since (PRICE_FORMAT_GRACE)
         self.outcome: PlanOutcome | None = None
         """Round-trip efficiency of the last plan (η_in × η_out), for the solar value check."""
         self.inputs: dict[str, Any] = {}
@@ -780,7 +784,14 @@ class PlanRunner:
     def _check_format(self, state: State | None, parsed: bool) -> None:
         """A price sensor with a value but no readable slots is an error, not an empty list (§2.1, PT5)."""
         has_value = state is not None and state.state not in (STATE_UNAVAILABLE, STATE_UNKNOWN, "")
-        if has_value and not parsed:
+        if not has_value or parsed:
+            self._format_bad_since = None
+            ir.async_delete_issue(self.hass, DOMAIN, ISSUE_PRICE_FORMAT)
+            return
+        now = dt_util.utcnow()
+        if self._format_bad_since is None:
+            self._format_bad_since = now
+        if now - self._format_bad_since >= PRICE_FORMAT_GRACE:
             ir.async_create_issue(
                 self.hass,
                 DOMAIN,
@@ -790,8 +801,6 @@ class PlanRunner:
                 translation_key=ISSUE_PRICE_FORMAT,
                 translation_placeholders={"entity": str(self.price_entity)},
             )
-        else:
-            ir.async_delete_issue(self.hass, DOMAIN, ISSUE_PRICE_FORMAT)
 
     def _check_profile(self) -> None:
         """OPDRACHT-tweeling-soc-profiel §2.3.4: 3 days in a row > 30 % above the profile."""

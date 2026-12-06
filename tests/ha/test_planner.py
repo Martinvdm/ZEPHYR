@@ -146,9 +146,26 @@ async def test_pt5_unreadable_prices_raise_a_repair(hass: HomeAssistant, fake_se
     await _setup(hass, fake_sets, freezer, (10, 0), price_entity=PRICE)
     await _tick(hass, freezer, 10)
     assert hass.states.get("sensor.zephyr_plan_state").state == "no_prices"
+    # Not at once: at a restart HA's own Nord Pool is readable only once it has loaded.
+    assert ir.async_get(hass).async_get_issue(DOMAIN, "price_format") is None
+    await _tick(hass, freezer, 11 * 60)
     assert ir.async_get(hass).async_get_issue(DOMAIN, "price_format") is not None
     _set_prices(hass)
     await _tick(hass, freezer, 5)
+    assert ir.async_get(hass).async_get_issue(DOMAIN, "price_format") is None
+
+
+async def test_pt5_prices_readable_after_a_restart_raise_no_repair(
+    hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory
+) -> None:
+    """The price sensor has a value before its prices can be read (Nord Pool still loading): no repair."""
+    hass.states.async_set(PRICE, "0.23", {})
+    await _setup(hass, fake_sets, freezer, (10, 0), price_entity=PRICE)
+    await _tick(hass, freezer, 10)
+    await _tick(hass, freezer, 3 * 60)
+    _set_prices(hass)
+    await _tick(hass, freezer, 60)
+    await _tick(hass, freezer, 10 * 60)
     assert ir.async_get(hass).async_get_issue(DOMAIN, "price_format") is None
 
 
