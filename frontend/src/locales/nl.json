@@ -1530,7 +1530,8 @@
     "unit_on": "{name} aan",
     "unit_idle": "{name} rust",
     "unit_off": "{name} uit",
-    "kind_heat_pump": "Warmtepomp"
+    "kind_heat_pump": "Warmtepomp",
+    "outdoor_note": "vermogen gemeten op de buitenunit, samen met {names}"
   },
   "appl": {
     "title": "Apparaten plannen",
@@ -1768,7 +1769,8 @@
     "modes_label": "Niet uit de accu bij",
     "modes_on": "In deze standen nooit uit de accu; zon of net vult aan. In de andere standen mag hij uit de accu.",
     "modes_none": "Geen stand gekozen: mag altijd uit de accu. ZEPHYR telt en voorspelt hem wel.",
-    "estimate_note": "Zonder vermogens- of stroommeter schat ZEPHYR het vermogen uit de teller."
+    "estimate_note": "Zonder vermogens- of stroommeter schat ZEPHYR het vermogen uit de teller.",
+    "outdoor_ok": "Meldt dezelfde stroom als {names} (buitenunit). ZEPHYR telt die één keer; de kWh blijven per unit."
   },
   "bill": {
     "title": "Energierekening · {period}",

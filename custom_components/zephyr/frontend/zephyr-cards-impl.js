@@ -1387,7 +1387,8 @@ var Be = {
 			unit_on: "{name} aan",
 			unit_idle: "{name} rust",
 			unit_off: "{name} uit",
-			kind_heat_pump: "Warmtepomp"
+			kind_heat_pump: "Warmtepomp",
+			outdoor_note: "vermogen gemeten op de buitenunit, samen met {names}"
 		},
 		appl: {
 			title: "Apparaten plannen",
@@ -1625,7 +1626,8 @@ var Be = {
 			modes_label: "Niet uit de accu bij",
 			modes_on: "In deze standen nooit uit de accu; zon of net vult aan. In de andere standen mag hij uit de accu.",
 			modes_none: "Geen stand gekozen: mag altijd uit de accu. ZEPHYR telt en voorspelt hem wel.",
-			estimate_note: "Zonder vermogens- of stroommeter schat ZEPHYR het vermogen uit de teller."
+			estimate_note: "Zonder vermogens- of stroommeter schat ZEPHYR het vermogen uit de teller.",
+			outdoor_ok: "Meldt dezelfde stroom als {names} (buitenunit). ZEPHYR telt die één keer; de kWh blijven per unit."
 		},
 		bill: {
 			title: "Energierekening · {period}",
@@ -2630,7 +2632,8 @@ var Be = {
 			unit_on: "{name} on",
 			unit_idle: "{name} idle",
 			unit_off: "{name} off",
-			kind_heat_pump: "Heat pump"
+			kind_heat_pump: "Heat pump",
+			outdoor_note: "power measured at the outdoor unit, together with {names}"
 		},
 		appl: {
 			title: "Plan appliances",
@@ -2868,7 +2871,8 @@ var Be = {
 			modes_label: "Not from the battery when",
 			modes_on: "In these modes never from the battery; solar or the grid supplies it. In other modes it may run from the battery.",
 			modes_none: "No mode chosen: may always run from the battery. ZEPHYR still counts and forecasts it.",
-			estimate_note: "Without a power or current meter ZEPHYR estimates the power from the counter."
+			estimate_note: "Without a power or current meter ZEPHYR estimates the power from the counter.",
+			outdoor_ok: "Reports the same current as {names} (outdoor unit). ZEPHYR counts it once; the kWh stay per unit."
 		},
 		bill: {
 			title: "Energy bill · {period}",

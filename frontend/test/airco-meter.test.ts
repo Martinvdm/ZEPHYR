@@ -5,6 +5,8 @@ import {
   hvacState,
   perMeter,
   splitMeters,
+  splitOutdoor,
+  outdoorMates,
   type HouseDevice,
 } from "../src/stroom";
 import { sharedMeters } from "../src/aircos-edit";
@@ -161,5 +163,54 @@ describe("house picture: a shared meter's power at the unit that runs", () => {
     const out = splitMeters(pair(heat, null), tr);
     expect(out[1].meter_note).toEqual({ kind: "shared" });
     expect(out.map((d) => d.power_w)).toEqual([997, 0]);
+  });
+});
+
+describe("one outdoor unit (OPDRACHT-airco-buitenunit-stroom)", () => {
+  const tr = (k: string) => k;
+  const heat = { mode: "heat", action: "heating" };
+  const off = { mode: "off", action: "off" };
+  const pair = (a: HouseDevice["hvac"], b: HouseDevice["hvac"]) => [
+    airco("a", "Airco Woonkamer", {
+      power_shared_with: ["b"],
+      power_w: 750,
+      today_kwh: 1.0,
+      hvac: a,
+    }),
+    airco("b", "Airco Slaapkamer", {
+      power_shared_with: ["a"],
+      power_w: 750,
+      today_kwh: 0.4,
+      hvac: b,
+    }),
+  ];
+
+  it("splits the power like a shared meter, keeps the kWh per unit", () => {
+    const out = splitMeters(pair(off, heat), tr);
+    expect(out.map((d) => d.power_w)).toEqual([0, 750]);
+    expect(out.map((d) => d.today_kwh)).toEqual([1.0, 0.4]);
+  });
+
+  it("both on: the total once, at the first", () => {
+    const out = splitMeters(pair(heat, heat), tr);
+    expect(out.map((d) => d.power_w)).toEqual([750, 0]);
+    expect(out[1].meter_note).toEqual({ kind: "with", name: "Woonkamer" });
+  });
+
+  it("consumer rows: separate rows with the split power and a note", () => {
+    const rows = perMeter(splitOutdoor(pair(heat, off), tr), tr);
+    expect(rows.map((d) => [d.name, d.power_w, d.today_kwh])).toEqual([
+      ["Airco Woonkamer", 750, 1.0],
+      ["Airco Slaapkamer", 0, 0.4],
+    ]);
+    expect(outdoorMates(rows[0], pair(heat, off), tr)).toEqual(["Slaapkamer"]);
+  });
+
+  it("a shared meter keeps its power for perMeter", () => {
+    const shared = [
+      airco("a", "Airco A", { shared_with: ["b"], power_w: 500, hvac: off }),
+      airco("b", "Airco B", { shared_with: ["a"], power_w: 500, hvac: heat }),
+    ];
+    expect(splitOutdoor(shared, tr).map((d) => d.power_w)).toEqual([500, 500]);
   });
 });
