@@ -488,6 +488,8 @@ def sets_view(hass: HomeAssistant, entry: ZephyrConfigEntry) -> dict[str, Any]:
                     "soc": pack.soc,
                     "energy_kwh": None if info is None else round(info.capacity_kwh * pack.soc / 100, 2),
                     "power_w": round(pack.power),
+                    # packData.state: 0 = rest, 1 = charging, 2 = delivering (6-12: one pack rested while the set delivered).
+                    "state": None if pack.state is None else int(pack.state),
                     "temp": pack.max_temperature,
                     "cell_min_v": pack.cell_voltage_min,
                     "cell_max_v": pack.cell_voltage_max,

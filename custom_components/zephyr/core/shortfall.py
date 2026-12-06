@@ -8,15 +8,20 @@ Per set, from its reports:
 
 - a **shortfall period** starts when the measured power stays more than ``max(100 W, 5 %)``
   below the limit the set reports for ``START_AFTER_S``;
-- not while starting (the limit changed less than ``START_GRACE_S`` ago), within 3 % of the
-  minimum or maximum SOC, above 90 % while charging, calibrating, in bypass or with a fault;
+- not while starting (the limit changed less than ``START_GRACE_S`` ago and the set moves: the count pauses),
+  near the end of the direction (charging: within 3 % of the maximum SOC or above 90 %;
+  delivering: within 3 % of the minimum SOC), calibrating, in bypass or with a fault. A full
+  battery that delivers is not an exception (6-12: stuck at 445 W at 97 %, never reported);
 - during the period the set's power is **capped** at what it measures plus ``HEADROOM_W`` (the
   distributor gives the rest to another set; one set: the setpoint stops rising). When the set
   cools down it reaches the cap and the cap rises with it;
 - the period ends when the set does what it is asked for ``END_AFTER_S`` (it cooled down, or
   the demand fell below what it can do), the direction changes, or an exception applies;
 - a likely cause: ``heat`` (inverter or warmest pack ≥ 40 °C, or ≥ 10 °C above the start of
-  the block), ``low_soc`` (began below 20 %), else ``unknown``.
+  the block), ``low_soc`` (began below 20 %), ``stuck`` (OPDRACHT-set-hangt-tekort-en-herstart:
+  at most 60 % of the limit, the measured power moving less than 15 W over 5 min while the limit
+  moved; a flat line that does not follow the command; it stays until the period ends), else
+  ``unknown``.
 
 The check on a second controller compares limits, not power: a shortfall never counts there.
 
@@ -34,6 +39,8 @@ START_AFTER_S: Final = 60.0
 END_AFTER_S: Final = 30.0
 START_GRACE_S: Final = 30.0
 """After a limit change the set is still ramping (starts take up to ±25 s)."""
+RAMP_W: Final = 50.0
+"""Within ``START_GRACE_S`` the set counts as ramping when it moved this much since the change."""
 MIN_GAP_W: Final = 100.0
 GAP_SHARE: Final = 0.05
 HEADROOM_W: Final = 150.0
@@ -44,6 +51,13 @@ CHARGE_TAPER_SOC: Final = 90.0
 HOT_C: Final = 40.0
 WARMER_C: Final = 10.0
 LOW_SOC: Final = 20.0
+STUCK_WINDOW_S: Final = 300.0
+STUCK_FLAT_W: Final = 15.0
+STUCK_SHARE: Final = 0.6
+STUCK_LIMIT_MOVE_W: Final = 50.0
+"""The limit must have moved at least this much in the window: the set did not follow."""
+FROM_STANDBY_S: Final = 900.0
+"""A period that starts within this long after both limits were 0 counts as "from standby"."""
 KEEP: Final = 10
 DAY_S: Final = 86_400.0
 
@@ -69,6 +83,8 @@ class Sample:
     pack_temp_c: float | None = None
     excluded: bool = False
     """Calibrating, bypass or a fault: never a shortfall."""
+    packs: tuple[dict[str, Any], ...] = ()
+    """Per pack: power (W), state and highest cell voltage; kept at the start of a period."""
 
 
 @dataclass(slots=True)
@@ -89,6 +105,12 @@ class Period:
     temp_max: list[float | None] = field(default_factory=lambda: [None, None])
     cause: str = "unknown"
     cap_w: float | None = None
+    stuck: bool = False
+    asked_w: float | None = None
+    """Stuck: the highest limit asked in the window that showed it."""
+    stuck_at: float | None = None
+    from_standby: bool = False
+    packs_start: list[dict[str, Any]] = field(default_factory=list)
 
     def add(self, s: Sample) -> None:
         self.low_w = s.measured_w if self.count == 0 else min(self.low_w, s.measured_w)
@@ -115,6 +137,9 @@ class Period:
             "inv_temp_max_c": self.temp_max[0],
             "pack_temp_max_c": self.temp_max[1],
             "cause": self.cause,
+            "asked_w": None if self.asked_w is None else round(self.asked_w),
+            "from_standby": self.from_standby,
+            "packs_start": self.packs_start,
         }
 
 
@@ -124,7 +149,7 @@ def _cause(p: Period) -> str:
             return "heat"
     if p.soc_start < LOW_SOC:
         return "low_soc"
-    return "unknown"
+    return "stuck" if p.stuck else "unknown"
 
 
 class ShortfallWatch:
@@ -142,6 +167,13 @@ class ShortfallWatch:
         self.ended: Period | None = None
         """The period that ended at the last update (for the log)."""
         self.started: Period | None = None
+        self.became_stuck: Period | None = None
+        """The period whose cause became ``stuck`` at the last update (for the log)."""
+        self._recent: deque[tuple[float, float, float]] = deque()
+        """(at, measured, limit) of the last ``STUCK_WINDOW_S`` in one direction."""
+        self._idle_at: float | None = None
+        self._limit_measured = 0.0
+        """What the set did when its limit last changed: a set that moves since then is ramping."""
 
     def cap(self) -> tuple[int, float] | None:
         """(direction, W) the set can do now during a period: what it measures plus ``HEADROOM_W``,
@@ -152,9 +184,17 @@ class ShortfallWatch:
         return p.direction, p.cap_w
 
     def update(self, s: Sample) -> None:
-        self.started = self.ended = None
+        self.started = self.ended = self.became_stuck = None
+        if s.direction == 0:
+            self._idle_at = s.at
+        if self._recent and (s.direction == 0 or s.at - self._recent[-1][0] > STUCK_WINDOW_S):
+            self._recent.clear()
+        if s.direction != 0:
+            self._recent.append((s.at, s.measured_w, s.limit_w))
+            while self._recent and s.at - self._recent[0][0] > STUCK_WINDOW_S:
+                self._recent.popleft()
         if self._limit is None or self._limit[0] != s.direction or abs(self._limit[1] - s.limit_w) > 20:
-            self._limit, self._limit_at = (s.direction, s.limit_w), s.at
+            self._limit, self._limit_at, self._limit_measured = (s.direction, s.limit_w), s.at, s.measured_w
         if s.direction == 0 or s.limit_w <= 0:
             self._block = None
         elif self._block is None or self._block[0] != s.direction:
@@ -166,6 +206,7 @@ class ShortfallWatch:
             if exception or s.direction != p.direction:
                 self._end(s)
                 return
+            self._check_stuck(p, s)
             p.add(s)
             self._move_cap(p, s.measured_w)
             # The set does what it is asked (the limit now, perhaps the cap or a lower demand).
@@ -177,8 +218,10 @@ class ShortfallWatch:
                 self._ok_since = None
             return
         short = not exception and s.measured_w < s.limit_w - gap
-        if self._limit_at is not None and s.at - self._limit_at < START_GRACE_S:
-            short = False
+        ramping = s.measured_w < RAMP_W or abs(s.measured_w - self._limit_measured) >= RAMP_W  # starting or moving
+        if short and ramping and self._limit_at is not None and s.at - self._limit_at < START_GRACE_S:
+            return  # still ramping after a new limit: the count pauses. A flat line counts on
+            # (6-12: a new limit every 15–60 s, the set stayed at 445 W).
         if not short:
             self._short_since = None
             return
@@ -194,11 +237,29 @@ class ShortfallWatch:
             soc_start=s.soc,
             temp_start=(s.inv_temp_c, s.pack_temp_c),
             block_temp=(block[1], block[2]),
+            from_standby=self._idle_at is not None and self._short_since - self._idle_at <= FROM_STANDBY_S,
+            packs_start=[dict(x) for x in s.packs],
         )
+        self._check_stuck(self.period, s)
         self.period.add(s)
         self._move_cap(self.period, s.measured_w)
         self._ok_since = None
         self.started = self.period
+
+    def _check_stuck(self, p: Period, s: Sample) -> None:
+        """A flat line under a moving limit: the set does not follow its command (6-12)."""
+        if p.stuck or len(self._recent) < 2 or self._recent[-1][0] - self._recent[0][0] < STUCK_WINDOW_S - 30:
+            return
+        measured = [m for _, m, _ in self._recent]
+        limits = [lim for _, _, lim in self._recent]
+        if (
+            max(measured) - min(measured) < STUCK_FLAT_W
+            and max(limits) - min(limits) >= STUCK_LIMIT_MOVE_W
+            and max(measured) <= STUCK_SHARE * max(limits)
+        ):
+            p.stuck, p.asked_w = True, max(limits)
+            p.stuck_at = s.at
+            self.became_stuck = p
 
     @staticmethod
     def _move_cap(p: Period, measured_w: float) -> None:
@@ -209,9 +270,9 @@ class ShortfallWatch:
     def _exception(self, s: Sample) -> bool:
         if s.excluded or s.direction == 0 or s.limit_w <= 0:
             return True
-        if s.soc >= s.max_soc - SOC_MARGIN or s.soc <= s.min_soc + SOC_MARGIN:
-            return True
-        return s.direction > 0 and s.soc > CHARGE_TAPER_SOC
+        if s.direction > 0:  # charging tapers off near full
+            return s.soc >= s.max_soc - SOC_MARGIN or s.soc > CHARGE_TAPER_SOC
+        return s.soc <= s.min_soc + SOC_MARGIN  # delivering tapers off near empty, not when full
 
     def _end(self, s: Sample) -> None:
         p = self.period
@@ -235,7 +296,7 @@ class ShortfallWatch:
             end_at = p.end_at if p.end_at is not None else now
             if now - end_at > DAY_S * 7:
                 continue
-            item = {k: v for k, v in asdict(p).items() if k not in ("start_at", "end_at", "cap_w")}
+            item = {k: v for k, v in asdict(p).items() if k not in ("start_at", "end_at", "cap_w", "packs_start", "stuck_at")}
             item["start_wall"] = round(wall - (now - p.start_at), 1)
             item["end_wall"] = round(wall - (now - end_at), 1)
             if p.end is None:
@@ -265,6 +326,9 @@ class ShortfallWatch:
                     count=int(item["count"]),
                     temp_max=list(item["temp_max"]),
                     cause=str(item["cause"]),
+                    stuck=bool(item.get("stuck", False)),
+                    asked_w=item.get("asked_w"),
+                    from_standby=bool(item.get("from_standby", False)),
                 )
             except (KeyError, TypeError, ValueError):
                 continue
@@ -298,4 +362,13 @@ def sample_from(report: Any, at: float, wall: str, min_soc: float, max_soc: floa
         inv_temp_c=report.enclosure_temperature,
         pack_temp_c=report.max_pack_temperature,
         excluded=bool(report.calibrating or report.bypass or report.fault),
+        packs=tuple(
+            {
+                "power_w": round(p.power),
+                "state": None if p.state is None else int(p.state),
+                "cell_max_v": p.cell_voltage_max,
+                "soc": p.soc,
+            }
+            for p in report.packs
+        ),
     )

@@ -378,13 +378,18 @@
       "short_heat": "warmte",
       "short_low_soc": "bijna leeg",
       "short_unknown": "reden onbekend",
-      "holds_heat": "ZEPHYR vraagt niet meer dan de set haalt en gaat weer omhoog als hij afkoelt."
+      "holds_heat": "ZEPHYR vraagt niet meer dan de set haalt en gaat weer omhoog als hij afkoelt.",
+      "cause_stuck": "De set lijkt vast te zitten: het vermogen beweegt niet mee met de opdracht. Herstart de set: uit met de knop (6 s), 3 minuten wachten, weer aan.",
+      "short_stuck": "lijkt vast"
     },
     "cycles_before": "Cycli vóór ZEPHYR",
     "cycles_before_help": "ZEPHYR telt vanaf de installatie. Vul hier in wat de set al had (bijv. uit de Zendure-app), als je het totaal wilt zien. Een andere integratie kan cycli anders tellen; kleine verschillen zijn normaal. Leeg = 0.",
     "cycles_before_bad": "Vul een getal in tussen 0 en 100.000.",
     "calibrating_since": "Kalibreert sinds {since}",
-    "calibrating_note": "De set stelt zijn laadstand bij. Leveren wacht tot hij klaar is, uiterlijk tot {until}; laden mag wel."
+    "calibrating_note": "De set stelt zijn laadstand bij. Leveren wacht tot hij klaar is, uiterlijk tot {until}; laden mag wel.",
+    "pack_idle": "Doet niet mee",
+    "pack_idle_deliver": "De set levert, maar deze accu staat in rust (0 W). Blijft dat zo terwijl de set minder levert dan gevraagd, herstart de set dan.",
+    "pack_idle_charge": "De set laadt, maar deze accu staat in rust (0 W)."
   },
   "settings": {
     "title": "Instellingen",
