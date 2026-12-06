@@ -25,6 +25,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .const import (
+    CONF_PRICE_FORECAST_ANCHOR,
     CONF_PRICE_FORECAST_DAYS,
     CONF_PRICE_FORECAST_ENTITY,
     CONF_PRICE_FORECAST_MODE,
@@ -48,10 +49,15 @@ from .core.price_forecast import (
     MODE_INDICATIVE,
     MODE_OFF,
     MODES,
+    QUARTER,
     VALUE_LOW,
     VALUES,
+    Anchor,
     Extension,
     Forecast,
+    ForecastSlot,
+    anchor,
+    anchored,
     converted,
     extend_markets,
     parse_dyntarnl,
@@ -117,6 +123,8 @@ class PriceForecastSource:
         self._known: dict[datetime, float] = {}
         """The known (Nord Pool) market prices of the horizon, by quarter start."""
         self.offsets: dict[str, dict[str, Any] | None] = {}
+        self.anchor: Anchor | None = None
+        """§2.5: the level difference at the last known prices (measured always, applied when on)."""
         self._scales: dict[int, float] = {}
         self._scales_at: datetime | None = None
         """§2.1.3 per source: the fixed offset of its last run's first day, or None."""
@@ -131,6 +139,7 @@ class PriceForecastSource:
         self.days: int = int(options.get(CONF_PRICE_FORECAST_DAYS, 1))
         value = options.get(CONF_PRICE_FORECAST_VALUE, VALUE_LOW)
         self.value: str = value if value in VALUES else VALUE_LOW
+        self.anchor_on: bool = bool(options.get(CONF_PRICE_FORECAST_ANCHOR, False))
 
     @property
     def active(self) -> bool:
@@ -228,6 +237,13 @@ class PriceForecastSource:
         else:
             ir.async_delete_issue(self.hass, DOMAIN, ISSUE_FORMAT)
         self._known = {start: market for start, market, indicative in markets if not indicative}
+        # §2.5: align with the last known prices (measured always; applied only when switched on).
+        if self._known:
+            self.anchor = anchor(self._known, forecast.slots, tz)
+            if self.anchor_on and self.anchor.basis != "none":
+                forecast = anchored(forecast, self.anchor.d, max(self._known) + QUARTER)
+        else:
+            self.anchor = None
         # §2.3: the band as learned (after 7 days), per day ahead; worked out once an hour.
         hour = now.replace(minute=0, second=0, microsecond=0)
         if self._scales_at != hour:
@@ -312,6 +328,7 @@ class PriceForecastSource:
         """Per day ahead: mean absolute error (€/kWh, bare), the share inside the band (raw and
         scaled, §2.3) and the order within whole days (§2.2)."""
         rows_by = self._rows(self.runs if runs is None else runs, actual, days)
+        shift = self._run_anchors(self.runs if runs is None else runs, actual, days)
         band = self._rows(self.runs if runs is None else runs, actual, BAND_DAYS)
         out: dict[str, Any] = {}
         for ahead, per_run in sorted(rows_by.items()):
@@ -323,6 +340,10 @@ class PriceForecastSource:
             out[str(ahead)] = {
                 "quarters": len(rows),
                 "mean_error": round(sum(abs(r[1] - r[4]) for r in rows) / len(rows), 4),
+                # §2.5: the error had the run been aligned with the 6 hours of real prices before it.
+                "mean_error_anchored": round(
+                    sum(abs(r[1] + shift(r[0], day) - r[4]) for day, items in per_run.items() for r in items) / len(rows), 4
+                ),
                 "inside_band": round(sum(1 for r in rows if r[2] <= r[4] <= r[3]) / len(rows), 3),
                 "inside_band_raw": scaled_inside(band_rows, 1.0),
                 "band_scale": round(factor, 3),
@@ -334,6 +355,34 @@ class PriceForecastSource:
                 if out[str(ahead)][key] is not None:
                     out[str(ahead)][key] = round(out[str(ahead)][key], 3)
         return out
+
+    def _run_anchors(
+        self, runs: Sequence[dict[str, Any]], actual: Callable[[datetime], float | None], days: int
+    ) -> Callable[[datetime, str], float]:
+        """§2.5 measured on the kept runs: per run the shift ``anchored`` would have given each
+        quarter, from the real prices of the 6 hours before its first quarter."""
+        since = (dt_util.now().date() - timedelta(days=days)).isoformat()
+        tz = dt_util.get_default_time_zone()
+        found: dict[str, tuple[float, datetime]] = {}
+        for run in runs:
+            if run.get("day", "") < since or not run.get("slots"):
+                continue
+            slots = [
+                ForecastSlot(t, t + QUARTER, market, low, high, True)
+                for start, market, low, high in run["slots"]
+                if (t := datetime.fromisoformat(start))
+            ]
+            first = min(s.start for s in slots)
+            known = {t: v for i in range(1, 25) if (v := actual(t := first - QUARTER * i)) is not None}
+            a = anchor(known, slots, tz)
+            found[run["day"]] = (a.d, first)
+
+        def shift(moment: datetime, day: str) -> float:
+            d, first = found.get(day, (0.0, moment))
+            w = max(0.0, 1.0 - max((moment - first).total_seconds(), 0.0) / 86400)
+            return d * w
+
+        return shift
 
     def band_scales(self, runs: Sequence[dict[str, Any]]) -> dict[int, float]:
         """§2.3: per day ahead the learned band factor, only with ``BAND_MIN_DAYS`` days of runs."""
@@ -472,6 +521,11 @@ class PriceForecastSource:
             "first": None if ext is None or not ext.used else ext.used[0].start.isoformat(),
             "last": None if ext is None or not ext.used else ext.used[-1].start.isoformat(),
             "made": None if forecast is None or forecast.made is None else forecast.made.isoformat(),
+            # §2.5: hours between the run and its first used quarter, and the alignment.
+            "run_age_h": None
+            if ext is None or not ext.used or forecast is None or forecast.made is None
+            else round((ext.used[0].start - forecast.made).total_seconds() / 3600, 1),
+            "anchor": None if self.anchor is None else {**self.anchor.as_dict(), "applied": self.anchor_on and self.anchor.basis != "none"},
             "reason": None if ext is None else ext.reason,
             "issues": [] if forecast is None else forecast.issues,
             "band_all_in": 0 if forecast is None else forecast.band_all_in,

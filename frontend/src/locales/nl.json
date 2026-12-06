@@ -644,6 +644,11 @@
         "help": "Laag is voorzichtig: niet laden op een optimistische verwachting.",
         "more": "jeroen.nl geeft een band van 80 % (p10–p90). Laag gebruikt p10 voor inkoop en teruglevering, zodat de planner niet laadt voor, of energie vasthoudt voor, een piek die misschien niet komt. Midden gebruikt de verwachte waarde. Zonder band geldt de verwachte waarde."
       },
+      "price_forecast_anchor": {
+        "label": "Aansluiten op bekende prijzen",
+        "help": "Verwachting naar het niveau van de laatste echte prijzen.",
+        "more": "Een verwachting van gisteren kan een dag te duur of te goedkoop zijn. ZEPHYR meet het verschil tussen de laatste 6 uur echte prijzen en wat de verwachting voor die uren zei, en schuift de verwachting daarmee op: het volle verschil bij het eerste onbekende kwartier, na 24 uur niets meer. Zo is er geen trap om middernacht. Uit: ZEPHYR meet alleen of het zou helpen (diagnose: mean_error_anchored)."
+      },
       "p1_l1_entity": {
         "label": "Vermogen fase L1",
         "help": "Optioneel: vermogen op fase L1. Bij twee P1-sensoren de afname op L1.",

@@ -644,6 +644,11 @@
         "help": "Low is careful: no charging on an optimistic guess.",
         "more": "jeroen.nl gives an 80 % band (p10–p90). Low uses p10 for buying and export, so the planner does not charge for, or hold energy for, a peak that may not come. Middle uses the expected value. Without a band the expected value applies."
       },
+      "price_forecast_anchor": {
+        "label": "Align with known prices",
+        "help": "The forecast at the level of the last real prices.",
+        "more": "A forecast from yesterday can be a day too dear or too cheap. ZEPHYR measures the difference between the last 6 hours of real prices and what the forecast said for those hours, and shifts the forecast by it: the full difference at the first unknown quarter, nothing after 24 hours. So there is no step at midnight. Off: ZEPHYR only measures whether it would help (diagnostics: mean_error_anchored)."
+      },
       "p1_l1_entity": {
         "label": "Power phase L1",
         "help": "Optional: power on phase L1. With two P1 sensors, the import on L1.",
