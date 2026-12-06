@@ -82,7 +82,17 @@ from .const import (
     SCAN_INTERVAL_ACTIVE,
     SCAN_INTERVAL_IDLE,
 )
-from .core.aircos import AircoConfig, MeterGroup, aircos_from_options, meter_groups, meter_kind, meter_value, not_from_battery
+from .core.aircos import (
+    AircoConfig,
+    MeterGroup,
+    PowerShare,
+    aircos_from_options,
+    configured_power_pairs,
+    meter_groups,
+    meter_kind,
+    meter_value,
+    not_from_battery,
+)
 from .core.device_table import min_power_floor, min_power_of
 from .core.engine import DEFAULT_GROUP_FUSE, Mode, SetView, StepResult, ZephyrEngine
 from .core.excluded_load import ExcludedLoad, ExcludedLoads, exclusion_for_controller
@@ -296,6 +306,11 @@ class ZephyrControl:
         self.excluded: ExcludedLoads | None = (
             ExcludedLoads((a.id, group_loads[g.key]) for g in self.airco_groups for a in g.members) if self.aircos else None
         )
+        # OPDRACHT-airco-buitenunit-stroom: meters of several counters that report one outdoor unit.
+        self.power_share = PowerShare()
+        self.power_share.fixed = configured_power_pairs(self.airco_groups, self._devices_of(self.airco_groups))
+        self._power_groups: list[tuple[list[str], str]] = []
+        self._apply_power_groups()
         self.excluded_energy: str | None = self.aircos[0].energy_entity if self.aircos else None
         self.excluded_climate: str | None = self.aircos[0].climate_entity if self.aircos else None
         self.airco_meter_units: dict[str, str | None] = {}
@@ -674,6 +689,49 @@ class ZephyrControl:
         if self.solar_energy:
             return self.solar_counter.power(time.monotonic()), True
         return None, False
+
+    def _devices_of(self, groups: list[MeterGroup]) -> dict[str, str | None]:
+        from homeassistant.helpers import entity_registry as er
+
+        registry = er.async_get(self.hass)
+        out: dict[str, str | None] = {}
+        for group in groups:
+            if group.power_entity and (entry := registry.async_get(group.power_entity)) is not None:
+                out[group.power_entity] = entry.device_id
+        return out
+
+    def _apply_power_groups(self) -> None:
+        groups = self.power_share.groups()
+        if groups == self._power_groups:
+            return
+        self._power_groups = groups
+        if self.excluded is not None:
+            members = {g.key: [a.id for a in g.members] for g in self.airco_groups}
+            self.excluded.set_power_groups([[a for key in keys for a in members.get(key, [key])] for keys, _how in groups])
+        if groups:
+            LOGGER.info("Air conditioners on one outdoor unit: %s", groups)
+
+    def _sample_power_share(self, now: float) -> None:
+        """OPDRACHT-airco-buitenunit-stroom: compare the meters of the counters (W or A)."""
+        if self.excluded is None or len([g for g in self.airco_groups if g.power_entity]) < 2:
+            return
+        readings = {}
+        for g in self.airco_groups:
+            if g.power_entity and g.key in self.excluded.loads:
+                load = self.excluded.loads[g.key]
+                readings[g.key] = load.meter_reading(now)
+        self.power_share.observe(now, readings)
+        self._apply_power_groups()
+
+    def power_shared_with(self) -> dict[str, dict[str, Any]]:
+        """Per air conditioner the others on the same outdoor unit and how that was found."""
+        members = {g.key: [a.id for a in g.members] for g in self.airco_groups}
+        out: dict[str, dict[str, Any]] = {}
+        for keys, how in self._power_groups:
+            ids = [a for key in keys for a in members.get(key, [key])]
+            for airco_id in ids:
+                out[airco_id] = {"with": [o for o in ids if o != airco_id], "how": how}
+        return out
 
     def _airco_entities(self) -> dict[str, list[tuple[str, str]]]:
         """Entity → (meter group, role) for every entity of every meter group. The climate of each
@@ -1662,6 +1720,7 @@ class ZephyrControl:
         if self.engine.mode is Mode.FORECAST and planner is not None:
             plan_action = planner.action_at(dt_util.utcnow())
             plan_idle = plan_action is not None and planner.idle_at(dt_util.utcnow())
+        self._sample_power_share(now)
         excluded = self.excluded.power(now) if self.excluded is not None else 0.0
         self._track_peaks()
         self._read_meter_peak()

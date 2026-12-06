@@ -1,0 +1,2 @@
+### Air conditioners on one outdoor unit: power once
+Indoor units with their own energy counter whose power or current sensor reports the outdoor unit are now recognised: the same sensor, the same device, or the same reading for half an hour. ZEPHYR then counts the outdoor unit's power once (also for what the battery may not feed); the kWh stay per unit. The diagnostics show `power_shared_with` and how it was found.

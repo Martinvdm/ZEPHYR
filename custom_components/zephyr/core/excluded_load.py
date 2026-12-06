@@ -200,6 +200,10 @@ class ExcludedLoad:
     def _voltage(self, now: float) -> float:
         return self._valid(self._volts, self._volts_lost, now) or VOLTS
 
+    def meter_reading(self, now: float) -> float | None:
+        """The meter's own reading (W or A) while valid; to compare meters (one outdoor unit)."""
+        return self._valid(self._meter, self._meter_lost, now)
+
     def measured_power(self, now: float) -> float | None:
         """W from the meter (power, or current × voltage × power factor); None without one."""
         value = self._valid(self._meter, self._meter_lost, now)
@@ -291,10 +295,13 @@ class ExcludedLoads:
     The controller and the planner see the sum; an air conditioner with a problem (counter
     away) only drops out itself."""
 
-    __slots__ = ("loads",)
+    __slots__ = ("loads", "power_groups")
 
     def __init__(self, loads: Iterable[tuple[str, ExcludedLoad]]) -> None:
         self.loads: dict[str, ExcludedLoad] = dict(loads)
+        self.power_groups: list[list[ExcludedLoad]] = []
+        """OPDRACHT-airco-buitenunit-stroom: loads whose meters report one outdoor unit (each the
+        whole unit's power); their power counts once, their kWh stay per counter."""
         """By air conditioner id. Air conditioners that share a meter (multi-split) share one load:
         the sums below count it once (OPDRACHT-airco-gedeelde-meter)."""
 
@@ -304,8 +311,31 @@ class ExcludedLoads:
             seen.setdefault(id(load), load)
         return list(seen.values())
 
+    def set_power_groups(self, groups: Iterable[Iterable[str]]) -> None:
+        """Ids of air conditioners per outdoor unit (from ``aircos.PowerShare``)."""
+        out = []
+        for ids in groups:
+            loads: dict[int, ExcludedLoad] = {}
+            for key in ids:
+                if key in self.loads:
+                    loads.setdefault(id(self.loads[key]), self.loads[key])
+            if len(loads) > 1:
+                out.append(list(loads.values()))
+        self.power_groups = out
+
+    def _per_unit(self) -> list[list[ExcludedLoad]]:
+        """The unique loads, those on one outdoor unit together."""
+        grouped = {id(load) for group in self.power_groups for load in group}
+        return [*self.power_groups, *([load] for load in self.unique() if id(load) not in grouped)]
+
     def power(self, now: float) -> float:
-        return sum(load.power(now) for load in self.unique())
+        """W the battery may not feed; an outdoor unit once: its power when any of its units runs in
+        a blocked mode (each meter reports the whole unit, an idle unit 0 W)."""
+        total = 0.0
+        for group in self._per_unit():
+            if any(load.active() for load in group):
+                total += max(load.used_power(now) for load in group)
+        return total
 
     def active(self) -> bool:
         return any(load.active() for load in self.unique())
@@ -323,8 +353,8 @@ class ExcludedLoads:
         return {key: load.measured_total for key, load in self.loads.items()}
 
     def used_power(self, now: float) -> float:
-        """Measured use of all air conditioners (W), each meter once."""
-        return sum(load.used_power(now) for load in self.unique())
+        """Measured use of all air conditioners (W), each meter once, an outdoor unit once."""
+        return sum(max(load.used_power(now) for load in group) for group in self._per_unit())
 
     @property
     def first(self) -> ExcludedLoad:

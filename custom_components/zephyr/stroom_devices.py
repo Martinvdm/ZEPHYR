@@ -351,6 +351,7 @@ class StroomDevices:
             )
         if control is not None and control.excluded is not None:
             now_m = time.monotonic()
+            power_shared = control.power_shared_with()
             for airco in control.aircos:
                 load = control.excluded.loads[airco.id]
                 used = None if aircos_today_kwh is None else aircos_today_kwh.get(airco.id, 0.0)
@@ -370,6 +371,9 @@ class StroomDevices:
                         "blocked_modes": sorted(load.blocked_modes),
                         # A shared meter (multi-split): power and kWh are of the whole meter, once.
                         "shared_with": shared.get(airco.id, []),
+                        # OPDRACHT-airco-buitenunit-stroom: own counter (kWh per unit), but the power
+                        # is that of the outdoor unit: the panel splits the power only.
+                        "power_shared_with": power_shared.get(airco.id, {}).get("with", []),
                         # Per indoor unit its own climate state: a shared meter cannot tell them apart.
                         "hvac": self._hvac(airco.climate_entity),
                     }
