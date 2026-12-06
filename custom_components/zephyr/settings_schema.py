@@ -252,7 +252,7 @@ FIELDS: Final[tuple[Field, ...]] = (
     Field(CONF_PRICE_FORECAST_DAYS, "sources", "number", 1, "d", 0, 2, 1, show_if=_HAS_FORECAST, section="prices"),
     Field(CONF_PRICE_FORECAST_VALUE, "sources", "select", "low", options=("low", "mid"), show_if=_HAS_FORECAST, section="prices"),
     Field(CONF_PRICE_FORECAST_ANCHOR, "sources", "bool", False, show_if=_HAS_FORECAST, section="prices"),
-    Field(CONF_SOLAR_ENERGY, "sources", "entity", device_class="energy", optional=True, reload=True, section="solar"),
+    Field(CONF_SOLAR_ENERGY, "sources", "entities", device_class="energy", optional=True, reload=True, section="solar"),
     Field(CONF_SOLAR_POWER, "sources", "entities", device_class="power", optional=True, section="solar"),
     # OPDRACHT-zonneladen-instelbaar: charging from solar starts and stops calmly; 0 = off. Live (1-12: under Sources → Solar).
     Field(CONF_SOLAR_START_POWER, "sources", "number", _S.solar_start_power, "W", 0, 1000, 10, section="solar"),

@@ -28,7 +28,6 @@ from .const import (
     CONF_COST_EXPORT_COUNTERS,
     CONF_COST_IMPORT_COUNTERS,
     CONF_PRICE_ENTITY,
-    CONF_SOLAR_ENERGY,
     DOMAIN,
     LOGGER,
 )
@@ -70,6 +69,7 @@ from .core.quarter_fill import (
 from .core.solar_history import energy_kwh
 from .core.tariff_table import billed_market
 from .prices import price_state
+from .solar_counters import solar_counter_entities
 
 if TYPE_CHECKING:
     from . import ZephyrRuntime
@@ -155,7 +155,8 @@ class CostRecorder:
         self.runtime = runtime
         self.tariffs = tariffs
         self.price_entity: str | None = options.get(CONF_PRICE_ENTITY)
-        self.solar_entity: str | None = options.get(CONF_SOLAR_ENERGY)
+        self.solar_entities: list[str] = solar_counter_entities(options)
+        """The solar production counters (OPDRACHT-zonteller-meerdere): per counter its own delta."""
         self.import_counters: list[str] = list(options.get(CONF_COST_IMPORT_COUNTERS) or [])
         self.export_counters: list[str] = list(options.get(CONF_COST_EXPORT_COUNTERS) or [])
         self.meter = QuarterMeter()
@@ -360,8 +361,8 @@ class CostRecorder:
             # The meter counted on while HA was off: from the last boundary before up to now.
             gap_totals["import_kwh"] = self._counter_since(self.import_counters, boundary, since)
             gap_totals["export_kwh"] = self._counter_since(self.export_counters, boundary, since)
-        if since is not None and self.solar_entity:
-            gap_totals["solar_ext_kwh"] = self._counter_since([self.solar_entity], boundary, since)
+        if since is not None and self.solar_entities:
+            gap_totals["solar_ext_kwh"] = self._counter_since(self.solar_entities, boundary, since)
         imp, exp = measured.import_kwh, measured.export_kwh
         grid_share = measured.grid_seconds / QUARTER_SECONDS
         if self.import_counters and self.export_counters:
@@ -382,8 +383,8 @@ class CostRecorder:
             discharge = max(own["discharged"] - filled["discharged"], 0.0)
             set_solar = max(own["solar"] - filled["solar"], 0.0)
         ext: float | None = None
-        if self.solar_entity:
-            ext = self._counter_sum([self.solar_entity], boundary, start)
+        if self.solar_entities:
+            ext = self._counter_sum(self.solar_entities, boundary, start)
         totals = self.runtime.totals()
         local_start = dt_util.as_local(start)
         daylight = is_up(self.hass, start + timedelta(seconds=QUARTER_SECONDS / 2))
@@ -423,12 +424,12 @@ class CostRecorder:
             "charge_kwh": (Part(charge, battery_share), "set", True),
             "discharge_kwh": (Part(discharge, battery_share), "set", True),
         }
-        if self.solar_entity:
+        if self.solar_entities:
             parts["solar_ext_kwh"] = (Part(ext or 0.0, 0.0 if ext is None else 1.0), "solar_counter", daylight)
         for name in list(fill.methods):
             parts.pop(name, None)  # set from a counter total over the interruption
         values: dict[str, float] = {"import_kwh": imp, "export_kwh": exp, "charge_kwh": charge, "discharge_kwh": discharge}
-        if self.solar_entity and ext is not None:
+        if self.solar_entities and ext is not None:
             values["solar_ext_kwh"] = ext
         basis: dict[str, list[float]] = {}
         for name, (part, cause, allowed) in parts.items():
@@ -451,10 +452,10 @@ class CostRecorder:
         imp, exp = values["import_kwh"], values["export_kwh"]
         charge, discharge = values["charge_kwh"], values["discharge_kwh"]
         solar: float | None = None
-        if self.solar_entity:
+        if self.solar_entities:
             ext = values["solar_ext_kwh"]
             solar = ext + set_solar
-        measured_share = min(grid_share, battery_share, 1.0 if ext is not None or not self.solar_entity else 0.0)
+        measured_share = min(grid_share, battery_share, 1.0 if ext is not None or not self.solar_entities else 0.0)
         coverage = measured_share if fill.status == "missing" else 1.0
         pools_before = self.pools.as_dict()
         record = evaluate(
@@ -488,7 +489,7 @@ class CostRecorder:
                 **fill.as_record(),
             }
         )
-        if self.solar_entity:
+        if self.solar_entities:
             record["solar_ext_kwh"] = None if ext is None else round(ext, 4)
         if market is None and self.price_entity:
             # No price at all yet (start of a new log): mark it; ``_retry_prices`` fills it later.
@@ -529,7 +530,7 @@ class CostRecorder:
             }
             self._airco_totals, self._airco_measured = by_id, measured_by_id
         if self.runtime.planner is not None:
-            record.update(self.runtime.planner.quarter_closed(start, record, self.solar_entity is not None))
+            record.update(self.runtime.planner.quarter_closed(start, record, bool(self.solar_entities)))
         if self.runtime.control is not None:
             record.update(self.runtime.control.plan_execution.take(start))
         self._open(boundary)
@@ -713,7 +714,7 @@ class CostRecorder:
             flat,
             daylight_of=lambda moment: is_up(self.hass, moment),
             capacity_kwh=self.runtime.totals().capacity_kwh,
-            solar=self.solar_entity is not None,
+            solar=bool(self.solar_entities),
             statistics=statistics,
             grid_counted=grid_counted,
             tariffs_for=self.tariffs.tariffs_for,
@@ -1143,7 +1144,7 @@ class CostRecorder:
             # The own counters fill the battery over a restart (T2); their gap lands in these quarters.
             after.pop("charge_kwh")
             after.pop("discharge_kwh")
-        if not self.solar_entity:
+        if not self.solar_entities:
             after.pop("solar_ext_kwh")
         history = [{f: self._history(q, f) for f in after} for q in missed]
         fills = fill_gap(before, after, count, gap_totals, daylight, history)
@@ -1153,7 +1154,7 @@ class CostRecorder:
             if self.runtime.energy is not None:
                 fill.methods.setdefault("charge_kwh", "counter")
                 fill.methods.setdefault("discharge_kwh", "counter")
-            ext = v.get("solar_ext_kwh") if self.solar_entity else None
+            ext = v.get("solar_ext_kwh") if self.solar_entities else None
             local = dt_util.as_local(quarter)
             market = market_price(state, quarter)
             source = "nordpool" if market is not None else None
@@ -1191,7 +1192,7 @@ class CostRecorder:
                     **fill.as_record(),
                 }
             )
-            if self.solar_entity:
+            if self.solar_entities:
                 record["solar_ext_kwh"] = None if ext is None else round(ext, 4)
             if source is not None:
                 record["price_source"] = source
@@ -1466,7 +1467,7 @@ class CostRecorder:
         first: date,
         charge_entity: str,
         discharge_entity: str,
-        solar_entity: str | None,
+        solar_entities: list[str],
         price_entity: str | None,
         soc_entity: str | None = None,
         capacity_kwh: float | None = None,
@@ -1484,7 +1485,7 @@ class CostRecorder:
         end = datetime.combine(end_day, datetime.min.time(), tz)
         counters = [*self.import_counters, *self.export_counters, charge_entity, discharge_entity]
         from_sensor = price_entity if price_entity and price_entity != PRICE_ENERGYZERO else None
-        ids = [*counters, *([solar_entity] if solar_entity else []), *([from_sensor] if from_sensor else [])]
+        ids = [*counters, *solar_entities, *([from_sensor] if from_sensor else [])]
         if soc_entity and capacity_kwh:
             ids.append(soc_entity)
         stats = await hourly_statistics(self.hass, start, end, list(dict.fromkeys(ids)))
@@ -1516,7 +1517,7 @@ class CostRecorder:
             self.export_counters,
             lambda moment: series[charge_entity].get(moment),
             lambda moment: series[discharge_entity].get(moment),
-            solar_entity,
+            solar_entities,
             price_entity,
             (lambda moment: None if (soc := series[soc_entity].get(moment)) is None else soc / 100 * capacity_kwh)
             if soc_entity and capacity_kwh
@@ -1749,7 +1750,7 @@ class CostRecorder:
         return {
             "tariffs": self.tariffs.diagnostics(),
             "price_entity": self.price_entity,
-            "solar_entity": self.solar_entity,
+            "solar_counters": len(self.solar_entities),
             "import_counters": self.import_counters,
             "export_counters": self.export_counters,
             "open_quarter": None if self.open_start is None else self.open_start.isoformat(),

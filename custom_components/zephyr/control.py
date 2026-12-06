@@ -62,7 +62,6 @@ from .const import (
     CONF_PEAK_SHAVING,
     CONF_PEAK_TARGET,
     CONF_PRICE_ENTITY,
-    CONF_SOLAR_ENERGY,
     CONF_SOLAR_MIN_ON,
     CONF_SOLAR_POWER,
     CONF_SOLAR_START_POWER,
@@ -122,6 +121,7 @@ from .core.test_summary import IdleSmall, summarize
 from .core.zensdk import GRID_OFF_OFF, GRID_OFF_ON, offgrid_command, power_command, standby_command
 from .handover import Handover, park, take
 from .log_file import FLUSH_EVERY, MAX_LINES, LogFile
+from .solar_counters import solar_counter_entities, solar_counter_total
 from .writer import HOUR, SetWriter
 
 if TYPE_CHECKING:
@@ -346,7 +346,7 @@ class ZephyrControl:
         """Commands that kept running after a restart in shadow mode and were stopped (diagnostics)."""
         # Solar the sets do not see (panel *Nu*): inverter power sensors, else an estimate from the counter.
         self.solar_power_entities: list[str] = list(options.get(CONF_SOLAR_POWER) or [])
-        self.solar_energy: str | None = options.get(CONF_SOLAR_ENERGY)
+        self.solar_energy: list[str] = solar_counter_entities(options)
         self.solar_counter = CounterPower()
         self.zero = ZeroScore()
         self.regulation = RegulationLog()
@@ -602,8 +602,8 @@ class ZephyrControl:
             unsubs.append(async_track_time_interval(self.hass, self._save_aircos, timedelta(minutes=5)))
             self.hass.async_create_task(self._restore_aircos(), "zephyr: restore the air conditioners")
         if self.solar_energy:
-            unsubs.append(async_track_state_change_event(self.hass, [self.solar_energy], self._on_solar_energy))
-            self._solar_energy_state(self.hass.states.get(self.solar_energy))
+            unsubs.append(async_track_state_change_event(self.hass, self.solar_energy, self._on_solar_energy))
+            self._solar_energy_total()
         if self.p1_pair or self.p1_entity:
             ir.async_delete_issue(self.hass, DOMAIN, issue_id)
         else:
@@ -677,19 +677,14 @@ class ZephyrControl:
     # --- inputs -----------------------------------------------------------------
 
     @callback
-    def _on_solar_energy(self, event: Event[EventStateChangedData]) -> None:
-        self._solar_energy_state(event.data["new_state"])
+    def _on_solar_energy(self, _event: Event[EventStateChangedData]) -> None:
+        self._solar_energy_total()
 
-    def _solar_energy_state(self, state: State | None) -> None:
-        if state is None:
-            return
-        try:
-            kwh = float(state.state)
-        except ValueError:
-            return
-        if state.attributes.get("unit_of_measurement") == UnitOfEnergy.WATT_HOUR:
-            kwh /= 1000
-        self.solar_counter.observe(kwh, time.monotonic())
+    def _solar_energy_total(self) -> None:
+        """The total of the solar counters; nothing while one of them is not readable."""
+        kwh = solar_counter_total(self.hass, self.solar_energy)
+        if kwh is not None:
+            self.solar_counter.observe(kwh, time.monotonic())
 
     def external_solar(self) -> tuple[float | None, bool]:
         """Solar power (W) the sets do not see, and whether it is an estimate from the counter.

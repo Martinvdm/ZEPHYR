@@ -480,7 +480,7 @@ async def test_solar_savings_split(hass: HomeAssistant, fake_sets: FakeSets, fre
     # with the solar bonus) and battery; direct + export = Z0 − Z1.
     solar = "sensor.solar_total"
     hass.states.async_set(solar, "50.0", ENERGY)
-    entry = await _setup(hass, fake_sets, freezer, solar_energy_entity=solar, tariff_supplier="zonneplan")
+    entry = await _setup(hass, fake_sets, freezer, solar_energy_entities=[solar], tariff_supplier="zonneplan")
     await _run(hass, freezer, 10)
     hass.states.async_set(solar, "50.3", ENERGY)  # 0.3 kWh solar in the quarter, house imports 400 W
     await _run(hass, freezer, 900, -200.0)
@@ -521,7 +521,7 @@ async def test_solar_counter_glitch_counts_nothing(hass: HomeAssistant, fake_set
     # OPDRACHT-teller-sprong: the counter reports 0 for a moment and then its reading again.
     solar = "sensor.solar_total"
     hass.states.async_set(solar, "5559.0", ENERGY)
-    entry = await _setup(hass, fake_sets, freezer, solar_energy_entity=solar)
+    entry = await _setup(hass, fake_sets, freezer, solar_energy_entities=[solar])
     costs = entry.runtime_data.costs
     await _run(hass, freezer, 10)
     hass.states.async_set(solar, "5559.2", ENERGY)
@@ -546,7 +546,7 @@ async def test_solar_counter_glitch_counts_nothing(hass: HomeAssistant, fake_set
 async def test_stored_counter_jump_repaired_once(hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory) -> None:
     solar = "sensor.solar_total"
     hass.states.async_set(solar, "100.0", ENERGY)
-    entry = await _setup(hass, fake_sets, freezer, solar_energy_entity=solar)
+    entry = await _setup(hass, fake_sets, freezer, solar_energy_entities=[solar])
     await _run(hass, freezer, 10)
     for i in range(4):
         hass.states.async_set(solar, f"{100.2 + 0.2 * i:.1f}", ENERGY)
@@ -589,7 +589,7 @@ async def test_whole_log_completed_once_after_the_update(hass: HomeAssistant, fa
     # were incomplete stayed "without data" for good; quarters without solar hid the period's solar.
     solar = "sensor.solar_total"
     hass.states.async_set(solar, "100.0", ENERGY)
-    entry = await _setup(hass, fake_sets, freezer, solar_energy_entity=solar)
+    entry = await _setup(hass, fake_sets, freezer, solar_energy_entities=[solar])
     await _run(hass, freezer, 10)
     for i in range(6):
         hass.states.async_set(solar, f"{100.2 + 0.2 * i:.1f}", ENERGY)

@@ -491,11 +491,6 @@
         "help": "Solcast: Forecast today or tomorrow (ZEPHYR reads both days), with half-hour detail. Empty: the solar forecast of HA's Energy dashboard.",
         "more": "Recommended: Solcast (free for home use), most precise per half hour. Pick Forecast today or Forecast tomorrow; ZEPHYR adds the other day itself. Not Forecast remaining today (no half-hour detail). Leaving it empty works with any source in HA's Energy dashboard (Forecast.Solar, Open-Meteo …), per hour. Without a forecast the planner uses yesterday's yield."
       },
-      "solar_energy_entity": {
-        "label": "Solar counter",
-        "help": "Production in kWh (increasing).",
-        "more": "Your inverter's increasing kWh counter, e.g. Lifetime energy of SolarEdge. The same as Solar panels in the Energy dashboard. Used for house consumption, the cost log and tuning the solar forecast."
-      },
       "excluded_energy_entity": {
         "label": "Air conditioner: energy counter",
         "help": "kWh counter of a load the battery may not feed.",
@@ -615,6 +610,11 @@
         "label": "Switch",
         "help": "Turns the inverter off while the export price is negative.",
         "more": "A switch that makes your inverter stop exporting, e.g. a template switch that sets your inverter's export limit. ZEPHYR turns it on at a negative export price and off again afterwards. Choose this or the power limit."
+      },
+      "solar_energy_entities": {
+        "label": "Solar counters",
+        "help": "Increasing kWh counters of your inverters, summed.",
+        "more": "The increasing kWh counters of your inverters, e.g. Lifetime energy of SolarEdge; several (an inverter plus micro-inverters) are summed. The same as under Solar panels in the Energy dashboard. Used for the house consumption, the cost log and correcting the solar forecast. When one counter is briefly unknown, ZEPHYR skips that reading."
       },
       "solar_power_entities": {
         "label": "Solar panel power",

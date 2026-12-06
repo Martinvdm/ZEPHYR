@@ -19,8 +19,9 @@ from homeassistant.helpers.event import async_track_time_change, async_track_tim
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
-from .const import CONF_SOLAR_ENERGY, CONF_SOLAR_FORECAST, DOMAIN, LOGGER
-from .core.solar_history import ForecastPeriod, SolarHistory, energy_kwh, parse_detailed_forecast, periods_from_wh_hours
+from .const import CONF_SOLAR_FORECAST, DOMAIN, LOGGER
+from .core.solar_history import ForecastPeriod, SolarHistory, parse_detailed_forecast, periods_from_wh_hours
+from .solar_counters import counters_view, solar_counter_entities, solar_counter_total
 
 STORAGE_VERSION = 1
 FORECAST_AT = (23, 0, 30)
@@ -52,7 +53,7 @@ class SolarRecorder:
     def __init__(self, hass: HomeAssistant, entry_id: str, options: dict[str, Any]) -> None:
         self.hass = hass
         self.forecast_entity: str | None = options.get(CONF_SOLAR_FORECAST)
-        self.energy_entity: str | None = options.get(CONF_SOLAR_ENERGY)
+        self.energy_entities: list[str] = solar_counter_entities(options)
         self.history = SolarHistory()
         self._store: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry_id}.solar_history")
         self._energy_periods: list[ForecastPeriod] = []
@@ -121,7 +122,7 @@ class SolarRecorder:
     async def async_start(self) -> Callable[[], None]:
         self.history = SolarHistory.from_dict(await self._store.async_load())
         unsubs: list[Callable[[], None]] = []
-        if self.energy_entity:
+        if self.energy_entities:
             unsubs.append(async_track_time_change(self.hass, self._on_hour, minute=0, second=5))
         hour, minute, second = FORECAST_AT
         unsubs.append(async_track_time_change(self.hass, self._on_evening, hour=hour, minute=minute, second=second))
@@ -151,16 +152,9 @@ class SolarRecorder:
         self.record_forecast(dt_util.as_local(now))
 
     def record_counter(self, local_now: datetime) -> None:
-        assert self.energy_entity is not None
-        state = self.hass.states.get(self.energy_entity)
-        if state is None:
-            return
-        try:
-            kwh = energy_kwh(float(state.state), state.attributes.get("unit_of_measurement"))
-        except ValueError:
-            return
+        kwh = solar_counter_total(self.hass, self.energy_entities)
         if kwh is None:
-            return
+            return  # no counter, or one is not readable: skip this hour
         self.history.record_counter(local_now.date().isoformat(), local_now.hour, kwh)
         self._store.async_delay_save(self.history.as_dict, 10)
 
@@ -183,7 +177,7 @@ class SolarRecorder:
             "forecast_entity": self.forecast_entity,
             "forecast_source": self.source,
             "energy_sources": self.energy_sources,
-            "energy_entity": self.energy_entity,
+            "energy_counters": counters_view(self.hass, self.energy_entities),
             "days_stored": len(self.history.days),
             "summary": self.history.summary(60),
             "recent": {day: self.history.days[day] for day in recent},

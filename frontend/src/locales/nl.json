@@ -491,11 +491,6 @@
         "help": "Solcast: Voorspelling vandaag of morgen (ZEPHYR leest beide dagen), met detail per half uur. Leeg: de zonverwachting uit het Energie-dashboard van HA.",
         "more": "Aanrader: Solcast (gratis voor thuis), het meest precies per half uur. Kies Voorspelling vandaag of Voorspelling morgen; ZEPHYR leest de andere dag er zelf bij. Niet Resterend vandaag (dat heeft geen detail per half uur). Leeg laten werkt met elke bron in het Energie-dashboard (Forecast.Solar, Open-Meteo …), per uur. Zonder verwachting neemt de planner de opbrengst van gisteren."
       },
-      "solar_energy_entity": {
-        "label": "Zonnepanelen-teller",
-        "help": "Opbrengst in kWh (oplopend).",
-        "more": "De oplopende kWh-teller van je omvormer, bijv. Lifetime energy van SolarEdge. Dezelfde als in het Energie-dashboard bij Zonnepanelen. Gebruikt voor het huisverbruik, het kostenlogboek en het bijstellen van de zonverwachting."
-      },
       "excluded_energy_entity": {
         "label": "Airco: energieteller",
         "help": "kWh-teller van een verbruiker die niet uit de accu mag.",
@@ -615,6 +610,11 @@
         "label": "Schakelaar",
         "help": "Zet de omvormer uit zolang de terugleverprijs negatief is.",
         "more": "Een schakelaar die je omvormer laat stoppen met terugleveren, bijv. een sjabloon-schakelaar die de exportbegrenzing van je omvormer zet. ZEPHYR zet hem aan bij een negatieve terugleverprijs en daarna weer uit. Kies dit óf de vermogensbegrenzing."
+      },
+      "solar_energy_entities": {
+        "label": "Zonnepanelen-tellers",
+        "help": "Oplopende kWh-tellers van je omvormers, worden opgeteld.",
+        "more": "De oplopende kWh-tellers van je omvormers, bijv. Lifetime energy van SolarEdge; meerdere (omvormer plus micro-omvormers) worden opgeteld. Dezelfde als in het Energie-dashboard bij Zonnepanelen. Gebruikt voor het huisverbruik, het kostenlogboek en het bijstellen van de zonverwachting. Is één teller even onbekend, dan slaat ZEPHYR die meting over."
       },
       "solar_power_entities": {
         "label": "Zonnepanelen-vermogen",
