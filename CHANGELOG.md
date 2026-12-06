@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### 0.8.321 — Supplier field stays in place with a note
+- Settings, *Tariffs*: when the tariff table has no amounts for the chosen supplier, the supplier field stays on the right with the note underneath, instead of jumping to the left.
+
 ### 0.8.320 — Net metering ends at local midnight
 Net metering now ends with the local day, as the tariff core decides it: the first quarter of 1 January 2027 (23:00 UTC on 31 December) already counts without net metering. Before, that first hour still counted with it.
 
