@@ -11,7 +11,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from zephyr_core.price_forecast import VALUE_LOW, VALUE_MID, extend_markets, parse_forecast, stale
+from zephyr_core.price_forecast import QUARTER, VALUE_LOW, VALUE_MID, extend_markets, parse_forecast, stale
 
 TZ = ZoneInfo("Europe/Amsterdam")
 Q = timedelta(minutes=15)
@@ -225,3 +225,52 @@ def test_dyntarnl_answer_gives_the_forecast_quarters_bare() -> None:
     assert not one_source.band and one_source.low == one_source.market == one_source.high
     assert forecast.made == datetime(2026, 12, 3, 23, 31, 54, 336960, tzinfo=UTC)
     assert parse_dyntarnl(None).readable is False and parse_dyntarnl({"x": 1}).issues == ["no_records"]
+
+
+# --- §2.5: align with the last known prices (OPDRACHT-prijsverwachting-dyntarnl-rangorde) ----------
+
+
+def _slots(first, quarters, market):  # type: ignore[no-untyped-def]
+    from zephyr_core.price_forecast import ForecastSlot
+
+    return [
+        ForecastSlot(first + QUARTER * i, first + QUARTER * (i + 1), market(i), market(i) - 0.02, market(i) + 0.03, True)
+        for i in range(quarters)
+    ]
+
+
+def test_anchor_on_the_overlap_fades_over_24_hours() -> None:
+    from zephyr_core.price_forecast import Forecast, anchor, anchored
+
+    tz = ZoneInfo("Europe/Amsterdam")
+    start = datetime(2026, 12, 6, 0, 0, tzinfo=UTC)
+    slots = _slots(start, 4 * 48, lambda i: 0.40 + 0.001 * (i % 96))
+    known = {start + QUARTER * i: 0.40 + 0.001 * (i % 96) - 0.20 for i in range(24)}  # 6 h, 0.20 lower
+    a = anchor(known, slots, tz)
+    assert a.basis == "overlap" and a.quarters == 24 and a.d == pytest.approx(-0.20)
+    first_unknown = start + QUARTER * 24
+    out = anchored(Forecast(slots=slots), a.d, first_unknown)
+    by = {s.start: s for s in out.slots}
+    orig = {s.start: s for s in slots}
+    assert by[first_unknown].market - orig[first_unknown].market == pytest.approx(-0.20)
+    assert by[first_unknown + timedelta(hours=12)].market - orig[first_unknown + timedelta(hours=12)].market == pytest.approx(-0.10)
+    assert by[first_unknown + timedelta(hours=24)].market == pytest.approx(orig[first_unknown + timedelta(hours=24)].market)
+    s = by[first_unknown]
+    assert s.high - s.low == pytest.approx(0.05)  # the band moves along, its width stays
+
+
+def test_anchor_by_the_hour_profile_or_none_and_capped() -> None:
+    from zephyr_core.price_forecast import anchor
+
+    tz = ZoneInfo("Europe/Amsterdam")
+    known_start = datetime(2026, 12, 6, 17, 0, tzinfo=UTC)
+    known = {known_start + QUARTER * i: 0.30 for i in range(24)}
+    # A run that starts at midnight: the same hours of the day come a day later.
+    later = _slots(datetime(2026, 12, 6, 23, 0, tzinfo=UTC), 96, lambda i: 0.45)
+    a = anchor(known, later, tz)
+    assert a.basis == "hour_profile" and a.d == pytest.approx(-0.15)
+    short = _slots(datetime(2026, 12, 6, 23, 0, tzinfo=UTC), 4, lambda i: 0.45)
+    none = anchor(known, short, tz)
+    assert none.basis == "none" and none.d == 0.0
+    far = anchor(known, _slots(known_start, 24, lambda i: 0.75), tz)
+    assert far.d == pytest.approx(-0.30)  # |−0.45| capped

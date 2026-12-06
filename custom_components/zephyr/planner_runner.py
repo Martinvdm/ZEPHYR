@@ -177,6 +177,9 @@ class PlanRunner:
 
         self.price_forecast = PriceForecastSource(hass, entry_id, options)
         """Optional jeroen.nl forecast after the known prices (OPDRACHT-prijsvoorspelling-jeroen)."""
+        # OPDRACHT-prijsverwachting: the real market prices and today's tax parts for its checks.
+        self.price_forecast.actual = self._actual_market
+        self.price_forecast.tax_parts = self._tax_parts
         self.profile = LoadProfile()
         self.aircos = not_from_battery(
             aircos_from_options(options, energy_key=CONF_EXCLUDED_ENERGY, climate_key=CONF_EXCLUDED_CLIMATE, list_key=CONF_EXCLUDED_AIRCOS)
@@ -1236,6 +1239,14 @@ class PlanRunner:
             return timeline
         first = ext.used[0].start.isoformat()
         return [{**q, "buy": None, "sell": None} if str(q.get("start", "")) >= first else q for q in timeline]
+
+    def _tax_parts(self) -> tuple[float, float]:
+        """(energy tax excl. VAT, VAT rate) of today, for the forecast checks."""
+        tariffs = self.runtime.tariffs
+        if tariffs is None:
+            return 0.09161, 0.21
+        today = tariffs.tariffs_for(dt_util.now().date())
+        return today.energy_tax, today.vat / 100
 
     def _actual_market(self, moment: datetime) -> float | None:
         """The real (Nord Pool) market price of a past quarter, from the cost log (forecast quality)."""

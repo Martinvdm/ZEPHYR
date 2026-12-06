@@ -159,6 +159,8 @@ CONF_PRICE_FORECAST_ENTITY: Final = "price_forecast_entity"
 CONF_PRICE_FORECAST_MODE: Final = "price_forecast_mode"
 CONF_PRICE_FORECAST_DAYS: Final = "price_forecast_days"
 CONF_PRICE_FORECAST_VALUE: Final = "price_forecast_value"
+CONF_PRICE_FORECAST_ANCHOR: Final = "price_forecast_anchor"
+"""OPDRACHT-prijsverwachting §2.5: shift the forecast to the level of the last known prices (off: only measured)."""
 CONF_PLAN_GRID_CHARGE_COST: Final = "plan_grid_charge_cost"
 CONF_PLAN_CHARGE_START_COST: Final = "plan_charge_start_cost"
 DEFAULT_PLAN_WEAR_COST: Final = 0.01

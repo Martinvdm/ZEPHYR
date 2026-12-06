@@ -25,6 +25,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .const import (
+    CONF_PRICE_FORECAST_ANCHOR,
     CONF_PRICE_FORECAST_DAYS,
     CONF_PRICE_FORECAST_ENTITY,
     CONF_PRICE_FORECAST_MODE,
@@ -32,20 +33,45 @@ from .const import (
     DOMAIN,
     LOGGER,
 )
+from .core.forecast_quality import (
+    BAND_MIN_DAYS,
+    BandRow,
+    band_scale,
+    choose_source,
+    day_metrics,
+    mean_metrics,
+    price_kind,
+    scaled_inside,
+    suspect_offset,
+    to_market,
+)
 from .core.price_forecast import (
     MODE_INDICATIVE,
     MODE_OFF,
     MODES,
+    QUARTER,
     VALUE_LOW,
     VALUES,
+    Anchor,
     Extension,
     Forecast,
+    ForecastSlot,
+    anchor,
+    anchored,
+    converted,
     extend_markets,
     parse_dyntarnl,
     parse_forecast,
+    scaled,
 )
 
 ISSUE_FORMAT: Final = "price_forecast_format"
+ISSUE_OFFSET: Final = "price_forecast_offset"
+"""OPDRACHT-prijsverwachting §2.1.3: a source is off by a known part (e.g. the energy tax)."""
+BAND_DAYS: Final = 14
+"""Days of runs the band scale is learned from (§2.3)."""
+ENERGY_TAX_2026: Final = 0.09161
+"""Fallback when the tariffs are not known yet (the planner gives the day's own)."""
 KEEP_RUNS: Final = timedelta(days=120)
 SAVE_AFTER_HOUR: Final = 6
 SOURCE: Final = {"name": "jeroen.nl", "url": "https://jeroen.nl"}
@@ -85,6 +111,23 @@ class PriceForecastSource:
         """The last DynTarNL forecast (None: not installed or not asked yet)."""
         self.dyntarnl_runs: list[dict[str, Any]] = []
         self.dyntarnl_error: str | None = None
+        self.dyntarnl_kind: str = "market"
+        """§2.1: the kind of DynTarNL's ``price_raw`` (``forecast_quality.KINDS``)."""
+        self.dyntarnl_kind_how: dict[str, Any] = {"how": "documented"}
+        """How the kind was found: ``documented`` (its README: bare, excl. VAT), ``published`` (its
+        published quarters next to the known market price) or ``stored`` (an earlier finding)."""
+        self.tax_parts: Callable[[], tuple[float, float]] = lambda: (ENERGY_TAX_2026, 0.21)
+        """(energy tax excl. VAT, VAT rate) of today; set by the planner from the tariffs."""
+        self.actual: Callable[[datetime], float | None] = lambda _t: None
+        """The real market price of a past quarter (set by the planner, from the cost log)."""
+        self._known: dict[datetime, float] = {}
+        """The known (Nord Pool) market prices of the horizon, by quarter start."""
+        self.offsets: dict[str, dict[str, Any] | None] = {}
+        self.anchor: Anchor | None = None
+        """§2.5: the level difference at the last known prices (measured always, applied when on)."""
+        self._scales: dict[int, float] = {}
+        self._scales_at: datetime | None = None
+        """§2.1.3 per source: the fixed offset of its last run's first day, or None."""
         self.apply_options(options)
 
     def apply_options(self, options: Mapping[str, Any]) -> None:
@@ -96,6 +139,7 @@ class PriceForecastSource:
         self.days: int = int(options.get(CONF_PRICE_FORECAST_DAYS, 1))
         value = options.get(CONF_PRICE_FORECAST_VALUE, VALUE_LOW)
         self.value: str = value if value in VALUES else VALUE_LOW
+        self.anchor_on: bool = bool(options.get(CONF_PRICE_FORECAST_ANCHOR, False))
 
     @property
     def active(self) -> bool:
@@ -105,6 +149,10 @@ class PriceForecastSource:
         data = await self._store.async_load() or {}
         self.runs = [_repair_run(r) for r in data.get("runs", []) if isinstance(r, dict)]
         self.dyntarnl_runs = [r for r in data.get("dyntarnl_runs", []) if isinstance(r, dict)]
+        kind = data.get("dyntarnl_kind")
+        if isinstance(kind, dict) and kind.get("kind"):
+            self.dyntarnl_kind = str(kind["kind"])
+            self.dyntarnl_kind_how = {**(kind.get("how") or {}), "how": "stored"}
         self._loaded = True
 
     def async_start(self) -> Callable[[], None]:
@@ -137,9 +185,25 @@ class PriceForecastSource:
         if response is None:
             return
         self.dyntarnl_error = None
-        forecast = parse_dyntarnl(response)
+        raw = parse_dyntarnl(response)
+        energy_tax, vat = self.tax_parts()
+        # §2.1: what kind of price is price_raw? From its published quarters next to the known price.
+        pairs = [(value, known) for start, value in raw.published if (known := self._known_at(start)) is not None]
+        found = price_kind(pairs, energy_tax, vat)
+        if found is not None and (found[0] != self.dyntarnl_kind or self.dyntarnl_kind_how.get("how") != "published"):
+            self.dyntarnl_kind, self.dyntarnl_kind_how = found
+            LOGGER.info("DynTarNL price kind: %s (%s)", self.dyntarnl_kind, self.dyntarnl_kind_how)
+            if self._loaded:
+                self._store.async_delay_save(self._data, 10)
+        kind = self.dyntarnl_kind
+        forecast = raw if kind == "market" else converted(raw, lambda v: to_market(v, kind, energy_tax, vat))
         self.dyntarnl = forecast
         self._keep_run(forecast, dt_util.utcnow(), self.dyntarnl_runs)
+        self.check_offsets()
+
+    def _known_at(self, start: datetime) -> float | None:
+        known = self._known.get(start)
+        return known if known is not None else self.actual(start)
 
     @property
     def uses_dyntarnl(self) -> bool:
@@ -172,6 +236,24 @@ class PriceForecastSource:
             )
         else:
             ir.async_delete_issue(self.hass, DOMAIN, ISSUE_FORMAT)
+        self._known = {start: market for start, market, indicative in markets if not indicative}
+        # §2.5: align with the last known prices (measured always; applied only when switched on).
+        if self._known:
+            self.anchor = anchor(self._known, forecast.slots, tz)
+            if self.anchor_on and self.anchor.basis != "none":
+                forecast = anchored(forecast, self.anchor.d, max(self._known) + QUARTER)
+        else:
+            self.anchor = None
+        # §2.3: the band as learned (after 7 days), per day ahead; worked out once an hour.
+        hour = now.replace(minute=0, second=0, microsecond=0)
+        if self._scales_at != hour:
+            self._scales = self.band_scales(self.dyntarnl_runs if self.uses_dyntarnl else self.runs)
+            self._scales_at = hour
+            self.check_offsets()
+        scales = self._scales
+        if scales:
+            today = dt_util.as_local(now).date()
+            forecast = scaled(forecast, lambda slot: scales.get((dt_util.as_local(slot.start).date() - today).days))
         self.last = extend_markets(markets, forecast, now, tz, self.days, self.value)
         if not self.uses_dyntarnl:
             self._keep_run(forecast, now, self.runs)
@@ -201,15 +283,19 @@ class PriceForecastSource:
         LOGGER.debug("Price forecast: run of %s kept (%d quarters)", made, len(forecast.slots))
 
     def _data(self) -> dict[str, Any]:
-        return {"runs": self.runs, "dyntarnl_runs": self.dyntarnl_runs}
+        return {
+            "runs": self.runs,
+            "dyntarnl_runs": self.dyntarnl_runs,
+            "dyntarnl_kind": {"kind": self.dyntarnl_kind, "how": self.dyntarnl_kind_how},
+        }
 
-    def quality(
-        self, actual: Callable[[datetime], float | None], days: int = 30, runs: list[dict[str, Any]] | None = None
-    ) -> dict[str, Any]:
-        """Per day ahead: mean absolute error (€/kWh, bare) and the share inside the band."""
+    def _rows(
+        self, runs: Sequence[dict[str, Any]], actual: Callable[[datetime], float | None], days: int
+    ) -> dict[int, dict[str, list[tuple[datetime, float, float, float, float]]]]:
+        """Per day ahead and run: (start, market, low, high, real) of the quarters with a real price."""
         since = (dt_util.now().date() - timedelta(days=days)).isoformat()
-        stats: dict[int, list[tuple[float, bool]]] = {}
-        for run in self.runs if runs is None else runs:
+        out: dict[int, dict[str, list[tuple[datetime, float, float, float, float]]]] = {}
+        for run in runs:
             if run.get("day", "") < since:
                 continue
             run_day = datetime.fromisoformat(run["day"]).date()
@@ -219,25 +305,132 @@ class PriceForecastSource:
                 if real is None:
                     continue
                 ahead = (dt_util.as_local(moment).date() - run_day).days
-                stats.setdefault(ahead, []).append((abs(market - real), low <= real <= high))
-        return {
-            str(ahead): {
+                out.setdefault(ahead, {}).setdefault(run["day"], []).append((moment, market, low, high, real))
+        return out
+
+    @staticmethod
+    def _whole_days(rows: Sequence[tuple[datetime, float, float, float, float]]) -> list[list[tuple[datetime, float, float, float, float]]]:
+        """The rows split per local day, only days with all their quarters (92, 96 or 100)."""
+        per_day: dict[Any, list[tuple[datetime, float, float, float, float]]] = {}
+        for row in rows:
+            per_day.setdefault(dt_util.as_local(row[0]).date(), []).append(row)
+        whole = []
+        for day, items in per_day.items():
+            start = dt_util.start_of_local_day(day)
+            quarters = round((dt_util.start_of_local_day(day + timedelta(days=1)) - start).total_seconds() / 900)
+            if len({r[0] for r in items}) == quarters:
+                whole.append(sorted(items))
+        return whole
+
+    def quality(
+        self, actual: Callable[[datetime], float | None], days: int = 30, runs: list[dict[str, Any]] | None = None
+    ) -> dict[str, Any]:
+        """Per day ahead: mean absolute error (€/kWh, bare), the share inside the band (raw and
+        scaled, §2.3) and the order within whole days (§2.2)."""
+        rows_by = self._rows(self.runs if runs is None else runs, actual, days)
+        shift = self._run_anchors(self.runs if runs is None else runs, actual, days)
+        band = self._rows(self.runs if runs is None else runs, actual, BAND_DAYS)
+        out: dict[str, Any] = {}
+        for ahead, per_run in sorted(rows_by.items()):
+            rows = [r for items in per_run.values() for r in items]
+            whole = [day for items in per_run.values() for day in self._whole_days(items)]
+            band_rows = [BandRow(r[1], r[2], r[3], r[4]) for items in band.get(ahead, {}).values() for r in items]
+            learned = len(band.get(ahead, {})) >= BAND_MIN_DAYS
+            factor = band_scale(band_rows) if learned else 1.0
+            out[str(ahead)] = {
                 "quarters": len(rows),
-                "mean_error": round(sum(e for e, _ in rows) / len(rows), 4),
-                "inside_band": round(sum(1 for _, inside in rows if inside) / len(rows), 3),
+                "mean_error": round(sum(abs(r[1] - r[4]) for r in rows) / len(rows), 4),
+                # §2.5: the error had the run been aligned with the 6 hours of real prices before it.
+                "mean_error_anchored": round(
+                    sum(abs(r[1] + shift(r[0], day) - r[4]) for day, items in per_run.items() for r in items) / len(rows), 4
+                ),
+                "inside_band": round(sum(1 for r in rows if r[2] <= r[4] <= r[3]) / len(rows), 3),
+                "inside_band_raw": scaled_inside(band_rows, 1.0),
+                "band_scale": round(factor, 3),
+                "band_days": len(band.get(ahead, {})),
+                "inside_band_scaled": scaled_inside(band_rows, factor) if learned else None,
+                **mean_metrics([day_metrics([r[1] for r in d], [r[4] for r in d]) for d in whole]),
             }
-            for ahead, rows in sorted(stats.items())
-        }
+            for key in ("inside_band_raw", "inside_band_scaled"):
+                if out[str(ahead)][key] is not None:
+                    out[str(ahead)][key] = round(out[str(ahead)][key], 3)
+        return out
+
+    def _run_anchors(
+        self, runs: Sequence[dict[str, Any]], actual: Callable[[datetime], float | None], days: int
+    ) -> Callable[[datetime, str], float]:
+        """§2.5 measured on the kept runs: per run the shift ``anchored`` would have given each
+        quarter, from the real prices of the 6 hours before its first quarter."""
+        since = (dt_util.now().date() - timedelta(days=days)).isoformat()
+        tz = dt_util.get_default_time_zone()
+        found: dict[str, tuple[float, datetime]] = {}
+        for run in runs:
+            if run.get("day", "") < since or not run.get("slots"):
+                continue
+            slots = [
+                ForecastSlot(t, t + QUARTER, market, low, high, True)
+                for start, market, low, high in run["slots"]
+                if (t := datetime.fromisoformat(start))
+            ]
+            first = min(s.start for s in slots)
+            known = {t: v for i in range(1, 25) if (v := actual(t := first - QUARTER * i)) is not None}
+            a = anchor(known, slots, tz)
+            found[run["day"]] = (a.d, first)
+
+        def shift(moment: datetime, day: str) -> float:
+            d, first = found.get(day, (0.0, moment))
+            w = max(0.0, 1.0 - max((moment - first).total_seconds(), 0.0) / 86400)
+            return d * w
+
+        return shift
+
+    def band_scales(self, runs: Sequence[dict[str, Any]]) -> dict[int, float]:
+        """§2.3: per day ahead the learned band factor, only with ``BAND_MIN_DAYS`` days of runs."""
+        band = self._rows(runs, self.actual, BAND_DAYS)
+        out: dict[int, float] = {}
+        for ahead, per_run in band.items():
+            if len(per_run) >= BAND_MIN_DAYS:
+                out[ahead] = band_scale([BandRow(r[1], r[2], r[3], r[4]) for items in per_run.values() for r in items])
+        return out
+
+    def _offset(self, runs: Sequence[dict[str, Any]]) -> dict[str, Any] | None:
+        """§2.1.3: the fixed offset of the newest run whose first day has real prices."""
+        energy_tax, vat = self.tax_parts()
+        rows = self._rows(runs, self.actual, BAND_DAYS).get(1, {})
+        for day in sorted(rows, reverse=True):
+            found = suspect_offset([(r[1], r[4]) for r in rows[day]], energy_tax, vat)
+            return None if found is None else {**found, "run": day}
+        return None
+
+    def check_offsets(self) -> None:
+        """§2.1.3: a repair per source with a fixed offset; never corrected automatically."""
+        for name, runs, label in ((DYNTARNL, self.dyntarnl_runs, DYNTARNL_SOURCE["name"]), ("jeroen", self.runs, SOURCE["name"])):
+            found = self._offset(runs)
+            self.offsets[name] = found
+            issue = f"{ISSUE_OFFSET}_{name}"
+            if found is None:
+                ir.async_delete_issue(self.hass, DOMAIN, issue)
+                continue
+            ir.async_create_issue(
+                self.hass,
+                DOMAIN,
+                issue,
+                is_fixable=False,
+                severity=ir.IssueSeverity.WARNING,
+                translation_key=ISSUE_OFFSET,
+                translation_placeholders={"source": label, "amount": f"{found['amount']:.3f}", "part": str(found["part"])},
+            )
 
     def compare_sources(self, actual: Callable[[datetime], float | None], days: int = COMPARE_DAYS) -> dict[str, Any] | None:
         """Which forecast was better: jeroen.nl against DynTarNL on the quarters both forecast
         (the same run day and quarter), per day ahead. Only error figures, no forecast values
-        (jeroen.nl's are private). None without runs of both."""
+        (jeroen.nl's are private). §2.4: the choice by offset, order, level, then mean error. None
+        without runs of both."""
         if not self.runs or not self.dyntarnl_runs:
             return None
         since = (dt_util.now().date() - timedelta(days=days)).isoformat()
         theirs = {(r["day"], s[0]): s[1] for r in self.dyntarnl_runs if r.get("day", "") >= since for s in r.get("slots", [])}
-        stats: dict[int, list[tuple[float, float, float, float]]] = {}
+        stats: dict[int, list[tuple[datetime, float, float, float]]] = {}
         days_seen: set[str] = set()
         for run in self.runs:
             if run.get("day", "") < since:
@@ -253,29 +446,67 @@ class PriceForecastSource:
                     continue
                 days_seen.add(run["day"])
                 ahead = (dt_util.as_local(moment).date() - run_day).days
-                stats.setdefault(ahead, []).append((abs(market - real), abs(other - real), market - real, other - real))
+                stats.setdefault(ahead, []).append((moment, market, other, real))
         out: dict[str, Any] = {"days": len(days_seen), "per_day_ahead": {}}
         total_j = total_d = 0.0
         count = 0
+        early: dict[str, list[dict[str, Any]]] = {"jeroen": [], DYNTARNL: []}
         for ahead, rows in sorted(stats.items()):
             n = len(rows)
-            mae_j = sum(r[0] for r in rows) / n
-            mae_d = sum(r[1] for r in rows) / n
-            total_j += sum(r[0] for r in rows)
-            total_d += sum(r[1] for r in rows)
+            mae_j = sum(abs(r[1] - r[3]) for r in rows) / n
+            mae_d = sum(abs(r[2] - r[3]) for r in rows) / n
+            total_j += mae_j * n
+            total_d += mae_d * n
             count += n
-            out["per_day_ahead"][str(ahead)] = {
+            whole = self._whole_days([(r[0], r[1], r[2], 0.0, r[3]) for r in rows])
+            j = mean_metrics([day_metrics([r[1] for r in d], [r[4] for r in d]) for d in whole])
+            d = mean_metrics([day_metrics([r[2] for r in day], [r[4] for r in day]) for day in whole])
+            item: dict[str, Any] = {
                 "quarters": n,
                 "jeroen_mean_error": round(mae_j, 4),
                 "dyntarnl_mean_error": round(mae_d, 4),
-                "jeroen_bias": round(sum(r[2] for r in rows) / n, 4),
-                "dyntarnl_bias": round(sum(r[3] for r in rows) / n, 4),
-                "dyntarnl_closer": round(sum(1 for r in rows if r[1] < r[0]) / n, 3),
+                "jeroen_bias": round(sum(r[1] - r[3] for r in rows) / n, 4),
+                "dyntarnl_bias": round(sum(r[2] - r[3] for r in rows) / n, 4),
+                "dyntarnl_closer": round(sum(1 for r in rows if abs(r[2] - r[3]) < abs(r[1] - r[3])) / n, 3),
+                "whole_days": j["days"],
             }
+            for key in ("rank_corr", "cheap_hit", "dear_hit", "level_bias", "spread_error"):
+                item[f"jeroen_{key}"], item[f"dyntarnl_{key}"] = j[key], d[key]
+                if j[key] is not None and d[key] is not None:
+                    lower_is_better = key in ("level_bias", "spread_error")
+                    a, b = (abs(j[key]), abs(d[key])) if lower_is_better else (-j[key], -d[key])
+                    item[f"{key}_better"] = "jeroen" if a < b else "dyntarnl" if b < a else "equal"
+            out["per_day_ahead"][str(ahead)] = item
+            if 1 <= ahead <= 3:
+                early["jeroen"].append(j)
+                early[DYNTARNL].append(d)
         if count:
             out["jeroen_mean_error"] = round(total_j / count, 4)
             out["dyntarnl_mean_error"] = round(total_d / count, 4)
-            out["better"] = "jeroen" if total_j < total_d else "dyntarnl" if total_d < total_j else "equal"
+
+            def avg(items: list[dict[str, Any]], key: str) -> float | None:
+                values = [float(i[key]) for i in items if i.get(key) is not None]
+                return sum(values) / len(values) if values else None
+
+            choice = choose_source(
+                {
+                    "jeroen": {
+                        "suspect": self.offsets.get("jeroen") is not None,
+                        "rank_corr": avg(early["jeroen"], "rank_corr"),
+                        "level_bias": avg(early["jeroen"], "level_bias"),
+                        "mean_error": out["jeroen_mean_error"],
+                    },
+                    DYNTARNL: {
+                        "suspect": self.offsets.get(DYNTARNL) is not None,
+                        "rank_corr": avg(early[DYNTARNL], "rank_corr"),
+                        "level_bias": avg(early[DYNTARNL], "level_bias"),
+                        "mean_error": out["dyntarnl_mean_error"],
+                    },
+                },
+                len(days_seen),
+            )
+            out["better"] = choice["better"]
+            out["choice"] = choice
         return out
 
     def diagnostics(self, actual: Callable[[datetime], float | None]) -> dict[str, Any]:
@@ -290,6 +521,11 @@ class PriceForecastSource:
             "first": None if ext is None or not ext.used else ext.used[0].start.isoformat(),
             "last": None if ext is None or not ext.used else ext.used[-1].start.isoformat(),
             "made": None if forecast is None or forecast.made is None else forecast.made.isoformat(),
+            # §2.5: hours between the run and its first used quarter, and the alignment.
+            "run_age_h": None
+            if ext is None or not ext.used or forecast is None or forecast.made is None
+            else round((ext.used[0].start - forecast.made).total_seconds() / 3600, 1),
+            "anchor": None if self.anchor is None else {**self.anchor.as_dict(), "applied": self.anchor_on and self.anchor.basis != "none"},
             "reason": None if ext is None else ext.reason,
             "issues": [] if forecast is None else forecast.issues,
             "band_all_in": 0 if forecast is None else forecast.band_all_in,
@@ -305,7 +541,12 @@ class PriceForecastSource:
                 "issues": [] if self.dyntarnl is None else self.dyntarnl.issues,
                 "runs_stored": len(self.dyntarnl_runs),
                 "quality": self.quality(actual, runs=self.dyntarnl_runs),
+                # §2.1: what kind of price DynTarNL gives, how that was found, and a fixed offset.
+                "price_kind": self.dyntarnl_kind,
+                "price_kind_how": self.dyntarnl_kind_how,
+                "suspect_offset": self.offsets.get(DYNTARNL),
             },
+            "suspect_offset": self.offsets.get("jeroen"),
             "compare_sources": self.compare_sources(actual),
         }
 

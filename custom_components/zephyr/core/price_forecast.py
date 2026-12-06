@@ -63,6 +63,8 @@ class Forecast:
     """False when the sensor has a value but nothing could be read (a repair issue)."""
     band_all_in: int = 0
     """Forecast quarters whose band came all-in and was turned back into bare prices."""
+    published: list[tuple[datetime, float]] = field(default_factory=list)
+    """DynTarNL: (start, value) of its published (known) quarters, to tell the kind of its price."""
 
 
 def _scale(unit: str) -> float:
@@ -271,6 +273,10 @@ def parse_dyntarnl(response: Mapping[str, Any] | None) -> Forecast:
     made: datetime | None = None
     dropped = 0
     for row in rows:
+        if isinstance(row, Mapping) and row.get("source") == "published":
+            start, value = _time(row.get("start")), _float(row.get("price_raw"))
+            if start is not None and value is not None:
+                out.published.append((start, value))
         if not isinstance(row, Mapping) or row.get("source") != "forecast":
             continue
         start, end, market = _time(row.get("start")), _time(row.get("end")), _float(row.get("price_raw"))
@@ -297,4 +303,93 @@ def parse_dyntarnl(response: Mapping[str, Any] | None) -> Forecast:
     out.made = made
     if dropped:
         out.issues.append(f"{dropped} forecast quarters with a spread that does not hold the price: price used")
+    return out
+
+
+def converted(forecast: Forecast, convert: Any) -> Forecast:
+    """``forecast`` with ``convert(value)`` applied to market, low and high (OPDRACHT-prijsverwachting
+    §2.1: back to the bare market price)."""
+    out = Forecast(made=forecast.made, issues=list(forecast.issues), readable=forecast.readable, band_all_in=forecast.band_all_in)
+    out.published = list(forecast.published)
+    out.slots = [ForecastSlot(s.start, s.end, convert(s.market), convert(s.low), convert(s.high), s.band) for s in forecast.slots]
+    return out
+
+
+def scaled(forecast: Forecast, scale_for: Any) -> Forecast:
+    """``forecast`` with its band widened around the market price by ``scale_for(slot)`` (§2.3)."""
+    out = Forecast(made=forecast.made, issues=list(forecast.issues), readable=forecast.readable, band_all_in=forecast.band_all_in)
+    out.published = list(forecast.published)
+    for s in forecast.slots:
+        f = scale_for(s)
+        if not s.band or f is None or f == 1.0:
+            out.slots.append(s)
+            continue
+        out.slots.append(
+            ForecastSlot(s.start, s.end, s.market, s.market - f * (s.market - s.low), s.market + f * (s.high - s.market), True)
+        )
+    return out
+
+
+ANCHOR_QUARTERS: Final = 24
+"""§2.5: the last 6 hours of known prices the level is measured on."""
+ANCHOR_MIN_OVERLAP: Final = 8
+ANCHOR_MAX: Final = 0.30
+"""€/kWh: the largest level shift."""
+ANCHOR_FADE: Final = timedelta(hours=24)
+
+
+@dataclass(frozen=True, slots=True)
+class Anchor:
+    d: float
+    basis: str
+    """``overlap`` (the run forecast quarters now known), ``hour_profile`` (the same hours of the
+    day in the run) or ``none``."""
+    quarters: int
+
+    def as_dict(self) -> dict[str, Any]:
+        return {"d": round(self.d, 4), "basis": self.basis, "quarters": self.quarters}
+
+
+def anchor(known: Mapping[datetime, float], slots: Sequence[ForecastSlot], tz: tzinfo) -> Anchor:
+    """OPDRACHT-prijsverwachting §2.5: the level difference (real − forecast) at the last known prices.
+
+    ``known``: the known market prices by quarter start (UTC). Over the last ``ANCHOR_QUARTERS``
+    known quarters: the median difference where the run forecast them too (≥ 8 quarters); else the
+    mean of those real prices minus the mean of the run's first quarters at the same local time of
+    day; else 0. At most ``ANCHOR_MAX`` either way."""
+    last = sorted(known)[-ANCHOR_QUARTERS:]
+    if not last or not slots:
+        return Anchor(0.0, "none", 0)
+    by_start = {s.start: s.market for s in slots}
+    overlap = [known[t] - by_start[t] for t in last if t in by_start]
+    if len(overlap) >= ANCHOR_MIN_OVERLAP:
+        ordered = sorted(overlap)
+        mid = len(ordered) // 2
+        d = ordered[mid] if len(ordered) % 2 else (ordered[mid - 1] + ordered[mid]) / 2
+        return Anchor(max(-ANCHOR_MAX, min(ANCHOR_MAX, d)), "overlap", len(overlap))
+    wanted = {(t.astimezone(tz).hour, t.astimezone(tz).minute): t for t in last}
+    first: dict[tuple[int, int], float] = {}
+    for s in sorted(slots, key=lambda s: s.start):
+        local = s.start.astimezone(tz)
+        key = (local.hour, local.minute)
+        if key in wanted and key not in first:
+            first[key] = s.market
+    if len(first) < ANCHOR_MIN_OVERLAP:
+        return Anchor(0.0, "none", 0)
+    real = sum(known[wanted[k]] for k in first) / len(first)
+    forecast = sum(first.values()) / len(first)
+    return Anchor(max(-ANCHOR_MAX, min(ANCHOR_MAX, real - forecast)), "hour_profile", len(first))
+
+
+def anchored(forecast: Forecast, d: float, first_unknown: datetime) -> Forecast:
+    """``forecast`` shifted by ``d`` × w, w = 1 at ``first_unknown`` to 0 after 24 h; the band moves
+    along (its width stays), the order within a day only changes by the fading weight."""
+    if d == 0.0:
+        return forecast
+    out = Forecast(made=forecast.made, issues=list(forecast.issues), readable=forecast.readable, band_all_in=forecast.band_all_in)
+    out.published = list(forecast.published)
+    for s in forecast.slots:
+        w = max(0.0, 1.0 - max((s.start - first_unknown).total_seconds(), 0.0) / ANCHOR_FADE.total_seconds())
+        shift = d * w
+        out.slots.append(ForecastSlot(s.start, s.end, s.market + shift, s.low + shift, s.high + shift, s.band))
     return out

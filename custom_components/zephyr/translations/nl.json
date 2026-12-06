@@ -540,6 +540,10 @@
     "tariff_supplier_values_missing": {
       "title": "De bedragen van {supplier} volgen nog",
       "description": "De tarieventabel heeft nog geen bedragen voor {supplier}. Tot dan toont ZEPHYR geen prijzen. Kies voorlopig Eigen tarieven onder Instellingen → Tarieven en vul de opslag van je tariefkaart in."
+    },
+    "price_forecast_offset": {
+      "title": "Prijsverwachting van {source} wijkt vast af",
+      "description": "De verwachting van {source} lag op de eerste dag in bijna elk kwartier € {amount} per kWh naast de echte prijs. Dat lijkt op {part} (bijv. energiebelasting die dubbel meetelt). ZEPHYR corrigeert dit niet zelf; kijk de instellingen van de bron na of meld het. De melding verdwijnt als een volgende run klopt."
     }
   },
   "options": {
@@ -588,6 +592,7 @@
           "price_forecast_mode": "Planner: gebruik van de prijsvoorspelling",
           "price_forecast_days": "Planner: voorspelde dagen",
           "price_forecast_value": "Planner: waarde uit de band",
+          "price_forecast_anchor": "Verwachting aansluiten op bekende prijzen",
           "p1_l1_entity": "Vermogen fase L1 (optioneel)",
           "p1_l1_export_entity": "Teruglevering fase L1 (optioneel)",
           "p1_l2_entity": "Vermogen fase L2 (optioneel)",
@@ -675,6 +680,7 @@
           "price_forecast_mode": "Indicatief: het plan blijft zoals zonder voorspelling; de diagnose laat zien wat ZEPHYR ermee zou doen. Meerekenen: de planner plant met de voorspelling (bijvoorbeeld vannacht laden voor een dure overmorgen); blokken op voorspelde kwartieren blijven indicatief. Het niveau kan ernaast zitten; de tendens is meestal duidelijk.",
           "price_forecast_days": "Hoeveel dagen voorbij de laatste bekende prijs (0–2).",
           "price_forecast_value": "Laag (p10 van de band van 80 %, voorzichtig: niet laden op een optimistische verwachting) of het midden.",
+          "price_forecast_anchor": "Schuift de verwachting naar het niveau van de laatste 6 uur bekende prijzen, met een afnemend gewicht over 24 uur. Uit: alleen gemeten (in de diagnose).",
           "p1_l1_entity": "Alleen voor de diagnose. Eén P1-sensor: vermogen op L1 (+ afname, − teruglevering). Twee P1-sensoren: de afname op L1.",
           "p1_l1_export_entity": "Alleen met twee P1-sensoren: teruglevering op L1.",
           "p1_l2_entity": "Alleen voor de diagnose. Eén P1-sensor: vermogen op L2 (+ afname, − teruglevering). Twee P1-sensoren: de afname op L2.",

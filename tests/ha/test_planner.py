@@ -961,3 +961,35 @@ async def test_plan_blocks_carry_why_and_notes(hass: HomeAssistant, fake_sets: F
     response = planner.plan_response()
     assert response["why_notes"] == outcome.why_notes
     assert any("why" in b for b in response["blocks"])
+
+
+async def test_dyntarnl_price_kind_from_its_published_quarters(hass: HomeAssistant) -> None:
+    """OPDRACHT-prijsverwachting §2.1: published quarters next to the known price show that its
+    price_raw holds the energy tax incl. VAT; the forecast is turned back into the market price."""
+    from homeassistant.core import ServiceCall, SupportsResponse
+
+    from custom_components.zephyr.price_forecast_source import PriceForecastSource
+
+    source = PriceForecastSource(hass, "test", {})
+    source._loaded = True
+    tax = 0.09161 * 1.21
+    first = dt_util.start_of_local_day(dt_util.now().date() + timedelta(days=1)).astimezone(dt_util.UTC)
+    known = {first + timedelta(minutes=15 * i): 0.20 + 0.01 * i for i in range(8)}
+    source._known = dict(known)
+    records = [
+        {"start": t.isoformat(), "end": (t + timedelta(minutes=15)).isoformat(), "price_raw": m + tax, "source": "published"}
+        for t, m in known.items()
+    ]
+    later = first + timedelta(hours=2)
+    records.append(
+        {"start": later.isoformat(), "end": (later + timedelta(minutes=15)).isoformat(), "price_raw": 0.30 + tax, "source": "forecast"}
+    )
+
+    async def get_prices(call: ServiceCall) -> dict[str, Any]:
+        return {"energy": "electricity", "records": records}
+
+    hass.services.async_register("dyntarnl", "get_prices", get_prices, supports_response=SupportsResponse.ONLY)
+    await source.async_refresh_dyntarnl()
+    assert source.dyntarnl_kind == "with_tax_vat" and source.dyntarnl_kind_how["how"] == "published"
+    assert source.dyntarnl is not None and source.dyntarnl.slots[0].market == pytest.approx(0.30)
+    assert source._data()["dyntarnl_kind"]["kind"] == "with_tax_vat"
