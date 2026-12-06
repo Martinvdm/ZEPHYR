@@ -13005,10 +13005,20 @@ var X = class extends w {
       max-width: 70vw;
       text-align: left;
     }
-    .entityrow > .pickwrap {
+    /* Every sensor field the same width at rest; wider while choosing (name and id fit). */
+    .entityrow > .pickwrap,
+    .multi .pickwrap {
       flex: 0 0 auto;
-      width: clamp(280px, 32vw, 520px);
+      width: 280px;
       max-width: 70vw;
+      transition: width 0.15s ease;
+    }
+    .entityrow > .pickwrap:focus-within,
+    .multi .pickwrap:focus-within {
+      width: clamp(280px, 32vw, 520px);
+    }
+    .multi .pickwrap .pick {
+      width: 100%;
     }
     /* A sensor field keeps its width; the help text next to it wraps instead. */
     .control:has(.entitycol) {
@@ -13022,6 +13032,7 @@ var X = class extends w {
       min-width: 0;
     }
     .eid {
+      max-width: 280px;
       font-size: 11.5px;
       color: var(--z-muted);
       word-break: break-all;
@@ -13044,7 +13055,6 @@ var X = class extends w {
       flex-direction: column;
       align-items: flex-end;
       gap: 8px;
-      max-width: 360px;
     }
     .aircos {
       display: flex;
@@ -13323,7 +13333,10 @@ var X = class extends w {
         display: flex;
       }
       .control .pickwrap,
-      .entityrow > .pickwrap {
+      .entityrow > .pickwrap,
+      .multi .pickwrap,
+      .entityrow > .pickwrap:focus-within,
+      .multi .pickwrap:focus-within {
         flex: 1;
         width: auto;
         max-width: none;
