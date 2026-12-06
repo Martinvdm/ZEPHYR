@@ -96,3 +96,21 @@ def test_history_hour_and_blocked_share() -> None:
     changes = [(t0 - timedelta(hours=1), "heat"), (t0 + timedelta(minutes=45), "off")]
     assert blocked_share(changes, t0, t0 + timedelta(hours=1), ["heat"]) == pytest.approx(0.75)
     assert blocked_share(changes, t0, t0 + timedelta(hours=1), ["cool"]) == 0
+
+
+def test_a_unit_that_is_off_uses_nothing_whatever_its_meter_says() -> None:
+    # Two indoor units on one outdoor unit: each current sensor reports the outdoor unit (6-12).
+    load = ExcludedLoad(("heat",), has_climate=True)
+    load.set_meter("power")
+    load.observe_meter(300.0, 0.0)
+    load.observe_climate("off", "off", 0.0, "airco_2")
+    assert load.used_power(1.0) == 0.0
+    load.observe_climate("heat", "heating", 2.0, "airco_2")
+    assert load.used_power(3.0) == pytest.approx(300.0)
+
+
+def test_without_a_climate_the_meter_counts() -> None:
+    load = ExcludedLoad(("heat",), has_climate=False)
+    load.set_meter("power")
+    load.observe_meter(300.0, 0.0)
+    assert load.used_power(1.0) == pytest.approx(300.0)
