@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### 0.8.335 — A pack added or removed is noticed
+When a set gets more or fewer battery packs (held for 5 minutes), ZEPHYR notes it in the log and the set's events (*"Set 1: 2 → 3 packs, 3.84 → 5.76 kWh"*) and plans with the new capacity. When the capacity of that set is filled in by hand, a repair says the new pack is not counted until the field is cleared or changed.
+
 ### 0.8.334 — Settings: what ZEPHYR uses when a field is empty
 Fields that are empty but still have a value in use now send it along, so the panel can show *back to automatic* and recognise a value equal to it: the country (stored choice apart from the derived one), the region of the chosen grid area, the target peak and the reserve for peaks, the fixed costs per month in Belgium (supplier fee + data management) and the off-peak rate of a fixed contract (the supply rate).
 - Settings: the grid-area list and the supplier list follow the region and country you just picked, and without a stored region the one of the chosen grid area.
