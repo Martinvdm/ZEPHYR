@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### 0.8.336 — Offgrid passthrough no longer counts as charging
+OPDRACHT-offgrid-niet-als-laden.
+- On an AC set with a load on the offgrid socket, the power that passes through to that socket is no longer counted as charging the battery. The charged and delivered totals, the battery power sensor and the status use the battery share; the control, the twin drift check and the virtual P1 keep using the full AC exchange that the P1 meter sees.
+- Diagnostics show the AC exchange and the offgrid power next to the battery power.
+
 ### 0.8.335 — A pack added or removed is noticed
 When a set gets more or fewer battery packs (held for 5 minutes), ZEPHYR notes it in the log and the set's events (*"Set 1: 2 → 3 packs, 3.84 → 5.76 kWh"*) and plans with the new capacity. When the capacity of that set is filled in by hand, a repair says the new pack is not counted until the field is cleared or changed.
 
