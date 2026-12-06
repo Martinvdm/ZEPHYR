@@ -11230,13 +11230,15 @@ var X = class extends T {
 			popular: e.popular,
 			meta: e.kind ? this.tr(`settings.contract_kind.${e.kind}`) : void 0
 		})), o = (e.choices ?? []).filter((e) => !e.country).map((e) => e.value), s = a.filter((e) => !o.includes(e.value)).length, c = this.view?.supplier_unsupported === !0, l = this.view?.tariffs_missing?.includes("fixed_per_day") === !0 && !this.fieldByKey("tariff_fixed_month")?.value, u = (e.choices ?? []).find((e) => e.value === n)?.label ?? n ?? "";
-		return x`${this.supplierPickInner(e, t, n, r, a, o, s)}${c ? x`<span class="warnline" role="note"
-            >${this.tr("settings.supplier_unsupported")}</span
-          >` : w}${this.view?.tariffs_missing?.includes("supplier_values") ? x`<span class="warnline" role="note"
-            >${this.tr("settings.supplier_values_missing")}</span
-          >` : w}${l ? x`<span class="warnline" role="note"
-            >${this.tr("settings.table_missing_fee", { supplier: u })}</span
-          >` : w}`;
+		return x`<div class="areapick supplier">
+      ${this.supplierPickInner(e, t, n, r, a, o, s)}${c ? x`<span class="warnline" role="note"
+              >${this.tr("settings.supplier_unsupported")}</span
+            >` : w}${this.view?.tariffs_missing?.includes("supplier_values") ? x`<span class="warnline" role="note"
+              >${this.tr("settings.supplier_values_missing")}</span
+            >` : w}${l ? x`<span class="warnline" role="note"
+              >${this.tr("settings.table_missing_fee", { supplier: u })}</span
+            >` : w}
+    </div>`;
 	}
 	supplierPickInner(e, t, n, r, i, a, o) {
 		return x`<zephyr-pick
@@ -12142,6 +12144,10 @@ var X = class extends T {
       gap: 6px;
       flex-wrap: wrap;
       justify-content: flex-end;
+    }
+    .areapick.supplier .warnline {
+      max-width: 420px;
+      text-align: left;
     }
     .areapick {
       display: flex;
