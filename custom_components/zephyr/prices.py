@@ -224,17 +224,68 @@ def _as_bare(state: State, tariffs_for: Callable[[date], Any]) -> State:
     return State(state.entity_id, value, attrs, state.last_changed, state.last_updated)
 
 
-def _supplier(hass: HomeAssistant, entity: str | None) -> bool:
-    from .price_sources import is_supplier
+_AHEAD: dict[str, Any] = {}
+"""A supplier's sensor (all-in, no prices ahead) → its ``SupplierAhead`` (EnergyZero)."""
 
-    return is_supplier(hass, entity)
+
+def set_supplier(entity: str | None, ahead: Any) -> Callable[[], None]:
+    """Mark ``entity`` as a supplier's sensor with prices ahead from ``ahead``; returns the undo."""
+    if not entity or ahead is None:
+        return lambda: None
+    _AHEAD[entity] = ahead
+
+    def undo() -> None:
+        if _AHEAD.get(entity) is ahead:
+            _AHEAD.pop(entity, None)
+
+    return undo
+
+
+def supplier_ahead(entity: str | None) -> Any:
+    return _AHEAD.get(entity) if entity else None
+
+
+def _supplier_state(state: State, ahead: Any) -> State:
+    """A supplier's sensor as a market source: now = the sensor turned back with its tariffs, ahead =
+    the supplier's own prices (Tibber) or EnergyZero. The current slot always comes from the sensor."""
+    from .core.forecast_plan import unit_factor
+
+    attrs = dict(state.attributes)
+    factor = unit_factor(attrs) or 1.0
+    now = dt_util.now()
+    today = now.date()
+    market_ahead = ahead.market()
+    raw_today = ahead.raw(today, factor, market_ahead)
+    raw_tomorrow = ahead.raw(today + timedelta(days=1), factor, market_ahead)
+    value = state.state
+    try:
+        market = bare_from_all_in(float(state.state) * factor, ahead.tariffs_for(today))
+        value = str(round(market / factor, 6))
+        for item in raw_today:
+            if item["start"] <= now < item["end"]:
+                item["value"] = round(market / factor, 6)
+    except (TypeError, ValueError):
+        pass
+    attrs.update(
+        {
+            "raw_today": raw_today,
+            "raw_tomorrow": raw_tomorrow,
+            "all_in_sensor": state.state,
+            "supplier": True,
+            "ahead": ahead.ahead_source(now),
+        }
+    )
+    return State(state.entity_id, value, attrs, state.last_changed, state.last_updated)
 
 
 def price_state(hass: HomeAssistant, entity: str | None) -> State | None:
     """The price sensor's state as the bare market price: with ``raw_today``/``raw_tomorrow`` added
-    for HA's own Nord Pool and the ENTSO-e integration, and an all-in sensor turned back."""
-    if _supplier(hass, entity):
-        return None  # a supplier's all-in price is not the market (OPDRACHT-prijsbron-all-in-dubbel)
+    for HA's own Nord Pool and the ENTSO-e integration, an all-in sensor turned back, and a
+    supplier's sensor completed with EnergyZero's prices ahead."""
+    ahead = supplier_ahead(entity)
+    if ahead is not None:
+        raw = hass.states.get(entity) if entity else None
+        return None if raw is None else _supplier_state(raw, ahead)
     state = _price_state(hass, entity)
     tariffs_for = _ALL_IN.get(entity) if entity else None
     if state is None or tariffs_for is None:

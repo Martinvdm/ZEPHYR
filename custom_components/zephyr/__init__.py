@@ -85,6 +85,8 @@ class ZephyrRuntime:
     solar: SolarRecorder | None = None
     costs: CostRecorder | None = None
     tariffs: TariffProvider | None = None
+    supplier_ahead: Any = None
+    """A supplier's price sensor: its prices ahead (``supplier_prices.SupplierAhead``)."""
     planner: PlanRunner | None = None
     packs: PackRecorder | None = None
     vacation: VacationManager | None = None
@@ -360,6 +362,17 @@ async def async_setup_entry(hass: HomeAssistant, entry: ZephyrConfigEntry) -> bo
         from .prices import set_all_in
 
         entry.async_on_unload(set_all_in(entry.options.get(CONF_PRICE_ENTITY), runtime.tariffs.tariffs_for))
+    from .price_sources import supplier_platform
+
+    if (platform := supplier_platform(hass, entry.options.get(CONF_PRICE_ENTITY))) is not None:
+        # A supplier's all-in sensor (Tibber …): now from the sensor, ahead from Tibber's own prices
+        # or EnergyZero (OPDRACHT-prijsbron-all-in-dubbel, new decision).
+        from .prices import set_supplier
+        from .supplier_prices import SupplierAhead
+
+        runtime.supplier_ahead = SupplierAhead(hass, entry.options[CONF_PRICE_ENTITY], runtime.tariffs.tariffs_for, platform)
+        entry.async_on_unload(set_supplier(entry.options[CONF_PRICE_ENTITY], runtime.supplier_ahead))
+        entry.async_on_unload(runtime.supplier_ahead.async_start())
     runtime.costs = CostRecorder(hass, entry.entry_id, dict(entry.options), runtime, runtime.tariffs)
     from .planner_runner import PlanRunner
 

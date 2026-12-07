@@ -235,7 +235,7 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ZephyrC
         "foreign_entities": foreign_entities(hass, entry.options),
         # Scan #6: set number and the other integration's domain only (B18).
         "sets_elsewhere": runtime.elsewhere.found if runtime.elsewhere is not None else [],
-        "prices": runtime.prices.diagnostics() if runtime.prices is not None else None,
+        "prices": _prices_diag(runtime),
         "totals": dataclasses.asdict(runtime.totals()),
         "sets": sets,
         "temperature_use": runtime.temperature_use.diagnostics()
@@ -301,4 +301,17 @@ def _episodes(episodes: list[list[float | None]]) -> list[list[float | None]]:
         if start is None:
             continue
         out.append([round(now - start), None if end is None else round(end - start)])
+    return out
+
+
+def _prices_diag(runtime: Any) -> dict[str, Any] | None:
+    """Price diagnostics, with a supplier's sensor: its prices ahead and ``supplier_check``."""
+    out = runtime.prices.diagnostics() if runtime.prices is not None else None
+    ahead = getattr(runtime, "supplier_ahead", None)
+    if ahead is None:
+        return out
+    supplier = ahead.diagnostics()
+    out = dict(out or {})
+    out["supplier_check"] = supplier.pop("supplier_check")
+    out["supplier"] = supplier
     return out
