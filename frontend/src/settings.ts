@@ -1,6 +1,19 @@
 // Screen "Instellingen" (SPEC-ui §4.4; UI-6 reading, UI-7 changing).
 // Live fields save at once; sources and corrections are collected and saved together, because ZEPHYR restarts for them.
 import { kindText } from "./airco";
+import {
+  INVERTER_KINDS,
+  type InverterDraft,
+  type InverterKind,
+  type InverterRole,
+  type InverterSetting,
+  inverterErrors,
+  inverterPayload,
+  inverterRoles,
+  invertersChanged,
+  newInverter,
+  toInverterDrafts,
+} from "./curtail-inverters";
 import { element } from "./define";
 import { DAYPARTS, type AppliancesView } from "./appliances";
 import "./house-editor";
@@ -185,11 +198,8 @@ export const PHASE_KEYS = [
   "p1_l3_export_entity",
 ] as const;
 
-export const CURTAIL_KEYS = [
-  "curtail_switch",
-  "curtail_number",
-  "curtail_inverter_w",
-] as const;
+/** In the curtail box below the inverter list (OPDRACHT-afknijpen-meerdere-omvormers). */
+export const CURTAIL_KEYS = ["curtail_switch_off"] as const;
 
 /** Grid targets: one box in Nul op de meter (OPDRACHT-ui-doel-net). */
 export const TARGET_KEYS = [
@@ -246,34 +256,6 @@ export function targetsCrossed(charge: unknown, deliver: unknown): boolean {
 }
 
 const filled = (v: unknown) => v !== null && v !== undefined && v !== "";
-
-/**
- * Inverter outside the sets (30-11): one way only. With one of switch and limit filled in
- * the other is out of sight; with neither (or both) both are there. The rated power only goes with
- * the limit. Only for the view: the values stay and are saved as before.
- */
-export function curtailShown(
-  key: string,
-  switchValue: unknown,
-  numberValue: unknown,
-): boolean {
-  const sw = filled(switchValue);
-  const num = filled(numberValue);
-  if (key === "curtail_switch") return sw || !num;
-  if (key === "curtail_number") return num || !sw;
-  if (key === "curtail_inverter_w") return num;
-  return true;
-}
-
-/** Which way is chosen, for the line in the box. */
-export function curtailWay(
-  switchValue: unknown,
-  numberValue: unknown,
-): "switch" | "number" | "choose" {
-  const sw = filled(switchValue);
-  const num = filled(numberValue);
-  return sw === num ? "choose" : sw ? "switch" : "number";
-}
 
 /** The subtabs of a group, in the order of their first field; empty when the group has none. */
 /** Max charge/deliver power for all sets together (OPDRACHT-ui-setgrenzen). */
@@ -449,6 +431,8 @@ export interface SettingsView {
   vacation?: VacationView | null;
   /** The air conditioners not from the battery (0.8.116); absent with an older backend. */
   aircos?: AircoSetting[];
+  /** The inverters ZEPHYR curtails (OPDRACHT-afknijpen-meerdere-omvormers); absent with an older backend. */
+  curtail_inverters?: InverterSetting[];
   /** Weather forecast for the outdoor temperature: chosen (null = automatic) and the one in use. */
   weather?: { chosen: string | null; used: string | null } | null;
   supplier: string;
@@ -2109,15 +2093,6 @@ export class ZephyrSettings extends LitElement {
     });
   }
 
-  /** Limit set but no rated power: ZEPHYR cannot limit in % (a warning at the rated power). */
-  private curtailWarning(f: SettingField): boolean {
-    if (f.key !== "curtail_inverter_w" || !this.visible(f)) return false;
-    const number = this.view?.groups
-      .flatMap((g) => g.fields)
-      .find((x) => x.key === "curtail_number");
-    return !!number && !!this.shown(number) && !this.shown(f);
-  }
-
   /** The fields of a (sub)tab; the inverter outside the sets in its own box (30-11). */
   private renderFields(fields: SettingField[]): TemplateResult[] {
     const isCurtail = (f: SettingField) =>
@@ -2336,41 +2311,323 @@ export class ZephyrSettings extends LitElement {
     >`;
   }
 
-  private renderCurtailBox(fields: SettingField[]): TemplateResult {
-    const value = (key: string) => {
-      const f = this.fieldByKey(key);
-      return f ? this.shown(f) : null;
+  // OPDRACHT-afknijpen-meerdere-omvormers: the inverters ZEPHYR curtails, edited as a list.
+  @state() private invDraft: InverterDraft[] | null = null;
+  @state() private invBusy = false;
+  @state() private invErrors: Record<string, string> = {};
+  @state() private invNote: string | null = null;
+
+  private invList(): InverterDraft[] {
+    return (
+      this.invDraft ?? toInverterDrafts(this.view?.curtail_inverters ?? [])
+    );
+  }
+
+  private setInv(i: number, patch: Partial<InverterDraft>): void {
+    this.invDraft = this.invList().map((d, j) =>
+      j === i ? { ...d, ...patch } : d,
+    );
+    const keys = Object.keys(patch).map(
+      (k) => `${i}.${k === "rated" ? "rated_w" : k}`,
+    );
+    this.invErrors = Object.fromEntries(
+      Object.entries(this.invErrors).filter(([k]) => !keys.includes(k)),
+    );
+    this.invNote = null;
+  }
+
+  private async saveInverters(): Promise<void> {
+    const list = this.invList();
+    const errors = inverterErrors(list);
+    this.invErrors = errors;
+    if (Object.keys(errors).length || !this.houseCall) return;
+    this.invBusy = true;
+    try {
+      const r = (await this.houseCall({
+        type: "zephyr/curtail/inverters/update",
+        inverters: inverterPayload(list),
+      })) as { ok: boolean; errors?: Record<string, string>; reload?: boolean };
+      if (!r.ok) {
+        this.invErrors = r.errors ?? {};
+        return;
+      }
+      this.invDraft = null;
+      this.invNote = this.tr(
+        r.reload ? "settings.restarting" : "settings.saved",
+      );
+      if (r.reload) {
+        window.setTimeout(() => void this.reload?.(), 3000);
+        window.setTimeout(() => void this.reload?.(), 8000);
+      } else void this.reload?.();
+    } catch (err) {
+      this.invErrors = {
+        base: (err as { message?: string })?.message ?? String(err),
+      };
+    } finally {
+      this.invBusy = false;
+    }
+  }
+
+  private invField(i: number, kind: InverterKind): SettingField {
+    return {
+      key: `inv.${i}.entity`,
+      kind: "entity",
+      default: null,
+      unit: null,
+      min: null,
+      max: null,
+      step: null,
+      options: [],
+      device_class: null,
+      optional: false,
+      reload: true,
+      tariff: false,
+      domain: kind === "limit" ? "number" : "switch",
+      multiple: false,
+      value: null,
+      modified: false,
     };
-    const sw = value("curtail_switch");
-    const num = value("curtail_number");
-    const way = curtailWay(sw, num);
-    const shown = fields.filter((f) => curtailShown(f.key, sw, num));
-    const both =
-      shown.some((f) => f.key === "curtail_switch") &&
-      shown.some((f) => f.key === "curtail_number");
+  }
+
+  /** One card per inverter: name, role, kind, entity and rated power. */
+  private renderInverter(
+    d: InverterDraft,
+    i: number,
+    role: InverterRole,
+    canEdit: boolean,
+  ): TemplateResult {
+    const off = !canEdit || this.invBusy;
+    const f = this.invField(i, d.kind);
+    const id = `inv-${i}-entity`;
+    const current = d.entity
+      ? (this.choices(f).find((c) => c.id === d.entity) ?? {
+          id: d.entity,
+          name: this.friendlyName(d.entity) ?? d.entity,
+        })
+      : null;
+    const err = (k: string) => this.invErrors[`${i}.${k}`];
+    const errLine = (k: string) =>
+      err(k)
+        ? html`<span class="error" role="alert"
+            >${this.tr(`settings.inverters.errors.${err(k)}`)}</span
+          >`
+        : nothing;
+    return html`<div class="ac inv">
+      <div class="achead">
+        <input
+          class="aname"
+          type="text"
+          aria-label=${this.tr("settings.inverters.name")}
+          placeholder=${this.tr("settings.inverters.name_n", { n: i + 1 })}
+          .value=${d.name}
+          ?disabled=${off}
+          @input=${(e: Event) => this.setInv(i, { name: (e.target as HTMLInputElement).value })}
+        />
+        <span class="role ${role}"
+          >${this.tr(`settings.inverters.roles.${role}`)}</span
+        >
+        ${
+          canEdit
+            ? html`<button
+                type="button"
+                class="link"
+                ?disabled=${this.invBusy}
+                @click=${() => {
+                  this.invDraft = this.invList().filter((_, j) => j !== i);
+                  this.invErrors = {};
+                  this.invNote = null;
+                }}
+              >
+                ${this.tr("aircos.remove")}
+              </button>`
+            : nothing
+        }
+      </div>
+      <div class="agrid">
+        <span class="alabel">${this.tr("settings.inverters.kind")}</span>
+        <div
+          class="chips"
+          role="group"
+          aria-label=${this.tr("settings.inverters.kind")}
+        >
+          ${INVERTER_KINDS.map(
+            (k) =>
+              html`<button
+                type="button"
+                class=${d.kind === k ? "chip on" : "chip"}
+                aria-pressed=${d.kind === k ? "true" : "false"}
+                ?disabled=${off}
+                @click=${() =>
+                  d.kind !== k &&
+                  this.setInv(i, {
+                    kind: k,
+                    // A number cannot be a switch: the entity starts over.
+                    entity:
+                      (k === "limit") === (d.kind === "limit") ? d.entity : "",
+                  })}
+              >
+                ${this.tr(`settings.inverters.kinds.${k}`)}
+              </button>`,
+          )}
+        </div>
+        <label for=${id}>${this.tr("settings.inverters.entity")}</label>
+        <div class="afield">
+          <span class="entityrow">
+            ${this.picker(
+              f,
+              id,
+              current ? choiceLabel(current) : "",
+              off,
+              (entityId, raw) => {
+                if (entityId) this.setInv(i, { entity: entityId });
+                else if (!raw.trim()) this.setInv(i, { entity: "" });
+                else
+                  this.invErrors = {
+                    ...this.invErrors,
+                    [`${i}.entity`]: "not_found",
+                  };
+              },
+            )}
+          </span>
+          ${errLine("entity")}
+          <span class="hint"
+            >${this.tr(`settings.inverters.kind_hint.${d.kind}`)}</span
+          >
+        </div>
+        ${
+          d.kind === "export_limit"
+            ? nothing
+            : html`<label for=${`inv-${i}-rated`}
+                  >${this.tr("settings.inverters.rated")}</label
+                >
+                <div class="afield">
+                  <span class="entityrow">
+                    <input
+                      id=${`inv-${i}-rated`}
+                      class="num"
+                      type="text"
+                      inputmode="numeric"
+                      .value=${d.rated}
+                      placeholder=${d.kind === "limit" ? "5000" : this.tr("settings.inverters.rated_optional")}
+                      ?disabled=${off}
+                      @input=${(e: Event) => this.setInv(i, { rated: (e.target as HTMLInputElement).value })}
+                    />
+                    <span class="unit">W</span>
+                  </span>
+                  ${errLine("rated_w")}
+                </div>`
+        }
+      </div>
+    </div>`;
+  }
+
+  /** Instellingen → Planner → Afknijpen: the sets' own panels, the inverter list and *Omvormers mogen uit*. */
+  private renderCurtailBox(fields: SettingField[]): TemplateResult {
+    const canEdit = !!this.view?.can_edit;
+    const list = this.invList();
+    const roles = inverterRoles(list);
+    const sets = this.sets?.sets ?? [];
+    const changed =
+      this.invDraft !== null &&
+      invertersChanged(
+        this.invDraft,
+        toInverterDrafts(this.view?.curtail_inverters ?? []),
+      );
+    const count = [
+      sets.length
+        ? this.tr(
+            sets.length === 1
+              ? "settings.inverters.count_set"
+              : "settings.inverters.count_sets",
+            { n: sets.length },
+          )
+        : "",
+      this.tr(
+        list.length === 1
+          ? "settings.inverters.count_one"
+          : "settings.inverters.count",
+        { n: list.length },
+      ),
+    ]
+      .filter(Boolean)
+      .join(" · ");
     return html`<li class="cbox">
       <div class="cbh">
-        <b>${this.tr("settings.curtail_box")}</b>
-        <span>${this.tr(`settings.curtail_way.${way}`)}</span>
+        <b>${this.tr("settings.inverters.title")}</b>
+        <span>${count}</span>
       </div>
-      ${way === "choose" ? html`<p class="cbd">${this.tr("settings.curtail_box_sub")}</p>` : nothing}
-      <ul>
-        ${shown.map(
-          (f) =>
-            html`${
-              both && f.key === "curtail_number"
-                ? html`<li class="or" aria-hidden="true">
-                    ${this.tr("settings.curtail_or")}
-                  </li>`
-                : nothing
-            }${this.renderField(f)}`,
+      <p class="cbd">${this.tr("settings.inverters.how")}</p>
+      <div class="aircos invs">
+        ${(sets.length
+          ? sets.map((s) => setLabel(s, this.uiLang))
+          : [null]
+        ).map(
+          (name) =>
+            html`<div class="ac inv fixed">
+              <div class="achead">
+                <b class="fixname"
+                  >${this.tr("settings.inverters.set_panels", {
+                    set: name ?? this.tr("settings.inverters.set"),
+                  })}</b
+                >
+                <span class="role set"
+                  >${this.tr("settings.inverters.roles.set")}</span
+                >
+              </div>
+              <span class="hint"
+                >${this.tr("settings.inverters.set_hint")}</span
+              >
+            </div>`,
         )}
+        ${list.map((d, i) => this.renderInverter(d, i, roles[i], canEdit))}
+        ${
+          canEdit
+            ? html`<button
+                type="button"
+                class="addac"
+                ?disabled=${this.invBusy}
+                @click=${() => (this.invDraft = [...list, newInverter()])}
+              >
+                + ${this.tr("settings.inverters.add")}
+              </button>`
+            : nothing
+        }
+        ${this.invErrors.base ? html`<p class="error" role="alert">${this.invErrors.base}</p>` : nothing}
+        ${this.invNote ? html`<p class="note" role="status">${this.invNote}</p>` : nothing}
+        ${
+          changed
+            ? html`<div class="bar">
+                <div class="barrow">
+                  <span>${this.tr("aircos.pending")}</span>
+                  <span class="buttons">
+                    <button
+                      type="button"
+                      class="ghost"
+                      ?disabled=${this.invBusy}
+                      @click=${() => {
+                        this.invDraft = null;
+                        this.invErrors = {};
+                      }}
+                    >
+                      ${this.tr("settings.cancel")}
+                    </button>
+                    <button
+                      type="button"
+                      class="primary"
+                      ?disabled=${this.invBusy || this.reloading}
+                      @click=${() => void this.saveInverters()}
+                    >
+                      ${this.tr(this.invBusy ? "settings.saving" : "settings.save_restart")}
+                    </button>
+                  </span>
+                </div>
+              </div>`
+            : nothing
+        }
+      </div>
+      <ul>
+        ${fields.map((f) => this.renderField(f))}
       </ul>
-      ${
-        way !== "choose" && this.view?.can_edit
-          ? html`<p class="cbd">${this.tr(`settings.curtail_other.${way}`)}</p>`
-          : nothing
-      }
     </li>`;
   }
 
@@ -2411,7 +2668,6 @@ export class ZephyrSettings extends LitElement {
           ${this.preferredOverruled(f)} ${this.gridImportTip(f)}
           ${this.p1Notice(f)}
           ${this.errors[f.key] ? html`<span class="error" role="alert">${this.errorText(f, this.errors[f.key])}</span>` : nothing}
-          ${this.curtailWarning(f) ? html`<span class="warnline" role="note">${this.tr("settings.curtail_rated_missing")}</span>` : nothing}
         </div>
         <div class="control">
           ${f.key === "price_entity" && this.sourceList() && !this.otherSource ? nothing : this.control(f, id)}${this.targetDirection(f)}
@@ -4518,6 +4774,55 @@ export class ZephyrSettings extends LitElement {
     }
     .aircos p {
       margin: 0;
+    }
+    /* OPDRACHT-afknijpen-meerdere-omvormers */
+    .invs {
+      margin: 4px 0 8px;
+    }
+    .inv {
+      background: var(--z-card);
+    }
+    .inv.fixed {
+      border: 1px dashed color-mix(in srgb, var(--z-muted) 55%, transparent);
+      background: transparent;
+    }
+    .inv.fixed .hint {
+      display: block;
+      font-size: 12.5px;
+    }
+    .inv .aname {
+      flex: 0 1 240px;
+    }
+    .inv.fixed .achead {
+      justify-content: flex-start;
+      margin-bottom: 4px;
+    }
+    .inv .achead .link {
+      margin-left: auto;
+    }
+    .fixname {
+      font-size: 15px;
+    }
+    .role {
+      flex: none;
+      padding: 2px 9px;
+      border: 1px solid var(--z-border);
+      border-radius: 99px;
+      color: var(--z-muted);
+      font-size: 12px;
+      white-space: nowrap;
+    }
+    .role.regulator {
+      color: var(--z-charge);
+      border-color: color-mix(in srgb, var(--z-charge) 45%, transparent);
+    }
+    .role.unit {
+      color: var(--z-warn-text);
+      border-color: color-mix(in srgb, var(--z-warn-text) 45%, transparent);
+    }
+    .role.export_limit {
+      color: var(--z-export);
+      border-color: color-mix(in srgb, var(--z-export) 45%, transparent);
     }
     .ac {
       border: 1px solid var(--z-border);

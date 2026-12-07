@@ -43,7 +43,12 @@
     "p1_measured": "measured",
     "p1_computed_hint": "Computed: what the meter would show if ZEPHYR were in control. Measured now: {measured}.",
     "curtail_shadow": "Would curtail to {pct} % now (shadow mode: writes nothing).",
-    "p1_measured_both": "measured: grid {grid}, battery {battery}"
+    "p1_measured_both": "measured: grid {grid}, battery {battery}",
+    "curtail_title": "Curtailed (negative export price)",
+    "curtail_sets": "Zendure set",
+    "curtail_no_export": "does not export",
+    "curtail_off": "off",
+    "curtail_pct": "at {pct} %"
   },
   "battery": {
     "title": "Battery",
@@ -623,7 +628,7 @@
       },
       "curtail_negative": {
         "label": "Surplus solar at a negative price",
-        "help": "What happens to surplus solar when the export price is below zero. Off: it is exported and costs money, the planner makes room in the battery first. Another system: an inverter limiter curtails it by itself. ZEPHYR: ZEPHYR blocks export of the sets' own panels and curtails the inverter: with the switch or with the power limit below (one of the two).",
+        "help": "What happens to surplus solar when the export price is below zero. Off: it is exported and costs money, the planner makes room in the battery first. Another system: an inverter limiter curtails it by itself. ZEPHYR: ZEPHYR blocks export of the sets' own panels and curtails the inverters below.",
         "more": "With net metering (until 2027) the export price is rarely negative. Without it, it happens on sunny afternoons in spring and summer. Choose ZEPHYR if your inverter can be limited via HA (e.g. SolarEdge via Modbus), Other system if something else already does it."
       },
       "solar_energy_entities": {
@@ -1001,7 +1006,6 @@
     "appl_shown": "Show on Power",
     "appl_after": "Always after the washing",
     "appl_after_help": "plan the dryer along (once, after the last wash) when you plan the washing",
-    "curtail_rated_missing": "Fill in the rated power, or ZEPHYR does not limit.",
     "sections": {
       "meter": "Meter",
       "prices": "Prices",
@@ -1018,18 +1022,6 @@
       "vacation": "nobody home",
       "house": "picture, floors, appliances",
       "testing": "live after restart"
-    },
-    "curtail_box": "Inverter outside the sets",
-    "curtail_box_sub": "How ZEPHYR curtails your other inverter (e.g. SolarEdge) at a negative export price.",
-    "curtail_or": "OR",
-    "curtail_way": {
-      "choose": "choose one way",
-      "switch": "with a switch",
-      "number": "with a power limit"
-    },
-    "curtail_other": {
-      "switch": "Rather a power limit? Clear the switch (×) and the choice comes back.",
-      "number": "Rather a switch? Clear the limit (×) and the choice comes back."
     },
     "sets_one": "Set",
     "sets_many": "Sets",
@@ -1135,7 +1127,48 @@
     "src_or_all_in": "Or switch on This source is all-in already below: ZEPHYR then works the price back and counts nothing twice.",
     "solar_where": "Where are these panels?",
     "solar_where_roof": "Roof",
-    "solar_where_shed": "Shed"
+    "solar_where_shed": "Shed",
+    "inverters": {
+      "title": "Solar panels and inverters",
+      "how": "At a negative export price the largest inverter with a limit regulates finely. If that is not enough and inverters may switch off, the others go off, smallest first. Once the price is positive again, ZEPHYR puts everything back.",
+      "count_set": "{n} set",
+      "count_sets": "{n} sets",
+      "count_one": "1 inverter",
+      "count": "{n} inverters",
+      "set": "Zendure set",
+      "set_panels": "{set} (own panels)",
+      "set_hint": "ZEPHYR handles this itself through the set: the panels charge the battery and feed the house, nothing goes to the grid. Nothing to set.",
+      "roles": {
+        "regulator": "regulates finely",
+        "unit": "goes off when needed",
+        "export_limit": "blocks export",
+        "set": "does not export"
+      },
+      "name": "Name",
+      "name_n": "Inverter {n}",
+      "kind": "Kind",
+      "kinds": {
+        "limit": "Limit (%)",
+        "switch": "On/off",
+        "export_limit": "Export limiter"
+      },
+      "entity": "Entity",
+      "kind_hint": {
+        "limit": "Number entity in %, e.g. Active power limit of SolarEdge.",
+        "switch": "Switch: on = produces, off = curtailed.",
+        "export_limit": "Switch: on = no export. A switch set up earlier is here."
+      },
+      "rated": "Rated power",
+      "rated_optional": "optional",
+      "add": "Add inverter",
+      "errors": {
+        "required": "Required.",
+        "not_number": "Choose a number entity (number.…).",
+        "not_switch": "Choose a switch (switch.…).",
+        "not_found": "This entity does not exist in HA.",
+        "bad_number": "Enter a power in W."
+      }
+    }
   },
   "airco": {
     "blocked": "{name} {kw} · not from the battery",

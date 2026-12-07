@@ -1791,7 +1791,7 @@ export class ZephyrPanel extends LitElement {
         ${now.grid_w !== null ? this.renderP1(now.grid_w, now.live ? null : (now.grid_measured_w ?? null), now.battery_w) : nothing}
       </div>
       ${rows.length ? this.renderNowRows(rows) : nothing}
-      ${this.renderAirco(now)}
+      ${this.renderAirco(now)} ${this.renderCurtail(now)}
       ${
         now.curtail?.writing === false &&
         now.curtail.wanted !== null &&
@@ -1810,6 +1810,41 @@ export class ZephyrPanel extends LitElement {
       }
       ${now.live ? nothing : html`<div class="foot"><span>${this.tr("now.shadow_note")}</span></div>`}
     </article>`;
+  }
+
+  /** Curtailing now: the sets' own panels and each inverter that ZEPHYR holds back. */
+  private renderCurtail(now: Now): TemplateResult | typeof nothing {
+    const c = now.curtail;
+    if (!c?.active || c.writing === false) return nothing;
+    const rows: [string, string][] = [];
+    if (c.export_blocked)
+      rows.push([
+        this.tr("now.curtail_sets"),
+        this.tr("now.curtail_no_export"),
+      ]);
+    (c.inverters ?? []).forEach((inv, i) => {
+      if (!inv.curtailed && !inv.off) return;
+      const name =
+        inv.name || this.tr("settings.inverters.name_n", { n: i + 1 });
+      rows.push([
+        name,
+        inv.off
+          ? this.tr("now.curtail_off")
+          : inv.percent !== null
+            ? this.tr("now.curtail_pct", { pct: Math.round(inv.percent) })
+            : inv.kind === "export_limit"
+              ? this.tr("now.curtail_no_export")
+              : this.tr("now.curtail_off"),
+      ]);
+    });
+    if (!rows.length) return nothing;
+    return html`<div class="curtailed">
+      <div class="ct">${this.tr("now.curtail_title")}</div>
+      ${rows.map(
+        ([name, how]) =>
+          html`<div class="crow"><span>${name}</span><b>${how}</b></div>`,
+      )}
+    </div>`;
   }
 
   private renderAirco(now: Now): TemplateResult | typeof nothing {
@@ -2369,6 +2404,26 @@ export class ZephyrPanel extends LitElement {
       }
       .nownote.warn {
         color: var(--z-warn-text);
+      }
+      .curtailed {
+        margin-top: 10px;
+        padding-top: 8px;
+        border-top: 1px solid var(--z-border);
+        font-size: 14px;
+      }
+      .curtailed .ct {
+        color: #ff8a8a;
+        font-weight: 600;
+        margin-bottom: 2px;
+      }
+      .curtailed .crow {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      .curtailed .crow b {
+        color: #ff8a8a;
+        font-weight: 600;
       }
       main {
         flex: 1;

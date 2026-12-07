@@ -43,7 +43,12 @@
     "p1_measured": "gemeten",
     "p1_computed_hint": "Berekend: wat de meter zou tonen als ZEPHYR stuurde. Gemeten nu: {measured}.",
     "curtail_shadow": "Zou nu afknijpen naar {pct} % (schaduwmodus: schrijft niets).",
-    "p1_measured_both": "gemeten: net {grid}, accu {battery}"
+    "p1_measured_both": "gemeten: net {grid}, accu {battery}",
+    "curtail_title": "Afgeknepen (negatieve terugleverprijs)",
+    "curtail_sets": "Zendure-set",
+    "curtail_no_export": "levert niet terug",
+    "curtail_off": "uit",
+    "curtail_pct": "op {pct} %"
   },
   "battery": {
     "title": "Accu",
@@ -623,7 +628,7 @@
       },
       "curtail_negative": {
         "label": "Zonoverschot bij negatieve prijs",
-        "help": "Wat er met zonoverschot gebeurt als de terugleverprijs onder nul is. Uit: het gaat het net op en kost geld, de planner maakt eerst ruimte in de accu. Ander systeem: een omvormerbegrenzer knijpt zelf af. ZEPHYR: ZEPHYR blokkeert teruglevering van de eigen panelen van de sets en knijpt de omvormer af: met de schakelaar of met de vermogensbegrenzing hieronder (één van beide).",
+        "help": "Wat er met zonoverschot gebeurt als de terugleverprijs onder nul is. Uit: het gaat het net op en kost geld, de planner maakt eerst ruimte in de accu. Ander systeem: een omvormerbegrenzer knijpt zelf af. ZEPHYR: ZEPHYR blokkeert teruglevering van de eigen panelen van de sets en knijpt de omvormers hieronder af.",
         "more": "Met saldering (tot 2027) is de terugleverprijs zelden negatief. Zonder saldering gebeurt het op zonnige middagen in voorjaar en zomer. Kies ZEPHYR als je omvormer via HA te begrenzen is (bijv. SolarEdge via Modbus), Ander systeem als iets anders dat al doet."
       },
       "solar_energy_entities": {
@@ -1001,7 +1006,6 @@
     "appl_shown": "Tonen op Stroom",
     "appl_after": "Altijd na de was",
     "appl_after_help": "plan de droger mee (één keer, na de laatste was) als je de was plant",
-    "curtail_rated_missing": "Vul het nominale vermogen in, anders begrenst ZEPHYR niet.",
     "sections": {
       "meter": "Meter",
       "prices": "Prijzen",
@@ -1018,18 +1022,6 @@
       "vacation": "niemand thuis",
       "house": "plaatje, verdiepingen, apparaten",
       "testing": "live na herstart"
-    },
-    "curtail_box": "Omvormer buiten de sets",
-    "curtail_box_sub": "Hoe ZEPHYR je andere omvormer (bijv. SolarEdge) afknijpt bij een negatieve terugleverprijs.",
-    "curtail_or": "OF",
-    "curtail_way": {
-      "choose": "kies één manier",
-      "switch": "met schakelaar",
-      "number": "met vermogensbegrenzing"
-    },
-    "curtail_other": {
-      "switch": "Liever een vermogensbegrenzing? Wis de schakelaar (×), dan verschijnt de keuze weer.",
-      "number": "Liever een schakelaar? Wis de begrenzing (×), dan verschijnt de keuze weer."
     },
     "sets_one": "Set",
     "sets_many": "Sets",
@@ -1135,7 +1127,48 @@
     "src_or_all_in": "Of zet hieronder Deze bron is al all-in aan: dan rekent ZEPHYR de prijs terug en telt niets dubbel.",
     "solar_where": "Waar liggen deze panelen?",
     "solar_where_roof": "Dak",
-    "solar_where_shed": "Schuur"
+    "solar_where_shed": "Schuur",
+    "inverters": {
+      "title": "Zonnepanelen en omvormers",
+      "how": "Bij een negatieve terugleverprijs regelt de grootste omvormer met een begrenzing fijn bij. Is dat niet genoeg en mogen omvormers uit, dan gaan de andere uit, de kleinste eerst. Zodra de prijs weer positief is, zet ZEPHYR alles terug.",
+      "count_set": "{n} set",
+      "count_sets": "{n} sets",
+      "count_one": "1 omvormer",
+      "count": "{n} omvormers",
+      "set": "Zendure-set",
+      "set_panels": "{set} (eigen panelen)",
+      "set_hint": "ZEPHYR regelt dit zelf via de set: de panelen laden de accu en voeden het huis, niets gaat het net op. Niets in te stellen.",
+      "roles": {
+        "regulator": "regelt fijn",
+        "unit": "gaat uit als nodig",
+        "export_limit": "blokkeert teruglevering",
+        "set": "levert niet terug"
+      },
+      "name": "Naam",
+      "name_n": "Omvormer {n}",
+      "kind": "Soort",
+      "kinds": {
+        "limit": "Begrenzing (%)",
+        "switch": "Aan/uit",
+        "export_limit": "Exportbegrenzer"
+      },
+      "entity": "Entiteit",
+      "kind_hint": {
+        "limit": "Getal-entiteit in %, bijv. Active power limit van SolarEdge.",
+        "switch": "Schakelaar: aan = levert, uit = afgeknepen.",
+        "export_limit": "Schakelaar: aan = niet terugleveren. Een eerder ingestelde schakelaar staat hier."
+      },
+      "rated": "Nominaal vermogen",
+      "rated_optional": "optioneel",
+      "add": "Omvormer toevoegen",
+      "errors": {
+        "required": "Verplicht.",
+        "not_number": "Kies een getal-entiteit (number.…).",
+        "not_switch": "Kies een schakelaar (switch.…).",
+        "not_found": "Deze entiteit bestaat niet in HA.",
+        "bad_number": "Vul een vermogen in W in."
+      }
+    }
   },
   "airco": {
     "blocked": "{name} {kw} · niet uit de accu",
