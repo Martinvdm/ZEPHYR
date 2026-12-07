@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### 0.8.372 — Savings: Yesterday before Today, Today by default
+- The period buttons read Yesterday, Today, This week, This month, This year; the tab opens on Today.
+- The note about estimated quarters is gone: estimated quarters are filled in fine. The warning for quarters that are really missing stays.
+
 ### 0.8.371 — Choose roof or shed per inverter
 - Settings, Solar power: each inverter gets a Roof / Shed toggle (stored as `solar_shed_entities`).
 - The house picture and the scheme show inverters chosen as shed at the shed, together with the Zendure set's own panels.
