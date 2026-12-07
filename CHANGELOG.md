@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### 0.8.364 — Savings: a tab Yesterday
+- The savings card has a tab *Yesterday* between *Today* and *Week*, with the full breakdown, like the other periods. Greyed out before the first full day. A day with fewer than 92 quarters in the log says the amounts are too low.
+
 ### 0.8.363 — Wasmachine met uitgestelde start telt niet meer als "draait"
 Een wasmachine, vaatwasser of droger die op een uitgestelde start wacht, trekt 5–8 W voor het display en de klok. ZEPHYR zag dat als "draait". Bovendien plakte het die uren wachtstand vast aan de echte was, zodat er één run van uren ontstond en de geleerde duur niet meer klopte.
 
