@@ -343,6 +343,55 @@ def counter_delta(previous: float | None, current: float | None, quarters: int =
     return current if counter_is_reset(previous, current) else None
 
 
+COUNTER_EPS_KWH: Final = 0.0005
+"""Rounding of a counter: a reading this close counts as the same."""
+
+
+@dataclass(frozen=True, slots=True)
+class CounterStep:
+    """The outcome of one counter reading (``counter_step``)."""
+
+    delta: float | None
+    """Energy since the basis; None: not known for this step (the quarter is filled)."""
+    basis: float | None
+    """The reading the next one is measured from."""
+    dropped: float | None
+    """The low reading of a drop not yet told apart: a reset or a glitch (``pending``)."""
+    kind: str
+    """``ok``, ``start``, ``unknown``, ``jump``, ``pending`` (a drop, wait), ``reset`` (it went on
+    from the new value: a counter that starts at 0 again, such as a counter of today),
+    ``glitch`` (it came back to the old reading: the drop was no energy), ``step_back`` (a small
+    drop it went on from)."""
+
+
+def counter_step(basis: float | None, dropped: float | None, reading: float | None, quarters: int = 1) -> CounterStep:
+    """One reading of a ``total_increasing`` counter, the way HA's statistics take it
+    (OPDRACHT-zonteller-dagreset): a drop is held one reading. Back at the old reading or above:
+    it was a glitch, counted from the old reading. Still low, or rising from the low value: a
+    reset, counted from the low value. A small reading above 0 (``counter_is_reset``) is a reset at
+    once, as before. The reading itself may be 0.
+    """
+    if reading is None:
+        return CounterStep(None, basis, dropped, "unknown")
+    if basis is None:
+        return CounterStep(None, reading, None, "start")
+    if dropped is not None:
+        if reading >= basis - COUNTER_EPS_KWH:
+            return CounterStep(counter_delta(basis, max(reading, basis), quarters), reading, None, "glitch")
+        if reading >= dropped - COUNTER_EPS_KWH:
+            # Still low: it went on from the low value. A big drop is a reset (a counter of today);
+            # a small one a step back (rounding, a restart of the inverter), counted on the same way.
+            kind = "reset" if dropped < basis * 0.5 else "step_back"
+            return CounterStep(max(0.0, reading - dropped), reading, None, kind)
+        return CounterStep(None, basis, reading, "pending")
+    if reading >= basis - COUNTER_EPS_KWH:
+        delta = counter_delta(basis, max(reading, basis), quarters)
+        return CounterStep(delta, reading, None, "ok" if delta is not None else "jump")
+    if counter_is_reset(basis, reading):
+        return CounterStep(reading, reading, None, "reset")
+    return CounterStep(None, basis, reading, "pending")
+
+
 def counter_keeps_basis(previous: float | None, current: float | None) -> bool:
     """The old reading stays the basis: the new one is unknown, 0 or a drop that is no reset."""
     if previous is None:

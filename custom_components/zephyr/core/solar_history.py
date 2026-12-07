@@ -21,6 +21,13 @@ from typing import Any
 KEEP_DAYS = 400
 
 
+COUNTER_EPS_KWH = 0.0005
+"""Rounding of a counter: a reading this close counts as the same."""
+MAX_HOUR_KWH = 30.0
+"""More than this in an hour after a counter started again is no hour of solar (a total of several
+counters of which one started again): the hour counts 0."""
+
+
 @dataclass(frozen=True, slots=True)
 class ForecastPeriod:
     start: str
@@ -182,7 +189,11 @@ class SolarHistory:
     def production_per_hour(self, day: str) -> dict[int, float]:
         """kWh per hour of ``day``, from consecutive counter readings (the next day's 0:00 closes hour 23).
 
-        Counter drops (a new meter, a reset) give no value for that hour.
+        A drop (OPDRACHT-zonteller-dagreset): when the next reading is back at the old value or
+        above, the low reading was a glitch and is left out. Otherwise the counter started again
+        (a counter of today, an inverter resetting at night): the hour counts the new reading,
+        from 0, when that is a plausible hour; else 0 (a total of several counters of which one
+        started again).
         """
         readings = {int(h): v for h, v in self.days.get(day, {}).get("counter", {}).items()}
         next_day = (dt.date.fromisoformat(day) + dt.timedelta(days=1)).isoformat()
@@ -191,10 +202,17 @@ class SolarHistory:
             readings[24] = midnight
         out: dict[int, float] = {}
         known = sorted(h for h in readings if 0 <= h <= 24)
+        for i, hour in enumerate(known[1:], start=1):
+            before = readings[known[i - 1]]
+            after = readings[known[i + 1]] if i + 1 < len(known) else None
+            if readings[hour] < before - COUNTER_EPS_KWH and after is not None and after >= before - COUNTER_EPS_KWH:
+                readings[hour] = before  # a glitch: as if this reading was the one before
         for start, end in pairwise(known):
             delta = readings[end] - readings[start]
-            if delta < 0:
-                continue
+            if delta < -COUNTER_EPS_KWH:
+                hours = end - start
+                delta = readings[end] if readings[end] <= MAX_HOUR_KWH * hours else 0.0
+            delta = max(delta, 0.0)
             # A missing reading in between (HA restart, unknown): spread the step evenly.
             for hour in range(start, end):
                 out[hour] = round(delta / (end - start), 4)

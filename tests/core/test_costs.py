@@ -216,3 +216,25 @@ def test_solar_bonus_only_in_daylight_and_when_positive() -> None:
     assert zp.sell(0.10, T2027, daylight=True)[0] == pytest.approx(0.1165 * 1.1)
     with_vat = Tariffs(markup_export=0.02, solar_bonus=10.0, export_vat=True)
     assert with_vat.sell(0.10, T2027)[0] == pytest.approx(0.12 * 1.21)
+
+
+def test_a_counter_of_today_starting_at_0_is_a_reset() -> None:
+    """OPDRACHT-zonteller-dagreset: 0.721 → 0.0 at night, then 0.0, 0.05, 0.12: a reset after one
+    held quarter, the energy from the low value on. A single 0 and back at 0.721: a glitch."""
+    from zephyr_core.costs import counter_step
+
+    basis, dropped = 0.721, None
+    steps = []
+    for reading in (0.0, 0.0, 0.0, 0.05, 0.12):
+        step = counter_step(basis, dropped, reading)
+        steps.append((step.kind, step.delta))
+        basis, dropped = step.basis, step.dropped
+    assert steps == [("pending", None), ("reset", 0.0), ("ok", 0.0), ("ok", pytest.approx(0.05)), ("ok", pytest.approx(0.07))]
+
+    first = counter_step(0.721, None, 0.0)
+    back = counter_step(first.basis, first.dropped, 0.73)
+    assert (first.kind, back.kind, back.basis) == ("pending", "glitch", 0.73) and back.delta == pytest.approx(0.009)
+    assert counter_step(5559.0, None, 0.2).kind == "reset"  # a small value above 0 at once, as before
+    assert counter_step(5559.0, None, 5558.9).kind == "pending"
+    assert counter_step(1.0, None, None).kind == "unknown" and counter_step(None, None, 3.0).kind == "start"
+    assert counter_step(1.0, None, 50.0).kind == "jump"

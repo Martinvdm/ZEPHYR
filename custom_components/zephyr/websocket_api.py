@@ -34,6 +34,7 @@ from .const import (
     CONF_SET_NAME,
     CONF_SET_PHASE,
     CONF_SET_USE,
+    CONF_SOLAR_ENERGY,
     CONF_TARIFF_ADVANCE_MONTH,
     DEFAULT_EXCLUDED_MODES,
     DOMAIN,
@@ -47,6 +48,7 @@ from .core.forecast_plan import ACTION_KEYS, PlanOutcome, reason
 from .core.packs import PackHistory, cell_delta_mv, cell_status, judged
 from .core.plan_view import past_action
 from .prices import price_state
+from .solar_counters import looks_daily, solar_counter_entities
 
 if TYPE_CHECKING:
     from . import ZephyrConfigEntry
@@ -857,6 +859,10 @@ def settings_view(hass: HomeAssistant, entry: ZephyrConfigEntry) -> dict[str, An
                 item["auto_value"] = table.grid_area_region(area)
             if field.key == CONF_TARIFF_GRID_AREA:
                 item["grid_areas"] = grid_areas
+            if field.key == CONF_SOLAR_ENERGY:
+                # OPDRACHT-zonteller-dagreset §2: the chosen counters that look like a counter of
+                # today (the panel hints that a lifetime counter is more reliable; still allowed).
+                item["daily"] = [e for e in solar_counter_entities(options) if looks_daily(hass, e)]
             if field.key == CONF_PREFERRED_SET:
                 # The sets by number; the panel writes their names. A stored set that is gone stays choosable.
                 item["value"] = options.get(CONF_PREFERRED_SET) or ""
