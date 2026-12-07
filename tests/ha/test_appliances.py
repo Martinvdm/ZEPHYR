@@ -405,3 +405,63 @@ def test_the_blueprint_is_valid() -> None:
     path = Path(__file__).parents[2] / "blueprints/automation/zephyr/start_appliance.yaml"
     blueprint = Blueprint(load_yaml_dict(path), expected_domain="automation", schema=AUTOMATION_BLUEPRINT_SCHEMA)
     assert set(blueprint.inputs) == {"start_entity", "ready_entity", "start_actions", "not_ready_actions"}
+
+
+async def test_a_delayed_start_waiting_on_a_few_watts_is_no_run(
+    hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory
+) -> None:
+    """OPDRACHT-apparaat-uitgestelde-start: set to start in 11 hours on the machine itself, the
+    washer draws 6 W. Not running, the planned run stays, *waiting*. The real wash (2 050 W)
+    counts at once; a pause of 2 minutes at 3 W is no end of the run."""
+    _set_prices(hass)
+    attrs = {"unit_of_measurement": "W", "device_class": "power"}
+    hass.states.async_set(PLUG, "0", attrs)
+    entry = await _setup(hass, fake_sets, freezer, (9, 0), price_entity=PRICE)
+    await _add(hass, entry, "Wasmachine", "washer", power_entity=PLUG, window_from="08:00:00", window_until="23:00:00")
+    await hass.services.async_call("button", "press", {"entity_id": "button.zephyr_wasmachine_plan"}, blocking=True)
+    manager = entry.runtime_data.appliances
+    washer = next(iter(manager.appliances.values()))
+    assert washer.threshold == 25.0
+    for watts in ("6", "7", "5", "6"):  # the display and the clock, for 11 hours in all
+        hass.states.async_set(PLUG, watts, attrs)
+        await hass.async_block_till_done()
+        await _tick(hass, freezer, 165 * 60)
+    assert hass.states.get("binary_sensor.zephyr_wasmachine_running").state == "off"
+    assert hass.states.get("sensor.zephyr_wasmachine_planned").state == "1"
+    view = manager.view()["appliances"][0]
+    assert view["running"] is False and view["waiting"] is True
+    assert washer.runs == []
+
+    hass.states.async_set(PLUG, "2050", attrs)  # the delayed start
+    await hass.async_block_till_done()
+    assert hass.states.get("binary_sensor.zephyr_wasmachine_running").state == "on"  # at once: a heating element
+    await _tick(hass, freezer, 15 * 60)
+    hass.states.async_set(PLUG, "3", attrs)  # a pause in the programme
+    await hass.async_block_till_done()
+    await _tick(hass, freezer, 2 * 60)
+    assert hass.states.get("binary_sensor.zephyr_wasmachine_running").state == "on"
+    hass.states.async_set(PLUG, "180", attrs)
+    await hass.async_block_till_done()
+    await _tick(hass, freezer, 20 * 60)
+    hass.states.async_set(PLUG, "6", attrs)  # done, the display stays on
+    await hass.async_block_till_done()
+    await _tick(hass, freezer, 10 * 60)
+    assert hass.states.get("binary_sensor.zephyr_wasmachine_running").state == "off"
+    assert len(washer.runs) == 1 and 36 <= washer.runs[0].minutes <= 38  # the wash only, not the 11 hours before
+    assert hass.states.get("sensor.zephyr_wasmachine_planned").state == "0"
+
+
+async def test_a_small_motor_counts_as_running_after_a_minute(
+    hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory
+) -> None:
+    """Below the heating element: running once it stays above the threshold for 60 s."""
+    attrs = {"unit_of_measurement": "W", "device_class": "power"}
+    hass.states.async_set(PLUG, "0", attrs)
+    entry = await _setup(hass, fake_sets, freezer, (9, 0))
+    await _add(hass, entry, "Droger", "dryer_heat_pump", power_entity=PLUG, window_from="08:00:00", window_until="20:00:00")
+    hass.states.async_set(PLUG, "400", attrs)
+    await hass.async_block_till_done()
+    assert hass.states.get("binary_sensor.zephyr_droger_running").state == "off"
+    await _tick(hass, freezer, 70)
+    assert hass.states.get("binary_sensor.zephyr_droger_running").state == "on"
+    assert entry.runtime_data.appliances is not None
