@@ -126,7 +126,7 @@
     "tip_soc_past": "SOC after this quarter {soc} (measured)",
     "tip_energy_past": "Solar {solar} · house {load}",
     "legend_solar": "Solar",
-    "tip_airco": "Air con {kwh} (not from the battery)",
+    "tip_airco": "Not from the battery {kwh}",
     "legend_solar_over": "Solar to spare (battery can charge)",
     "spread": "spread {value}",
     "spread_title": "How much more the most expensive quarter costs than the day's mean. A rough measure of what delivering at the most expensive moments earns, before losses (about 14 %) and wear. With a mean around zero or negative: the difference in euro.",
@@ -1114,16 +1114,16 @@
     "preferred_overruled": "On: this takes precedence over the preferred set."
   },
   "airco": {
-    "blocked": "Air conditioner {kw} · not from the battery",
+    "blocked": "{name} {kw} · not from the battery",
     "blocked_unknown": "Air conditioner · not from the battery",
     "kept_off": "({kw} kept off the battery now)",
     "allowed": "Air conditioner {mode} · may use the battery",
     "estimate": "estimate",
     "estimate_more": "Estimated from the air conditioner's energy counter (steps of {kwh} kWh). Between two steps the estimate drops by itself; ZEPHYR sees a stop at once from the climate entity.",
-    "blocked_many": "Air conditioners {kw} · not from the battery",
-    "blocked_many_unknown": "Air conditioners · not from the battery",
+    "blocked_many": "{who} {kw} · not from the battery",
+    "blocked_many_unknown": "{who} · not from the battery",
     "nth": "Airco {n}",
-    "blocked_on": "Air conditioner on · not from the battery",
+    "blocked_on": "{name} on · not from the battery",
     "on_pending": "on · estimate follows",
     "on": "on",
     "pending": "estimate follows",
@@ -1174,7 +1174,7 @@
       "control": "Control",
       "mode": "Mode",
       "live": "Live",
-      "airco": "Air con",
+      "airco": "Off the battery",
       "write": "Flash",
       "warning": "Warning"
     },
@@ -1187,14 +1187,15 @@
       "test_end": "Write test finished",
       "second_controller": "Something else controls the set too (second controller)",
       "smartmode_reverted": "{set}: fell back to its own control {count}× in an hour",
-      "excluded_on": "Air conditioner outside the battery: {kw}",
-      "excluded_off": "Air conditioner no longer outside the battery",
+      "excluded_on": "{name} outside the battery: {kw}",
+      "excluded_off": "{name} no longer outside the battery",
       "flash": "{set}: {cause} written to flash",
       "max_limit": "{set}: {parts} W (not by ZEPHYR)",
       "max_limit_blocked": "{set}: {parts} W (blocked, not by ZEPHYR)",
       "max_charge": "max charge {from} → {to}",
       "max_deliver": "deliver {from} → {to}",
-      "packs": "{set}: {from} → {to} packs, {kwh_from} → {kwh_to} kWh"
+      "packs": "{set}: {from} → {to} packs, {kwh_from} → {kwh_to} kWh",
+      "excluded_many": "{n} consumers"
     },
     "cause": {
       "standby": "standby",
@@ -1211,7 +1212,7 @@
     "profile_total": "House per day: {kwh} kWh",
     "profile_airco": "air con {kwh} kWh (not from the battery)",
     "profile_house": "House (without air con)",
-    "profile_airco_legend": "Air con",
+    "profile_airco_legend": "Large consumers",
     "profile_learned": "not learned yet ({n} of 24 are): the planner uses the mean there, {mean} kWh per hour",
     "profile_hour": "{hour}:00 · house {house} kWh · air con {airco} kWh · measured {n}×",
     "profile_empty_workday": "No workdays learned yet. Until then the planner uses the mean for every hour ({mean} kWh).",
@@ -1532,7 +1533,7 @@
     "devices_title": "Consumers today",
     "devices_sub": "Per appliance with its own plug or meter (kWh, 00:00–now)",
     "rest": "Rest of the house",
-    "airco_not_battery": "Air con not from the battery",
+    "airco_not_battery": "Not from the battery",
     "airco_fed_line": "solar {solar} · grid {grid}",
     "house_total": "House total",
     "devices_hint": "Add appliances with a smart plug via Devices & services → ZEPHYR → Add appliance.",
@@ -1544,7 +1545,7 @@
     "kind_other": "Appliance",
     "devices_all": "Show all {n} consumers",
     "devices_less": "Show fewer",
-    "airco_not_battery_many": "Air conditioners not from the battery",
+    "airco_not_battery_many": "Not from the battery",
     "incomplete": "incomplete",
     "incomplete_tip": "Today has quarters from before the air conditioner use was measured; this number is too low.",
     "airco_blocked_at": "blocked at: {modes}",
@@ -1559,7 +1560,8 @@
     "unit_idle": "{name} idle",
     "unit_off": "{name} off",
     "kind_heat_pump": "Heat pump",
-    "outdoor_note": "power measured at the outdoor unit, together with {names}"
+    "outdoor_note": "power measured at the outdoor unit, together with {names}",
+    "kind_ev": "Charge point"
   },
   "appl": {
     "title": "Plan appliances",
@@ -1780,12 +1782,14 @@
     "kinds": {
       "airco": "Air conditioner",
       "heat_pump": "Heat pump",
-      "other": "Other"
+      "other": "Other",
+      "ev": "Charge point"
     },
     "kinds_head": {
       "heat_pump": "Heat pumps",
       "airco": "Air conditioners",
-      "other": "Other"
+      "other": "Other",
+      "ev": "Charge points"
     },
     "not_from_battery": "Not from the battery",
     "nfb_on_airco": "Without a climate entity ZEPHYR cannot see the mode: always off the battery. Choose a climate entity to pick modes.",
@@ -1802,7 +1806,10 @@
     "modes_on": "In these modes never from the battery; solar or the grid supplies it. In other modes it may run from the battery.",
     "modes_none": "No mode chosen: may always run from the battery. ZEPHYR still counts and forecasts it.",
     "estimate_note": "Without a power or current meter ZEPHYR estimates the power from the counter.",
-    "outdoor_ok": "Reports the same current as {names} (outdoor unit). ZEPHYR counts it once; the kWh stay per unit."
+    "outdoor_ok": "Reports the same current as {names} (outdoor unit). ZEPHYR counts it once; the kWh stay per unit.",
+    "nfb_on_ev": "While the car charges the battery does not join in; sun or grid tops up.",
+    "kind_text_other": "Consumer",
+    "n_consumers": "{n} consumers"
   },
   "bill": {
     "title": "Energy bill · {period}",

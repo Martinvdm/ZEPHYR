@@ -1,5 +1,6 @@
 // Screen "Instellingen" (SPEC-ui §4.4; UI-6 reading, UI-7 changing).
 // Live fields save at once; sources and corrections are collected and saved together, because ZEPHYR restarts for them.
+import { kindText } from "./airco";
 import { element } from "./define";
 import { DAYPARTS, type AppliancesView } from "./appliances";
 import "./house-editor";
@@ -1630,7 +1631,7 @@ export class ZephyrSettings extends LitElement {
             list[j].name || null,
             same0.indexOf(j),
             same0.length,
-            this.tr(`aircos.kinds.${list[j].kind}`),
+            kindText(list[j].kind, this.uiLang),
           );
         };
         this.sharedNames = nameOf;
@@ -1652,7 +1653,7 @@ export class ZephyrSettings extends LitElement {
           null,
           same.indexOf(i),
           same.length,
-          this.tr(`aircos.kinds.${d.kind}`),
+          kindText(d.kind, this.uiLang),
         );
         return html`${head}
           <div class="ac">
@@ -1767,13 +1768,15 @@ export class ZephyrSettings extends LitElement {
                             d.not_from_battery
                               ? d.kind === "airco"
                                 ? "aircos.nfb_on_airco"
-                                : "aircos.nfb_on"
+                                : d.kind === "ev"
+                                  ? "aircos.nfb_on_ev"
+                                  : "aircos.nfb_on"
                               : "aircos.nfb_off",
                           )}</span
                         >
                       </div>`
               }
-              ${this.renderAircoTemp(i, canEdit)}
+              ${d.kind === "ev" ? nothing : this.renderAircoTemp(i, canEdit)}
             </div>
           </div>`;
       })}

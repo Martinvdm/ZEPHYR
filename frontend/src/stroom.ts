@@ -256,7 +256,8 @@ export function aircoExcludedToday(devices: HouseDevice[]): number | null {
   const seen = new Set<string>();
   let total: number | null = null;
   for (const d of devices) {
-    if (d.kind !== "airco" || d.today_excluded_kwh === undefined) continue;
+    // Every large consumer kept off the battery, whatever its kind (0.8.355).
+    if (d.today_excluded_kwh === undefined) continue;
     const key = [d.id, ...(d.shared_with ?? [])].sort().join("|");
     if (seen.has(key)) continue;
     seen.add(key);
@@ -271,6 +272,13 @@ export function deviceName(
   d: HouseDevice,
   tr: (key: string) => string,
 ): string {
+  // A large consumer of the kind "other" is a *Verbruiker*; an appliance of that kind an *Apparaat*.
+  if (
+    d.name == null &&
+    d.kind === "other" &&
+    (d.excluded_w !== undefined || d.today_excluded_kwh !== undefined)
+  )
+    return tr("aircos.kind_text_other");
   return d.name ?? tr(`stroom.kind_${d.kind}`);
 }
 
@@ -816,8 +824,7 @@ export class ZephyrStroom extends LitElement {
           html`<div class="route dev">
               <span
                 >${r.device ? deviceName(r.device, tr) : this.tr("stroom.rest")}${
-                  r.device?.kind === "airco" &&
-                  aircoPending(this.now?.excluded, r.device.id)
+                  !!r.device && aircoPending(this.now?.excluded, r.device.id)
                     ? html` <i
                         class="soon"
                         title=${this.tr("airco.pending_more")}
@@ -890,7 +897,7 @@ export class ZephyrStroom extends LitElement {
           a
             ? html`<span
                 ><span class="k-l"
-                  >${this.tr((v.devices ?? []).filter((d) => d.kind === "airco").length > 1 ? "stroom.airco_not_battery_many" : "stroom.airco_not_battery")}</span
+                  >${this.tr((v.devices ?? []).filter((d) => d.today_excluded_kwh !== undefined).length > 1 ? "stroom.airco_not_battery_many" : "stroom.airco_not_battery")}</span
                 ><b
                   >${excluded !== null ? `${kwh(excluded, this.locale)} · ` : ""}${this.tr("stroom.airco_fed_line", { solar: kwh(a.solar_kwh, this.locale), grid: kwh(a.grid_kwh, this.locale) })}${
                     a.grid_cost !== null

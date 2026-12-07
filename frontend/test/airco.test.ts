@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { aircoLine, aircoPending, type Excluded } from "../src/airco";
+import {
+  aircoLine,
+  aircoPending,
+  consumerName,
+  groupName,
+  kindText,
+  type ConsumerKind,
+  type Excluded,
+} from "../src/airco";
 
 const ex = (extra: Partial<Excluded> = {}): Excluded => ({
   active: true,
@@ -104,9 +112,9 @@ describe("more air conditioners (OPDRACHT-meerdere-aircos §6)", () => {
     );
     expect(line?.detail).toBe("Woonkamer 1.200 W · Airco 2 500 W");
   });
-  it("stays singular with one", () => {
+  it("stays singular with one, by its own name", () => {
     const line = aircoLine(ex({ items: [items[0]] }), "nl", "nl");
-    expect(line?.text).toBe("Airco 1.800 W · niet uit de accu");
+    expect(line?.text).toBe("Woonkamer 1.800 W · niet uit de accu");
     expect(line?.detail).toBeNull();
   });
 });
@@ -164,6 +172,62 @@ describe("running without power yet (30-11)", () => {
     ]);
     expect(aircoLine(e, "nl", "nl")?.detail).toBe(
       "Woonkamer 1.200 W · Slaapkamer aan · schatting volgt · Zolder 0 W",
+    );
+  });
+});
+
+describe("names by kind (OPDRACHT-ui-verbruiker-naam-per-soort)", () => {
+  const item = (
+    id: string,
+    kind: ConsumerKind,
+    active: boolean,
+    power_w = 0,
+  ) => ({
+    id,
+    name: "",
+    kind,
+    floor: null,
+    power_w,
+    active,
+  });
+  it("heat pump + charge point without names: the charge point, nowhere Airco", () => {
+    const line = aircoLine(
+      ex({
+        power_w: 4000,
+        excluded_w: 4000,
+        mode: null,
+        items: [
+          item("airco", "heat_pump", false),
+          item("airco_2", "ev", true, 4000),
+        ],
+      }),
+      "nl",
+      "nl",
+    );
+    expect(line?.text).toBe("Laadpaal 4.000 W · niet uit de accu");
+    expect(line?.icon).toBeNull();
+    expect(line?.text).not.toContain("Airco");
+  });
+  it("two unnamed air conditioners: Airco 1 and Airco 2", () => {
+    const list = [item("airco", "airco", true), item("airco_2", "airco", true)];
+    expect(consumerName(list, 0, "nl")).toBe("Airco 1");
+    expect(consumerName(list, 1, "nl")).toBe("Airco 2");
+  });
+  it("an own name wins; other is a Verbruiker", () => {
+    expect(consumerName([{ name: "Zolder", kind: "airco" }], 0, "nl")).toBe(
+      "Zolder",
+    );
+    expect(consumerName([{ name: "", kind: "other" }], 0, "nl")).toBe(
+      "Verbruiker",
+    );
+    expect(kindText("other", "en")).toBe("Consumer");
+  });
+  it("more of one kind: the kind in the plural; mixed: n consumers", () => {
+    expect(
+      groupName([{ kind: "heat_pump" }, { kind: "heat_pump" }], "nl"),
+    ).toBe("Warmtepompen");
+    expect(groupName([{ kind: "airco" }, { kind: "ev" }], "nl")).toBe(
+      "2 verbruikers",
     );
   });
 });

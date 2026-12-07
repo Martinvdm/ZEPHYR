@@ -21,12 +21,57 @@ export interface Excluded {
 export interface ExcludedItem {
   id: string;
   name: string | null;
+  /** ``airco``, ``heat_pump``, ``ev`` or ``other`` (0.8.355); missing on an older backend: airco. */
+  kind?: ConsumerKind;
   floor: string | null;
   power_w: number;
   active: boolean;
   quality?: string;
   /** ``power`` (W meter), ``current`` (A meter) or ``counter`` (estimate). */
   power_source?: string;
+}
+
+export type ConsumerKind = "airco" | "heat_pump" | "ev" | "other";
+
+/**
+ * The kind in running text: *Airco*, *Warmtepomp*, *Laadpaal*, *Verbruiker* (OPDRACHT-ui-verbruiker-
+ * naam-per-soort). The button in Settings keeps *Anders* for ``other``.
+ */
+export function kindText(kind: string | undefined, lang: Lang): string {
+  const k = kind ?? "airco";
+  return k === "other"
+    ? t(lang, "aircos.kind_text_other")
+    : t(lang, `aircos.kinds.${k}`);
+}
+
+/**
+ * The name of a large consumer, the same everywhere: its own name, else its kind, numbered within
+ * the kind when there is more than one of that kind (as in Settings).
+ */
+export function consumerName(
+  items: { name?: string | null; kind?: string }[],
+  i: number,
+  lang: Lang,
+): string {
+  const own = (items[i]?.name ?? "").trim();
+  if (own) return own;
+  const kind = items[i]?.kind ?? "airco";
+  const same = items
+    .map((x, j) => ({ k: x.kind ?? "airco", j }))
+    .filter((x) => x.k === kind);
+  const label = kindText(kind, lang);
+  return same.length > 1
+    ? `${label} ${same.findIndex((x) => x.j === i) + 1}`
+    : label;
+}
+
+/** More consumers at once: *Airco's* when all are of one kind (not *other*), else *n verbruikers*. */
+export function groupName(items: { kind?: string }[], lang: Lang): string {
+  const kinds = new Set(items.map((x) => x.kind ?? "airco"));
+  const [only] = [...kinds];
+  return kinds.size === 1 && only !== "other"
+    ? t(lang, `aircos.kinds_head.${only}`)
+    : t(lang, "aircos.n_consumers", { n: Math.max(items.length, 2) });
 }
 
 /** Below this the air conditioner has no power yet (W). */
@@ -80,19 +125,41 @@ export function aircoLine(
   locale: string,
 ): AircoLine | null {
   if (!ex) return null;
-  const icon = ex.mode === "heat" ? "heat" : ex.mode === "cool" ? "cool" : null;
   const items = ex.items ?? [];
   const many = items.length > 1;
+  const running = items.filter((a) => a.active);
+  // The one that runs (or the only one): its name and kind; the heat/cool icon only for an air conditioner.
+  const single =
+    running.length === 1 ? running[0] : items.length === 1 ? items[0] : null;
+  const singleName = single
+    ? consumerName(items, items.indexOf(single), lang)
+    : kindText("airco", lang);
+  const isAirco = (single?.kind ?? (items.length ? null : "airco")) === "airco";
+  const icon = !isAirco
+    ? null
+    : ex.mode === "heat"
+      ? "heat"
+      : ex.mode === "cool"
+        ? "cool"
+        : null;
   if (ex.active) {
+    const group = many && running.length !== 1;
     let text =
       ex.power_w > 0
-        ? t(lang, many ? "airco.blocked_many" : "airco.blocked", {
-            kw: kw(ex.power_w, locale),
-          })
-        : t(
-            lang,
-            many ? "airco.blocked_many_unknown" : "airco.blocked_on",
-          );
+        ? group
+          ? t(lang, "airco.blocked_many", {
+              who: groupName(running.length ? running : items, lang),
+              kw: kw(ex.power_w, locale),
+            })
+          : t(lang, "airco.blocked", {
+              name: singleName,
+              kw: kw(ex.power_w, locale),
+            })
+        : group
+          ? t(lang, "airco.blocked_many_unknown", {
+              who: groupName(running.length ? running : items, lang),
+            })
+          : t(lang, "airco.blocked_on", { name: singleName });
     if (ex.excluded_w > 0 && ex.excluded_w < ex.power_w - 50)
       text += ` ${t(lang, "airco.kept_off", { kw: kw(ex.excluded_w, locale) })}`;
     const estimate =
@@ -103,13 +170,13 @@ export function aircoLine(
             }).format(ex.last_step_kwh || 0.25),
           })
         : null;
-    const detail = many
+    const detail = group
       ? items
           .map((a, i) => ({ a, i }))
           .filter(({ a }) => a.active)
           .map(
             ({ a, i }) =>
-              `${a.name || t(lang, "airco.nth", { n: i + 1 })} ${
+              `${consumerName(items, i, lang)} ${
                 aircoPending(ex, a.id)
                   ? t(lang, "airco.on_pending")
                   : kw(a.power_w, locale)
