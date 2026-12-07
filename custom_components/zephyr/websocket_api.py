@@ -553,6 +553,10 @@ def sets_view(hass: HomeAssistant, entry: ZephyrConfigEntry) -> dict[str, Any]:
                 "calibration": entry.runtime_data.control.set_calibration_watch.view(key)
                 if entry.runtime_data.control is not None
                 else None,
+                # OPDRACHT-kalibratie-duur-vastleggen §5: how often and how long it calibrated before.
+                "calibration_stats": entry.runtime_data.control.set_calibration_watch.stats(key)
+                if entry.runtime_data.control is not None
+                else None,
             }
         )
     return {"now": dt_util.utcnow().isoformat(), "sets": sets, "activity_24h": _activity(entry)}

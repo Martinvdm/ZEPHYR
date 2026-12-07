@@ -334,6 +334,33 @@ async def test_calibrating_set_is_left_alone(hass: HomeAssistant, fake_sets: Fak
     assert fake_sets.writes[count:] == []
 
 
+async def test_the_sets_own_calibration_is_kept(hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory) -> None:
+    """OPDRACHT-kalibratie-duur-vastleggen: the period in the diagnosis, the store and the panel."""
+    entry = await _install_with_p1(hass, fake_sets)
+    await _p1(hass, freezer, 20)
+    answer = fake_sets.answers["10.0.0.10"]
+    for i, status in enumerate([1] * 30 + [0] * 3):
+        answer["properties"]["socStatus"] = status
+        answer["timestamp"] = 1795500000 + i
+        freezer.tick(timedelta(seconds=10))
+        async_fire_time_changed(hass)
+        await hass.async_block_till_done()
+        await _p1(hass, freezer, 20)
+    diag = await async_get_config_entry_diagnostics(hass, entry)
+    [item] = diag["sets"]
+    [period] = item["calibration_periods"]
+    assert period["ended"] == "done" and period["duration_min"] >= 5
+    assert item["calibration"] is None
+    control = entry.runtime_data.control
+    key = next(iter(entry.runtime_data.coordinators))
+    assert control.set_calibration_watch.stats(key)["count"] == 1
+    events = [r.get("event") for r in control.log_file.log]
+    assert "set_calibration_start" in events and "set_calibration_end" in events
+    await control._save_writes()
+    stored = await control._writes_store.async_load()
+    assert stored["_set_calibration"]["periods"][key][0]["ended"] == "done"
+
+
 async def test_restart_while_live_keeps_the_last_command(hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory) -> None:
     """OPDRACHT-tellers-relais-flash: a restart of HA writes no 0 W (no relay switch, no grid draw)."""
     from homeassistant.const import RESTART_EXIT_CODE

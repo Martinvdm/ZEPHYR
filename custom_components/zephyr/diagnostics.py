@@ -82,6 +82,9 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ZephyrC
                 "history": {"columns": list(HISTORY_COLUMNS), "rows": list(coordinator.history)},
                 "temp_days": {"columns": ["inv_temp_max_c", "pack_temp_max_c"], "days": dict(coordinator.temp_days)},
                 "shortfall": runtime.control.shortfall_view(key) if runtime.control is not None else None,
+                # OPDRACHT-kalibratie-duur-vastleggen: the running own calibration, and the last 20.
+                "calibration": runtime.control.set_calibration_watch.view(key) if runtime.control is not None else None,
+                "calibration_periods": runtime.control.calibration_periods(key) if runtime.control is not None else [],
                 "small_power_passive": runtime.control.small_power.passive_view(key) if runtime.control is not None else None,
                 # Limits, start times (reached after_s), standby; as [ago_s, kind, details].
                 "events": _events(coordinator.events),
