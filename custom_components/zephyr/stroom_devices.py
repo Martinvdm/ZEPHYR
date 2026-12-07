@@ -363,7 +363,8 @@ class StroomDevices:
                     {
                         "id": airco.id,
                         "name": airco.name or None,
-                        "kind": AIRCO,
+                        # Its own kind: a charge point (ev) is the picture's charge point and tile.
+                        "kind": airco.kind,
                         "floor": self.floors.get(airco.id) or airco.floor or DEFAULT_FLOOR[AIRCO],
                         "shown": airco.id not in self.hidden,
                         "power_w": round(load.used_power(now_m)),

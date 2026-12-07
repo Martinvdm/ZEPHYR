@@ -1123,6 +1123,12 @@ class ZephyrControl:
         if any(e == "set_calibration_start" or e == "set_calibration_end" for e, _, _ in events):
             self.hass.async_create_task(self._save_writes(), "zephyr: save the calibration periods")
 
+    def _excluded_by(self) -> list[list[str]]:
+        """[id, kind] of the consumers kept out of the battery now (OPDRACHT-ui-verbruiker-naam-per-soort §2)."""
+        if self.excluded is None:
+            return []
+        return [[a.id, a.kind] for a in self.aircos if a.id in self.excluded.loads and self.excluded.loads[a.id].active()]
+
     def calibration_periods(self, key: str) -> list[dict[str, Any]]:
         return list(self.set_calibration_watch.periods.get(key, []))
 
@@ -1907,6 +1913,7 @@ class ZephyrControl:
                     "reason": result.reason.code.value,
                     **({"reason_params": result.reason.params} if result.reason.params else {}),
                     **({"excluded": round(self.engine.excluded_now)} if self.engine.excluded_now else {}),
+                    **({"excluded_by": self._excluded_by()} if self.engine.excluded_now else {}),
                     "commands": [{"set": self.runtime.coordinators[c.key].number, "kind": c.kind, **c.props} for c in result.commands],
                     "sent": not self.shadow and bool(result.commands),
                     **report,

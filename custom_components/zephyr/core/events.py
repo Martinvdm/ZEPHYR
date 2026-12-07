@@ -39,6 +39,7 @@ def events_from_log(log: Iterable[Mapping[str, Any]], limit: int = MAX_EVENTS) -
     mode: str | None = None
     reason: str | None = None
     excluded = False
+    excluded_by: list[Any] = []
     for line in log:
         time = line.get("time")
         if "event" in line:
@@ -67,8 +68,13 @@ def events_from_log(log: Iterable[Mapping[str, Any]], limit: int = MAX_EVENTS) -
             out.append(
                 {"time": time, "kind": "excluded_on" if now_excluded else "excluded_off"}
                 | ({"power": line["excluded"]} if now_excluded else {})
+                # Which consumers ([id, kind]): the panel names them by kind, not "airco" for all.
+                | ({"by": line["excluded_by"]} if now_excluded and line.get("excluded_by") else {})
+                | ({"by": excluded_by} if not now_excluded and excluded_by else {})
             )
             excluded = now_excluded
+        if now_excluded and line.get("excluded_by"):
+            excluded_by = line["excluded_by"]
         for command in line.get("commands") or ():
             if command.get("kind") in FLASH_KINDS:
                 out.append({"time": time, "kind": "flash", "cause": command["kind"], "set": command.get("set")})

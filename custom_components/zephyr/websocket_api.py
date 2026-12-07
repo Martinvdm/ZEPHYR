@@ -163,6 +163,8 @@ def _excluded(control: Any) -> dict[str, Any] | None:
             {
                 "id": airco.id,
                 "name": airco.name or None,
+                # OPDRACHT-ui-verbruiker-naam-per-soort: the panel names it by kind (airco, heat pump, charge point, consumer).
+                "kind": airco.kind,
                 "floor": airco.floor,
                 "power_w": round(load.power(now)),
                 "active": bool(diag["active"]),
@@ -1689,7 +1691,7 @@ KEEP_FIELDS: Final = (
                 vol.Optional("temperature"): bool,
                 vol.Optional("heating_limit_c"): vol.All(vol.Coerce(float), vol.Range(min=10, max=22)),
                 vol.Optional("outdoor_entity"): vol.Any(None, str),
-                vol.Optional("kind"): vol.In(["airco", "heat_pump", "other"]),
+                vol.Optional("kind"): vol.In(["airco", "heat_pump", "ev", "other"]),
                 vol.Optional("not_from_battery"): bool,
                 # OPDRACHT-airco-standen: the modes of this air conditioner (empty = always from the battery).
                 vol.Optional("excluded_modes"): [vol.In(HVAC_MODE_CHOICES)],
@@ -1731,11 +1733,13 @@ def ws_aircos_update(hass: HomeAssistant, connection: ActiveConnection, msg: dic
         raw = {**{k: before[k] for k in KEEP_FIELDS if k in before and k not in raw}, **raw}
         entity_keys = ("energy_entity", "power_entity", "voltage_entity", "climate_entity", "floor", "outdoor_entity")
         item = {"id": ident, "name": raw.get("name", "")} | {key: raw.get(key) or None for key in entity_keys}
-        item["temperature"] = bool(raw.get("temperature"))
         item["heating_limit_c"] = float(raw.get("heating_limit_c", 16.0))
         item["kind"] = raw.get("kind", "airco")
-        # Default: an air conditioner is not fed from the battery (as before), a heat pump or other may be.
-        item["not_from_battery"] = bool(raw["not_from_battery"]) if "not_from_battery" in raw else item["kind"] == "airco"
+        # A charge point is never forecast on the outdoor temperature (OPDRACHT-ui-verbruiker-naam-per-soort).
+        item["temperature"] = bool(raw.get("temperature")) and item["kind"] != "ev"
+        # Default: an air conditioner and a charge point are not fed from the battery (as before for
+        # the air conditioner); a heat pump or other may be.
+        item["not_from_battery"] = bool(raw["not_from_battery"]) if "not_from_battery" in raw else item["kind"] in ("airco", "ev")
         if item["kind"] == "airco":
             if "excluded_modes" in raw:
                 item["excluded_modes"] = [m for m in HVAC_MODE_CHOICES if m in raw["excluded_modes"]]
