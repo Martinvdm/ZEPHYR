@@ -80,6 +80,7 @@ from .const import (
     CONF_PLAN_GRID_CHARGE_COST,
     CONF_PLAN_LOAD_MARGIN,
     CONF_PLAN_WEAR_COST,
+    CONF_PREFERRED_SET,
     CONF_PRICE_ENTITY,
     CONF_PRICE_FORECAST_ANCHOR,
     CONF_PRICE_FORECAST_DAYS,
@@ -624,6 +625,17 @@ async def supplier_choices(hass: HomeAssistant, entry: ConfigEntry[Any]) -> list
     return choices
 
 
+def preferred_set_choices(entry: ConfigEntry[Any]) -> list[selector.SelectOptionDict]:
+    """*Preferred set* (OPDRACHT-verdeler-voorkeursset): the sets by number and model."""
+    runtime = getattr(entry, "runtime_data", None)
+    coordinators = getattr(runtime, "coordinators", {}) or {}
+    labels = {str(c.number): f"Set {c.number} · {c.model_name}" for c in coordinators.values()}
+    stored = str(entry.options.get(CONF_PREFERRED_SET) or "")
+    if stored.isdigit():
+        labels.setdefault(stored, f"Set {stored}")
+    return [selector.SelectOptionDict(value=n, label=labels[n]) for n in sorted(labels, key=int)]
+
+
 async def grid_area_choices(hass: HomeAssistant, entry: ConfigEntry[Any]) -> list[selector.SelectOptionDict]:
     """Belgian grid areas of the tariff table (OPDRACHT-tarieven-land-netgebied)."""
     from .core.tariff_table import parse_table
@@ -685,6 +697,7 @@ class ZephyrOptionsFlow(OptionsFlow):
                     CONF_PRICE_ENTITY,
                     CONF_COST_IMPORT_COUNTERS,
                     CONF_COST_EXPORT_COUNTERS,
+                    CONF_PREFERRED_SET,
                 ):
                     if not user_input.get(key):
                         data.pop(key, None)
@@ -798,6 +811,11 @@ class ZephyrOptionsFlow(OptionsFlow):
                     vol.Optional(key, description={"suggested_value": options.get(key)}): _box(0, 10000, 10, "W")
                     for key in (CONF_MAX_CHARGE_POWER, CONF_MAX_DELIVER_POWER)
                 },
+                vol.Optional(CONF_PREFERRED_SET, description={"suggested_value": options.get(CONF_PREFERRED_SET)}): selector.SelectSelector(
+                    selector.SelectSelectorConfig(
+                        options=preferred_set_choices(self.config_entry), mode=selector.SelectSelectorMode.DROPDOWN
+                    )
+                ),
                 vol.Required(CONF_SWAP_KWH, default=options.get(CONF_SWAP_KWH, defaults.swap_kwh)): _box(0, 5, 0.1, "kWh"),
                 vol.Required(CONF_ALL_SETS_ACTIVE, default=options.get(CONF_ALL_SETS_ACTIVE, False)): bool,
                 vol.Required(CONF_EQUAL_POWER, default=options.get(CONF_EQUAL_POWER, False)): bool,

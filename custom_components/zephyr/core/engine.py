@@ -400,6 +400,7 @@ class ZephyrEngine:
         self.distributor.swap_kwh = self.settings.swap_kwh
         self.distributor.min_share = (self.settings.min_for(-1), self.settings.min_for(1))
         self.distributor.all_active, self.distributor.equal_power = self.settings.all_sets_active, self.settings.equal_power
+        self.distributor.preferred = self.settings.preferred_set
         self._group: list[SetView] | None = None
         self._real_power: dict[str, float] = {}
         self._real_reports: dict[str, SetReport] = {}
@@ -559,6 +560,7 @@ class ZephyrEngine:
         self.distributor.swap_kwh = self.settings.swap_kwh
         self.distributor.min_share = (self.settings.min_for(-1), self.settings.min_for(1))
         self.distributor.all_active, self.distributor.equal_power = self.settings.all_sets_active, self.settings.equal_power
+        self.distributor.preferred = self.settings.preferred_set
         self.pulsing.step_threshold = self.settings.step_threshold
         for state in self._sets.values():
             state.limits_checked = False
@@ -1504,6 +1506,19 @@ class ZephyrEngine:
         params = {"period": round(detector.period_s), "low": round(detector.base_w), "high": round(detector.high_w), "power": power}
         return self.controller.setpoint, Reason(ReasonCode.PULSING_LOAD, params)
 
+    def _room(self, v: SetView) -> dict[str, float | None]:
+        """kWh until the set's max and min SOC (the stricter of ZEPHYR's and the set's own)."""
+        r = v.report
+        if r is None or not v.capacity_kwh:
+            return {"room_charge_kwh": None, "room_deliver_kwh": None}
+        s = self.settings
+        floor = max(x for x in (s.min_soc, v.own_min_soc, r.min_soc, 0.0) if x is not None)
+        ceil = min(x for x in (s.max_soc, r.max_soc, 100.0) if x is not None)
+        return {
+            "room_charge_kwh": max(0.0, ceil - r.soc) / 100 * v.capacity_kwh,
+            "room_deliver_kwh": max(0.0, r.soc - floor) / 100 * v.capacity_kwh,
+        }
+
     def _distribute(self, now: float, total: int, group: Sequence[SetView], reason: Reason, blocked: bool) -> dict[str, int]:
         """Share ``total`` over the sets: in shadow mode the twins follow their own setpoint (M7b),
         live the sets get it with their measured power as input (M7c)."""
@@ -1529,6 +1544,7 @@ class ZephyrEngine:
                     cold_startup_s=cold_startup_time(r.product),
                     eta_charge=v.eta_charge,
                     eta_deliver=v.eta_deliver,
+                    **self._room(v),
                 )
             )
         if self.mode in (Mode.FAST_CHARGE, Mode.FAST_DISCHARGE):

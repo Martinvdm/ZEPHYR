@@ -641,7 +641,8 @@
           "peak_shaving": "Shave the quarter peak (capacity tariff)",
           "peak_target_kw": "Target peak (kW)",
           "peak_reserve_kwh": "Reserve for peaks (kWh)",
-          "peak_month_entity": "Month peak of the meter"
+          "peak_month_entity": "Month peak of the meter",
+          "preferred_set": "Preferred set"
         },
         "data_description": {
           "p1_entity": "A meter that reports every second controls best. With corrections (EV, air conditioning) you can choose the corrected sensor of your current setup.",
@@ -729,7 +730,8 @@
           "peak_shaving": "Flanders: keeps every quarter's average import under the target peak, with the battery delivering more or charging less from the grid.",
           "peak_target_kw": "Empty: automatic, the month peak so far (at least 2.5 kW); only a new, higher peak is avoided.",
           "peak_reserve_kwh": "Charge the planner keeps for peaks. Empty: 2 kWh per set, at most 30 % of the usable charge; 0 = none.",
-          "peak_month_entity": "Optional: the meter's peak of this month (1-0:1.6.0), e.g. from DSMR or HomeWizard."
+          "peak_month_entity": "Optional: the meter's peak of this month (1-0:1.6.0), e.g. from DSMR or HomeWizard.",
+          "preferred_set": "Several sets: this set delivers and charges first. When it is empty, full or at its maximum, the next one takes over. Empty = by charge level."
         }
       }
     },

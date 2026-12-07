@@ -39,6 +39,8 @@ class Settings:
     """Several sets: every set works as soon as each gets at least ``min_power`` (OPDRACHT-verdeler-opties §4)."""
     equal_power: bool = False
     """Several sets: the same power for each working set instead of by capacity and SOC."""
+    preferred_set: int | None = None
+    """Several sets: the number of the set that works first, in both directions (OPDRACHT-verdeler-voorkeursset)."""
     group_fuse: float | None = None
     """A of the circuit the sets share (e.g. B16): their total power stays within
     ``group_fuse × 230 V × fuse_margin``, both directions; None: no limit."""
@@ -206,6 +208,8 @@ class Settings:
             raise SettingsError(f"main_fuse={self.main_fuse} outside 6–100")
         if not 50 <= self.fuse_margin <= 100:
             raise SettingsError(f"fuse_margin={self.fuse_margin} outside 50–100")
+        if self.preferred_set is not None and self.preferred_set < 1:
+            raise SettingsError(f"preferred_set={self.preferred_set} is no set number")
         if not 0 <= self.swap_kwh <= 5:
             raise SettingsError(f"swap_kwh={self.swap_kwh} outside 0–5")
         if self.group_fuse is not None and not 6 <= self.group_fuse <= 63:

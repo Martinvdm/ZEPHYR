@@ -61,6 +61,7 @@ from .const import (
     CONF_PEAK_RESERVE,
     CONF_PEAK_SHAVING,
     CONF_PEAK_TARGET,
+    CONF_PREFERRED_SET,
     CONF_PRICE_ENTITY,
     CONF_SOLAR_MIN_ON,
     CONF_SOLAR_POWER,
@@ -453,7 +454,9 @@ class ZephyrControl:
         limits = _limits(options)
         if self.calibration_active:
             limits["max_soc"] = 100.0
-        self.engine.update_settings(self.engine.settings.with_changes(**limits, **self._min_power(options)))
+        # The distributor's options too: they used to wait for a restart of ZEPHYR.
+        changes = {**limits, **_distributor_options(options), **self._min_power(options)}
+        self.engine.update_settings(self.engine.settings.with_changes(**changes))
         self.solar_power_entities = list(options.get(CONF_SOLAR_POWER) or [])
         self.configure_peak(options)
 
@@ -2275,6 +2278,17 @@ def _limits(options: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
+def _distributor_options(options: Mapping[str, Any]) -> dict[str, Any]:
+    """The distributor's options (OPDRACHT-verdeler-opties, -voorkeursset); live, like the limits."""
+    preferred = str(options.get(CONF_PREFERRED_SET) or "")
+    return {
+        CONF_SWAP_KWH: float(options.get(CONF_SWAP_KWH, Settings().swap_kwh)),
+        CONF_ALL_SETS_ACTIVE: bool(options.get(CONF_ALL_SETS_ACTIVE, False)),
+        CONF_EQUAL_POWER: bool(options.get(CONF_EQUAL_POWER, False)),
+        CONF_PREFERRED_SET: int(preferred) if preferred.isdigit() and int(preferred) > 0 else None,
+    }
+
+
 def _solar(options: Mapping[str, Any]) -> dict[str, Any]:
     """The thresholds of charging from solar (OPDRACHT-zonneladen-instelbaar); minimum on-time in minutes."""
     defaults = Settings()
@@ -2360,10 +2374,7 @@ def settings_from_options(options: Mapping[str, Any]) -> Settings:
     for key in (CONF_MAX_CHARGE_POWER, CONF_MAX_DELIVER_POWER):
         changes[key] = _total(options.get(key))
     changes.update(_solar(options))
-    if options.get(CONF_SWAP_KWH) is not None:
-        changes[CONF_SWAP_KWH] = float(options[CONF_SWAP_KWH])
-    changes[CONF_ALL_SETS_ACTIVE] = bool(options.get(CONF_ALL_SETS_ACTIVE, False))
-    changes[CONF_EQUAL_POWER] = bool(options.get(CONF_EQUAL_POWER, False))
+    changes.update(_distributor_options(options))
     changes.update(
         {k: v for k, v in _limits(options).items() if k in (CONF_MAIN_FUSE, CONF_FUSE_MARGIN, CONF_MAX_GRID_IMPORT, CONF_GROUP_FUSE)}
     )

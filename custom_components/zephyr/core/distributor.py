@@ -16,6 +16,11 @@ Pure and deterministic. The controller (one, on the P1) asks a total AC power ``
   first; capped at each set's maximum with the rest moved on; a share under 100 W goes to the
   others; rounded to 10 W.
 * A swap (§4.3) when a waiting set is ≥ 5 points better: first on, then the old one off.
+* Preferred set (OPDRACHT-verdeler-voorkeursset): ranked before the SOC, so it works first in
+  both directions and is removed last; filled first in the share, the others get at least their
+  minimum. No SOC swap away from it; it takes over again (first on, then the old one off) once it
+  has room again: at least ``swap_kwh`` and 5 points to its limit, so a set at its edge does not
+  come back for every percent. *All sets active* and *equal power* go before it in the share.
 * Invariants (§4.2) are checked every step and counted.
 
 M7b: in shadow mode the twin of each set follows its own setpoint. M7c: live too, on the
@@ -92,9 +97,15 @@ class DistSet:
     eta_charge: float | None = None
     eta_deliver: float | None = None
     """Measured efficiency of the set (T4 counters); None until learned (PU5)."""
+    room_charge_kwh: float | None = None
+    room_deliver_kwh: float | None = None
+    """kWh until its max / min SOC; None = unknown (a preferred set then always counts)."""
 
     def eta(self, direction: int) -> float | None:
         return self.eta_charge if direction > 0 else self.eta_deliver
+
+    def room(self, direction: int) -> float | None:
+        return self.room_charge_kwh if direction > 0 else self.room_deliver_kwh
 
     def limit(self, direction: int) -> float:
         if direction > 0:
@@ -154,6 +165,8 @@ class Distributor:
         """OPDRACHT-verdeler-opties §4 *All sets active*: add a set as soon as each can get its
         ``min_share`` (3 s apart), remove one only when they no longer can."""
         self.equal_power = False
+        self.preferred: int | None = None
+        """OPDRACHT-verdeler-voorkeursset: the number of the set that works first; None = by SOC."""
         """§4 *Equal power*: the same share for each active set instead of by capacity and SOC."""
         """Smallest share per direction (deliver, charge): the sets' min_power (MEET-W9 §7.1.4)."""
         """A swap also needs this many kWh difference (OPDRACHT-verdeler-opties §2); 0 = points only."""
@@ -227,14 +240,31 @@ class Distributor:
         # PU5: only when every set has a measured efficiency; otherwise as before.
         known = all(s.eta(direction) is not None for s in sets)
 
-        def key(s: DistSet) -> tuple[float, float, float, float, int]:
+        def key(s: DistSet) -> tuple[float, float, float, float, float, int]:
             pv_first = 0.0 if direction < 0 and s.pv > PV_FIRST_W else 1.0
+            first = 0.0 if self._prefers(s, direction) else 1.0
             soc = s.soc if direction > 0 else -s.soc
             eta = s.eta(direction)
             efficient = -round((eta or 0.0) * 100 / EFFICIENT_STEP) if known else 0.0
-            return (pv_first, round(soc / EQUAL_SOC), efficient, -s.limit(direction), s.number)
+            return (pv_first, first, round(soc / EQUAL_SOC), efficient, -s.limit(direction), s.number)
 
         return sorted(sets, key=key)
+
+    def _prefers(self, s: DistSet, direction: int) -> bool:
+        """The preferred set, while it works or once it has room again (no return for every percent)."""
+        if self.preferred is None or s.number != self.preferred:
+            return False
+        if s.key in self.active:
+            return True
+        room = s.room(direction)
+        return room is None or room >= max(self.swap_kwh, SWAP_SOC / 100 * s.capacity_kwh) - 1e-9
+
+    def preferred_view(self, sets: Sequence[DistSet]) -> dict[str, Any]:
+        """The ranking per direction by set number, for the panel and the diagnosis."""
+        return {
+            "preferred": self.preferred,
+            "rank": {"deliver": [s.number for s in self._rank(sets, -1)], "charge": [s.number for s in self._rank(sets, 1)]},
+        }
 
     def blocked(self, key: str, now: float) -> bool:
         """Blocked after a failed start (§4.6)."""
@@ -486,7 +516,8 @@ class Distributor:
                     return
             else:
                 self._remove_since = None
-        # Swap (§4.3): a waiting set ≥ 5 points better than the worst active one.
+        # Swap (§4.3): a waiting set ≥ 5 points better than the worst active one; with a preferred
+        # set, the preference first: it takes over, and nothing swaps it away on the SOC.
         if candidate is not None and self._swap_out is None:
             order = [k for k in self._rank_keys(by_key, direction) if k in self.active]
             worst = by_key[order[-1]]
@@ -494,7 +525,11 @@ class Distributor:
             better = (candidate.soc - worst.soc) * sign
             more_kwh = (candidate.soc * candidate.capacity_kwh - worst.soc * worst.capacity_kwh) / 100 * sign
             on = self._state(worst.key).on_since
-            if better >= SWAP_SOC and more_kwh >= self.swap_kwh and (on is None or now - on >= MIN_ON):
+            cand_first, worst_first = self._prefers(candidate, direction), self._prefers(worst, direction)
+            # The preferred set back in, never the other way round; between equals the SOC decides.
+            soc_swap = better >= SWAP_SOC and more_kwh >= self.swap_kwh
+            wanted = cand_first if cand_first != worst_first else soc_swap
+            if wanted and (on is None or now - on >= MIN_ON):
                 if self._follow:
                     # Shadow mode: the other controller chooses the sets; count what ZEPHYR would do.
                     pair = (worst.key, candidate.key)
@@ -549,6 +584,17 @@ class Distributor:
                 if through > 0:
                     shares[s.key] += through
                     rest -= through
+        least = self.min_share[0] if direction < 0 else self.min_share[1]
+        first = next((s for s in active if self._prefers(s, direction)), None)
+        if first is not None and len(active) > 1 and not self.equal_power and not self.all_active:
+            # The preferred set first, up to its limit; the others at least their minimum (one that
+            # just started needs a share to count as started).
+            others = [s for s in active if s.key != first.key]
+            keep = sum(min(least, s.limit(direction) - shares[s.key]) for s in others)
+            take = max(0.0, min(first.limit(direction) - shares[first.key], rest - keep))
+            shares[first.key] += take
+            rest -= take
+            active = others
         total_c = sum(s.capacity_kwh for s in active) or float(len(active))
         avg = sum(s.soc * (s.capacity_kwh or 1.0) for s in active) / total_c
         weights: dict[str, float] = {}
@@ -575,8 +621,8 @@ class Distributor:
                 free.pop(key, None)
             if handed <= 0.5:
                 break
+        active = [*([] if first is None or first in active else [first]), *active]
         # Minimum share (§4.7): under min_power, unless it is all there is or own solar passes through.
-        least = self.min_share[0] if direction < 0 else self.min_share[1]
         if len(active) > 1:
             for s in sorted(active, key=lambda x: shares[x.key]):
                 if 0 < shares[s.key] < least and not (direction < 0 and s.pv > 0):
@@ -663,7 +709,9 @@ class Distributor:
                     "learned_start_s": self.learned_start(key),
                     "start_timeout_s": {"cold_s": self.start_timeout(key, True), "awake_s": self.start_timeout(key, False)},
                     "failed_1h": sum(1 for t in s.failed_at if now - t < 3600),
+                    "preferred": self.preferred is not None and key in self._by_key and self._by_key[key].number == self.preferred,
                 }
                 for key, s in self._states.items()
             },
+            **self.preferred_view(list(self._by_key.values())),
         }

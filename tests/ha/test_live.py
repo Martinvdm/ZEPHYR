@@ -985,3 +985,28 @@ async def test_sets_view_shows_a_running_shortfall(
     active = shortfall["active"]
     assert active["cause"] == "heat" and active["direction"] == "deliver" and active["end"] is None
     assert active["start"].endswith("+00:00")  # ISO with a time zone
+
+
+async def test_preferred_set_from_the_panel(hass: HomeAssistant, fake_sets: FakeSets, hass_ws_client: WebSocketGenerator) -> None:
+    """OPDRACHT-verdeler-voorkeursset: chosen by number, live in the distributor and in zephyr/sets."""
+    entry = await _install_with_p1(hass, fake_sets)
+    await _add_second_set(hass, fake_sets)
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id({"type": "zephyr/settings/get"})
+    fields = {f["key"]: f for g in (await client.receive_json())["result"]["groups"] for f in g["fields"]}
+    assert [c["value"] for c in fields["preferred_set"]["choices"]] == ["", "1", "2"]
+    await client.send_json_auto_id({"type": "zephyr/settings/set", "changes": {"preferred_set": "7"}})
+    assert (await client.receive_json())["result"]["errors"] == {"preferred_set": "unknown_choice"}
+    await client.send_json_auto_id({"type": "zephyr/settings/set", "changes": {"preferred_set": "2"}})
+    assert (await client.receive_json())["result"]["ok"]
+    await hass.async_block_till_done()
+    entry = hass.config_entries.async_entries(DOMAIN)[0]
+    assert entry.runtime_data.control.engine.distributor.preferred == 2
+    await client.send_json_auto_id({"type": "zephyr/sets"})
+    view = (await client.receive_json())["result"]
+    assert [s["preferred"] for s in view["sets"]] == [False, True]
+    await client.send_json_auto_id({"type": "zephyr/settings/set", "changes": {"preferred_set": ""}})
+    assert (await client.receive_json())["result"]["ok"]
+    await hass.async_block_till_done()
+    assert "preferred_set" not in hass.config_entries.async_entries(DOMAIN)[0].options
+    assert hass.config_entries.async_entries(DOMAIN)[0].runtime_data.control.engine.distributor.preferred is None

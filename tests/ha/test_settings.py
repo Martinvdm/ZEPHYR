@@ -185,6 +185,8 @@ def _example(hass: HomeAssistant, key: str, suppliers: list[str]) -> dict[str, A
             return {key: ["cool"]}
         if key == "tariff_supplier":
             return {key: suppliers[1]}
+        if key == "preferred_set":
+            return {key: "1"}
         return {key: next(o for o in field.options if o != field.default)} | (
             {"p1_import_entity": "sensor.p1_in", "p1_export_entity": "sensor.p1_out"} if key == "p1_source" else {}
         )
@@ -247,12 +249,16 @@ async def test_live_settings_reach_engine_planner_and_tariffs(
                 "max_soc": 90,
                 "tariff_fixed_month": 12.5,
                 "tariff_markup_import": 0.02,
+                "swap_kwh": 1.0,
+                "equal_power": True,
             },
         }
     )
     assert (await client.receive_json())["result"]["ok"] is True
     await hass.async_block_till_done()
     assert (control.engine.settings.min_soc, control.engine.settings.max_soc) == (20, 90)
+    # The distributor's options are live too (they waited for a restart before).
+    assert (control.engine.distributor.swap_kwh, control.engine.distributor.equal_power) == (1.0, True)
     assert tariffs.fixed_month == 12.5
     assert tariffs.tariffs_for(dt_util.now().date()).markup_import == 0.02
     await client.send_json_auto_id({"type": "zephyr/settings/set", "reset": ["min_soc", "tariff_fixed_month"]})

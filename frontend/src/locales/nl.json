@@ -395,7 +395,12 @@
     "calibrating_note": "De set stelt zijn laadstand bij. Leveren wacht tot hij klaar is, uiterlijk tot {until}; laden mag wel.",
     "pack_idle": "Doet niet mee",
     "pack_idle_deliver": "De set levert, maar deze accu staat in rust (0 W). Blijft dat zo terwijl de set minder levert dan gevraagd, herstart de set dan.",
-    "pack_idle_charge": "De set laadt, maar deze accu staat in rust (0 W)."
+    "pack_idle_charge": "De set laadt, maar deze accu staat in rust (0 W).",
+    "pref_first": "eerst",
+    "pref_after": "daarna",
+    "pref_title": "Voorkeursset: levert en laadt eerst als één set genoeg is",
+    "rank": "Volgorde",
+    "rank_v": "leveren {deliver} · laden {charge}"
   },
   "settings": {
     "title": "Instellingen",
@@ -763,9 +768,9 @@
         "more": "Tijdens laden uit het net houdt ZEPHYR de totale afname (huis + accu) onder deze waarde door minder te laden. ZEPHYR verlaagt alleen het eigen laden: wat het huis of een laadpaal zelf trekt, kan het niet begrenzen. De hoofdzekering wordt altijd bewaakt (leeg = 35 A bij 1 fase, 25 A bij 3 fasen, × de marge); de laagste grens telt. Bij een capaciteitstarief voorkomt dit dat de accu je piek verhoogt; het verlaagt de piek niet. Voorbeeld: 1 × 35 A ≈ 7.000 W met marge; laadt je auto met 7,4 kW, vul dan bijv. 7.000 W in."
       },
       "swap_kwh": {
-        "label": "Wisselen tussen sets bij",
-        "help": "Meerdere sets: een andere set neemt het pas over als hij zoveel kWh voller is (leveren) of leger (laden), en minstens 5 %-punt.",
-        "more": "Bij weinig vraag levert één set. Steeds wisselen houdt de sets gelijk, maar elke wissel is een start vanaf 0 W (bij een 800 Plus ~17 s). Met 0,4 kWh wisselen drie sets van 1,92 kWh bij 200 W nachtverbruik ongeveer 3 keer per nacht in plaats van ~19 keer; ze lopen dan tot 0,4 kWh uit elkaar en laden weer gelijk. 0 = alleen de 5 %-punt."
+        "label": "Minimaal verschil om te wisselen",
+        "help": "Een set die stilstaat neemt het werk pas over als hij zoveel kWh meer inhoud heeft (leveren) of minder (laden), en minstens 5 %-punt verschilt. Dit voorkomt steeds wisselen: elke wissel is een start. Geldt niet voor de voorkeursset.",
+        "more": "Voorbeeld: twee sets van 1,92 kWh. Set A levert en staat op 50 % (0,96 kWh), set B staat stil op 72 % (1,38 kWh): 0,42 kWh en 22 punten verschil, B neemt het over. Op 65 % (0,08 kWh verschil) gebeurt er nog niets. Met 0,4 kWh wisselen drie sets van 1,92 kWh bij 200 W nachtverbruik ongeveer 3 keer per nacht in plaats van ~19 keer. 0 = alleen de 5 %-punt."
       },
       "group_fuse": {
         "label": "Groep van de sets",
@@ -843,14 +848,14 @@
         "more": "Voorkomt aan-uit schakelen rond het kleinste vermogen. Met 100 W kleinste vermogen en 50 W marge start de set weer bij 150 W. 0 = geen marge."
       },
       "all_sets_active": {
-        "label": "Alle sets actief",
-        "help": "Meerdere sets: elke set werkt zodra ieder minstens zijn kleinste vermogen krijgt.",
-        "more": "Normaal schakelt ZEPHYR een set pas bij als de werkende sets bijna op hun maximum zitten, en bij weinig vraag levert één set. Met deze optie start elke set (3 s na elkaar) zodra de vraag ieder zijn kleinste vermogen geeft, bijvoorbeeld drie sets vanaf 150 W met 50 W per set. Een piek (waterkoker) wordt dan direct opgevangen, zonder koude start. Daartegenover werken meer sets op laag vermogen, met een lager rendement. Daaronder werken alleen zoveel sets als hun kleinste vermogen kunnen krijgen."
+        "label": "Alle sets tegelijk laten werken",
+        "help": "Uit: één set doet het werk en de volgende springt pas bij als die bijna op zijn maximum zit. Aan: alle sets delen het werk zodra er genoeg vraag is om elke set zijn kleinste vermogen te geven.",
+        "more": "Voorbeeld met drie sets, elk met een kleinste vermogen van 50 W en een maximum van 800 W. Uit: bij 500 W levert één set alles; pas rond 680 W (85 % van 800 W) start de tweede, met een koude start (bij een 800 Plus ±17 s). Aan: vanaf 150 W werken alle drie (elk 50 W of meer), bij 120 W twee, onder 100 W één. Voordeel: een piek, zoals een waterkoker, wordt meteen opgevangen, zonder te wachten op een set die moet opstarten. Nadeel: de sets werken vaker op laag vermogen, met een lager rendement. Staat er een voorkeursset of gelijk vermogen ingesteld, dan gaat deze optie daarvoor: alle sets werken samen."
       },
       "equal_power": {
         "label": "Gelijk vermogen per set",
-        "help": "Meerdere sets: elke werkende set krijgt hetzelfde vermogen.",
-        "more": "Normaal volgt het aandeel de capaciteit van elke set, en levert de vollere set meer (laadt de legere set meer), zodat de sets gelijk blijven. Met gelijk vermogen krijgt elke set hetzelfde, wat zijn laadniveau ook is; ze lopen dan uit elkaar tot er een zijn grens haalt."
+        "help": "Meerdere sets: elke werkende set krijgt hetzelfde vermogen. Gelijk, maar nooit boven het maximum van een set: wat een set niet kwijt kan, gaat naar de andere.",
+        "more": "Normaal volgt het aandeel de capaciteit en de laadstand van elke set, zodat de sets gelijk blijven. Met gelijk vermogen krijgt elke set hetzelfde; ze lopen dan uit elkaar tot er een zijn grens haalt. Voorbeeld: 2000 W leveren met een 800 Plus (max 800 W) en een 1600 (max 1600 W): gelijk zou 1000 + 1000 zijn, het wordt 800 + 1200. Zonder deze optie volgt het deel de capaciteit en de laadstand (bij 1000 W en gelijke laadstand ongeveer 330 W voor de 1,92 kWh en 670 W voor de 3,84 kWh)."
       },
       "tariff_country": {
         "label": "Land",
@@ -886,6 +891,11 @@
         "label": "Maandpiek van de meter",
         "help": "Optioneel: de piek van deze maand volgens de meter.",
         "more": "Een Belgische meter geeft de piek van deze maand (1-0:1.6.0); DSMR en HomeWizard tonen die als sensor. ZEPHYR gaat dan uit van de piek van de meter, ook na een herstart. Zonder sensor telt ZEPHYR de piek zelf."
+      },
+      "preferred_set": {
+        "label": "Voorkeursset",
+        "help": "Deze set doet het werk als één set genoeg is: hij levert eerst en laadt eerst. Is hij leeg, vol of op zijn maximum, dan neemt de volgende het over. Geen = op SOC (leegste eerst laden, volste eerst leveren).",
+        "more": "Boven het vermogen van de voorkeursset schakelt de volgende set binnen enkele seconden bij. De voorkeur gaat voor op het gemeten rendement. Een set die terugkomt na leeg, vol of kalibreren neemt het pas over met wat marge, zodat er niet steeds gewisseld wordt (elke wissel is een start). Voorbeeld: 1600 AC+ (voorkeur) en 800 Plus, 's nachts 350 W: de 1600 levert alleen, tot hij op zijn minimum zit; daarna neemt de 800 Plus het over. Overdag 900 W zon: de 1600 laadt alleen; boven 1600 W schakelt de 800 Plus binnen enkele seconden bij."
       }
     },
     "restarting": "ZEPHYR start opnieuw met de nieuwe instellingen…",
@@ -1099,7 +1109,9 @@
     "own_value": "Eigen waarde",
     "back_table": "terug naar de tabel ({value})",
     "back_auto": "terug naar automatisch ({value})",
-    "back_default": "terug naar de standaard ({value})"
+    "back_default": "terug naar de standaard ({value})",
+    "preferred_none": "Geen (op SOC)",
+    "preferred_overruled": "Aan: dit gaat voor op de voorkeursset."
   },
   "airco": {
     "blocked": "Airco {kw} · niet uit de accu",

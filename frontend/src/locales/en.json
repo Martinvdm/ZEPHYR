@@ -395,7 +395,12 @@
     "calibrating_note": "The set is correcting its state of charge. Delivering waits until it is done, at the latest until {until}; charging is allowed.",
     "pack_idle": "Not taking part",
     "pack_idle_deliver": "The set is delivering, but this battery is resting (0 W). If it stays like this while the set delivers less than asked, restart the set.",
-    "pack_idle_charge": "The set is charging, but this battery is resting (0 W)."
+    "pack_idle_charge": "The set is charging, but this battery is resting (0 W).",
+    "pref_first": "first",
+    "pref_after": "after",
+    "pref_title": "Preferred set: delivers and charges first when one set is enough",
+    "rank": "Order",
+    "rank_v": "delivering {deliver} · charging {charge}"
   },
   "settings": {
     "title": "Settings",
@@ -763,9 +768,9 @@
         "more": "While charging from the grid ZEPHYR keeps the total import (house + battery) below this value by charging less. ZEPHYR only lowers its own charging: what the house or a charge point draws itself, it cannot limit. The main fuse is always guarded (empty = 35 A on one phase, 25 A on three, × the margin); the lowest limit counts. With a capacity tariff this keeps the battery from raising your peak; it does not lower the peak. Example: 1 × 35 A ≈ 7,000 W with margin; if your car charges at 7.4 kW, fill in e.g. 7,000 W."
       },
       "swap_kwh": {
-        "label": "Swap between sets at",
-        "help": "Several sets: another set takes over only when it holds this many kWh more (delivering) or less (charging), and at least 5 points.",
-        "more": "At low demand one set delivers. Swapping often keeps the sets equal, but each swap is a start from 0 W (~17 s for an 800 Plus). With 0.4 kWh, three sets of 1.92 kWh at 200 W at night swap about 3 times a night instead of ~19; they drift up to 0.4 kWh apart and charge back together. 0 = only the 5 points."
+        "label": "Minimum difference to swap",
+        "help": "A set that is idle takes over only when it holds this many kWh more (delivering) or less (charging), and differs at least 5 percentage points. This avoids swapping all the time: every swap is a start. Not for the preferred set.",
+        "more": "Example: two sets of 1.92 kWh. Set A delivers at 50 % (0.96 kWh), set B is idle at 72 % (1.38 kWh): 0.42 kWh and 22 points apart, B takes over. At 65 % (0.08 kWh apart) nothing happens yet. With 0.4 kWh, three sets of 1.92 kWh at 200 W night use swap about 3 times a night instead of ~19. 0 = only the 5 points."
       },
       "group_fuse": {
         "label": "Circuit of the sets",
@@ -843,14 +848,14 @@
         "more": "Prevents switching on and off around the smallest power. With 100 W smallest power and 50 W margin the set starts again at 150 W. 0 = no margin."
       },
       "all_sets_active": {
-        "label": "All sets active",
-        "help": "Several sets: every set works as soon as each gets at least its smallest power.",
-        "more": "Normally ZEPHYR adds a set only when the working sets are nearly at their maximum, and at low demand one set delivers. With this option every set starts (3 s apart) as soon as the demand gives each its smallest power, e.g. three sets from 150 W with 50 W each. A peak (kettle) is then caught at once, without a cold start. In exchange more sets run at low power, with a lower efficiency. Below that only as many sets run as can get their smallest power."
+        "label": "Let all sets work together",
+        "help": "Off: one set does the work and the next joins only when it is close to its maximum. On: all sets share the work as soon as there is enough demand to give each set its smallest power.",
+        "more": "Example with three sets, each with a smallest power of 50 W and a maximum of 800 W. Off: at 500 W one set delivers everything; only around 680 W (85 % of 800 W) does the second start, from cold (about 17 s for an 800 Plus). On: from 150 W all three work (50 W or more each), at 120 W two, below 100 W one. The upside: a peak, such as a kettle, is met at once, without waiting for a set to start. The downside: the sets run at low power more often, with a lower efficiency. With a preferred set or equal power set, this option goes first: all sets work together."
       },
       "equal_power": {
         "label": "Equal power per set",
-        "help": "Several sets: every working set gets the same power.",
-        "more": "Normally the share follows the capacity of each set, and the fuller set delivers more (the emptier set charges more), so the sets stay level. With equal power every set gets the same, whatever its charge level; they then drift apart until one reaches its limit."
+        "help": "More sets: every working set gets the same power. Equal, but never above a set's maximum: what one set cannot take goes to the other.",
+        "more": "Normally the share follows each set's capacity and state of charge, so the sets stay level. With equal power each set gets the same; they drift apart until one reaches its limit. Example: 2000 W delivering with an 800 Plus (max 800 W) and a 1600 (max 1600 W): equal would be 1000 + 1000, it becomes 800 + 1200. Without this option the share follows capacity and state of charge (at 1000 W and equal state of charge about 330 W for the 1.92 kWh and 670 W for the 3.84 kWh)."
       },
       "tariff_country": {
         "label": "Country",
@@ -886,6 +891,11 @@
         "label": "Month peak of the meter",
         "help": "Optional: the meter's peak of this month.",
         "more": "A Belgian meter reports the peak of this month (1-0:1.6.0); DSMR and HomeWizard show it as a sensor. ZEPHYR then starts from the meter's peak, also after a restart. Without it ZEPHYR counts the peak itself."
+      },
+      "preferred_set": {
+        "label": "Preferred set",
+        "help": "This set does the work when one set is enough: it delivers first and charges first. When it is empty, full or at its maximum, the next one takes over. None = by state of charge (emptiest charges first, fullest delivers first).",
+        "more": "Above the preferred set's power, the next set joins within a few seconds. The preference goes before the measured efficiency. A set coming back after empty, full or calibrating takes over only with some margin, so the sets do not keep swapping (every swap is a start). Example: 1600 AC+ (preferred) and 800 Plus, 350 W at night: the 1600 delivers alone until it reaches its minimum; then the 800 Plus takes over. 900 W of sun in the day: the 1600 charges alone; above 1600 W the 800 Plus joins within a few seconds."
       }
     },
     "restarting": "ZEPHYR is restarting with the new settings…",
@@ -1099,7 +1109,9 @@
     "own_value": "Own value",
     "back_table": "back to the table ({value})",
     "back_auto": "back to automatic ({value})",
-    "back_default": "back to the standard ({value})"
+    "back_default": "back to the standard ({value})",
+    "preferred_none": "None (by state of charge)",
+    "preferred_overruled": "On: this takes precedence over the preferred set."
   },
   "airco": {
     "blocked": "Air conditioner {kw} · not from the battery",

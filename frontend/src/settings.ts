@@ -279,6 +279,7 @@ export const MAX_POWER_KEYS = [
 
 /** Settings that only do something with more than one set (OPDRACHT-verdeler-opties). */
 export const MULTI_SET_KEYS = [
+  "preferred_set",
   "swap_kwh",
   "all_sets_active",
   "equal_power",
@@ -309,6 +310,20 @@ export function onlyWithMoreSets(
       isGridGuardKey(key)) &&
     sets < 2 &&
     !kept
+  );
+}
+
+/** "Equal power" or "all sets active" switched on while a preferred set is chosen: that option wins. */
+export function overrulesPreferred(
+  key: string,
+  preferred: unknown,
+  on: unknown,
+): boolean {
+  return (
+    (key === "equal_power" || key === "all_sets_active") &&
+    typeof preferred === "string" &&
+    preferred !== "" &&
+    on === true
   );
 }
 
@@ -2353,7 +2368,8 @@ export class ZephyrSettings extends LitElement {
               : nothing
           }
           ${this.meta(f)} ${this.tariffSource(f)} ${this.autoLine(f)}
-          ${this.gridImportTip(f)} ${this.p1Notice(f)}
+          ${this.preferredOverruled(f)} ${this.gridImportTip(f)}
+          ${this.p1Notice(f)}
           ${this.errors[f.key] ? html`<span class="error" role="alert">${this.errorText(f, this.errors[f.key])}</span>` : nothing}
           ${this.curtailWarning(f) ? html`<span class="warnline" role="note">${this.tr("settings.curtail_rated_missing")}</span>` : nothing}
         </div>
@@ -2691,10 +2707,37 @@ export class ZephyrSettings extends LitElement {
         return (value as string[])
           .map((v) => this.tr(`settings.options.${v}`))
           .join(", ");
-      return this.tr(`settings.options.${String(value)}`);
+      return this.optionText(f, String(value));
     }
     const ids = Array.isArray(value) ? (value as string[]) : [String(value)];
     return ids.map((e) => this.friendlyName(e) ?? e).join(", ");
+  }
+
+  /** Text of one option of a list; the preferred set by its number and product (OPDRACHT-ui-voorkeursset). */
+  private optionText(f: SettingField, value: string): string {
+    if (f.key === "preferred_set") {
+      if (!value) return this.tr("settings.preferred_none");
+      const set = this.sets?.sets.find((x) => String(x.number) === value);
+      const label = this.tr("sets.set", { n: value });
+      const own = (set?.name ?? "").trim();
+      return set ? `${own || label} · ${set.model}` : label;
+    }
+    return this.tr(`settings.options.${value}`);
+  }
+
+  /**
+   * Under "equal power" and "all sets active": when on with a preferred set, that option wins
+   * (OPDRACHT-ui-voorkeursset §2).
+   */
+  private preferredOverruled(f: SettingField): TemplateResult | typeof nothing {
+    const pref = this.fieldByKey("preferred_set");
+    if (
+      !overrulesPreferred(f.key, pref ? this.shown(pref) : null, this.shown(f))
+    )
+      return nothing;
+    return html`<span class="meta warnline"
+      >${this.tr("settings.preferred_overruled")}</span
+    >`;
   }
 
   private meta(f: SettingField): TemplateResult | typeof nothing {
@@ -2833,7 +2876,7 @@ export class ZephyrSettings extends LitElement {
           ).map(
             (c) =>
               html`<option value=${c.value} ?selected=${c.value === value}>
-                ${c.label ?? (f.key === "tariff_supplier" ? this.tr("settings.own") : this.tr(`settings.options.${c.value}`))}
+                ${c.label ?? (f.key === "tariff_supplier" ? this.tr("settings.own") : this.optionText(f, c.value))}
               </option>`,
           )}
         </select>`;
