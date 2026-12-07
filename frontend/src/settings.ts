@@ -68,7 +68,11 @@ import {
 } from "./settings-edit";
 
 export interface SourceStatus {
-  state: "unset" | "missing" | "ok" | "unavailable";
+  state: "unset" | "missing" | "ok" | "unavailable" | "error";
+  /** With ``error``: ``no_prices`` or ``supplier_all_in`` (OPDRACHT-prijsbron-all-in-dubbel). */
+  reason?: string;
+  /** Price sensor: the supplier's all-in sensor was replaced by a market source (``to`` null: none found). */
+  replaced?: { from: string | null; to: string | null } | null;
   entities?: string[];
   interval_s?: number | null;
   price_slots?: number | null;
@@ -385,6 +389,16 @@ export interface PriceSourcesView {
   current: string | null;
   recommended: string | null;
   candidates: PriceSource[];
+}
+
+/** The notice about a replaced supplier sensor, from the price sensor's status (for Prices and Plan). */
+export function priceReplaced(
+  view: { groups: { fields: SettingField[] }[] } | null | undefined,
+): { from: string | null; to: string | null } | null {
+  for (const g of view?.groups ?? [])
+    for (const f of g.fields)
+      if (f.key === "price_entity") return f.status?.replaced ?? null;
+  return null;
 }
 
 /** The label of a source: text key and tone; can it be chosen? */
@@ -2045,6 +2059,16 @@ export class ZephyrSettings extends LitElement {
   }
 
   private visible(f: SettingField): boolean {
+    // OPDRACHT-prijsbron-all-in-dubbel §3: "Deze bron is al all-in" only for a market sensor that
+    // contains VAT or a margin, or when it is on (so it can be switched off).
+    if (f.key === "price_all_in") {
+      if (this.shown(f)) return true;
+      const v = this.sourceList();
+      const cur = v?.candidates.find((c) => c.entity === v.current);
+      return (
+        !!cur?.readable && (cur.status === "vat" || cur.status === "markup")
+      );
+    }
     // The list of air conditioners replaces the counter and climate fields of airco 1 (OPDRACHT-meerdere-aircos §6).
     if (
       this.view?.aircos &&
@@ -2442,18 +2466,54 @@ export class ZephyrSettings extends LitElement {
       notBare ||
       (!v.current && !this.sourcePicked);
     const shownList = open ? v.candidates : [picked];
+    const replaced = f.status?.replaced;
+    const allIn = this.fieldByKey("price_all_in");
     return html`<li class="srcwide">
       ${
-        notBare && rec && rec.entity !== v.current
-          ? html`<p class="warnline">
-              ${this.tr("settings.src_not_bare", { label: this.tr(`settings.src.${sourceLabel(current).key}`) })}
-              <button
-                class="linkbtn"
-                @click=${() => this.change(f, rec.entity)}
-              >
-                ${this.tr("settings.src_use", { name: rec.integration ?? rec.name })}
+        replaced
+          ? html`<p class="warnline" role="alert">
+              ${
+                replaced.to
+                  ? this.tr("settings.src_replaced", {
+                      from: replaced.from ?? "",
+                      to: replaced.to,
+                    })
+                  : this.tr("settings.src_replaced_none", {
+                      from: replaced.from ?? "",
+                    })
+              }
+              <button class="linkbtn" @click=${() => (this.sourcesOpen = true)}>
+                ${this.tr("settings.src_choose_other")}
               </button>
             </p>`
+          : nothing
+      }
+      ${
+        notBare
+          ? html`<div class="warnline">
+              ${this.tr("settings.src_not_bare", { label: this.tr(`settings.src.${sourceLabel(current).key}`) })}
+              ${
+                rec && rec.entity !== v.current
+                  ? html`<button
+                      class="linkbtn"
+                      @click=${() => this.change(f, rec.entity)}
+                    >
+                      ${this.tr("settings.src_use", { name: rec.integration ?? rec.name })}
+                    </button>`
+                  : nothing
+              }
+              <details class="srchow">
+                <summary>${this.tr("settings.src_bare_how")}</summary>
+                <p>${this.tr("settings.src_bare_steps")}</p>
+              </details>
+              ${
+                allIn && !this.shown(allIn)
+                  ? html`<span class="muted small"
+                      >${this.tr("settings.src_or_all_in")}</span
+                    >`
+                  : nothing
+              }
+            </div>`
           : nothing
       }
       <div class="srclist" role="radiogroup" aria-label=${this.label(f.key)}>
@@ -2461,36 +2521,43 @@ export class ZephyrSettings extends LitElement {
           const l = sourceLabel(c);
           const on = c.entity === chosen && !this.otherSource;
           return html`<button
-            type="button"
-            role="radio"
-            aria-checked=${on ? "true" : "false"}
-            class=${`psrc ${on ? "on" : ""} ${l.pick ? "" : "off"}`}
-            ?disabled=${!l.pick || this.reloading}
-            @click=${() => {
-              this.otherSource = false;
-              this.sourcesOpen = false;
-              this.sourcePicked = true;
-              this.change(f, c.entity);
-            }}
-          >
-            <i class="radio"></i>
-            <span class="sname"
-              >${c.integration ?? c.name}<small>${c.entity}</small></span
+              type="button"
+              role="radio"
+              aria-checked=${on ? "true" : "false"}
+              class=${`psrc ${on ? "on" : ""} ${l.pick ? "" : "off"}`}
+              ?disabled=${!l.pick || this.reloading}
+              @click=${() => {
+                this.otherSource = false;
+                this.sourcesOpen = false;
+                this.sourcePicked = true;
+                this.change(f, c.entity);
+              }}
             >
-            <span class="chips">
-              ${c.entity === v.recommended ? html`<span class="chip rec">${this.tr("settings.src_recommended")}</span>` : nothing}
-              <span class=${`chip ${l.tone}`}
-                >${this.tr(`settings.src.${l.key}`)}</span
+              <i class="radio"></i>
+              <span class="sname"
+                >${c.integration ?? c.name}<small>${c.entity}</small></span
               >
-              ${
-                l.key === "bare" && c.resolution_minutes
-                  ? html`<span class="chip muted"
-                      >${this.tr(c.resolution_minutes === 15 ? "settings.src_quarter" : "settings.src_hour")}</span
-                    >`
-                  : nothing
-              }
-            </span>
-          </button>`;
+              <span class="chips">
+                ${c.entity === v.recommended ? html`<span class="chip rec">${this.tr("settings.src_recommended")}</span>` : nothing}
+                <span class=${`chip ${l.tone}`}
+                  >${this.tr(`settings.src.${l.key}`)}</span
+                >
+                ${
+                  l.key === "bare" && c.resolution_minutes
+                    ? html`<span class="chip muted"
+                        >${this.tr(c.resolution_minutes === 15 ? "settings.src_quarter" : "settings.src_hour")}</span
+                      >`
+                    : nothing
+                }
+              </span>
+            </button>
+            ${
+              c.reason === "supplier_all_in" && open
+                ? html`<p class="muted small srcwhy">
+                    ${this.tr("settings.errors.supplier_all_in")}
+                  </p>`
+                : nothing
+            }`;
         })}
         ${
           open
@@ -2766,7 +2833,10 @@ export class ZephyrSettings extends LitElement {
     const own = this.isOwn(f);
     const st = f.status;
     if (st) {
-      if (st.state === "unset") parts.push(this.tr("settings.status.unset"));
+      if (st.state === "error")
+        parts.push(this.tr(`settings.status.${st.reason ?? "unavailable"}`));
+      else if (st.state === "unset")
+        parts.push(this.tr("settings.status.unset"));
       else if (st.state === "missing")
         parts.push(
           this.tr("settings.status.missing", {
@@ -2808,7 +2878,11 @@ export class ZephyrSettings extends LitElement {
       !(f.key in this.draft && this.draft[f.key] === RESET);
     if (!parts.length && !own) return nothing;
     const cls =
-      st && st.state !== "ok" && st.state !== "unset" ? "meta warn" : "meta";
+      st?.state === "error"
+        ? "meta bad"
+        : st && st.state !== "ok" && st.state !== "unset"
+          ? "meta warn"
+          : "meta";
     // 6-12: no dot and no "standard: empty"; an own value says where "back" goes.
     return html`${
       own
@@ -4090,6 +4164,21 @@ export class ZephyrSettings extends LitElement {
     li.srcwide {
       display: block;
       padding-top: 0;
+    }
+    .srcwhy {
+      margin: -2px 0 6px 34px;
+    }
+    .srchow summary {
+      cursor: pointer;
+      font-weight: 600;
+      margin-top: 6px;
+    }
+    .srchow p {
+      margin: 6px 0 0;
+    }
+    .meta.bad {
+      color: var(--z-bad-text);
+      font-weight: 600;
     }
     .srclist {
       display: flex;
