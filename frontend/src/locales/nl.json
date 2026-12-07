@@ -126,7 +126,7 @@
     "tip_soc_past": "SOC na dit kwartier {soc} (gemeten)",
     "tip_energy_past": "Zon {solar} · huis {load}",
     "legend_solar": "Zon",
-    "tip_airco": "Airco {kwh} (niet uit de accu)",
+    "tip_airco": "Niet uit de accu {kwh}",
     "legend_solar_over": "Zon over (accu kan laden)",
     "spread": "spread {value}",
     "spread_title": "Hoeveel duurder het duurste kwartier is dan het gemiddelde van de dag. Ruwe maat voor wat leveren op de duurste momenten oplevert, vóór verlies (± 14 %) en slijtage. Bij een gemiddelde rond nul of negatief: het verschil in euro.",
@@ -1114,16 +1114,16 @@
     "preferred_overruled": "Aan: dit gaat voor op de voorkeursset."
   },
   "airco": {
-    "blocked": "Airco {kw} · niet uit de accu",
+    "blocked": "{name} {kw} · niet uit de accu",
     "blocked_unknown": "Airco · niet uit de accu",
     "kept_off": "({kw} nu buiten de accu)",
     "allowed": "Airco {mode} · mag uit de accu",
     "estimate": "schatting",
     "estimate_more": "Geschat uit de energieteller van de airco (stappen van {kwh} kWh). Tussen twee stappen zakt de schatting vanzelf; stoppen ziet ZEPHYR direct aan de klimaat-entiteit.",
-    "blocked_many": "Airco's {kw} · niet uit de accu",
-    "blocked_many_unknown": "Airco's · niet uit de accu",
+    "blocked_many": "{who} {kw} · niet uit de accu",
+    "blocked_many_unknown": "{who} · niet uit de accu",
     "nth": "Airco {n}",
-    "blocked_on": "Airco aan · niet uit de accu",
+    "blocked_on": "{name} aan · niet uit de accu",
     "on_pending": "aan · schatting volgt",
     "on": "aan",
     "pending": "schatting volgt",
@@ -1174,7 +1174,7 @@
       "control": "Regeling",
       "mode": "Modus",
       "live": "Sturen",
-      "airco": "Airco",
+      "airco": "Buiten de accu",
       "write": "Flash",
       "warning": "Let op"
     },
@@ -1187,14 +1187,15 @@
       "test_end": "Schrijftest klaar",
       "second_controller": "Iets anders stuurt de set ook (tweede regelaar)",
       "smartmode_reverted": "{set}: {count}× in een uur teruggevallen op eigen sturing",
-      "excluded_on": "Airco buiten de accu: {kw}",
-      "excluded_off": "Airco niet meer buiten de accu",
+      "excluded_on": "{name} buiten de accu: {kw}",
+      "excluded_off": "{name} niet meer buiten de accu",
       "flash": "{set}: {cause} in flash geschreven",
       "max_limit": "{set}: {parts} W (niet door ZEPHYR)",
       "max_limit_blocked": "{set}: {parts} W (geblokkeerd, niet door ZEPHYR)",
       "max_charge": "max laden {from} → {to}",
       "max_deliver": "leveren {from} → {to}",
-      "packs": "{set}: {from} → {to} packs, {kwh_from} → {kwh_to} kWh"
+      "packs": "{set}: {from} → {to} packs, {kwh_from} → {kwh_to} kWh",
+      "excluded_many": "{n} verbruikers"
     },
     "cause": {
       "standby": "standby",
@@ -1211,7 +1212,7 @@
     "profile_total": "Huis per dag: {kwh} kWh",
     "profile_airco": "airco {kwh} kWh (niet uit de accu)",
     "profile_house": "Huis (zonder airco)",
-    "profile_airco_legend": "Airco",
+    "profile_airco_legend": "Grote verbruikers",
     "profile_learned": "nog niet geleerd ({n} van 24 wel): de planner rekent daar met het gemiddelde, {mean} kWh per uur",
     "profile_hour": "{hour}:00 · huis {house} kWh · airco {airco} kWh · {n}× gemeten",
     "profile_empty_workday": "Nog geen werkdagen geleerd. Tot dan rekent de planner elk uur met het gemiddelde ({mean} kWh).",
@@ -1532,7 +1533,7 @@
     "devices_title": "Verbruikers vandaag",
     "devices_sub": "Per apparaat met een eigen stekker of meter (kWh, 00:00–nu)",
     "rest": "Overig huis",
-    "airco_not_battery": "Airco niet uit de accu",
+    "airco_not_battery": "Niet uit de accu",
     "airco_fed_line": "zon {solar} · net {grid}",
     "house_total": "Huis totaal",
     "devices_hint": "Voeg apparaten met een slimme stekker toe via Apparaten en diensten → ZEPHYR → Apparaat toevoegen.",
@@ -1544,7 +1545,7 @@
     "kind_other": "Apparaat",
     "devices_all": "Toon alle {n} verbruikers",
     "devices_less": "Minder tonen",
-    "airco_not_battery_many": "Airco's niet uit de accu",
+    "airco_not_battery_many": "Niet uit de accu",
     "incomplete": "onvolledig",
     "incomplete_tip": "Vandaag heeft kwartieren van vóór de meting van het airco-verbruik; dit getal is te laag.",
     "airco_blocked_at": "geblokkeerd bij: {modes}",
@@ -1559,7 +1560,8 @@
     "unit_idle": "{name} rust",
     "unit_off": "{name} uit",
     "kind_heat_pump": "Warmtepomp",
-    "outdoor_note": "vermogen gemeten op de buitenunit, samen met {names}"
+    "outdoor_note": "vermogen gemeten op de buitenunit, samen met {names}",
+    "kind_ev": "Laadpaal"
   },
   "appl": {
     "title": "Apparaten plannen",
@@ -1780,12 +1782,14 @@
     "kinds": {
       "airco": "Airco",
       "heat_pump": "Warmtepomp",
-      "other": "Anders"
+      "other": "Anders",
+      "ev": "Laadpaal"
     },
     "kinds_head": {
       "heat_pump": "Warmtepompen",
       "airco": "Airco's",
-      "other": "Overige"
+      "other": "Overige",
+      "ev": "Laadpalen"
     },
     "not_from_battery": "Niet uit de accu",
     "nfb_on_airco": "Zonder klimaat-entiteit ziet ZEPHYR de stand niet: altijd buiten de accu. Kies een klimaat-entiteit om per stand te kiezen.",
@@ -1802,7 +1806,10 @@
     "modes_on": "In deze standen nooit uit de accu; zon of net vult aan. In de andere standen mag hij uit de accu.",
     "modes_none": "Geen stand gekozen: mag altijd uit de accu. ZEPHYR telt en voorspelt hem wel.",
     "estimate_note": "Zonder vermogens- of stroommeter schat ZEPHYR het vermogen uit de teller.",
-    "outdoor_ok": "Meldt dezelfde stroom als {names} (buitenunit). ZEPHYR telt die één keer; de kWh blijven per unit."
+    "outdoor_ok": "Meldt dezelfde stroom als {names} (buitenunit). ZEPHYR telt die één keer; de kWh blijven per unit.",
+    "nfb_on_ev": "Laadt de auto, dan levert de accu niet mee; zon of net vult aan.",
+    "kind_text_other": "Verbruiker",
+    "n_consumers": "{n} verbruikers"
   },
   "bill": {
     "title": "Energierekening · {period}",

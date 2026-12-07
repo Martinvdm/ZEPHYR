@@ -61,9 +61,9 @@ export function toggleMode(
   return { excluded_modes: modes, not_from_battery: modes.length > 0 };
 }
 
-export type ConsumerKind = "airco" | "heat_pump" | "other";
+export type ConsumerKind = "airco" | "heat_pump" | "ev" | "other";
 /** The order of the kinds in the list: heat pumps first, then air conditioners, then the rest. */
-export const KIND_ORDER: ConsumerKind[] = ["heat_pump", "airco", "other"];
+export const KIND_ORDER: ConsumerKind[] = ["heat_pump", "airco", "ev", "other"];
 
 /** What ZEPHYR learned against the outdoor temperature (``learned`` in ``settings/get``). */
 export interface AircoLearned {
@@ -164,7 +164,8 @@ export function kindDefaults(
 > {
   return {
     kind,
-    not_from_battery: kind === "airco",
+    // A car charging never from the home battery (OPDRACHT-ui-verbruiker-naam-per-soort).
+    not_from_battery: kind === "airco" || kind === "ev",
     excluded_modes: kind === "airco" ? ["heat"] : [],
     temperature: kind === "heat_pump",
   };

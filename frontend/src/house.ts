@@ -478,7 +478,7 @@ export class ZephyrHouse extends LitElement {
 
   /** Power of a consumer; an air conditioner that runs without power yet says so (30-11). */
   private devW(d: HouseDevice): TemplateResult {
-    if (d.kind === "airco" && aircoPending(this.now?.excluded, d.id))
+    if (aircoPending(this.now?.excluded, d.id))
       return html`<i class="soon" title=${this.tr("airco.pending_more")}
         >${this.tr("airco.on_pending")}</i
       >`;
@@ -492,7 +492,7 @@ export class ZephyrHouse extends LitElement {
       >`;
     // A running air conditioner in a blocked mode: its power is not fed from the battery (0.8.219).
     return html`${this.w(d.power_w)}${
-      d.kind === "airco" && (d.excluded_w ?? 0) > 0
+      (d.excluded_w ?? 0) > 0
         ? html` <i class="nobat">${this.tr("house.not_from_battery")}</i>`
         : nothing
     }`;
@@ -820,7 +820,7 @@ export class ZephyrHouse extends LitElement {
           ? devs.map(
               (d) =>
                 html`<span
-                  class=${(d.power_w ?? 0) >= 10 || (d.kind === "airco" && aircoPending(now.excluded, d.id)) ? "dl" : "dl dim"}
+                  class=${(d.power_w ?? 0) >= 10 || aircoPending(now.excluded, d.id) ? "dl" : "dl dim"}
                   >${name(d)} <b>${this.devW(d)}</b></span
                 >`,
             )
@@ -1243,10 +1243,7 @@ export class ZephyrHouse extends LitElement {
     return svg`<circle cx=${p[0]} cy=${p[1]} r="6" style=${`fill:${color}`}></circle>`;
   }
 
-  private bar(
-    f: Flows,
-    ev: HouseDevice | null,
-  ): TemplateResult {
+  private bar(f: Flows, ev: HouseDevice | null): TemplateResult {
     const items: [string, string, string, string, string, boolean][] = [
       [
         "sun",

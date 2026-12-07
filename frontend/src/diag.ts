@@ -1,4 +1,5 @@
 // Screen "Diagnose" and the controls (SPEC-ui §4.1, §4.2 point 4, §4.5; UI-8). Pure helpers.
+import { kindText } from "./airco";
 import { watts } from "./format";
 import { t, type Lang } from "./i18n";
 import type { Localized } from "./types";
@@ -24,6 +25,8 @@ export interface DiagEvent {
   setpoint?: number | null;
   mode?: string;
   power?: number;
+  /** excluded_on/off: which consumers, ``[id, kind]`` (0.8.355). */
+  by?: [string, string][];
   cause?: string;
   set?: number;
   /** smartmode_reverted: fall-backs in the last hour (0.8.188). */
@@ -219,7 +222,12 @@ export function eventText(
         power: new Intl.NumberFormat(locale).format(e.power ?? 0),
       });
     case "excluded_on":
-      return t(lang, "diag.event.excluded_on", { kw: kw(e.power ?? 0) });
+      return t(lang, "diag.event.excluded_on", {
+        name: excludedWho(e, lang),
+        kw: kw(e.power ?? 0),
+      });
+    case "excluded_off":
+      return t(lang, "diag.event.excluded_off", { name: excludedWho(e, lang) });
     case "flash":
       return t(lang, "diag.event.flash", {
         set: setText(e.set, lang, names),
@@ -274,6 +282,17 @@ export function maxLimitText(
       parts: parts.join(", "),
     },
   );
+}
+
+/**
+ * Who an excluded_on/off event is about: one consumer by its kind, more as "n consumers"; an event
+ * from before 0.8.355 has no ``by`` and was an air conditioner (OPDRACHT-ui-verbruiker-naam-per-soort).
+ */
+function excludedWho(e: DiagEvent, lang: Lang): string {
+  const by = e.by ?? [];
+  if (by.length > 1)
+    return t(lang, "diag.event.excluded_many", { n: by.length });
+  return kindText(by[0]?.[1] ?? "airco", lang);
 }
 
 /** Kind label for the list (a word, not only a colour). */
@@ -418,7 +437,7 @@ export interface CheckDay extends Partial<Record<CheckMetric, CheckPair>> {
 
 export interface CheckConsumer {
   id: string;
-  kind: "airco" | "heat_pump" | "other";
+  kind: "airco" | "heat_pump" | "ev" | "other";
   expected: number | null;
   actual: number | null;
   diff?: number;

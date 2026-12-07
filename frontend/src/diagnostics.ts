@@ -1,4 +1,5 @@
 // Screen "Diagnose" (SPEC-ui §4.5, UI-8): download, cost export, counters, recent events.
+import { kindText } from "./airco";
 import { element } from "./define";
 import {
   LitElement,
@@ -1441,7 +1442,7 @@ export class ZephyrDiagnostics extends LitElement {
       pc.days.flatMap((d) => d.consumers ?? []).find((c) => c.id === id)
         ?.kind ?? "airco";
     const name = (id: string) =>
-      pc.summary.consumer_names?.[id] || this.tr(`aircos.kinds.${kindOf(id)}`);
+      pc.summary.consumer_names?.[id] || kindText(kindOf(id), this.uiLang);
     const days = pc.days
       .filter((d) => d.consumers?.length)
       .slice(-7)

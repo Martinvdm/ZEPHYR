@@ -206,8 +206,7 @@ export class ZephyrScheme extends LitElement {
   private device(d: HouseDevice): TemplateResult {
     const tr = (k: string) => this.tr(k);
     const st = d.kind === "airco" ? hvacState(d.hvac) : null;
-    const pending =
-      d.kind === "airco" && aircoPending(this.now?.excluded, d.id);
+    const pending = aircoPending(this.now?.excluded, d.id);
     const value = pending
       ? html`<i>${this.tr("airco.on_pending")}</i>`
       : d.meter_note?.kind === "with"
@@ -220,7 +219,7 @@ export class ZephyrScheme extends LitElement {
     return html`<li class=${st === "off" ? "off" : ""}>
       <span
         >${deviceName(d, tr)}${
-          d.kind === "airco" && (d.excluded_w ?? 0) > 0
+          (d.excluded_w ?? 0) > 0
             ? html` <i>${this.tr("house.not_from_battery")}</i>`
             : nothing
         }</span
