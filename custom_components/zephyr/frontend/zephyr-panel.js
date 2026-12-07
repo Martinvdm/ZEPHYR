@@ -1063,6 +1063,12 @@ var rt = {
 			cycles_before: "Cycli vóór ZEPHYR",
 			cycles_before_help: "ZEPHYR telt vanaf de installatie. Vul hier in wat de set al had (bijv. uit de Zendure-app), als je het totaal wilt zien. Een andere integratie kan cycli anders tellen; kleine verschillen zijn normaal. Leeg = 0.",
 			cycles_before_bad: "Vul een getal in tussen 0 en 100.000.",
+			cal_short: "Kalibreert · leveren wacht tot uiterlijk {until}",
+			cal_latest: "leveren uiterlijk weer om {until}",
+			cal_what: "De set stelt zijn laadstand bij en levert intussen niet; laden mag wel. Daarna levert ZEPHYR weer volgens het plan.",
+			calibrating_packs: "Tijdens het kalibreren kan een accu stilstaan of een andere laadstand tonen; dat hoort erbij.",
+			cal_stat: "Kalibratie",
+			cal_stat_v: "bezig · tot uiterlijk {until}",
 			calibrating_since: "Kalibreert sinds {since}",
 			calibrating_note: "De set stelt zijn laadstand bij. Leveren wacht tot hij klaar is, uiterlijk tot {until}; laden mag wel.",
 			pack_idle: "Doet niet mee",
@@ -2320,6 +2326,12 @@ var rt = {
 			cycles_before: "Cycles before ZEPHYR",
 			cycles_before_help: "ZEPHYR counts from its installation. Fill in what the set already had (e.g. from the Zendure app) if you want to see the total. Another integration may count cycles differently; small differences are normal. Empty = 0.",
 			cycles_before_bad: "Enter a number between 0 and 100,000.",
+			cal_short: "Calibrating · delivering waits until {until} at the latest",
+			cal_latest: "delivering again by {until}",
+			cal_what: "The set adjusts its state of charge and does not deliver meanwhile; charging is allowed. Then ZEPHYR delivers by the plan again.",
+			calibrating_packs: "While calibrating, a battery may rest or show another state of charge; that is part of it.",
+			cal_stat: "Calibration",
+			cal_stat_v: "running · until {until} at the latest",
 			calibrating_since: "Calibrating since {since}",
 			calibrating_note: "The set is correcting its state of charge. Delivering waits until it is done, at the latest until {until}; charging is allowed.",
 			pack_idle: "Not taking part",
@@ -5263,6 +5275,7 @@ var V = class extends w {
       ${this.stat(this.tr("sets.soc_spread"), e.socMin === null ? "–" : e.socMin === e.socMax ? j(e.socMin, this.locale) : `${this.num(e.socMin)}–${j(e.socMax, this.locale)}`, en(e.socMin))}
       ${this.stat(this.tr("sets.inverter"), e.inverter === null ? "–" : `${this.num(e.inverter)} °C`, tn(e.inverter))}
       ${this.stat(this.tr("sets.cell_spread_today"), n)}
+      ${this.view?.sets.some((e) => e.calibration) ? this.stat(this.tr("sets.cal_stat"), this.tr("sets.cal_stat_v", { until: M(this.view.sets.find((e) => e.calibration).calibration.until, this.locale, this.timeZone) }), "warm") : C}
     </section>`;
 	}
 	renderName(e, t) {
@@ -5359,7 +5372,7 @@ var V = class extends w {
     </section>`;
 	}
 	renderCompact(e) {
-		let t = e.online ? e.status ?? "standby" : "offline", n = this.openSet === e.id, r = () => this.openSet = n ? null : e.id;
+		let t = e.online ? e.calibration ? "calibrating" : e.status ?? "standby" : "offline", n = this.openSet === e.id, r = () => this.openSet = n ? null : e.id;
 		return b`<article
       class=${`card compact${n ? " open" : ""}${e.online ? "" : " off"}`}
       role="button"
@@ -5392,7 +5405,8 @@ var V = class extends w {
       <div class="bar thin" aria-hidden="true">
         <div class="fill" style=${nn(e.soc ?? 0)}></div>
       </div>
-      ${this.renderBlocked(e)} ${this.renderDistBlocked(e)}
+      ${this.renderCalibration(e, !0)} ${this.renderBlocked(e)}
+      ${this.renderDistBlocked(e)}
       ${e.distributor?.learned_start_s ? b`<p class="cstart muted">
               ${this.tr("sets.start_time")}:
               ${this.tr("sets.start_time_v", {
@@ -5421,7 +5435,7 @@ var V = class extends w {
     </p>`;
 	}
 	renderSet(e, t) {
-		let n = e.soc ?? 0, r = e.online ? e.status ?? "standby" : "offline", i = (e, t, n = null) => b`<div>
+		let n = e.soc ?? 0, r = e.online ? e.calibration ? "calibrating" : e.status ?? "standby" : "offline", i = (e, t, n = null) => b`<div>
         <dt>${e}</dt>
         <dd class=${n ? `t-${n}` : ""}>${t}</dd>
       </div>`, a = e.last_full ? P(e.last_full, Date.now(), this.timeZone) ? `${this.tr("sets.today")} ${M(e.last_full, this.locale, this.timeZone)}` : N(e.last_full, this.locale, this.timeZone) : this.tr("sets.unknown");
@@ -5459,6 +5473,7 @@ var V = class extends w {
                 ${e.limits?.min == null ? C : b`<div class="mark" style="left:${e.limits.min}%"></div>`}
                 ${e.limits?.max == null ? C : b`<div class="mark" style="left:${e.limits.max}%"></div>`}
               </div>`}
+      ${this.renderCalibration(e)}
       <dl>
         ${i(this.tr("sets.power"), e.power_w === null ? "–" : tt(e.power_w, this.locale))}
         ${e.distributor ? b`<div>
@@ -5561,6 +5576,26 @@ var V = class extends w {
 		})}
     </p>`;
 	}
+	renderCalibration(e, t = !1) {
+		let n = e.calibration;
+		if (!n) return C;
+		let r = Date.parse(n.since), i = Date.parse(n.until), a = i > r ? Math.min(1, Math.max(0, (Date.now() - r) / (i - r))) : 0, o = (e) => M(e, this.locale, this.timeZone);
+		return t ? b`<p class="cal small">
+        ${this.tr("sets.cal_short", { until: o(n.until) })}
+      </p>` : b`<div class="cal" role="status">
+      <div class="cal-title">
+        ${this.tr("sets.calibrating_since", { since: o(n.since) })}
+      </div>
+      <div class="cal-bar" aria-hidden="true">
+        <div style=${`width:${(a * 100).toFixed(1)}%`}></div>
+      </div>
+      <div class="cal-ends muted">
+        <span>${o(n.since)}</span
+        ><span>${this.tr("sets.cal_latest", { until: o(n.until) })}</span>
+      </div>
+      <p class="muted">${this.tr("sets.cal_what")}</p>
+    </div>`;
+	}
 	renderPacks(e) {
 		return e.packs.length ? b`<section
       class="card packs"
@@ -5570,14 +5605,9 @@ var V = class extends w {
         <h2>${this.tr("sets.in_set")}</h2>
         <span class="muted">${this.tr("sets.pack_power_note")}</span>
       </div>
-      ${e.calibration ? b`<div class="sf">
-              <div class="sf-title">
-                ${this.tr("sets.calibrating_since", { since: M(e.calibration.since, this.locale, this.timeZone) })}
-              </div>
-              <div class="muted">
-                ${this.tr("sets.calibrating_note", { until: M(e.calibration.until, this.locale, this.timeZone) })}
-              </div>
-            </div>` : C}
+      ${e.calibration ? b`<p class="muted calpacks">
+              ${this.tr("sets.calibrating_packs")}
+            </p>` : C}
       <div class="grid">
         ${e.packs.map((t) => {
 			let n = t.cell_status, r = Zt(t, e);
@@ -6071,6 +6101,53 @@ var V = class extends w {
       color: var(--z-warn-text);
     }
     .chip.offline,
+    .chip.calibrating {
+      background: var(--z-warn-bg);
+      color: var(--z-warn-text);
+    }
+    .cal {
+      margin: 12px 0 4px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: var(--z-warn-bg);
+      color: var(--z-warn-text);
+    }
+    .cal .muted {
+      color: inherit;
+      opacity: 0.85;
+    }
+    .cal-title {
+      font-weight: 600;
+    }
+    .cal-bar {
+      height: 6px;
+      border-radius: 3px;
+      background: color-mix(in srgb, var(--z-warn-text) 22%, transparent);
+      margin: 8px 0 4px;
+      overflow: hidden;
+    }
+    .cal-bar > div {
+      height: 100%;
+      background: var(--z-warn-text);
+    }
+    .cal-ends {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11.5px;
+    }
+    .cal p {
+      margin: 6px 0 0;
+      font-size: 12.5px;
+    }
+    p.cal.small {
+      margin: 6px 0 0;
+      padding: 4px 8px;
+      font-size: 12px;
+    }
+    .calpacks {
+      margin: 0 0 10px;
+      font-size: 12.5px;
+    }
     .chip.fault {
       background: var(--z-warn-bg);
       color: var(--z-warn-text);
