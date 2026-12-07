@@ -395,6 +395,23 @@ class SetCoordinator(DataUpdateCoordinator[SetData]):
         self._watch_standby(now, data.status)
         return data
 
+    def restore_temp_days(self, saved: Any) -> None:
+        """The days from before a restart of HA; a day already noted since keeps its own highest values."""
+        if not isinstance(saved, Mapping):
+            return
+        for day, row in saved.items():
+            if not isinstance(row, list) or len(row) != 2:
+                continue
+            current = self.temp_days.get(str(day))
+            if current is None:
+                self.temp_days[str(day)] = [row[0], row[1]]
+            else:
+                self.temp_days[str(day)] = [
+                    max((v for v in (current[i], row[i]) if isinstance(v, int | float)), default=None) for i in range(2)
+                ]
+        for old in sorted(self.temp_days)[:-TEMP_DAYS]:
+            del self.temp_days[old]
+
     def _note_temps(self, inverter: float | None, pack: float | None) -> None:
         day = dt_util.now().date().isoformat()
         row = self.temp_days.setdefault(day, [None, None])

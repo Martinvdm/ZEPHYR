@@ -260,8 +260,16 @@ class ZephyrControl:
         tries, failed_at, the mode reported when it failed, writes, last write)."""
         self.shortfalls: dict[str, ShortfallWatch] = {}
         self._message_ids: dict[str, tuple[int, int | None]] = {}
-        self._message_drop: dict[str, float] = {}
+        self._writes_restored = False
+        """The writes store was read (or the engine was handed over): before that nothing is saved."""
+        self._set_restart: dict[str, tuple[float, str, dict[str, Any]]] = {}
+        """Per set: when it last restarted or came back, why (``offline``, ``ts_back``,
+        ``message_id_back``) and the values before and after (OPDRACHT-restart-rewrite-en-historie §2.1)."""
+        self._report_seen: dict[str, tuple[float, int | None]] = {}
+        """Per set: monotonic time and ``timestamp`` of the last new report."""
         self._restart_rewritten: dict[str, float] = {}
+        self._restart_rewrites: dict[str, deque[float]] = {}
+        """Per set: monotonic times of ``restart_rewrite``, for ``restart_rewrite_24h``."""
         """§2.4: per set the restart for which ZEPHYR already wrote its own limits again."""
         """OPDRACHT-set-vermogen-temperatuur: per set the periods it did less than its limit."""
         self._stuck_notified: set[str] = set()
@@ -638,6 +646,8 @@ class ZephyrControl:
         self.hass.async_create_task(small_power_setup(), "zephyr: restore the small-power measurement")
         if not self.handed_over:  # handed over: the engine still has its counters and history
             self.hass.async_create_task(self._restore_writes(), "zephyr: restore the write counters")
+        else:
+            self._writes_restored = True
         self.hass.async_create_task(self.log_file.async_restore(), "zephyr: restore the log")
         unsubs.append(async_track_time_interval(self.hass, self.log_file.async_flush, FLUSH_EVERY))
         if not self.handed_over:
@@ -1472,7 +1482,12 @@ class ZephyrControl:
         self.engine.counters_record(key, "superseded", time.monotonic())
 
     async def _restore_writes(self) -> None:
-        data = dict(await self._writes_store.async_load() or {})
+        try:
+            data = dict(await self._writes_store.async_load() or {})
+        finally:
+            # Only now may it be written: a save before the read would be what the read returns
+            # (HA's Store hands back a pending write) and overwrite the file with a fresh start.
+            self._writes_restored = True
         last = data.pop(LAST_LIMITS_KEY, None)
         self._restore_p1_quality(data.pop(P1_QUALITY_KEY, None))
         self._restore_shortfalls(data.pop(SHORTFALL_KEY, None))
@@ -1509,6 +1524,8 @@ class ZephyrControl:
                     self.p1_gaps.append((at, float(item[1])))
 
     async def _save_writes(self, _now: datetime | None = None) -> None:
+        if not self._writes_restored:
+            return
         last = {key: dict(w.last_limits) for key, w in self.writers.items() if w.last_limits is not None}
         # Scan #17: the last own limits per set, so after a restart only ZEPHYR's own command is stopped.
         now, wall = time.monotonic(), time.time()
@@ -2005,20 +2022,46 @@ class ZephyrControl:
     may repeat its last limit from before (6-12: 640 W after 7 min off). In this time a different
     limit is not a second controller; ZEPHYR writes its own once and checks normally after that."""
 
-    def _restart_at(self, key: str, report: Any) -> float | None:
-        """When the set last came back (end of an offline episode) or restarted (``messageId`` dropped)."""
-        coordinator = self.runtime.coordinators[key]
-        back = None
-        episodes = coordinator.health.episodes
-        if episodes and episodes[-1][1] is not None:
-            back = episodes[-1][1]
-        previous = self._message_ids.get(key)
+    RESTART_GAP = 60.0
+    """A set back after this long without a new report (and an offline episode) restarted or reconnected."""
+    RESTART_TS_BACK = 60
+    """A report whose own ``timestamp`` is this much older than the previous one: the set restarted."""
+    RESTART_MESSAGE_ID_BACK = 1000
+    """``messageId`` this much lower. The sets seen so far count 0–255 and wrap every few minutes
+    (40 diagnostics 25-11 – 7-12): a drop there is no restart. Before, every drop counted, and
+    ``restart_rewrite`` came 136 times in 18 h (6/7-12)."""
+
+    def _restart_at(self, key: str, report: Any, now: float) -> float | None:
+        """When the set last restarted or came back (OPDRACHT-restart-rewrite-en-historie §2.1)."""
+        seen = self._report_seen.get(key)
+        if seen is None or report.timestamp != seen[1]:
+            if seen is not None:
+                reason, details = None, {}
+                episodes = self.runtime.coordinators[key].health.episodes
+                back = episodes[-1][1] if episodes else None
+                if back is not None and back >= seen[0] and now - seen[0] >= self.RESTART_GAP:
+                    reason, details = "offline", {"gap_s": round(now - seen[0])}
+                elif report.timestamp is not None and seen[1] is not None and report.timestamp < seen[1] - self.RESTART_TS_BACK:
+                    reason, details = "ts_back", {"ts_before": seen[1], "ts_after": report.timestamp}
+                previous_id = self._message_ids.get(key)
+                if (
+                    reason is None
+                    and report.message_id is not None
+                    and previous_id is not None
+                    and previous_id[0] - report.message_id > self.RESTART_MESSAGE_ID_BACK
+                ):
+                    reason, details = "message_id_back", {"id_before": previous_id[0], "id_after": report.message_id}
+                if reason is not None:
+                    self._set_restart[key] = (now, reason, details)
+            self._report_seen[key] = (now, report.timestamp)
         if report.message_id is not None:
-            if previous is not None and report.message_id < previous[0]:
-                self._message_drop[key] = time.monotonic()
             self._message_ids[key] = (report.message_id, report.timestamp)
-        dropped = self._message_drop.get(key)
-        return max((t for t in (back, dropped) if t is not None), default=None)
+        restart = self._set_restart.get(key)
+        return None if restart is None else restart[0]
+
+    def restart_rewrites_24h(self, key: str, now: float | None = None) -> int:
+        now = time.monotonic() if now is None else now
+        return sum(1 for t in self._restart_rewrites.get(key, ()) if now - t <= 86400)
 
     def _check_reports(self, now: float) -> None:
         for key, writer in self.writers.items():
@@ -2042,19 +2085,34 @@ class ZephyrControl:
             mismatch = limits_sent and (
                 abs(report.input_limit - sent["inputLimit"]) > 20 or abs(report.output_limit - sent["outputLimit"]) > 20
             )
-            restart = self._restart_at(key, report)
-            if mismatch and restart is not None and now - restart < self.RESTART_GRACE and self._restart_rewritten.get(key) != restart:
+            restart = self._restart_at(key, report, now)
+            # §2.1.2: a report equal to one of ZEPHYR's own commands of the last 30 s is a set
+            # catching up, never a restart to rewrite (that check runs again below).
+            catching_up = mismatch and _matches_earlier(
+                report.input_limit, report.output_limit, writer.recent, now, self.EARLIER_COMMAND_FOR
+            )
+            if (
+                mismatch
+                and not catching_up
+                and restart is not None
+                and now - restart < self.RESTART_GRACE
+                and self._restart_rewritten.get(key) != restart
+            ):
                 # §2.4: a set just back from offline or a restart repeats its old limit. Write ZEPHYR's
                 # own once; only a difference that comes back after that counts.
                 self._restart_rewritten[key] = restart
                 self._checked_report[key] = report.timestamp
                 writer.send(dict(sent))
+                self._restart_rewrites.setdefault(key, deque(maxlen=200)).append(now)
+                _, why, details = self._set_restart[key]
                 self._log_event(
                     "restart_rewrite",
                     set=self.runtime.coordinators[key].number,
                     reported=[report.input_limit, report.output_limit],
                     sent=[sent["inputLimit"], sent["outputLimit"]],
                     after_s=round(now - restart, 1),
+                    why=why,
+                    **details,
                 )
                 continue
             # Scan #4: acMode as a second signal. In the tester's diagnostics (1–3-12) the set changed
@@ -2071,7 +2129,7 @@ class ZephyrControl:
             )
             before = writer.limits_before
             still_old = before is not None and abs(report.input_limit - before[0]) <= 20 and abs(report.output_limit - before[1]) <= 20
-            earlier = mismatch and _matches_earlier(report.input_limit, report.output_limit, writer.recent, now, self.EARLIER_COMMAND_FOR)
+            earlier = catching_up
             if settling and not (mismatch and not still_old and not earlier):
                 # Right after an own write the set may still be applying it. Only a value ZEPHYR
                 # did not send (not the new one, not the one before, none of its recent ones) is
