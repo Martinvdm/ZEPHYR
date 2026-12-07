@@ -171,6 +171,7 @@ FAILED_START_W: Final = 50
 LAST_LIMITS_KEY: Final = "_last_limits"
 P1_QUALITY_KEY: Final = "_p1_quality"
 SHORTFALL_KEY: Final = "_shortfall"
+CALIBRATION_KEY: Final = "_set_calibration"
 TWIN_DRIFT_LOG: Final = 0.5
 START_FAILURES_ISSUE: Final = 3
 """More failed starts than this in an hour: a repair issue."""
@@ -395,6 +396,8 @@ class ZephyrControl:
             writer.recent.extend(old.recent)
         self.live_history.extend(handover.live_history)
         self.shortfalls.update(handover.shortfalls)
+        if handover.set_calibration is not None:
+            self.set_calibration_watch = handover.set_calibration
         if handover.plan is not None:
             self.inherited_plan = handover.plan
             self.inherited_until = dt_util.utcnow() + INHERITED_PLAN_FOR
@@ -427,6 +430,7 @@ class ZephyrControl:
                 zero=self._all_to_zero,
                 plan=self.runtime.planner.outcome if self.runtime.planner is not None else None,
                 shortfalls=dict(self.shortfalls),
+                set_calibration=self.set_calibration_watch,
             ),
         )
         self.shadow = True  # this setup writes nothing more
@@ -1071,10 +1075,11 @@ class ZephyrControl:
         wall = dt_util.utcnow()
 
         def calibrating(key: str, c: Any) -> bool:
-            report = c.data.report if c.data and c.data.online else None
-            return self.set_calibration_watch.update(key, report is not None and report.calibrating, wall)
+            online = bool(c.data and c.data.online)
+            report = c.data.report if online else None
+            return self.set_calibration_watch.update(key, report is not None and report.calibrating, wall, report, online)
 
-        return [
+        views = [
             SetView(
                 key=key,
                 number=c.number,
@@ -1093,6 +1098,20 @@ class ZephyrControl:
             )
             for key, c in self.runtime.coordinators.items()
         ]
+        self._log_calibration()
+        return views
+
+    def _log_calibration(self) -> None:
+        """OPDRACHT-kalibratie-duur-vastleggen §4: a set's own calibration begins, goes on or ends."""
+        events = self.set_calibration_watch.take_events()
+        for event, key, details in events:
+            c = self.runtime.coordinators.get(key)
+            self._log_event(event, set=c.number if c is not None else None, **details)
+        if any(e == "set_calibration_start" or e == "set_calibration_end" for e, _, _ in events):
+            self.hass.async_create_task(self._save_writes(), "zephyr: save the calibration periods")
+
+    def calibration_periods(self, key: str) -> list[dict[str, Any]]:
+        return list(self.set_calibration_watch.periods.get(key, []))
 
     def _watch_twin(self, now: float) -> None:
         """Shadow mode, every 10 min: the twin drains the sets' own use, and a drifting twin is logged (§A)."""
@@ -1454,6 +1473,7 @@ class ZephyrControl:
         last = data.pop(LAST_LIMITS_KEY, None)
         self._restore_p1_quality(data.pop(P1_QUALITY_KEY, None))
         self._restore_shortfalls(data.pop(SHORTFALL_KEY, None))
+        self.set_calibration_watch.restore(data.pop(CALIBRATION_KEY, None))
         if isinstance(last, Mapping):
             self._last_own = {str(k): dict(v) for k, v in last.items() if isinstance(v, Mapping)}
         self.engine.counters_restore(data, time.monotonic(), time.time())
@@ -1500,6 +1520,7 @@ class ZephyrControl:
             LAST_LIMITS_KEY: {**self._last_own, **last},
             P1_QUALITY_KEY: p1,
             SHORTFALL_KEY: shortfall,
+            CALIBRATION_KEY: self.set_calibration_watch.export(),
         }
         await self._writes_store.async_save(data)
 

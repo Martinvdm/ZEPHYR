@@ -45,6 +45,8 @@ class Handover:
     """Leaves the sets at 0 W (the old control's writers): when nobody takes over."""
     shortfalls: dict[str, Any] = field(default_factory=dict)
     """The shortfall watches per set (core/shortfall.py), a running period included."""
+    set_calibration: Any = None
+    """The sets' own calibration periods (core/calibration.py ``SetCalibration``)."""
     plan: Any = None
     """The planner's last outcome: used until the new setup has its own plan (scan #11)."""
     at: float = field(default_factory=time.monotonic)
