@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### 0.8.368 — Settings and Plan: a clear price source
+- Settings → Sources → Prices: a supplier's all-in sensor (Tibber, Zonneplan …) stays in the list greyed out, with why it is no source. When ZEPHYR replaced such a sensor, a notice says so at the top of Prices and of Plan, with *Choose another source*.
+- A price sensor without prices for today or tomorrow is shown in red: the planner cannot plan.
+- A Nord Pool or ENTSO-e sensor with VAT or a margin: the notice explains how to make a bare sensor, and only then the option *This source is all-in already* shows.
+- The price sensor's help says to pick the bare market price; the supplier and its margin go under Tariffs.
+
 ### 0.8.367 — Prijsbron: geen leveranciersensor, en een all-in Nord Pool-sensor zonder dubbele belasting
 - De all-in sensor van een leverancier (Tibber, Zonneplan, Frank …) is niet meer te kiezen als prijsbron, niet in het paneel en niet in de opties (`supplier_all_in`). ZEPHYR heeft de kale marktprijs nodig en rekent de prijs van je leverancier zelf uit.
 - Staat er al zo'n sensor ingesteld, dan kiest ZEPHYR vanzelf de beste gevonden marktbron (Nord Pool, ENTSO-e, EnergyZero), met een melding. Is er geen marktbron, dan alleen de melding: de toestand van de leveranciersensor gaat nooit als marktprijs naar de planner of de kosten.
