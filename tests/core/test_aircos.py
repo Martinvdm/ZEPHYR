@@ -336,3 +336,18 @@ def test_a_charge_point_is_out_of_the_battery_by_default_and_never_on_the_weathe
     assert [c.id for c in not_from_battery([wp, ev, ev_fed])] == ["airco_2"]
     again = aircos_from_options({**options, "excluded_aircos": [wp.as_dict(), ev.as_dict()]}, **KEYS)
     assert [(c.kind, c.not_from_battery) for c in again] == [("heat_pump", False), (EV, True)]
+
+
+def test_a_quooker_may_use_the_battery_and_never_follows_the_weather() -> None:
+    """A boiling-water tap: read like ``other``, from the battery by default, no temperature forecast."""
+    from zephyr_core.aircos import QUOOKER
+
+    options = {
+        "excluded_energy_entity": "sensor.a_kwh",
+        "excluded_aircos": [
+            {"id": "airco", "kind": "heat_pump", "energy_entity": "sensor.a_kwh"},
+            {"id": "airco_2", "kind": "quooker", "energy_entity": "sensor.q_kwh", "climate_entity": "climate.x", "temperature": True},
+        ],
+    }
+    _wp, q = aircos_from_options(options, **KEYS)
+    assert (q.kind, q.not_from_battery, q.climate_entity, q.temperature, q.excluded_modes) == (QUOOKER, False, None, False, ())

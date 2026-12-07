@@ -1004,7 +1004,7 @@
     "group_sub": {
       "battery": "sets, min, max, kalibratie",
       "tariffs": "leverancier, opslagen, vaste kosten",
-      "corrections": "warmtepomp, airco's, boiler",
+      "corrections": "warmtepomp, airco, laadpaal, quooker",
       "vacation": "niemand thuis",
       "house": "plaatje, verdiepingen, apparaten",
       "testing": "live na herstart"
@@ -1566,7 +1566,8 @@
     "unit_off": "{name} uit",
     "kind_heat_pump": "Warmtepomp",
     "outdoor_note": "vermogen gemeten op de buitenunit, samen met {names}",
-    "kind_ev": "Laadpaal"
+    "kind_ev": "Laadpaal",
+    "kind_quooker": "Quooker"
   },
   "appl": {
     "title": "Apparaten plannen",
@@ -1788,13 +1789,15 @@
       "airco": "Airco",
       "heat_pump": "Warmtepomp",
       "other": "Anders",
-      "ev": "Laadpaal"
+      "ev": "Laadpaal",
+      "quooker": "Quooker"
     },
     "kinds_head": {
       "heat_pump": "Warmtepompen",
       "airco": "Airco's",
       "other": "Overige",
-      "ev": "Laadpalen"
+      "ev": "Laadpalen",
+      "quooker": "Quookers"
     },
     "not_from_battery": "Niet uit de accu",
     "nfb_on_airco": "Zonder klimaat-entiteit ziet ZEPHYR de stand niet: altijd buiten de accu. Kies een klimaat-entiteit om per stand te kiezen.",
@@ -1814,7 +1817,8 @@
     "outdoor_ok": "Meldt dezelfde stroom als {names} (buitenunit). ZEPHYR telt die één keer; de kWh blijven per unit.",
     "nfb_on_ev": "Laadt de auto, dan levert de accu niet mee; zon of net vult aan.",
     "kind_text_other": "Verbruiker",
-    "n_consumers": "{n} verbruikers"
+    "n_consumers": "{n} verbruikers",
+    "kind_sub_quooker": "Kokendwaterkraan: korte stoten van ±1.600–2.200 W om het water heet te houden."
   },
   "bill": {
     "title": "Energierekening · {period}",

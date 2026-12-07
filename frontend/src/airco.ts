@@ -31,7 +31,7 @@ export interface ExcludedItem {
   power_source?: string;
 }
 
-export type ConsumerKind = "airco" | "heat_pump" | "ev" | "other";
+export type ConsumerKind = "airco" | "heat_pump" | "ev" | "quooker" | "other";
 
 /**
  * The kind in running text: *Airco*, *Warmtepomp*, *Laadpaal*, *Verbruiker* (OPDRACHT-ui-verbruiker-
