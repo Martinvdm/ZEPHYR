@@ -50,6 +50,8 @@ class AircoConfig:
     temperature: bool = False
     """OPDRACHT-verbruikers-temperatuur: forecast its use from the outdoor temperature (default off)."""
     heating_limit_c: float = 16.0
+    cooling_limit_c: float = 22.0
+    """OPDRACHT-airco-koelgrens: above this it cools (only with a climate entity that can cool)."""
     outdoor_entity: str | None = None
     """An outdoor temperature sensor; None: the weather forecast entity (also for learning)."""
     kind: str = AIRCO
@@ -81,6 +83,7 @@ class AircoConfig:
             "floor": self.floor,
             "temperature": self.temperature,
             "heating_limit_c": self.heating_limit_c,
+            "cooling_limit_c": self.cooling_limit_c,
             "outdoor_entity": self.outdoor_entity,
             "kind": self.kind,
             "not_from_battery": self.not_from_battery,
@@ -99,6 +102,14 @@ def _limit(value: Any) -> float:
     except (TypeError, ValueError):
         return 16.0
     return min(max(limit, 10.0), 22.0)
+
+
+def _cool_limit(value: Any) -> float:
+    try:
+        limit = float(value)
+    except (TypeError, ValueError):
+        return 22.0
+    return min(max(limit, 18.0), 28.0)
 
 
 def aircos_from_options(
@@ -163,6 +174,7 @@ def aircos_from_options(
                 # A car or a tap of boiling water does not follow the weather.
                 temperature=bool(item.get("temperature")) and kind not in (EV, QUOOKER),
                 heating_limit_c=_limit(item.get("heating_limit_c")),
+                cooling_limit_c=_cool_limit(item.get("cooling_limit_c")),
                 outdoor_entity=_text(item.get("outdoor_entity")),
             )
         )
