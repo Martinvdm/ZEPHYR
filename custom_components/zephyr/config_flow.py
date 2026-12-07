@@ -85,6 +85,7 @@ from .const import (
     CONF_PRICE_FORECAST_ANCHOR,
     CONF_PRICE_FORECAST_DAYS,
     CONF_PRICE_FORECAST_ENTITY,
+    CONF_PRICE_FORECAST_EPEX,
     CONF_PRICE_FORECAST_MODE,
     CONF_PRICE_FORECAST_VALUE,
     CONF_PRODUCT,
@@ -924,6 +925,7 @@ class ZephyrOptionsFlow(OptionsFlow):
                     selector.SelectSelectorConfig(options=["low", "mid"], translation_key="price_forecast_value")
                 ),
                 vol.Required(CONF_PRICE_FORECAST_ANCHOR, default=options.get(CONF_PRICE_FORECAST_ANCHOR, False)): bool,
+                vol.Required(CONF_PRICE_FORECAST_EPEX, default=options.get(CONF_PRICE_FORECAST_EPEX, False)): bool,
                 vol.Optional(
                     CONF_WORKDAY_ENTITY, description={"suggested_value": options.get(CONF_WORKDAY_ENTITY) or suggest_workday(self.hass)}
                 ): (selector.EntitySelector(selector.EntitySelectorConfig(domain="binary_sensor", integration="workday"))),

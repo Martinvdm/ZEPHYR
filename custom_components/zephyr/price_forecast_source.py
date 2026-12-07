@@ -9,6 +9,10 @@ DynTarNL (4-12): when its integration is installed, ZEPHYR asks its action ``dyn
 every hour and keeps one forecast run a day of it too, whichever source the planner uses. So the
 two can be compared on the same days (``compare_sources``). Choosing a DynTarNL sensor as the
 forecast entity makes the planner use DynTarNL's forecast.
+
+EpexPredictor (7-12, opt-in): with *Measure EpexPredictor* on, ZEPHYR asks its public API every
+6 h and keeps a run a day, only measured: the planner does not use it. ``compare_all`` sets all
+sources side by side on the quarters they all forecast. Only its documented output is used.
 """
 
 from __future__ import annotations
@@ -17,9 +21,11 @@ from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime, timedelta, tzinfo
 from typing import Any, Final
 
+import aiohttp
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.event import async_call_later, async_track_time_interval
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
@@ -28,8 +34,10 @@ from .const import (
     CONF_PRICE_FORECAST_ANCHOR,
     CONF_PRICE_FORECAST_DAYS,
     CONF_PRICE_FORECAST_ENTITY,
+    CONF_PRICE_FORECAST_EPEX,
     CONF_PRICE_FORECAST_MODE,
     CONF_PRICE_FORECAST_VALUE,
+    CONF_TARIFF_COUNTRY,
     DOMAIN,
     LOGGER,
 )
@@ -61,6 +69,7 @@ from .core.price_forecast import (
     converted,
     extend_markets,
     parse_dyntarnl,
+    parse_epex,
     parse_forecast,
     scaled,
 )
@@ -80,6 +89,12 @@ DYNTARNL_SOURCE: Final = {"name": "DynTarNL", "url": "https://github.com/mvanrij
 DYNTARNL_EVERY: Final = timedelta(hours=1)
 """DynTarNL fetches its forecasts every 6 h by default; asking every hour is cheap (its own cache)."""
 COMPARE_DAYS: Final = 30
+EPEX: Final = "epex"
+EPEX_SOURCE: Final = {"name": "EpexPredictor", "url": "https://github.com/b3nn0/EpexPredictor"}
+EPEX_URL: Final = "https://epexpredictor.batzill.com/prices"
+"""Its free public API (no guarantees, fair use): asked only with the option on, every 6 h."""
+EPEX_EVERY: Final = timedelta(hours=6)
+EPEX_TIMEOUT: Final = 30
 
 
 RUN_VERSION = 2
@@ -116,6 +131,14 @@ class PriceForecastSource:
         self.dyntarnl_kind_how: dict[str, Any] = {"how": "documented"}
         """How the kind was found: ``documented`` (its README: bare, excl. VAT), ``published`` (its
         published quarters next to the known market price) or ``stored`` (an earlier finding)."""
+        self.epex: Forecast | None = None
+        """The last EpexPredictor forecast (None: off or not asked yet)."""
+        self.epex_runs: list[dict[str, Any]] = []
+        self.epex_error: str | None = None
+        self.epex_kind: str = "market"
+        self.epex_kind_how: dict[str, Any] = {"how": "documented"}
+        """Its OpenAPI: ``total`` without surcharge or tax is the bare market price; checked against
+        the known quarters like DynTarNL's."""
         self.tax_parts: Callable[[], tuple[float, float]] = lambda: (ENERGY_TAX_2026, 0.21)
         """(energy tax excl. VAT, VAT rate) of today; set by the planner from the tariffs."""
         self.actual: Callable[[datetime], float | None] = lambda _t: None
@@ -140,6 +163,11 @@ class PriceForecastSource:
         value = options.get(CONF_PRICE_FORECAST_VALUE, VALUE_LOW)
         self.value: str = value if value in VALUES else VALUE_LOW
         self.anchor_on: bool = bool(options.get(CONF_PRICE_FORECAST_ANCHOR, False))
+        was_on = getattr(self, "epex_on", False)
+        self.epex_on: bool = bool(options.get(CONF_PRICE_FORECAST_EPEX, False))
+        if self.epex_on and not was_on and getattr(self, "_started", False):
+            self._on_epex_tick(dt_util.utcnow())  # just switched on: ask now, not in 6 h
+        self.epex_region: str = "BE" if options.get(CONF_TARIFF_COUNTRY) == "BE" else "NL"
 
     @property
     def active(self) -> bool:
@@ -149,6 +177,11 @@ class PriceForecastSource:
         data = await self._store.async_load() or {}
         self.runs = [_repair_run(r) for r in data.get("runs", []) if isinstance(r, dict)]
         self.dyntarnl_runs = [r for r in data.get("dyntarnl_runs", []) if isinstance(r, dict)]
+        self.epex_runs = [r for r in data.get("epex_runs", []) if isinstance(r, dict)]
+        epex_kind = data.get("epex_kind")
+        if isinstance(epex_kind, dict) and epex_kind.get("kind"):
+            self.epex_kind = str(epex_kind["kind"])
+            self.epex_kind_how = {**(epex_kind.get("how") or {}), "how": "stored"}
         kind = data.get("dyntarnl_kind")
         if isinstance(kind, dict) and kind.get("kind"):
             self.dyntarnl_kind = str(kind["kind"])
@@ -157,9 +190,12 @@ class PriceForecastSource:
 
     def async_start(self) -> Callable[[], None]:
         """Ask DynTarNL now (after the setup) and every hour; a no-op without its integration."""
+        self._started = True
         unsubs = [
             async_call_later(self.hass, 60, self._on_dyntarnl_tick),
             async_track_time_interval(self.hass, self._on_dyntarnl_tick, DYNTARNL_EVERY),
+            async_call_later(self.hass, 90, self._on_epex_tick),
+            async_track_time_interval(self.hass, self._on_epex_tick, EPEX_EVERY),
         ]
 
         def stop() -> None:
@@ -200,6 +236,39 @@ class PriceForecastSource:
         self.dyntarnl = forecast
         self._keep_run(forecast, dt_util.utcnow(), self.dyntarnl_runs)
         self.check_offsets()
+
+    @callback
+    def _on_epex_tick(self, _now: datetime) -> None:
+        if self.epex_on:
+            self.hass.async_create_background_task(self.async_refresh_epex(), "zephyr: EpexPredictor price forecast")
+
+    async def async_refresh_epex(self) -> None:
+        """Ask EpexPredictor's public API; keep a run a day for the comparison (measured only)."""
+        params = {"region": self.epex_region, "unit": "EUR_PER_KWH", "timezone": "UTC"}
+        try:
+            session = async_get_clientsession(self.hass)
+            async with session.get(EPEX_URL, params=params, timeout=aiohttp.ClientTimeout(total=EPEX_TIMEOUT)) as resp:
+                if resp.status != 200:
+                    self.epex_error = f"http_{resp.status}"
+                    return
+                response = await resp.json(content_type=None)
+        except (aiohttp.ClientError, TimeoutError, ValueError) as err:
+            self.epex_error = type(err).__name__
+            return
+        self.epex_error = None
+        raw = parse_epex(response, dt_util.utcnow())
+        energy_tax, vat = self.tax_parts()
+        pairs = [(value, known) for start, value in raw.published if (known := self._known_at(start)) is not None]
+        found = price_kind(pairs, energy_tax, vat)
+        if found is not None and (found[0] != self.epex_kind or self.epex_kind_how.get("how") != "published"):
+            self.epex_kind, self.epex_kind_how = found
+            LOGGER.info("EpexPredictor price kind: %s (%s)", self.epex_kind, self.epex_kind_how)
+            if self._loaded:
+                self._store.async_delay_save(self._data, 10)
+        kind = self.epex_kind
+        forecast = raw if kind == "market" else converted(raw, lambda v: to_market(v, kind, energy_tax, vat))
+        self.epex = forecast
+        self._keep_run(forecast, dt_util.utcnow(), self.epex_runs)
 
     def _known_at(self, start: datetime) -> float | None:
         known = self._known.get(start)
@@ -287,6 +356,8 @@ class PriceForecastSource:
             "runs": self.runs,
             "dyntarnl_runs": self.dyntarnl_runs,
             "dyntarnl_kind": {"kind": self.dyntarnl_kind, "how": self.dyntarnl_kind_how},
+            "epex_runs": self.epex_runs,
+            "epex_kind": {"kind": self.epex_kind, "how": self.epex_kind_how},
         }
 
     def _rows(
@@ -404,7 +475,11 @@ class PriceForecastSource:
 
     def check_offsets(self) -> None:
         """§2.1.3: a repair per source with a fixed offset; never corrected automatically."""
-        for name, runs, label in ((DYNTARNL, self.dyntarnl_runs, DYNTARNL_SOURCE["name"]), ("jeroen", self.runs, SOURCE["name"])):
+        for name, runs, label in (
+            (DYNTARNL, self.dyntarnl_runs, DYNTARNL_SOURCE["name"]),
+            ("jeroen", self.runs, SOURCE["name"]),
+            (EPEX, self.epex_runs, EPEX_SOURCE["name"]),
+        ):
             found = self._offset(runs)
             self.offsets[name] = found
             issue = f"{ISSUE_OFFSET}_{name}"
@@ -509,6 +584,77 @@ class PriceForecastSource:
             out["choice"] = choice
         return out
 
+    def _all_runs(self) -> dict[str, list[dict[str, Any]]]:
+        return {name: runs for name, runs in (("jeroen", self.runs), (DYNTARNL, self.dyntarnl_runs), (EPEX, self.epex_runs)) if runs}
+
+    def compare_all(self, actual: Callable[[datetime], float | None], days: int = COMPARE_DAYS) -> dict[str, Any] | None:
+        """All sources with runs side by side, on the quarters they all forecast (same run day and
+        quarter), per day ahead: mean error, bias, order and level per source, and the §2.4 choice.
+        Error figures only. None with fewer than two sources."""
+        sources = self._all_runs()
+        if len(sources) < 2:
+            return None
+        names = sorted(sources)
+        since = (dt_util.now().date() - timedelta(days=days)).isoformat()
+        values = {
+            name: {(r["day"], s[0]): s[1] for r in runs if r.get("day", "") >= since for s in r.get("slots", [])}
+            for name, runs in sources.items()
+        }
+        common = set.intersection(*(set(v) for v in values.values()))
+        stats: dict[int, list[tuple[datetime, list[float], float]]] = {}
+        days_seen: set[str] = set()
+        for day, start in common:
+            moment = datetime.fromisoformat(start)
+            real = actual(moment)
+            if real is None:
+                continue
+            days_seen.add(day)
+            ahead = (dt_util.as_local(moment).date() - datetime.fromisoformat(day).date()).days
+            stats.setdefault(ahead, []).append((moment, [values[n][(day, start)] for n in names], real))
+        out: dict[str, Any] = {"sources": names, "days": len(days_seen), "per_day_ahead": {}}
+        early: dict[str, list[dict[str, Any]]] = {n: [] for n in names}
+        totals = dict.fromkeys(names, 0.0)
+        count = 0
+        for ahead, rows in sorted(stats.items()):
+            n_rows = len(rows)
+            count += n_rows
+            item: dict[str, Any] = {"quarters": n_rows}
+            for i, name in enumerate(names):
+                mae = sum(abs(r[1][i] - r[2]) for r in rows) / n_rows
+                totals[name] += mae * n_rows
+                whole = self._whole_days([(r[0], r[1][i], 0.0, 0.0, r[2]) for r in rows])
+                metrics = mean_metrics([day_metrics([x[1] for x in d], [x[4] for x in d]) for d in whole])
+                item[name] = {
+                    "mean_error": round(mae, 4),
+                    "bias": round(sum(r[1][i] - r[2] for r in rows) / n_rows, 4),
+                    **{k: metrics[k] for k in ("rank_corr", "cheap_hit", "dear_hit", "level_bias", "spread_error")},
+                }
+                item["whole_days"] = metrics["days"]
+                if 1 <= ahead <= 3:
+                    early[name].append(metrics)
+            out["per_day_ahead"][str(ahead)] = item
+        if count:
+            out["mean_error"] = {name: round(totals[name] / count, 4) for name in names}
+
+            def avg(items: list[dict[str, Any]], key: str) -> float | None:
+                found = [float(i[key]) for i in items if i.get(key) is not None]
+                return sum(found) / len(found) if found else None
+
+            choice = choose_source(
+                {
+                    name: {
+                        "suspect": self.offsets.get(name) is not None,
+                        "rank_corr": avg(early[name], "rank_corr"),
+                        "level_bias": avg(early[name], "level_bias"),
+                        "mean_error": out["mean_error"][name],
+                    }
+                    for name in names
+                },
+                len(days_seen),
+            )
+            out["better"], out["choice"] = choice["better"], choice
+        return out
+
     def panel(self, actual: Callable[[datetime], float | None]) -> dict[str, Any]:
         """§2.6, Diagnose: the quality per source and day ahead, the comparison and the choice, and a
         fixed offset per source. Error figures only, no forecast values (jeroen.nl's are private)."""
@@ -529,8 +675,17 @@ class PriceForecastSource:
                     "quality": self.quality(actual, runs=self.dyntarnl_runs),
                     "suspect_offset": self.offsets.get(DYNTARNL),
                 },
+                EPEX: {
+                    "name": EPEX_SOURCE["name"],
+                    "on": self.epex_on,
+                    "runs": len(self.epex_runs),
+                    "quality": self.quality(actual, runs=self.epex_runs),
+                    "suspect_offset": self.offsets.get(EPEX),
+                },
             },
             "compare": self.compare_sources(actual),
+            # All sources with runs, on the quarters they all forecast (EpexPredictor included).
+            "compare_all": self.compare_all(actual),
         }
 
     def diagnostics(self, actual: Callable[[datetime], float | None]) -> dict[str, Any]:
@@ -572,6 +727,20 @@ class PriceForecastSource:
             },
             "suspect_offset": self.offsets.get("jeroen"),
             "compare_sources": self.compare_sources(actual),
+            "epex": {
+                "on": self.epex_on,
+                "region": self.epex_region,
+                "error": self.epex_error,
+                "made": None if self.epex is None or self.epex.made is None else self.epex.made.isoformat(),
+                "slots": 0 if self.epex is None else len(self.epex.slots),
+                "issues": [] if self.epex is None else self.epex.issues,
+                "runs_stored": len(self.epex_runs),
+                "quality": self.quality(actual, runs=self.epex_runs),
+                "price_kind": self.epex_kind,
+                "price_kind_how": self.epex_kind_how,
+                "suspect_offset": self.offsets.get(EPEX),
+            },
+            "compare_all": self.compare_all(actual),
         }
 
     def chart(self) -> dict[str, Any] | None:

@@ -677,6 +677,11 @@
         "help": "Verwachting naar het niveau van de laatste echte prijzen.",
         "more": "Een verwachting van gisteren kan een dag te duur of te goedkoop zijn. ZEPHYR meet het verschil tussen de laatste 6 uur echte prijzen en wat de verwachting voor die uren zei, en schuift de verwachting daarmee op: het volle verschil bij het eerste onbekende kwartier, na 24 uur niets meer. Zo is er geen trap om middernacht. Uit: ZEPHYR meet alleen of het zou helpen (diagnose: mean_error_anchored)."
       },
+      "price_forecast_epex": {
+        "label": "EpexPredictor meten",
+        "help": "Een extra prijsverwachting, alleen gemeten.",
+        "more": "EpexPredictor is een open-source voorspelling van de EPEX-prijs op weer, wind en zon (github.com/b3nn0/EpexPredictor). Aan: ZEPHYR vraagt elke 6 uur de verwachting op bij de gratis openbare dienst en bewaart één run per dag. In Diagnose staat hij naast jeroen.nl en DynTarNL, gemeten op dezelfde kwartieren. De planner gebruikt hem niet. Na 14 dagen zie je welke bron het best werkt. De dienst geeft geen garantie en kan stoppen."
+      },
       "p1_l1_entity": {
         "label": "Vermogen fase L1",
         "help": "Optioneel: vermogen op fase L1. Bij twee P1-sensoren de afname op L1.",

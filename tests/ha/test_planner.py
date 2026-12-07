@@ -761,7 +761,8 @@ async def test_price_forecast_indicative(hass: HomeAssistant, fake_sets: FakeSet
     assert view["price_forecast"]["made"] is not None and view["price_forecast"]["run_age_h"] > 5
     assert view["price_forecast"]["anchor"] is None
     panel = planner.forecast_panel()
-    assert set(panel["sources"]) == {"jeroen", "dyntarnl"} and panel["sources"]["jeroen"]["runs"] == 1
+    assert set(panel["sources"]) == {"jeroen", "dyntarnl", "epex"} and panel["sources"]["jeroen"]["runs"] == 1
+    assert panel["sources"]["epex"]["on"] is False and panel["sources"]["epex"]["runs"] == 0
     assert panel["anchor_on"] is False and "slots" not in panel["sources"]["jeroen"]
 
     hass.states.async_set(JEROEN, "0.36", {"unit_of_measurement": "€/kWh"})  # a value, but nothing to read
@@ -868,6 +869,54 @@ async def test_which_forecast_was_better(hass: HomeAssistant) -> None:
     assert out["per_day_ahead"]["1"]["jeroen_bias"] == pytest.approx(0.10)
     source.dyntarnl_runs = []
     assert source.compare_sources(lambda moment: 0.20) is None
+
+
+async def test_all_forecasts_side_by_side(hass: HomeAssistant) -> None:
+    """7-12: EpexPredictor next to jeroen.nl and DynTarNL, on the quarters all three forecast."""
+    from custom_components.zephyr.price_forecast_source import PriceForecastSource
+
+    source = PriceForecastSource(hass, "test", {})
+    today = dt_util.now().date()
+    run_day = (today - timedelta(days=2)).isoformat()
+    first = dt_util.start_of_local_day(today - timedelta(days=1)).astimezone(dt_util.UTC)
+    starts = [(first + timedelta(minutes=15 * i)).isoformat() for i in range(8)]
+    source.runs = [{"day": run_day, "slots": [[s, 0.30, 0.30, 0.30] for s in starts]}]
+    source.dyntarnl_runs = [{"day": run_day, "slots": [[s, 0.22, 0.22, 0.22] for s in starts[:6]]}]
+    assert source.compare_all(lambda moment: 0.20)["sources"] == ["dyntarnl", "jeroen"]
+    source.epex_runs = [{"day": run_day, "slots": [[s, 0.21, 0.21, 0.21] for s in starts[1:]]}]
+    out = source.compare_all(lambda moment: 0.20)
+    assert out is not None and out["sources"] == ["dyntarnl", "epex", "jeroen"]
+    assert out["per_day_ahead"]["1"]["quarters"] == 5  # only quarters all three forecast
+    assert out["mean_error"] == {"dyntarnl": pytest.approx(0.02), "epex": pytest.approx(0.01), "jeroen": pytest.approx(0.10)}
+    assert out["per_day_ahead"]["1"]["epex"]["bias"] == pytest.approx(0.01)
+    assert out["better"] == "epex"
+    source.runs = source.dyntarnl_runs = []
+    assert source.compare_all(lambda moment: 0.20) is None
+
+
+async def test_epex_predictor_is_asked_only_when_on(hass: HomeAssistant, aioclient_mock: Any) -> None:
+    """7-12: its documented /prices answer; the quarters from knownUntil on are the forecast. Off:
+    nothing is asked. A failing service is an error in the diagnosis, nothing more."""
+    from custom_components.zephyr.price_forecast_source import EPEX_URL, PriceForecastSource
+
+    first = dt_util.start_of_local_day(dt_util.now().date() + timedelta(days=1)).astimezone(dt_util.UTC)
+    known_until = first + timedelta(hours=1)
+    prices = [{"startsAt": (first + timedelta(minutes=15 * i)).isoformat(), "total": 0.1 + i / 1000} for i in range(12)]
+    aioclient_mock.get(EPEX_URL, json={"prices": prices, "knownUntil": known_until.isoformat()})
+    source = PriceForecastSource(hass, "test", {})
+    source._on_epex_tick(dt_util.utcnow())
+    await hass.async_block_till_done()
+    assert aioclient_mock.call_count == 0 and source.epex is None
+    source.apply_options({"price_forecast_epex": True, "tariff_country": "BE"})
+    await source.async_refresh_epex()
+    assert aioclient_mock.call_count == 1
+    assert dict(aioclient_mock.mock_calls[0][1].query) == {"region": "BE", "unit": "EUR_PER_KWH", "timezone": "UTC"}
+    assert source.epex is not None and len(source.epex.slots) == 8 and len(source.epex.published) == 4
+    assert source.epex.slots[0].start == known_until and source.epex_error is None
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(EPEX_URL, status=503)
+    await source.async_refresh_epex()
+    assert source.epex_error == "http_503" and source.epex is not None
 
 
 def test_runs_with_an_all_in_band_are_repaired() -> None:

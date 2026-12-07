@@ -274,3 +274,30 @@ def test_anchor_by_the_hour_profile_or_none_and_capped() -> None:
     assert none.basis == "none" and none.d == 0.0
     far = anchor(known, _slots(known_start, 24, lambda i: 0.75), tz)
     assert far.d == pytest.approx(-0.30)  # |−0.45| capped
+
+
+def test_epex_predictor_answer() -> None:
+    """EpexPredictor ``/prices``: quarters from ``knownUntil`` on are the forecast, without a band."""
+    from datetime import UTC, datetime
+
+    from zephyr_core.price_forecast import parse_epex
+
+    fetched = datetime(2026, 12, 7, 14, 0, tzinfo=UTC)
+    answer = {
+        "prices": [
+            {"startsAt": "2026-12-07T22:45:00Z", "total": 0.081},
+            {"startsAt": "2026-12-07T23:00:00Z", "total": 0.092},
+            {"startsAt": "2026-12-07T23:15:00Z", "total": "x"},
+            {"startsAt": "2026-12-07T23:30:00Z", "total": 0.07},
+        ],
+        "knownUntil": "2026-12-07T23:00:00Z",
+    }
+    out = parse_epex(answer, fetched)
+    assert out.readable and out.made == fetched
+    assert [(s.start.isoformat(), s.market, s.low, s.high, s.band) for s in out.slots] == [
+        ("2026-12-07T23:00:00+00:00", 0.092, 0.092, 0.092, False),
+        ("2026-12-07T23:30:00+00:00", 0.07, 0.07, 0.07, False),
+    ]
+    assert [(t.isoformat(), v) for t, v in out.published] == [("2026-12-07T22:45:00+00:00", 0.081)]
+    assert not parse_epex({"detail": []}, fetched).readable
+    assert len(parse_epex({"prices": answer["prices"]}, fetched).slots) == 3  # no knownUntil: all forecast
