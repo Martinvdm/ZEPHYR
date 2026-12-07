@@ -164,7 +164,7 @@ export class ZephyrSavings extends LitElement {
     req: BackfillRequest | null,
   ) => Promise<BackfillResult>;
 
-  @state() private period: SavingsPeriod = "month";
+  @state() private period: SavingsPeriod = "today";
   /** The last choice is kept in this browser, so a second run needs no picking again. */
   @state() private form: Partial<BackfillRequest> = ZephyrSavings.storedForm();
   @state() private busy = false;
@@ -201,7 +201,7 @@ export class ZephyrSavings extends LitElement {
             role="group"
             aria-label=${this.tr("savings.period")}
           >
-            ${(["today", "yesterday", "week", "month", "year"] as const).map(
+            ${(["yesterday", "today", "week", "month", "year"] as const).map(
               (p) =>
                 html`<button
                   type="button"
@@ -863,24 +863,6 @@ export class ZephyrSavings extends LitElement {
           <span class="val">${euro(s.cost, this.locale)}</span>
         </div>
       </div>
-      ${
-        s.estimated_quarters
-          ? html`<p class="info">
-              ${this.tr("savings.estimated", { n: s.estimated_quarters, total: s.quarters })}${
-                s.price_interpolated_quarters
-                  ? ` ${this.tr(
-                      this.view?.prices_final
-                        ? "savings.estimated_price_final"
-                        : "savings.estimated_price",
-                      {
-                        n: s.price_interpolated_quarters,
-                      },
-                    )}`
-                  : ""
-              }
-            </p>`
-          : nothing
-      }
       ${
         s.incomplete_quarters
           ? html`<p class="warn">
