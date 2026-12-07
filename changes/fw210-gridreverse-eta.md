@@ -1,4 +1,0 @@
-### Firmware 2.1.0: `gridReverse` 0 en geen rendement boven 100 %
-
-- **`gridReverse` 0:** sets op firmware 2.1.0 melden `gridReverse` 0. Dat is waarschijnlijk "niet ingesteld". Gebruik je het afknijpen bij een negatieve terugleverprijs, dan schreef ZEPHYR daar elke minuut "toegestaan" overheen. Nu geldt 0 als toegestaan, en ZEPHYR schrijft alleen nog over 0 heen als het export echt moet blokkeren. Neemt een set de waarde na drie pogingen nog niet over, dan wacht ZEPHYR een uur voor het opnieuw probeert. In de diagnose staat dat onder `grid_reverse_not_taken`.
-- **Geen rendement boven 100 %:** de 2400 Pro (2.0.4) en de 2400 AC+ (2.1.0) melden bij leveren minder vermogen van de packs dan aan de AC-kant. ZEPHYR leerde daardoor een leverrendement van ±101 %, en de planner rekende met leveren zonder verlies. Een geleerd rendement boven 100 % wordt nu niet meer gebruikt. ZEPHYR rekent dan met de standaardwaarde.
