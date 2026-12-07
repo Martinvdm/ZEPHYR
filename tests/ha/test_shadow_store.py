@@ -5,6 +5,7 @@ from __future__ import annotations
 import time
 from datetime import timedelta
 from typing import Any
+from unittest.mock import patch
 
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
@@ -88,3 +89,48 @@ async def test_twin_days_survive_a_restart_and_setup_does_not_wait(
     assert summary is not None and summary["days"][0]["day"] == "2000-01-01"
     current = summary["days"][-1]
     assert current["day"] == today and current["restarted"] is True and current["charged_wh_zephyr"] >= 5000.0
+
+
+async def test_a_busy_start_up_does_not_replace_the_saved_history(
+    hass: HomeAssistant, fake_sets: FakeSets, hass_storage: dict[str, Any]
+) -> None:
+    """OPDRACHT-restart-rewrite-en-historie §2.2: at a busy start of HA the read waits for a free
+    slot. The save armed meanwhile was what the read got back (HA's Store hands a pending write to
+    ``async_load``): the history lasted only since the last restart. Now nothing is armed or saved
+    before the file is read; the temperature days come back too."""
+    import asyncio
+
+    from homeassistant.helpers.storage import Store
+
+    entry = await _install_with_p1(hass, fake_sets)
+    _fill(entry)
+    coordinator = next(iter(entry.runtime_data.coordinators.values()))
+    coordinator.temp_days["2026-12-05"] = [41.0, 30.0]
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()
+    key = f"zephyr.{entry.entry_id}.shadow_data"
+    assert hass_storage[key]["data"]["sets"]
+
+    gate = asyncio.Event()
+    original = Store.async_load
+
+    async def slow_load(store: Store[Any]) -> Any:
+        if store.key == key:
+            await gate.wait()  # other integrations are still loading
+        return await original(store)
+
+    with patch.object(Store, "async_load", slow_load):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        for _ in range(20):  # let the start-up run on; the read keeps waiting
+            await asyncio.sleep(0)
+        shadow = entry.runtime_data.shadow_store
+        assert shadow is not None and not shadow.restored
+        assert shadow._store._data is None  # nothing pending that the read would get back
+        await shadow.async_save()  # an interval save before the read: skipped
+        assert hass_storage[key]["data"]["sets"]
+        gate.set()
+        await hass.async_block_till_done()
+    coordinator = next(iter(entry.runtime_data.coordinators.values()))
+    assert sum(1 for r in coordinator.history if r[-1] == -470) == 5
+    assert coordinator.temp_days["2026-12-05"] == [41.0, 30.0]
+    assert shadow.restored and shadow.status["rows"] == {"1": 5}

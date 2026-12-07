@@ -85,6 +85,8 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ZephyrC
                 # OPDRACHT-kalibratie-duur-vastleggen: the running own calibration, and the last 20.
                 "calibration": runtime.control.set_calibration_watch.view(key) if runtime.control is not None else None,
                 "calibration_periods": runtime.control.calibration_periods(key) if runtime.control is not None else [],
+                # OPDRACHT-restart-rewrite-en-historie §2.1: ZEPHYR's own limit rewritten after a restart of the set.
+                "restart_rewrite_24h": runtime.control.restart_rewrites_24h(key) if runtime.control is not None else 0,
                 "small_power_passive": runtime.control.small_power.passive_view(key) if runtime.control is not None else None,
                 # Limits, start times (reached after_s), standby; as [ago_s, kind, details].
                 "events": _events(coordinator.events),
@@ -226,6 +228,8 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ZephyrC
     return {
         "options": async_redact_data(dict(entry.options), TO_REDACT),
         "setup": dict(runtime.setup),
+        # OPDRACHT-restart-rewrite-en-historie §2.2: what the restore read (rows per set) and the last save.
+        "shadow_store": dict(runtime.shadow_store.status) if runtime.shadow_store is not None else None,
         "foreign_entities": foreign_entities(hass, entry.options),
         # Scan #6: set number and the other integration's domain only (B18).
         "sets_elsewhere": runtime.elsewhere.found if runtime.elsewhere is not None else [],

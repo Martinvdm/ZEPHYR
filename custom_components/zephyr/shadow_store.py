@@ -66,6 +66,14 @@ class ShadowStore:
         self.hass = hass
         self.runtime = runtime
         self._store: Store[dict[str, Any]] = Store(hass, VERSION, f"{DOMAIN}.{entry_id}.shadow_data")
+        self.restored = False
+        """The file was read. Before that nothing is saved or armed: HA's Store hands a pending write
+        back to ``async_load``, and at a busy start-up the read waits for a free slot while
+        ``async_start`` already armed the save. The read then got the empty data of the new start
+        and the next save overwrote the file: the history lasted only since the last restart
+        (0.8.270 – 0.8.352, OPDRACHT-restart-rewrite-en-historie §2.2)."""
+        self.status: dict[str, Any] = {}
+        """For the diagnosis: what the last restore read and when the last save was."""
 
     def snapshot(self) -> dict[str, Any]:
         now_mono, now_wall = time.monotonic(), time.time()
@@ -78,6 +86,7 @@ class ShadowStore:
                 "max_limits": None if c.max_limits is None else list(c.max_limits),
                 "limit_changed_at": c.limit_changed_at,
                 "limit_previous": c.limit_previous,
+                "temp_days": dict(c.temp_days),
             }
         data: dict[str, Any] = {"saved_at": now_wall, "sets": sets}
         control = self.runtime.control
@@ -115,22 +124,40 @@ class ShadowStore:
     @callback
     def _arm(self) -> None:
         """A save that waits until the next interval, or until HA stops (final write)."""
-        self._store.async_delay_save(self._safe_snapshot, SAVE_EVERY.total_seconds())
+        if self.restored:
+            self._store.async_delay_save(self._safe_snapshot, SAVE_EVERY.total_seconds())
 
     async def async_save(self, _now: datetime | None = None) -> None:
+        if not self.restored:
+            return  # the file was not read yet: saving now would replace it with a fresh start
         try:
             await self._store.async_save(self.snapshot())
+            self.status["saved_at"] = dt_util.utcnow().isoformat(timespec="seconds")
         except Exception as err:  # never let saving shadow data break anything
-            LOGGER.debug("Shadow data not saved: %s", err)
+            LOGGER.warning("Shadow data not saved: %s", err)
+            self.status["save_error"] = str(err)
         self._arm()  # async_save cancels a pending delayed save: arm it again
 
     async def async_restore(self, distributor_too: bool = True) -> None:
         """Read the saved data back into empty structures (a handed-over engine keeps its own distributor)."""
         try:
+            await self._restore(distributor_too)
+        finally:
+            self.restored = True
+            self._arm()
+
+    async def _restore(self, distributor_too: bool) -> None:
+        try:
             data = await self._store.async_load() or {}
         except Exception as err:
             LOGGER.warning("Stored shadow data ignored: %s", err)
+            self.status["restore_error"] = str(err)
             return
+        saved_at = data.get("saved_at")
+        self.status["restored_at"] = dt_util.utcnow().isoformat(timespec="seconds")
+        self.status["file_saved_at"] = (
+            dt_util.utc_from_timestamp(saved_at).isoformat(timespec="seconds") if isinstance(saved_at, int | float) else None
+        )
         now = dt_util.utcnow()
         # Filtering thousands of rows: not on the event loop.
         recent = await self.hass.async_add_executor_job(_recent_all, data, now)
@@ -141,6 +168,8 @@ class ShadowStore:
             if c is None:
                 continue
             rows = recent.get(key, [])
+            self.status.setdefault("rows", {})[str(c.number)] = len(rows)
+            c.restore_temp_days(saved.get("temp_days"))
             if rows and not c.history:
                 c.history.extend(rows)
             elif rows:
