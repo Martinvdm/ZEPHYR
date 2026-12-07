@@ -580,6 +580,21 @@ export class ZephyrSets extends LitElement {
       )}
       ${this.stat(this.tr("sets.inverter"), sum.inverter === null ? "–" : `${this.num(sum.inverter)} °C`, tempBand(sum.inverter))}
       ${this.stat(this.tr("sets.cell_spread_today"), cells)}
+      ${
+        this.view?.sets.some((x) => x.calibration)
+          ? this.stat(
+              this.tr("sets.cal_stat"),
+              this.tr("sets.cal_stat_v", {
+                until: clock(
+                  this.view.sets.find((x) => x.calibration)!.calibration!.until,
+                  this.locale,
+                  this.timeZone,
+                ),
+              }),
+              "warm",
+            )
+          : nothing
+      }
     </section>`;
   }
 
@@ -742,7 +757,11 @@ export class ZephyrSets extends LitElement {
 
   /** Compact card for 2 or more sets; a tap shows its batteries below the cards. */
   private renderCompact(s: SetInfo): TemplateResult {
-    const status = s.online ? (s.status ?? "standby") : "offline";
+    const status = s.online
+      ? s.calibration
+        ? "calibrating"
+        : (s.status ?? "standby")
+      : "offline";
     const open = this.openSet === s.id;
     const toggle = () => (this.openSet = open ? null : s.id);
     return html`<article
@@ -784,7 +803,8 @@ export class ZephyrSets extends LitElement {
       <div class="bar thin" aria-hidden="true">
         <div class="fill" style=${socFill(s.soc ?? 0)}></div>
       </div>
-      ${this.renderBlocked(s)} ${this.renderDistBlocked(s)}
+      ${this.renderCalibration(s, true)} ${this.renderBlocked(s)}
+      ${this.renderDistBlocked(s)}
       ${
         s.distributor?.learned_start_s
           ? html`<p class="cstart muted">
@@ -834,7 +854,11 @@ export class ZephyrSets extends LitElement {
 
   private renderSet(s: SetInfo, count: number): TemplateResult {
     const soc = s.soc ?? 0;
-    const status = s.online ? (s.status ?? "standby") : "offline";
+    const status = s.online
+      ? s.calibration
+        ? "calibrating"
+        : (s.status ?? "standby")
+      : "offline";
     const dl = (
       label: string,
       value: string,
@@ -890,6 +914,7 @@ export class ZephyrSets extends LitElement {
                 ${s.limits?.max != null ? html`<div class="mark" style="left:${s.limits.max}%"></div>` : nothing}
               </div>`
       }
+      ${this.renderCalibration(s)}
       <dl>
         ${dl(this.tr("sets.power"), s.power_w === null ? "–" : signedWatts(s.power_w, this.locale))}
         ${
@@ -1074,6 +1099,42 @@ export class ZephyrSets extends LitElement {
     </p>`;
   }
 
+  /**
+   * The set calibrates by itself (socStatus 1): since when, how long delivering waits at most,
+   * and a bar from start to that latest end. ``compact``: one line on the small set card.
+   */
+  private renderCalibration(
+    s: SetInfo,
+    compact = false,
+  ): TemplateResult | typeof nothing {
+    const c = s.calibration;
+    if (!c) return nothing;
+    const since = Date.parse(c.since);
+    const until = Date.parse(c.until);
+    const share =
+      until > since
+        ? Math.min(1, Math.max(0, (Date.now() - since) / (until - since)))
+        : 0;
+    const at = (iso: string) => clock(iso, this.locale, this.timeZone);
+    if (compact)
+      return html`<p class="cal small">
+        ${this.tr("sets.cal_short", { until: at(c.until) })}
+      </p>`;
+    return html`<div class="cal" role="status">
+      <div class="cal-title">
+        ${this.tr("sets.calibrating_since", { since: at(c.since) })}
+      </div>
+      <div class="cal-bar" aria-hidden="true">
+        <div style=${`width:${(share * 100).toFixed(1)}%`}></div>
+      </div>
+      <div class="cal-ends muted">
+        <span>${at(c.since)}</span
+        ><span>${this.tr("sets.cal_latest", { until: at(c.until) })}</span>
+      </div>
+      <p class="muted">${this.tr("sets.cal_what")}</p>
+    </div>`;
+  }
+
   private renderPacks(s: SetInfo): TemplateResult {
     if (!s.packs.length) return html``;
     return html`<section
@@ -1086,14 +1147,9 @@ export class ZephyrSets extends LitElement {
       </div>
       ${
         s.calibration
-          ? html`<div class="sf">
-              <div class="sf-title">
-                ${this.tr("sets.calibrating_since", { since: clock(s.calibration.since, this.locale, this.timeZone) })}
-              </div>
-              <div class="muted">
-                ${this.tr("sets.calibrating_note", { until: clock(s.calibration.until, this.locale, this.timeZone) })}
-              </div>
-            </div>`
+          ? html`<p class="muted calpacks">
+              ${this.tr("sets.calibrating_packs")}
+            </p>`
           : nothing
       }
       <div class="grid">
@@ -1636,6 +1692,53 @@ export class ZephyrSets extends LitElement {
       color: var(--z-warn-text);
     }
     .chip.offline,
+    .chip.calibrating {
+      background: var(--z-warn-bg);
+      color: var(--z-warn-text);
+    }
+    .cal {
+      margin: 12px 0 4px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: var(--z-warn-bg);
+      color: var(--z-warn-text);
+    }
+    .cal .muted {
+      color: inherit;
+      opacity: 0.85;
+    }
+    .cal-title {
+      font-weight: 600;
+    }
+    .cal-bar {
+      height: 6px;
+      border-radius: 3px;
+      background: color-mix(in srgb, var(--z-warn-text) 22%, transparent);
+      margin: 8px 0 4px;
+      overflow: hidden;
+    }
+    .cal-bar > div {
+      height: 100%;
+      background: var(--z-warn-text);
+    }
+    .cal-ends {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11.5px;
+    }
+    .cal p {
+      margin: 6px 0 0;
+      font-size: 12.5px;
+    }
+    p.cal.small {
+      margin: 6px 0 0;
+      padding: 4px 8px;
+      font-size: 12px;
+    }
+    .calpacks {
+      margin: 0 0 10px;
+      font-size: 12.5px;
+    }
     .chip.fault {
       background: var(--z-warn-bg);
       color: var(--z-warn-text);
