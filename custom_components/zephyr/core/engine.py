@@ -297,6 +297,10 @@ class _SetState:
     """SOC limits checked once since the start: a later check is a settings change, not ``startup``."""
     flash_paused: bool = False
     grid_reverse_sent: tuple[GridReverse, float] | None = None
+    grid_reverse_tries: int = 0
+    """Writes of ``gridReverse`` the set did not take (MEET-report v2.1.0): after
+    ``GRID_REVERSE_TRIES`` ZEPHYR waits ``GRID_REVERSE_PAUSE`` before it tries again."""
+    grid_reverse_paused_until: float = 0.0
     relay_state: int | None = None
     """Sign of the last own command: 1 charging, -1 delivering, 0 idle or standby (relay count)."""
     adopt: bool = False
@@ -323,6 +327,10 @@ def adopted_state(r: SetReport) -> str:
     if not still:
         return "active"
     return "standby" if r.smart_mode == 0 else "idle"
+
+
+GRID_REVERSE_TRIES: Final = 3
+GRID_REVERSE_PAUSE: Final = 3600.0
 
 
 class ZephyrEngine:
@@ -353,6 +361,8 @@ class ZephyrEngine:
         self._p1_interval: float | None = None
         self._block_since: float | None = None
         self._export_blocked: bool | None = None
+        self.grid_reverse_not_taken: dict[str, dict[str, Any]] = {}
+        """Per set: the last ``gridReverse`` the set did not take after ``GRID_REVERSE_TRIES`` (diagnostics)."""
         self.peak_kwh = 0.0
         """Energy of short peaks the step filter (B20) left to the grid, since the start (PLANNING 1.3)."""
         self._peak_at: tuple[float, float] | None = None
@@ -1722,7 +1732,13 @@ class ZephyrEngine:
         self._peak_at = (now, max(held_w, 0.0))
 
     def _grid_reverse(self, now: float, sets: Sequence[SetView], commands: list[Command]) -> None:
-        """Keep ``gridReverse`` of every set as wanted; rides along with a command of this step."""
+        """Keep ``gridReverse`` of every set as wanted; rides along with a command of this step.
+
+        Firmware 2.1.0 (API version 4) reports 0 (MEET-report v2.1.0, likely "not set"): export
+        is not blocked there, so 0 counts as allowed and is only written over to block. A write
+        the set does not take is tried ``GRID_REVERSE_TRIES`` times, then again after
+        ``GRID_REVERSE_PAUSE`` (no write a minute on a set that keeps its own value).
+        """
         if self._export_blocked is None:
             return
         wanted = GridReverse.BLOCKED if self._export_blocked else GridReverse.ALLOWED
@@ -1732,10 +1748,24 @@ class ZephyrEngine:
             if r is None or not view.online or state is None or state.flash_paused or r.calibrating or r.bypass:
                 continue
             if r.grid_reverse is None or r.grid_reverse is wanted:
+                state.grid_reverse_tries = 0
+                continue
+            if wanted is GridReverse.ALLOWED and r.grid_reverse is GridReverse.OFF:
+                state.grid_reverse_tries = 0
+                continue  # not blocked: nothing to write
+            if now < state.grid_reverse_paused_until:
                 continue
             sent = state.grid_reverse_sent
             if sent is not None and sent[0] is wanted and now - sent[1] < 60:
                 continue  # sent, the set has not reported it yet
+            if sent is not None and sent[0] is wanted:
+                state.grid_reverse_tries += 1
+                if state.grid_reverse_tries >= GRID_REVERSE_TRIES:
+                    state.grid_reverse_paused_until = now + GRID_REVERSE_PAUSE
+                    state.grid_reverse_tries = 0
+                    state.grid_reverse_sent = None
+                    self.grid_reverse_not_taken[view.key] = {"wanted": int(wanted), "reported": int(r.grid_reverse), "at": now}
+                    continue
             props = grid_reverse_command(wanted is GridReverse.ALLOWED)
             for index, command in enumerate(commands):
                 if command.key == view.key:

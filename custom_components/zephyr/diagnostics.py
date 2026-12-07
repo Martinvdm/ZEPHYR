@@ -246,6 +246,12 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ZephyrC
         "costs": costs,
         "energy_counters": runtime.energy.diagnostics() if runtime.energy is not None else None,
         "curtail": runtime.curtail.diagnostics() if runtime.curtail is not None else None,
+        # MEET-report v2.1.0: gridReverse writes a set did not take (ZEPHYR paused them for an hour).
+        "grid_reverse_not_taken": {
+            str(runtime.coordinators[key].number): item
+            for key, item in (runtime.control.engine.grid_reverse_not_taken.items() if runtime.control is not None else ())
+            if key in runtime.coordinators
+        },
         "appliances": runtime.appliances.diagnostics() if runtime.appliances is not None else None,
         "planner": planner,
     }

@@ -44,7 +44,10 @@ BANDS: Final = ((0.0, 500.0, "low"), (500.0, 1500.0, "mid"), (1500.0, 1e9, "high
 BAND_KEEP_DAYS: Final = 14
 BAND_MIN_KWH: Final = 0.5
 """AC energy in a band before its efficiency counts."""
-ETA_RANGE: Final = (0.6, 1.05)
+ETA_RANGE: Final = (0.6, 1.0)
+"""A learned efficiency outside this is not used. Above 1.0 is no efficiency: the 2400 Pro (2.0.4)
+and 2400 AC+ (2.1.0) report a pack sum below the AC power while delivering (MEET-report
+7-12), so AC/DC came out at ±1.01 and the planner reckoned delivering without loss."""
 BALANCE_DAYS: Final = 7
 
 COUNTER_KEYS: Final = ("charged", "discharged", "solar", "offgrid", "dc_charged", "dc_discharged", "grid_input", "output_home")
