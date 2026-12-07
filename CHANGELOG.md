@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### 0.8.353 — Stroom in shadow mode: one scenario, no more doubled house use
+- In shadow mode the house picture, its tiles and the diagram on Stroom mixed the computed grid with the measured battery, so the house use could show the sum of both (e.g. 1,484 W instead of 736 W). Stroom now shows what really happens (measured grid and battery), with a line that says so. Plan → Now keeps showing what ZEPHYR would do.
+
 ### 0.8.352 — Settings: no P1 advice when it is followed already
 - Settings → Sources → Meter: the note that the P1 sensor only reports changes, with the advice to use the separate sensors for import and export, now shows only with *One sensor*. With two sensors that advice is already followed.
 

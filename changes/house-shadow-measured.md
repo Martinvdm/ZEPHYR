@@ -1,2 +1,0 @@
-### Stroom in shadow mode: one scenario, no more doubled house use
-- In shadow mode the house picture, its tiles and the diagram on Stroom mixed the computed grid with the measured battery, so the house use could show the sum of both (e.g. 1,484 W instead of 736 W). Stroom now shows what really happens (measured grid and battery), with a line that says so. Plan → Now keeps showing what ZEPHYR would do.
