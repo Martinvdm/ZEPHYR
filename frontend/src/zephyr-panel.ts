@@ -48,6 +48,7 @@ import "./prices-plan";
 import "./sets";
 import type { BatteryDaysView, SetsView } from "./sets";
 import "./settings";
+import { priceReplaced } from "./settings";
 import type { PriceSourcesView, SettingsView } from "./settings";
 import type { SetResult } from "./settings-edit";
 import { blockerText, type EventsView } from "./diag";
@@ -498,6 +499,8 @@ export class ZephyrPanel extends LitElement {
     return result;
   };
 
+  private settingsAsked = false;
+
   private async loadSettings(): Promise<void> {
     if (!this.hass) return;
     try {
@@ -803,6 +806,9 @@ export class ZephyrPanel extends LitElement {
     } else if (this.view === "savings") void this.loadSavings();
     else if (this.view === "stroom") void this.loadStroom();
     else if (this.view === "diagnostics") void this.loadEvents();
+    // Plan: the settings once, for the notice about a replaced price source.
+    else if (this.view === "plan" && !this.settingsView)
+      void this.loadSettings();
   }
 
   private show(view: View): void {
@@ -814,6 +820,8 @@ export class ZephyrPanel extends LitElement {
     } else if (view === "settings") {
       void this.loadSettings();
       void this.refreshSets();
+    } else if (view === "plan" && !this.settingsView) {
+      void this.loadSettings();
     } else if (view === "savings") {
       void this.loadSavings();
     } else if (view === "stroom") {
@@ -851,6 +859,11 @@ export class ZephyrPanel extends LitElement {
       void this.loadAppliances();
       void this.loadBatteryDays();
       if (event.data.sets_total > 1) void this.loadSetNames();
+      // Plan: the settings once, for the notice about a replaced price source.
+      if (this.view === "plan" && !this.settingsView && !this.settingsAsked) {
+        this.settingsAsked = true;
+        void this.loadSettings();
+      }
       if (back) this.refreshView();
     } else if (event.type === "unloaded") {
       // The installation reloads; the server already closed this subscription.
@@ -1245,10 +1258,31 @@ export class ZephyrPanel extends LitElement {
       </section>`;
     }
     const stale = this.status === "ok" ? "" : "stale";
-    return html`<section
-        class="cards ${stale}"
-        aria-label=${this.tr("now.title")}
-      >
+    const replaced = priceReplaced(this.settingsView);
+    return html`${
+        replaced
+          ? html`<div class="banner" role="alert">
+              ${
+                replaced.to
+                  ? this.tr("settings.src_replaced", {
+                      from: replaced.from ?? "",
+                      to: replaced.to,
+                    })
+                  : this.tr("settings.src_replaced_none", {
+                      from: replaced.from ?? "",
+                    })
+              }
+              <button
+                type="button"
+                class="link"
+                @click=${() => this.show("settings")}
+              >
+                ${this.tr("settings.src_choose_other")}
+              </button>
+            </div>`
+          : nothing
+      }
+      <section class="cards ${stale}" aria-label=${this.tr("now.title")}>
         ${this.renderNow(now)} ${this.renderBattery(now)}
         ${this.renderNext(now)}
       </section>

@@ -503,7 +503,7 @@
       },
       "price_entity": {
         "label": "Prijssensor",
-        "help": "Nord Pool of ENTSO-e (integraties uit de Marketplace), of de huidige prijs van de Nord Pool-integratie van HA zelf.",
+        "help": "Kies de kale marktprijs (zonder btw en opslag): Nord Pool, ENTSO-e of EnergyZero. Je leverancier en zijn opslag kies je bij Tarieven.",
         "more": "Bijvoorbeeld de Nord Pool-integratie (Marketplace), de Nord Pool-integratie van HA, of de ENTSO-e-integratie (Marketplace; de sensor *Average electricity price*, met btw 0 en zonder prijssjabloon). Gebied NL, prijzen per kwartier zonder belasting: ZEPHYR telt opslag, belasting en btw zelf op. De prijzen van morgen komen rond 13:00. Zonder prijssensor maakt ZEPHYR geen plan en houdt het alleen de meter op nul."
       },
       "solar_forecast_entity": {
@@ -1131,7 +1131,13 @@
     "back_auto": "terug naar automatisch ({value})",
     "back_default": "terug naar de standaard ({value})",
     "preferred_none": "Geen (op SOC)",
-    "preferred_overruled": "Aan: dit gaat voor op de voorkeursset."
+    "preferred_overruled": "Aan: dit gaat voor op de voorkeursset.",
+    "src_replaced": "Je prijsbron was de all-in prijs van je leverancier ({from}). Die telt belasting dubbel en heeft geen prijzen vooruit; ZEPHYR gebruikt nu {to}.",
+    "src_replaced_none": "De all-in prijs van je leverancier ({from}) is geen bron, en ZEPHYR vond geen marktprijs. Kies Nord Pool, ENTSO-e of EnergyZero; tot dan maakt ZEPHYR geen plan.",
+    "src_choose_other": "Andere bron kiezen",
+    "src_bare_how": "Zo maak je een kale sensor",
+    "src_bare_steps": "Nord Pool (Marketplace): voeg de integratie nog een keer toe, of open de opties, en zet btw op 0 en extra kosten (additional costs) op {{ 0.0 }}. ENTSO-e: btw 0 en geen prijssjabloon. Kies daarna die nieuwe sensor hier.",
+    "src_or_all_in": "Of zet hieronder Deze bron is al all-in aan: dan rekent ZEPHYR de prijs terug en telt niets dubbel."
   },
   "airco": {
     "blocked": "{name} {kw} · niet uit de accu",

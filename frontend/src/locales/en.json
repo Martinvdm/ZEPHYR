@@ -503,7 +503,7 @@
       },
       "price_entity": {
         "label": "Price sensor",
-        "help": "Nord Pool or ENTSO-e (Marketplace integrations), or the current price of Home Assistant's own Nord Pool integration.",
+        "help": "Choose the bare market price (without VAT and margin): Nord Pool, ENTSO-e or EnergyZero. Your supplier and its margin you choose under Tariffs.",
         "more": "For example the Nord Pool integration (Marketplace), HA's own Nord Pool integration, or the ENTSO-e integration (Marketplace; the sensor *Average electricity price*, with VAT 0 and no price template). Area NL, prices per quarter without taxes: ZEPHYR adds markup, tax and VAT itself. Tomorrow's prices arrive around 13:00. Without a price sensor ZEPHYR makes no plan and only keeps the meter at zero."
       },
       "solar_forecast_entity": {
@@ -1131,7 +1131,13 @@
     "back_auto": "back to automatic ({value})",
     "back_default": "back to the standard ({value})",
     "preferred_none": "None (by state of charge)",
-    "preferred_overruled": "On: this takes precedence over the preferred set."
+    "preferred_overruled": "On: this takes precedence over the preferred set.",
+    "src_replaced": "Your price source was your supplier's all-in price ({from}). That counts taxes twice and has no prices ahead; ZEPHYR now uses {to}.",
+    "src_replaced_none": "Your supplier's all-in price ({from}) is no source, and ZEPHYR found no market price. Choose Nord Pool, ENTSO-e or EnergyZero; until then ZEPHYR makes no plan.",
+    "src_choose_other": "Choose another source",
+    "src_bare_how": "How to make a bare sensor",
+    "src_bare_steps": "Nord Pool (Marketplace): add the integration once more, or open its options, and set VAT to 0 and additional costs to {{ 0.0 }}. ENTSO-e: VAT 0 and no price template. Then choose that new sensor here.",
+    "src_or_all_in": "Or switch on This source is all-in already below: ZEPHYR then works the price back and counts nothing twice."
   },
   "airco": {
     "blocked": "{name} {kw} · not from the battery",
