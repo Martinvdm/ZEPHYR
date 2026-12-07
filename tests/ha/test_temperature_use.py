@@ -240,3 +240,40 @@ async def test_heat_pump_may_run_from_the_battery_and_keeps_its_fields(
     assert pump["kind"] == "heat_pump" and pump["from_battery"] is True and pump["name"] == "Warmtepomp"
     assert abs(pump["today_kwh"] - 1.1) < 0.001 and pump["power_w"] is not None and pump["power_w"] > 0
     assert all(d["id"] != "airco_2" or "excluded_w" not in d for d in devices)
+
+
+async def test_a_charge_point_is_named_by_its_kind(hass: HomeAssistant, fake_sets: FakeSets, hass_ws_client: WebSocketGenerator) -> None:
+    """OPDRACHT-ui-verbruiker-naam-per-soort: a heat pump and a charge point, no names. The charge
+    point is out of the battery by default; its kind reaches Nu (excluded items), Stroom and the
+    house list the settings read (tip at max grid import)."""
+    for entity in ("sensor.wp_kwh", "sensor.ev_kwh"):
+        hass.states.async_set(entity, "10.0", {"device_class": "energy", "unit_of_measurement": "kWh", "state_class": "total_increasing"})
+    hass.states.async_set("sensor.ev_w", "4000", {"device_class": "power", "unit_of_measurement": "W"})
+    entry = await _install_with_p1(hass, fake_sets)
+    client = await hass_ws_client(hass)
+    consumers = [
+        {"kind": "heat_pump", "energy_entity": "sensor.wp_kwh"},
+        {"kind": "ev", "energy_entity": "sensor.ev_kwh", "power_entity": "sensor.ev_w", "temperature": True},
+    ]
+    await client.send_json_auto_id({"type": "zephyr/aircos/update", "aircos": consumers})
+    assert (await client.receive_json())["result"]["ok"]
+    await hass.async_block_till_done()
+    stored = entry.options["excluded_aircos"][1]
+    assert stored["kind"] == "ev" and stored["not_from_battery"] is True and stored["temperature"] is False
+    control = entry.runtime_data.control
+    assert [a.kind for a in control.aircos] == ["ev"]
+
+    from custom_components.zephyr.websocket_api import _excluded
+
+    excluded = _excluded(control)
+    assert excluded is not None
+    items = excluded["items"]
+    assert [(i["kind"], i["name"]) for i in items] == [("ev", None)]
+
+    await client.send_json_auto_id({"type": "zephyr/stroom"})
+    devices = (await client.receive_json())["result"]["devices"]
+    assert {d["id"]: d["kind"] for d in devices if d["id"].startswith("airco")} == {"airco": "heat_pump", "airco_2": "ev"}
+
+    await client.send_json_auto_id({"type": "zephyr/settings/get"})
+    house = (await client.receive_json())["result"]["house"]
+    assert any(d["kind"] == "ev" for d in house)

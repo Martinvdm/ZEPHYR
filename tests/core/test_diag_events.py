@@ -44,3 +44,17 @@ def test_older_lines_without_parameters_and_the_limit() -> None:
 def test_smartmode_fallback_is_an_event_with_set_and_count() -> None:
     log = [{"time": "2026-11-26T10:00:00+00:00", "event": "smartmode_reverted", "set": 2, "count": 4}]
     assert events_from_log(log) == [{"time": "2026-11-26T10:00:00+00:00", "kind": "smartmode_reverted", "set": 2, "count": 4}]
+
+
+def test_which_consumers_are_out_of_the_battery() -> None:
+    """OPDRACHT-ui-verbruiker-naam-per-soort §2: id and kind with excluded_on/off, so the panel names
+    a charge point a charge point."""
+    log = [
+        _d("10:00", "delivering"),
+        _d("10:01", "delivering", excluded=4000, excluded_by=[["airco_2", "ev"]]),
+        _d("10:02", "delivering", excluded=4000, excluded_by=[["airco_2", "ev"]]),
+        _d("10:03", "delivering"),
+    ]
+    on, off = [e for e in events_from_log(log)[::-1] if e["kind"] in ("excluded_on", "excluded_off")]
+    assert on["by"] == [["airco_2", "ev"]] and on["power"] == 4000
+    assert off["by"] == [["airco_2", "ev"]]

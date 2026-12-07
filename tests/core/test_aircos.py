@@ -316,3 +316,23 @@ def test_a_shared_meter_uses_each_members_own_modes() -> None:
     load.observe_climate("off", None, 3.0, "airco_2")
     assert not load.active()
     assert load.blocked_modes == frozenset({"heat", "cool"})
+
+
+def test_a_charge_point_is_out_of_the_battery_by_default_and_never_on_the_weather() -> None:
+    """OPDRACHT-ui-verbruiker-naam-per-soort §1: the kind ``ev``; read like ``other``."""
+    from zephyr_core.aircos import EV, not_from_battery
+
+    options = {
+        "excluded_energy_entity": "sensor.a_kwh",
+        "excluded_aircos": [
+            {"id": "airco", "kind": "heat_pump", "energy_entity": "sensor.a_kwh"},
+            {"id": "airco_2", "kind": "ev", "energy_entity": "sensor.ev_kwh", "climate_entity": "climate.x", "temperature": True},
+            {"id": "airco_3", "kind": "ev", "energy_entity": "sensor.ev2_kwh", "not_from_battery": False},
+        ],
+    }
+    wp, ev, ev_fed = aircos_from_options(options, **KEYS)
+    assert (ev.kind, ev.not_from_battery, ev.climate_entity, ev.temperature, ev.excluded_modes) == (EV, True, None, False, ())
+    assert (ev_fed.kind, ev_fed.not_from_battery) == (EV, False)
+    assert [c.id for c in not_from_battery([wp, ev, ev_fed])] == ["airco_2"]
+    again = aircos_from_options({**options, "excluded_aircos": [wp.as_dict(), ev.as_dict()]}, **KEYS)
+    assert [(c.kind, c.not_from_battery) for c in again] == [("heat_pump", False), (EV, True)]

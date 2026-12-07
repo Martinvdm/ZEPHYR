@@ -22,8 +22,11 @@ FIRST_ID: Final = "airco"
 """Id of airco 1: the id the single air conditioner always had (floors, hidden, cost log)."""
 AIRCO: Final = "airco"
 HEAT_PUMP: Final = "heat_pump"
+EV: Final = "ev"
+"""A charge point (OPDRACHT-ui-verbruiker-naam-per-soort): not from the battery by default, no
+forecast on the outdoor temperature."""
 OTHER: Final = "other"
-KINDS: Final = (AIRCO, HEAT_PUMP, OTHER)
+KINDS: Final = (AIRCO, HEAT_PUMP, EV, OTHER)
 """OPDRACHT-verbruikers-temperatuur §1: the large consumers in the list (before 0.8.246 only air conditioners)."""
 POWER: Final = "power"
 CURRENT: Final = "current"
@@ -47,7 +50,7 @@ class AircoConfig:
     outdoor_entity: str | None = None
     """An outdoor temperature sensor; None: the weather forecast entity (also for learning)."""
     kind: str = AIRCO
-    """``airco``, ``heat_pump`` or ``other``; only an air conditioner has a climate entity and modes."""
+    """``airco``, ``heat_pump``, ``ev`` or ``other``; only an air conditioner has a climate entity and modes."""
     not_from_battery: bool = True
     """B41: the battery does not feed it (an air conditioner only in the blocked modes; without a
     climate entity always). Off: ordinary house use that may come from the battery, only forecast
@@ -129,7 +132,7 @@ def aircos_from_options(
         current = _text(item.get("power_entity"))
         kind = str(item["kind"]) if item.get("kind") in KINDS else AIRCO  # before 0.8.246: all air conditioners
         nfb = item.get("not_from_battery")
-        nfb_old = bool(nfb) if isinstance(nfb, bool) else kind == AIRCO
+        nfb_old = bool(nfb) if isinstance(nfb, bool) else kind in (AIRCO, EV)
         own = item.get("excluded_modes")
         modes: tuple[str, ...] = shared_modes if nfb_old else ()
         if isinstance(own, list):
@@ -154,7 +157,7 @@ def aircos_from_options(
                 not_from_battery=not_fed,
                 excluded_modes=modes if kind == AIRCO else (),
                 extra_energy=extra,
-                temperature=bool(item.get("temperature")),
+                temperature=bool(item.get("temperature")) and kind != EV,  # a car is not the weather
                 heating_limit_c=_limit(item.get("heating_limit_c")),
                 outdoor_entity=_text(item.get("outdoor_entity")),
             )
