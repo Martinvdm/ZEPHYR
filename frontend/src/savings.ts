@@ -20,7 +20,7 @@ import {
   type EntityChoice,
 } from "./settings-edit";
 
-export type SavingsPeriod = "today" | "week" | "month" | "year";
+export type SavingsPeriod = "today" | "yesterday" | "week" | "month" | "year";
 
 export interface SavingsSummary {
   /** What was paid (energy incl. VAT, without fixed costs). */
@@ -99,7 +99,10 @@ export interface BackfillResult {
 }
 
 export interface SavingsView {
-  periods: Record<SavingsPeriod, SavingsSummary>;
+  /** ``yesterday`` is null before the first full day (OPDRACHT-besparing-gisteren). */
+  periods: Record<Exclude<SavingsPeriod, "yesterday">, SavingsSummary> & {
+    yesterday?: (SavingsSummary & { short?: boolean }) | null;
+  };
   days: SavingsDay[];
   saldering_until: string | null;
   /** First day with data (worked-out days included). */
@@ -181,7 +184,11 @@ export class ZephyrSavings extends LitElement {
   protected override render(): TemplateResult {
     const view = this.view;
     if (!view) return html`<div class="skeleton"></div>`;
-    const s = view.periods[this.period];
+    // Yesterday chosen but not there (yet): fall back to today.
+    const s =
+      (this.period === "yesterday"
+        ? view.periods.yesterday
+        : view.periods[this.period]) ?? view.periods.today;
     return html`<div class="layout">
       ${view.bill ? this.renderBill(view.bill) : nothing}
       <section class="card hero" aria-labelledby="sv-title">
@@ -194,12 +201,14 @@ export class ZephyrSavings extends LitElement {
             role="group"
             aria-label=${this.tr("savings.period")}
           >
-            ${(["today", "week", "month", "year"] as const).map(
+            ${(["today", "yesterday", "week", "month", "year"] as const).map(
               (p) =>
                 html`<button
                   type="button"
                   class=${p === this.period ? "on" : ""}
                   aria-pressed=${p === this.period ? "true" : "false"}
+                  ?disabled=${p === "yesterday" && !view.periods.yesterday}
+                  title=${p === "yesterday" && !view.periods.yesterday ? this.tr("savings.no_yesterday") : ""}
                   @click=${() => (this.period = p)}
                 >
                   <span class="long">${this.tr(`savings.p_${p}`)}</span
@@ -225,7 +234,7 @@ export class ZephyrSavings extends LitElement {
         <ul>
           <li>${this.tr("savings.note_compare")}</li>
           <li>${this.tr("savings.note_fixed")}</li>
-          ${view.periods[this.period].includes_solar ? html`<li>${this.tr("savings.note_solar")}</li>` : nothing}
+          ${s.includes_solar ? html`<li>${this.tr("savings.note_solar")}</li>` : nothing}
           ${view.saldering_until ? html`<li>${this.tr("savings.note_saldering", { date: this.date(view.saldering_until) })}</li>` : nothing}
           ${
             view.backfilled_days && view.measured_since
@@ -877,7 +886,11 @@ export class ZephyrSavings extends LitElement {
           ? html`<p class="warn">
               ${this.tr("savings.incomplete", { n: s.incomplete_quarters, total: s.quarters })}
             </p>`
-          : nothing
+          : (s as { short?: boolean }).short
+            ? html`<p class="warn">
+                ${this.tr("savings.yesterday_short", { n: s.quarters })}
+              </p>`
+            : nothing
       }
       ${
         s.includes_solar && s.solar_quarters_missing
@@ -1134,6 +1147,10 @@ export class ZephyrSavings extends LitElement {
       font: inherit;
       font-size: 13px;
       cursor: pointer;
+    }
+    .tabs button:disabled {
+      opacity: 0.4;
+      cursor: default;
     }
     .tabs button.on {
       background: var(--z-text);

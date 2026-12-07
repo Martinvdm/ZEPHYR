@@ -1465,7 +1465,12 @@
     "cost_today": "Cost today",
     "cost_week": "Cost this week",
     "cost_month": "Cost this month",
-    "cost_year": "Cost this year"
+    "cost_year": "Cost this year",
+    "p_yesterday": "Yesterday",
+    "ps_yesterday": "Yest.",
+    "no_yesterday": "No full day yet",
+    "yesterday_short": "Yesterday has only {n} quarters in the log (for instance because HA was off); the amounts are too low then.",
+    "cost_yesterday": "Cost yesterday"
   },
   "flow": {
     "title": "Now",

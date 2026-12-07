@@ -143,6 +143,12 @@ async def test_savings_view_for_the_panel(
     assert view["periods"]["week"]["days"] == 3  # Monday 23-11 to Wednesday 25-11
     assert view["periods"]["month"]["days"] == 3
     assert set(today) >= {"savings_solar_via_battery", "savings_trade", "charge_kwh", "discharge_kwh", "incomplete_quarters"}
+    # OPDRACHT-besparing-gisteren: yesterday (24-11, HA off for a while) as a period, the same
+    # savings as its day bar, and marked short.
+    yesterday = view["periods"]["yesterday"]
+    bar = next(d for d in view["days"] if d["day"] == "2026-11-24")
+    assert yesterday["days"] == 1 and yesterday["short"] is True
+    assert yesterday["savings_battery"] == pytest.approx(bar["savings_battery"], abs=0.01)
     # OPDRACHT-energierekening: the bill of the month (fixed costs 30 in the setup; no advance).
     bill = view["bill"]
     assert bill["month"] == "2026-11" and bill["days_in_month"] == 30 and bill["days_passed"] == 24
