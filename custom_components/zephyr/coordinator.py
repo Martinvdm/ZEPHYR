@@ -33,6 +33,7 @@ from .const import (
 )
 from .core.client import ZendureClient, ZendureError
 from .core.device_table import CapacityResult, model_info, set_capacity
+from .core.field_watch import FieldWatch
 from .core.health import SetHealth
 from .core.models import AcMode, SetReport, SetStatus
 from .core.totals import SetSnapshot
@@ -145,6 +146,8 @@ class SetCoordinator(DataUpdateCoordinator[SetData]):
         limit), the last 24 h: how another controller spreads power over the sets (diagnostics)."""
         self._history_at: float | None = None
         self.temp_days: dict[str, list[float | None]] = {}
+        self.field_watch = FieldWatch()
+        """Fields of firmware 2.0.5+ whose meaning is unknown: their changes (BEVINDING-firmware-210)."""
         """Per local day the highest inverter and pack temperature (°C), the last ``TEMP_DAYS`` days."""
         self.name_own: str | None = subentry.data.get(CONF_SET_NAME) or None
         self.phase: str | None = subentry.data.get(CONF_SET_PHASE) or None
@@ -366,6 +369,20 @@ class SetCoordinator(DataUpdateCoordinator[SetData]):
                 self._update_max_zero_issue(report)
                 self._last_report = report
                 self._last_raw = raw
+                self.field_watch.observe(
+                    raw,
+                    {
+                        "ac_mode": None if report.ac_mode is None else int(report.ac_mode),
+                        "pack_state": None if report.pack_state is None else int(report.pack_state),
+                        "power": round(report.battery_power_ac),
+                        "soc": round(report.soc, 1),
+                        "limits": [report.input_limit, report.output_limit],
+                        "inv_temp_c": report.enclosure_temperature,
+                        "pack_temp_c": report.max_pack_temperature,
+                    },
+                    now,
+                    dt_util.utcnow().isoformat(timespec="seconds"),
+                )
                 if self._history_at is None or now - self._history_at >= HISTORY_EVERY_S:
                     self._history_at = now
                     self.history.append(

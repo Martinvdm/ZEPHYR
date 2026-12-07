@@ -19,6 +19,18 @@ FLASH_KINDS: Final = ("standby", "soc_limits", "grid_reverse")
 MARKERS: Final = ("live", "shadow", "test", "test_end", "second_controller", "smartmode_reverted")
 
 
+def full_params(line: Mapping[str, Any]) -> dict[str, Any]:
+    """A line's reason parameters with ``power`` (|setpoint|) and ``grid`` (p1) back: the log
+    leaves them out when the line has them already (diagnostics option B, 7-12)."""
+    params = dict(line.get("reason_params") or {})
+    setpoint, p1 = line.get("setpoint"), line.get("p1")
+    if "power" not in params and isinstance(setpoint, int | float) and setpoint != 0:
+        params["power"] = abs(setpoint)
+    if "grid" not in params and isinstance(p1, int | float) and isinstance(setpoint, int | float) and setpoint < 0 and "power" in params:
+        params["grid"] = p1
+    return params
+
+
 def _reason_text(code: str, params: Mapping[str, Any] | None) -> dict[str, str] | None:
     try:
         reason = Reason(ReasonCode(code), dict(params or {}))
@@ -58,7 +70,7 @@ def events_from_log(log: Iterable[Mapping[str, Any]], limit: int = MAX_EVENTS) -
                     "time": time,
                     "kind": "reason",
                     "code": code,
-                    "text": _reason_text(code, line.get("reason_params")),
+                    "text": _reason_text(code, full_params(line)),
                     "setpoint": line.get("setpoint"),
                 }
             )

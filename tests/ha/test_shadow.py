@@ -99,7 +99,11 @@ async def test_decisions_in_diagnostics(hass: HomeAssistant, fake_sets: FakeSets
     assert control["shadow"] is True
     assert control["p1_entity"] == P1
     assert control["decisions"]
-    assert all(d["sent"] is False for d in control["decisions"] if "event" not in d)
+    # Shadow: nothing sent. Compact lines (diagnostics option B): "sent" only with commands, the
+    # mode only when it changed.
+    assert all(d.get("sent", False) is False for d in control["decisions"] if "event" not in d)
+    decisions = [d for d in control["decisions"] if "event" not in d]
+    assert decisions[0]["mode"] == "zero_meter" and sum(1 for d in decisions if "mode" in d) == 1
     # The twin: the virtual grid next to the measured one, and its energy tally.
     assert control["twin"] is not None
     assert {"p1_measured", "battery_real", "soc_twin"} <= set(control["decisions"][-1])
@@ -107,6 +111,9 @@ async def test_decisions_in_diagnostics(hass: HomeAssistant, fake_sets: FakeSets
     twin = control["twin"]
     assert twin["soc_twin"] is not None and twin["energy_twin_kwh"] > 0
     assert twin["days"] and twin["days"][-1]["complete"] is False
+    # BEVINDING-firmware-210: the watched fields per set (the fixture: firmware before 2.0.5).
+    watched = diag["sets"][0]["new_fields"]
+    assert watched["now"].get("smartMode") is not None and "derateFlag" not in watched["now"]
     assert "10.0.0.10" not in str(diag)
 
 
