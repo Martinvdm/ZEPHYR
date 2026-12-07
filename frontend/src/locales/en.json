@@ -1292,7 +1292,7 @@
     "cause_direction_tip": "charging ↔ delivering",
     "cause_standby_tip": "to standby",
     "cause_set_tip": "what the set did itself, e.g. full",
-    "relay_mismatch": "On this day the set counted more than 2 switches different from what ZEPHYR expected.",
+    "relay_mismatch": "On this day the set's relay switched {n} times or more, far more than ZEPHYR asked. That wears the relay.",
     "appl_base_load": "This appliance is always on; it is already part of the base use.",
     "run_start": "Start",
     "run_minutes": "Duration",

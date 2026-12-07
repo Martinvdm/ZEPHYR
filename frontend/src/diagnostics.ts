@@ -33,6 +33,8 @@ import {
   CHECK_ACTIONS,
   RELAY_CAUSES,
   relayDayCells,
+  relayProblem,
+  RELAY_PROBLEM_PER_DAY,
   changeNames,
   dayAction,
   type DiagSet,
@@ -915,16 +917,18 @@ export class ZephyrDiagnostics extends LitElement {
                   ${relayDayCells(d)
                     .slice(0, -1)
                     .map((v) => html`<td>${n(v)}</td>`)}
-                  <td class=${d.relay_mismatch ? "bad" : ""}>
-                    ${n(relayDayCells(d).at(-1))}${d.relay_mismatch ? html` <span title=${this.tr("diag.relay_mismatch")}>!</span>` : nothing}
+                  <td class=${relayProblem(d) ? "bad" : ""}>
+                    ${n(relayDayCells(d).at(-1))}${relayProblem(d) ? html` <span title=${this.tr("diag.relay_mismatch", { n: RELAY_PROBLEM_PER_DAY })}>!</span>` : nothing}
                   </td>
                 </tr>`,
             )}
         </tbody>
       </table>
       ${
-        days.some((d) => d.relay_mismatch)
-          ? html`<p class="warnl small">${this.tr("diag.relay_mismatch")}</p>`
+        days.some(relayProblem)
+          ? html`<p class="warnl small">
+              ${this.tr("diag.relay_mismatch", { n: RELAY_PROBLEM_PER_DAY })}
+            </p>`
           : nothing
       }`;
   }

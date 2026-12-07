@@ -78,6 +78,14 @@ export interface CounterDay {
  * The cells of one row of "Relay per day": per cause, then what the set did (acStatus, else
  * packState). null = not known ("–"); 0 stays 0 (OPDRACHT-ui-relais-kolommen).
  */
+/** From this many switches of the relay in a day it is a real problem (wear), not only above the expectation. */
+export const RELAY_PROBLEM_PER_DAY = 100;
+
+/** A day worth a "!": far more switches than asked, and many in absolute terms. */
+export function relayProblem(d: CounterDay): boolean {
+  return !!d.relay_mismatch && (d.set_switches ?? 0) >= RELAY_PROBLEM_PER_DAY;
+}
+
 export function relayDayCells(d: CounterDay): (number | null)[] {
   return [
     ...RELAY_CAUSES.map((c) => d.relay_by_cause[c] ?? null),
