@@ -1428,7 +1428,12 @@ var rt = {
 			cost_today: "Kosten vandaag",
 			cost_week: "Kosten deze week",
 			cost_month: "Kosten deze maand",
-			cost_year: "Kosten dit jaar"
+			cost_year: "Kosten dit jaar",
+			p_yesterday: "Gisteren",
+			ps_yesterday: "Gist.",
+			no_yesterday: "Nog geen volledige dag",
+			yesterday_short: "Gisteren heeft maar {n} kwartieren in het logboek (bijvoorbeeld omdat HA uit stond); de bedragen zijn dan te laag.",
+			cost_yesterday: "Kosten gisteren"
 		},
 		flow: {
 			title: "Nu",
@@ -2715,7 +2720,12 @@ var rt = {
 			cost_today: "Cost today",
 			cost_week: "Cost this week",
 			cost_month: "Cost this month",
-			cost_year: "Cost this year"
+			cost_year: "Cost this year",
+			p_yesterday: "Yesterday",
+			ps_yesterday: "Yest.",
+			no_yesterday: "No full day yet",
+			yesterday_short: "Yesterday has only {n} quarters in the log (for instance because HA was off); the amounts are too low then.",
+			cost_yesterday: "Cost yesterday"
 		},
 		flow: {
 			title: "Now",
@@ -16024,7 +16034,7 @@ var Q = class extends w {
 	render() {
 		let e = this.view;
 		if (!e) return b`<div class="skeleton"></div>`;
-		let t = e.periods[this.period];
+		let t = (this.period === "yesterday" ? e.periods.yesterday : e.periods[this.period]) ?? e.periods.today;
 		return b`<div class="layout">
       ${e.bill ? this.renderBill(e.bill) : C}
       <section class="card hero" aria-labelledby="sv-title">
@@ -16039,17 +16049,20 @@ var Q = class extends w {
           >
             ${[
 			"today",
+			"yesterday",
 			"week",
 			"month",
 			"year"
-		].map((e) => b`<button
+		].map((t) => b`<button
                   type="button"
-                  class=${e === this.period ? "on" : ""}
-                  aria-pressed=${e === this.period ? "true" : "false"}
-                  @click=${() => this.period = e}
+                  class=${t === this.period ? "on" : ""}
+                  aria-pressed=${t === this.period ? "true" : "false"}
+                  ?disabled=${t === "yesterday" && !e.periods.yesterday}
+                  title=${t === "yesterday" && !e.periods.yesterday ? this.tr("savings.no_yesterday") : ""}
+                  @click=${() => this.period = t}
                 >
-                  <span class="long">${this.tr(`savings.p_${e}`)}</span
-                  ><span class="short">${this.tr(`savings.ps_${e}`)}</span>
+                  <span class="long">${this.tr(`savings.p_${t}`)}</span
+                  ><span class="short">${this.tr(`savings.ps_${t}`)}</span>
                 </button>`)}
           </div>
         </div>
@@ -16070,7 +16083,7 @@ var Q = class extends w {
         <ul>
           <li>${this.tr("savings.note_compare")}</li>
           <li>${this.tr("savings.note_fixed")}</li>
-          ${e.periods[this.period].includes_solar ? b`<li>${this.tr("savings.note_solar")}</li>` : C}
+          ${t.includes_solar ? b`<li>${this.tr("savings.note_solar")}</li>` : C}
           ${e.saldering_until ? b`<li>${this.tr("savings.note_saldering", { date: this.date(e.saldering_until) })}</li>` : C}
           ${e.backfilled_days && e.measured_since ? b`<li>
                   ${this.tr("savings.note_hourly", { date: this.date(e.measured_since) })}
@@ -16518,7 +16531,9 @@ var Q = class extends w {
 			n: e.incomplete_quarters,
 			total: e.quarters
 		})}
-            </p>` : C}
+            </p>` : e.short ? b`<p class="warn">
+                ${this.tr("savings.yesterday_short", { n: e.quarters })}
+              </p>` : C}
       ${e.includes_solar && e.solar_quarters_missing ? b`<p class="info">
               ${this.tr("savings.solar_partial", {
 			n: e.quarters - e.solar_quarters_missing,
@@ -16707,6 +16722,10 @@ var Q = class extends w {
       font: inherit;
       font-size: 13px;
       cursor: pointer;
+    }
+    .tabs button:disabled {
+      opacity: 0.4;
+      cursor: default;
     }
     .tabs button.on {
       background: var(--z-text);

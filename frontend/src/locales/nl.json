@@ -1465,7 +1465,12 @@
     "cost_today": "Kosten vandaag",
     "cost_week": "Kosten deze week",
     "cost_month": "Kosten deze maand",
-    "cost_year": "Kosten dit jaar"
+    "cost_year": "Kosten dit jaar",
+    "p_yesterday": "Gisteren",
+    "ps_yesterday": "Gist.",
+    "no_yesterday": "Nog geen volledige dag",
+    "yesterday_short": "Gisteren heeft maar {n} kwartieren in het logboek (bijvoorbeeld omdat HA uit stond); de bedragen zijn dan te laag.",
+    "cost_yesterday": "Kosten gisteren"
   },
   "flow": {
     "title": "Nu",

@@ -1263,9 +1263,18 @@ def savings_view(entry: ZephyrConfigEntry) -> dict[str, Any]:
                 "hourly": totals.get("source") is not None,
             }
         )
+    # OPDRACHT-besparing-gisteren: yesterday is a closed day in the log; fewer than 92 quarters (the
+    # shortest day) means incomplete, as for the day bars. None before the first full day.
+    yesterday = today - _td(days=1)
+    y_totals = stored.get(yesterday.isoformat())
+    y_period: dict[str, Any] | None = None
+    if y_totals is not None:
+        y_period = period(summarize(stored, yesterday, yesterday, costs.tariffs.tariffs_for(yesterday)))
+        y_period["short"] = y_totals.get("quarters", 0) < 92
     return {
         "periods": {
             "today": period(costs.summary("today")),
+            "yesterday": y_period,
             "week": period(summarize(stored, week_start, today, tariffs)),
             "month": period(costs.summary("month")),
             "year": period(costs.summary("year")),

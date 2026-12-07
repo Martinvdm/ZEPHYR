@@ -1309,7 +1309,12 @@ var Be = {
 			cost_today: "Kosten vandaag",
 			cost_week: "Kosten deze week",
 			cost_month: "Kosten deze maand",
-			cost_year: "Kosten dit jaar"
+			cost_year: "Kosten dit jaar",
+			p_yesterday: "Gisteren",
+			ps_yesterday: "Gist.",
+			no_yesterday: "Nog geen volledige dag",
+			yesterday_short: "Gisteren heeft maar {n} kwartieren in het logboek (bijvoorbeeld omdat HA uit stond); de bedragen zijn dan te laag.",
+			cost_yesterday: "Kosten gisteren"
 		},
 		flow: {
 			title: "Nu",
@@ -2596,7 +2601,12 @@ var Be = {
 			cost_today: "Cost today",
 			cost_week: "Cost this week",
 			cost_month: "Cost this month",
-			cost_year: "Cost this year"
+			cost_year: "Cost this year",
+			p_yesterday: "Yesterday",
+			ps_yesterday: "Yest.",
+			no_yesterday: "No full day yet",
+			yesterday_short: "Yesterday has only {n} quarters in the log (for instance because HA was off); the amounts are too low then.",
+			cost_yesterday: "Cost yesterday"
 		},
 		flow: {
 			title: "Now",
