@@ -548,3 +548,15 @@ describe("a pack added to or removed from a set (packs)", () => {
     expect(eventKind(e)).toBe("warning");
   });
 });
+
+import { relayProblem, type CounterDay } from "../src/diag";
+
+describe("relay warning only for a real problem", () => {
+  const day = (set_switches: number, relay_mismatch = true) =>
+    ({ set_switches, relay_mismatch }) as unknown as CounterDay;
+  it("marks 201 switches above the expectation, not 53", () => {
+    expect(relayProblem(day(201))).toBe(true);
+    expect(relayProblem(day(53))).toBe(false);
+    expect(relayProblem(day(150, false))).toBe(false);
+  });
+});

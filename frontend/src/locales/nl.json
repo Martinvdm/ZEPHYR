@@ -1292,7 +1292,7 @@
     "cause_direction_tip": "laden ↔ leveren",
     "cause_standby_tip": "naar standby",
     "cause_set_tip": "wat de set zelf deed, bijv. vol",
-    "relay_mismatch": "Op deze dag telde de set meer dan 2 schakelingen anders dan ZEPHYR verwachtte.",
+    "relay_mismatch": "Op deze dag schakelde het relais van de set {n} keer of vaker, veel meer dan ZEPHYR vroeg. Dat slijt het relais.",
     "appl_base_load": "Dit apparaat draait altijd; het zit al in het basisverbruik.",
     "run_start": "Begin",
     "run_minutes": "Duur",
