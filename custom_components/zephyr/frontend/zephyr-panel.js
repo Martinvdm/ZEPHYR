@@ -11889,7 +11889,7 @@ var X = class extends w {
     </li>`;
 	}
 	p1Notice(e) {
-		return e.key !== "p1_source" || !this.view?.p1_reports_on_change_only ? C : b`<span class="warnline" role="note"
+		return e.key !== "p1_source" || !this.view?.p1_reports_on_change_only || this.shown(e) !== "single" ? C : b`<span class="warnline" role="note"
       >${this.tr("settings.p1_on_change")}</span
     >`;
 	}
