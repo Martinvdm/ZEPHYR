@@ -3363,11 +3363,17 @@ export class ZephyrSettings extends LitElement {
     return html`<div class="multi">
       ${
         value.length
-          ? html`<ul class="chips">
+          ? html`<ul class="elist">
               ${value.map(
                 (e) =>
-                  html`<li class="chip on">
-                    <span>${this.friendlyName(e) ?? e}</span>
+                  html`<li>
+                    <span class="ename"
+                      >${this.friendlyName(e) ?? e}${
+                        this.friendlyName(e)
+                          ? html`<small>${e}</small>`
+                          : nothing
+                      }</span
+                    >
                     <button
                       type="button"
                       class="x"
@@ -4305,6 +4311,52 @@ export class ZephyrSettings extends LitElement {
       align-items: flex-end;
       gap: 8px;
     }
+    /* Chosen sensors under each other, as wide as the field, name with the id below (07-12). */
+    .elist {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      width: 100%;
+    }
+    /* A field with chosen sensors: wider on a desktop, so a name fits on one line; the picker
+       below just as wide. */
+    .multi:has(.elist) {
+      width: clamp(280px, 32vw, 440px);
+      max-width: 70vw;
+      align-items: stretch;
+    }
+    .multi:has(.elist) .pickwrap,
+    .multi:has(.elist) .pickwrap:focus-within {
+      width: 100%;
+      max-width: none;
+    }
+    .elist li {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 8px 7px 12px;
+      border: 1px solid var(--z-border);
+      border-radius: 10px;
+      background: color-mix(in srgb, var(--z-charge) 10%, transparent);
+    }
+    .ename {
+      flex: 1;
+      min-width: 0;
+      font-size: 13px;
+      font-weight: 600;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .ename small {
+      display: block;
+      font-weight: 400;
+      font-size: 11.5px;
+      color: var(--z-muted);
+      word-break: break-all;
+    }
     .aircos {
       display: flex;
       flex-direction: column;
@@ -4580,6 +4632,10 @@ export class ZephyrSettings extends LitElement {
       }
       .entityrow {
         display: flex;
+      }
+      .multi:has(.elist) {
+        width: 100%;
+        max-width: none;
       }
       .control .pickwrap,
       .entityrow > .pickwrap,
