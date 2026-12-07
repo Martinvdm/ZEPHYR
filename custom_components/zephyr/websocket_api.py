@@ -293,6 +293,8 @@ def _solar_now(control: ZephyrControl, sets_solar: float) -> dict[str, Any]:
         "solar_w": _round(sets_solar + (external or 0.0), 0),
         "solar_sets_w": _round(sets_solar, 0),
         "solar_external_w": _round(external, 0),
+        # The part of the external solar on the shed (house picture); 0 when all lies on the roof.
+        "solar_external_shed_w": _round(control.external_solar_shed(), 0) if external is not None and not estimated else 0,
         "solar_estimated": bool(estimated and external is not None),
     }
 

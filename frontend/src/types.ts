@@ -73,6 +73,8 @@ export interface Now {
   solar_w: number | null;
   /** Part from inverters the sets do not see; estimated = from the solar energy counter. */
   solar_external_w?: number | null;
+  /** Of the external solar, the part on the shed (inverters chosen as shed). */
+  solar_external_shed_w?: number | null;
   /** PV on the sets themselves. */
   solar_sets_w?: number | null;
   solar_estimated?: boolean;

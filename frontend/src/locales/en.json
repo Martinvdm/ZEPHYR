@@ -915,6 +915,11 @@
         "label": "This source is already all-in",
         "help": "On: the price sensor already includes VAT, energy tax and markup. ZEPHYR converts it back to the market price and counts nothing twice.",
         "more": "Only for a Nord Pool or ENTSO-E sensor that already includes VAT or a markup. A bare sensor is better (VAT 0, additional costs 0). With this option ZEPHYR converts the price back with your supplier's tariff table: the import price is then exactly the sensor price. If the markup in your sensor differs from your supplier's, the export price differs slightly. Not for your supplier's own sensor (Tibber, Zonneplan …): choose your supplier under Tariffs."
+      },
+      "solar_shed_entities": {
+        "label": "Solar panels on the shed",
+        "help": "The inverters whose panels lie on the shed; the rest lie on the roof.",
+        "more": "Choose this per inverter in the list Solar power: Roof or Shed. The house picture then shows the power in the right place. Panels on the Zendure set itself are always shown at the shed."
       }
     },
     "restarting": "ZEPHYR is restarting with the new settings…",
@@ -1137,7 +1142,10 @@
     "src_choose_other": "Choose another source",
     "src_bare_how": "How to make a bare sensor",
     "src_bare_steps": "Nord Pool (Marketplace): add the integration once more, or open its options, and set VAT to 0 and additional costs to {{ 0.0 }}. ENTSO-e: VAT 0 and no price template. Then choose that new sensor here.",
-    "src_or_all_in": "Or switch on This source is all-in already below: ZEPHYR then works the price back and counts nothing twice."
+    "src_or_all_in": "Or switch on This source is all-in already below: ZEPHYR then works the price back and counts nothing twice.",
+    "solar_where": "Where are these panels?",
+    "solar_where_roof": "Roof",
+    "solar_where_shed": "Shed"
   },
   "airco": {
     "blocked": "{name} {kw} · not from the battery",

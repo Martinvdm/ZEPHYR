@@ -2059,6 +2059,8 @@ export class ZephyrSettings extends LitElement {
   }
 
   private visible(f: SettingField): boolean {
+    // Chosen per inverter in the list of solar power sensors, not as a field of its own.
+    if (f.key === "solar_shed_entities") return false;
     // OPDRACHT-prijsbron-all-in-dubbel §3: "Deze bron is al all-in" only for a market sensor that
     // contains VAT or a margin, or when it is on (so it can be switched off).
     if (f.key === "price_all_in") {
@@ -3428,6 +3430,22 @@ export class ZephyrSettings extends LitElement {
     >`;
   }
 
+  /** Where an inverter lies: in the list ``solar_shed_entities`` = shed, else roof (house picture). */
+  private solarSpot(entity: string): "roof" | "shed" {
+    const shed = this.fieldByKey("solar_shed_entities");
+    const list = (shed ? this.shown(shed) : null) as string[] | null;
+    return list?.includes(entity) ? "shed" : "roof";
+  }
+
+  private setSolarSpot(entity: string, spot: "roof" | "shed"): void {
+    const shed = this.fieldByKey("solar_shed_entities");
+    if (!shed) return;
+    const list = ((this.shown(shed) as string[] | null) ?? []).filter(
+      (e) => e !== entity,
+    );
+    this.change(shed, spot === "shed" ? [...list, entity] : list);
+  }
+
   private entities(
     f: SettingField,
     id: string,
@@ -3448,6 +3466,27 @@ export class ZephyrSettings extends LitElement {
                           : nothing
                       }</span
                     >
+                    ${
+                      f.key === "solar_power_entities"
+                        ? html`<span
+                            class="seg"
+                            role="group"
+                            aria-label=${this.tr("settings.solar_where")}
+                          >
+                            ${(["roof", "shed"] as const).map(
+                              (w) =>
+                                html`<button
+                                  type="button"
+                                  class=${this.solarSpot(e) === w ? "on" : ""}
+                                  ?disabled=${disabled}
+                                  @click=${() => this.setSolarSpot(e, w)}
+                                >
+                                  ${this.tr(`settings.solar_where_${w}`)}
+                                </button>`,
+                            )}
+                          </span>`
+                        : nothing
+                    }
                     <button
                       type="button"
                       class="x"
@@ -4430,6 +4469,27 @@ export class ZephyrSettings extends LitElement {
       border: 1px solid var(--z-border);
       border-radius: 10px;
       background: color-mix(in srgb, var(--z-charge) 10%, transparent);
+    }
+    .seg {
+      display: inline-flex;
+      border: 1px solid var(--z-border);
+      border-radius: 999px;
+      overflow: hidden;
+      flex: none;
+    }
+    .seg button {
+      border: 0;
+      background: transparent;
+      color: var(--z-muted);
+      font: inherit;
+      font-size: 12px;
+      padding: 3px 10px;
+      cursor: pointer;
+    }
+    .seg button.on {
+      background: var(--z-text);
+      color: var(--z-bg);
+      font-weight: 600;
     }
     .ename {
       flex: 1;

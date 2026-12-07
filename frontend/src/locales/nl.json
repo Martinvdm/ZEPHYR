@@ -915,6 +915,11 @@
         "label": "Deze bron is al all-in",
         "help": "Aan: de prijssensor bevat al btw, energiebelasting en opslag. ZEPHYR rekent hem terug naar de marktprijs en telt niets dubbel.",
         "more": "Alleen voor een Nord Pool- of ENTSO-e-sensor die al btw of opslag bevat. Beter is een kale sensor (btw 0, extra kosten 0). Met deze optie rekent ZEPHYR de prijs terug met de tarieventabel van je leverancier: de inkoopprijs is dan precies de sensorprijs. Wijkt de opslag in je sensor af van die van je leverancier, dan wijkt de terugleverprijs iets af. Niet voor de sensor van je leverancier zelf (Tibber, Zonneplan …): kies die bij Tarieven."
+      },
+      "solar_shed_entities": {
+        "label": "Zonnepanelen in de schuur",
+        "help": "De omvormers waarvan de panelen op de schuur liggen; de rest ligt op het dak.",
+        "more": "Kies dit per omvormer in de lijst Zonnepanelen-vermogen: Dak of Schuur. Het huisplaatje toont het vermogen dan op de goede plek. Panelen aan de Zendure-set zelf staan altijd bij de schuur."
       }
     },
     "restarting": "ZEPHYR start opnieuw met de nieuwe instellingen…",
@@ -1137,7 +1142,10 @@
     "src_choose_other": "Andere bron kiezen",
     "src_bare_how": "Zo maak je een kale sensor",
     "src_bare_steps": "Nord Pool (Marketplace): voeg de integratie nog een keer toe, of open de opties, en zet btw op 0 en extra kosten (additional costs) op {{ 0.0 }}. ENTSO-e: btw 0 en geen prijssjabloon. Kies daarna die nieuwe sensor hier.",
-    "src_or_all_in": "Of zet hieronder Deze bron is al all-in aan: dan rekent ZEPHYR de prijs terug en telt niets dubbel."
+    "src_or_all_in": "Of zet hieronder Deze bron is al all-in aan: dan rekent ZEPHYR de prijs terug en telt niets dubbel.",
+    "solar_where": "Waar liggen deze panelen?",
+    "solar_where_roof": "Dak",
+    "solar_where_shed": "Schuur"
   },
   "airco": {
     "blocked": "{name} {kw} · niet uit de accu",

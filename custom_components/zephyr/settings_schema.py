@@ -76,6 +76,7 @@ from .const import (
     CONF_SOLAR_FORECAST,
     CONF_SOLAR_MIN_ON,
     CONF_SOLAR_POWER,
+    CONF_SOLAR_SHED,
     CONF_SOLAR_START_POWER,
     CONF_SOLAR_START_WINDOW,
     CONF_SOLAR_STOP_DELAY,
@@ -263,6 +264,8 @@ FIELDS: Final[tuple[Field, ...]] = (
     Field(CONF_PRICE_FORECAST_EPEX, "sources", "bool", False, section="prices"),
     Field(CONF_SOLAR_ENERGY, "sources", "entities", device_class="energy", optional=True, reload=True, section="solar"),
     Field(CONF_SOLAR_POWER, "sources", "entities", device_class="power", optional=True, section="solar"),
+    # Where each inverter lies (roof or shed) for the house picture; chosen per sensor in the list above.
+    Field(CONF_SOLAR_SHED, "sources", "entities", device_class="power", optional=True, section="solar"),
     # OPDRACHT-zonneladen-instelbaar: charging from solar starts and stops calmly; 0 = off. Live (1-12: under Sources → Solar).
     Field(CONF_SOLAR_START_POWER, "sources", "number", _S.solar_start_power, "W", 0, 1000, 10, section="solar"),
     Field(CONF_SOLAR_START_WINDOW, "sources", "number", _S.solar_start_window, "s", 0, 300, 5, section="solar"),

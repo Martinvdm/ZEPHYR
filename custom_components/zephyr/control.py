@@ -65,6 +65,7 @@ from .const import (
     CONF_PRICE_ENTITY,
     CONF_SOLAR_MIN_ON,
     CONF_SOLAR_POWER,
+    CONF_SOLAR_SHED,
     CONF_SOLAR_START_POWER,
     CONF_SOLAR_START_WINDOW,
     CONF_SOLAR_STOP_DELAY,
@@ -371,6 +372,7 @@ class ZephyrControl:
         """Commands that kept running after a restart in shadow mode and were stopped (diagnostics)."""
         # Solar the sets do not see (panel *Nu*): inverter power sensors, else an estimate from the counter.
         self.solar_power_entities: list[str] = list(options.get(CONF_SOLAR_POWER) or [])
+        self.solar_shed_entities: set[str] = set(options.get(CONF_SOLAR_SHED) or [])
         self.solar_energy: list[str] = solar_counter_entities(options)
         self.solar_counter = CounterPower()
         self.zero = ZeroScore()
@@ -482,6 +484,7 @@ class ZephyrControl:
         changes = {**limits, **_distributor_options(options), **self._min_power(options)}
         self.engine.update_settings(self.engine.settings.with_changes(**changes))
         self.solar_power_entities = list(options.get(CONF_SOLAR_POWER) or [])
+        self.solar_shed_entities = set(options.get(CONF_SOLAR_SHED) or [])
         self.configure_peak(options)
 
     def configure_peak(self, options: Mapping[str, Any]) -> None:
@@ -734,6 +737,14 @@ class ZephyrControl:
         if self.solar_energy:
             return self.solar_counter.power(time.monotonic()), True
         return None, False
+
+    def external_solar_shed(self) -> float | None:
+        """Of the external solar power (W), the part on the shed (inverters chosen as shed). None without one."""
+        ids = [e for e in self.solar_power_entities if e in self.solar_shed_entities]
+        if not ids:
+            return None
+        states = [self.hass.states.get(e) for e in ids]
+        return total([None if s is None else watts(s.state, s.attributes.get("unit_of_measurement")) for s in states])
 
     def _devices_of(self, groups: list[MeterGroup]) -> dict[str, str | None]:
         from homeassistant.helpers import entity_registry as er
