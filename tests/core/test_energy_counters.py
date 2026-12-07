@@ -281,3 +281,15 @@ def test_band_etas_over_all_sets() -> None:
     out = band_etas([a, b], "out")
     assert out == ((0.0, 500.0, round(0.8 / 1.0, 4)),)  # mid has too little energy
     assert band_etas([a, b], "in") == ()
+
+
+def test_an_efficiency_above_1_is_not_used() -> None:
+    """MEET-report 7-12: delivering, the packs add up to less than the AC power (799 W against
+    790 W), so AC/DC learned ±1.01. That is no efficiency: not used (the default instead)."""
+    from zephyr_core.energy_counters import SetCounter
+
+    counter = SetCounter(serial="x")
+    counter.bands["2026-12-07"] = {"mid": [0.0, 0.0, 7.99, 7.90]}
+    assert counter.eta("out") is None
+    counter.bands["2026-12-07"] = {"mid": [0.0, 0.0, 7.60, 7.90]}
+    assert counter.eta("out") == pytest.approx(7.60 / 7.90)

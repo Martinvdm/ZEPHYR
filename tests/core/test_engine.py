@@ -410,6 +410,32 @@ def test_grid_reverse_follows_a_negative_export_price() -> None:
     assert _grid_reverse(e.step(72, [_view()], export_blocked=False)) == []  # the set already allows export
 
 
+def test_grid_reverse_0_of_firmware_2_1_is_allowed_and_a_set_that_does_not_take_it_is_left() -> None:
+    """MEET-report v2.1.0: firmware 2.1.0 reports gridReverse 0. Allowed is not written over it;
+    blocking is, but after 3 writes the set did not take, ZEPHYR waits an hour."""
+    import dataclasses
+
+    from zephyr_core.engine import GRID_REVERSE_PAUSE
+    from zephyr_core.models import GridReverse
+
+    base = _view()
+    view = dataclasses.replace(base, report=dataclasses.replace(base.report, grid_reverse=GridReverse.OFF))
+    e = ZephyrEngine(Settings(min_soc=10, max_soc=100))
+    e.p1_reported(0, 0)
+    assert _grid_reverse(e.step(0, [view], export_blocked=False)) == []
+    writes = []
+    for t in range(2, 400, 2):
+        e.p1_reported(float(t), 0)
+        writes += [t for _ in _grid_reverse(e.step(float(t), [view], export_blocked=True))]
+    assert len(writes) == 3 and writes[0] == 2  # tried three times, a minute apart
+    assert e.grid_reverse_not_taken["a"]["reported"] == 0
+    again = []
+    for t in range(400, int(GRID_REVERSE_PAUSE) + 200, 10):
+        e.p1_reported(float(t), 0)
+        again += [t for _ in _grid_reverse(e.step(float(t), [view], export_blocked=True))]
+    assert again and again[0] >= GRID_REVERSE_PAUSE  # after the pause: again
+
+
 def test_grid_reverse_rides_along_with_a_power_command() -> None:
     e = ZephyrEngine(Settings(min_soc=10, max_soc=100))
     e.p1_reported(0, 600)
