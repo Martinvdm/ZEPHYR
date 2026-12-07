@@ -69,11 +69,11 @@ import {
   type SmallPowerView,
 } from "./small-power";
 import { actionFill, theme } from "./theme";
-import { flows } from "./flow";
 import {
   NOW_ROW_MIN_W,
   nowNote,
   nowBattery,
+  nowFlows,
   nowRows,
   p1Display,
   versionState,
@@ -1742,9 +1742,7 @@ export class ZephyrPanel extends LitElement {
         : "";
     // One measurement for all flows; five fixed rows so the card does not jump (0.8.90).
     const rows =
-      now.grid_w !== null
-        ? nowRows(flows(now.solar_w, now.grid_w, battery).paths)
-        : [];
+      now.grid_w !== null ? nowRows(nowFlows(now, "computed").paths) : [];
     const note = nowNote(now.reason_code);
     return html`<article class="card">
       <div class="label">
