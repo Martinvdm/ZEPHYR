@@ -641,7 +641,8 @@
           "peak_shaving": "Kwartierpiek afvlakken (capaciteitstarief)",
           "peak_target_kw": "Doelpiek (kW)",
           "peak_reserve_kwh": "Reserve voor pieken (kWh)",
-          "peak_month_entity": "Maandpiek van de meter"
+          "peak_month_entity": "Maandpiek van de meter",
+          "preferred_set": "Voorkeursset"
         },
         "data_description": {
           "p1_entity": "Een meter die elke seconde meldt, regelt het nauwkeurigst. Met correcties (EV, airco) kun je de gecorrigeerde sensor van je huidige systeem kiezen.",
@@ -729,7 +730,8 @@
           "peak_shaving": "Vlaanderen: houdt het gemiddelde afnamevermogen van elk kwartier onder de doelpiek; de accu levert meer of laadt minder uit het net.",
           "peak_target_kw": "Leeg: automatisch, de maandpiek tot nu (minstens 2,5 kW); alleen een nieuwe, hogere piek wordt voorkomen.",
           "peak_reserve_kwh": "Lading die de planner vasthoudt voor pieken. Leeg: 2 kWh per set, hoogstens 30 % van de bruikbare lading; 0 = geen.",
-          "peak_month_entity": "Optioneel: de piek van deze maand volgens de meter (1-0:1.6.0), bijv. van DSMR of HomeWizard."
+          "peak_month_entity": "Optioneel: de piek van deze maand volgens de meter (1-0:1.6.0), bijv. van DSMR of HomeWizard.",
+          "preferred_set": "Meerdere sets: deze set levert en laadt eerst. Is hij leeg, vol of op zijn maximum, dan neemt de volgende het over. Leeg = op laadniveau."
         }
       }
     },

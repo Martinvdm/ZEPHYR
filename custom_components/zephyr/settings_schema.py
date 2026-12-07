@@ -63,6 +63,7 @@ from .const import (
     CONF_PLAN_GRID_CHARGE_COST,
     CONF_PLAN_LOAD_MARGIN,
     CONF_PLAN_WEAR_COST,
+    CONF_PREFERRED_SET,
     CONF_PRICE_ENTITY,
     CONF_PRICE_FORECAST_ANCHOR,
     CONF_PRICE_FORECAST_DAYS,
@@ -194,6 +195,8 @@ FIELDS: Final[tuple[Field, ...]] = (
     Field(CONF_MIN_POWER_DELIVER, "battery", "number", None, "W", 20, 300, 5, optional=True),
     Field(CONF_MIN_POWER_CHARGE, "battery", "number", None, "W", 20, 300, 5, optional=True),
     Field(CONF_MIN_POWER_RESTART_MARGIN, "battery", "number", DEFAULT_MIN_POWER_RESTART_MARGIN, "W", 0, 200, 5),
+    # OPDRACHT-verdeler-voorkeursset: the set that works first ("1", "2"…); the choices are the sets.
+    Field(CONF_PREFERRED_SET, "battery", "select", None, optional=True),
     # OPDRACHT-verdeler-opties §2: several sets swap only at this difference in kWh (and ≥ 5 points).
     Field(CONF_SWAP_KWH, "battery", "number", _S.swap_kwh, "kWh", 0, 5, 0.1),
     # §4: all sets at once (each at least min_power), and the same power for each.

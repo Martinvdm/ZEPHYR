@@ -61,6 +61,7 @@ from .const import (
     CONF_PEAK_RESERVE,
     CONF_PEAK_SHAVING,
     CONF_PEAK_TARGET,
+    CONF_PREFERRED_SET,
     CONF_PRICE_ENTITY,
     CONF_SOLAR_MIN_ON,
     CONF_SOLAR_POWER,
@@ -2364,6 +2365,8 @@ def settings_from_options(options: Mapping[str, Any]) -> Settings:
         changes[CONF_SWAP_KWH] = float(options[CONF_SWAP_KWH])
     changes[CONF_ALL_SETS_ACTIVE] = bool(options.get(CONF_ALL_SETS_ACTIVE, False))
     changes[CONF_EQUAL_POWER] = bool(options.get(CONF_EQUAL_POWER, False))
+    preferred = str(options.get(CONF_PREFERRED_SET) or "")
+    changes[CONF_PREFERRED_SET] = int(preferred) if preferred.isdigit() and int(preferred) > 0 else None
     changes.update(
         {k: v for k, v in _limits(options).items() if k in (CONF_MAIN_FUSE, CONF_FUSE_MARGIN, CONF_MAX_GRID_IMPORT, CONF_GROUP_FUSE)}
     )

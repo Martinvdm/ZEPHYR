@@ -26,6 +26,7 @@ from .const import (
     CONF_CAPACITY_OVERRIDE,
     CONF_EXCLUDED_MODES,
     CONF_PLAN_BUFFER,
+    CONF_PREFERRED_SET,
     CONF_SET_CYCLES_BEFORE,
     CONF_SET_MAX_CHARGE,
     CONF_SET_MAX_DELIVER,
@@ -549,6 +550,8 @@ def sets_view(hass: HomeAssistant, entry: ZephyrConfigEntry) -> dict[str, Any]:
                 },
                 # OPDRACHT-tekort-paneel-data: the set does less than its limit (heat); as in the diagnosis.
                 "shortfall": entry.runtime_data.control.shortfall_view(key) if entry.runtime_data.control is not None else None,
+                # OPDRACHT-verdeler-voorkeursset: the set that works first.
+                "preferred": len(runtime.coordinators) > 1 and control.engine.settings.preferred_set == coordinator.number,
                 # The set calibrates by itself (socStatus 1): since when, and until when delivering waits at most.
                 "calibration": entry.runtime_data.control.set_calibration_watch.view(key)
                 if entry.runtime_data.control is not None
@@ -559,7 +562,23 @@ def sets_view(hass: HomeAssistant, entry: ZephyrConfigEntry) -> dict[str, Any]:
                 else None,
             }
         )
-    return {"now": dt_util.utcnow().isoformat(), "sets": sets, "activity_24h": _activity(entry)}
+    rank = dist.get("rank") if dist is not None else None
+    return {
+        "now": dt_util.utcnow().isoformat(),
+        "sets": sets,
+        "activity_24h": _activity(entry),
+        # OPDRACHT-verdeler-voorkeursset: the order per direction (set numbers), with more than one set.
+        "distributor_rank": rank if rank and (rank["deliver"] or rank["charge"]) else None,
+    }
+
+
+def _set_numbers(runtime: Any, options: Mapping[str, Any]) -> list[str]:
+    """The sets' numbers as text for *Preferred set*, the stored one included."""
+    numbers = {str(c.number) for c in runtime.coordinators.values()}
+    stored = str(options.get(CONF_PREFERRED_SET) or "")
+    if stored.isdigit():
+        numbers.add(stored)
+    return sorted(numbers, key=int)
 
 
 @websocket_command({vol.Required("type"): "zephyr/sets"})
@@ -836,6 +855,10 @@ def settings_view(hass: HomeAssistant, entry: ZephyrConfigEntry) -> dict[str, An
                 item["auto_value"] = table.grid_area_region(area)
             if field.key == CONF_TARIFF_GRID_AREA:
                 item["grid_areas"] = grid_areas
+            if field.key == CONF_PREFERRED_SET:
+                # The sets by number; the panel writes their names. A stored set that is gone stays choosable.
+                item["value"] = options.get(CONF_PREFERRED_SET) or ""
+                item["choices"] = [{"value": value, "label": None} for value in ["", *_set_numbers(runtime, options)]]
             if field.tariff:
                 # P4 §6: every margin can be set; empty = the table's value (shown with source and date).
                 item["active"] = True
@@ -1001,7 +1024,7 @@ async def ws_settings_set(hass: HomeAssistant, connection: ActiveConnection, msg
         msg["reset"],
         suppliers=suppliers,
         entity_ok=lambda entity_id: hass.states.get(entity_id) is not None,
-        choices={"tariff_grid_area": areas},
+        choices={"tariff_grid_area": areas, CONF_PREFERRED_SET: _set_numbers(entry.runtime_data, entry.options)},
     )
     if table is not None and not result.errors:
         # OPDRACHT-tarieven-land-netgebied: the supplier must be of the country, the grid area of the region.
