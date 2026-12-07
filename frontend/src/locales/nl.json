@@ -1623,7 +1623,8 @@
     "shed_box": "Zonnepanelen schuur",
     "not_from_battery": "niet uit de accu",
     "shared_meter": "gedeelde meter",
-    "shared_with": "samen met {name}"
+    "shared_with": "samen met {name}",
+    "measured_shadow": "Schaduwmodus: gemeten, wat er nu echt gebeurt. Plan → Nu toont wat ZEPHYR zou doen."
   },
   "picture": {
     "title": "Plaatje op Stroom",

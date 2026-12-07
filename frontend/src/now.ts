@@ -1,3 +1,4 @@
+import { flows, type Flows } from "./flow";
 import { number } from "./format";
 
 // Pure helpers for the header and the card *Nu* (testable without Lit).
@@ -174,4 +175,42 @@ export function nowBattery(now: {
   )
     return now.battery_w;
   return now.battery_w + now.grid_w - now.grid_measured_w;
+}
+
+/** Which shadow-mode scenario a screen shows: what really happens, or what ZEPHYR would do. */
+export type Scenario = "measured" | "computed";
+
+/** True in the shadow mode with a measured grid: then the two scenarios differ. */
+export function hasTwoScenarios(now: {
+  live: boolean;
+  grid_measured_w?: number | null;
+}): boolean {
+  return (
+    !now.live &&
+    now.grid_measured_w !== null &&
+    now.grid_measured_w !== undefined
+  );
+}
+
+/**
+ * The flows of one scenario, never a mix (OPDRACHT-ui-huis-schaduwmodus-mengt). Measured: the
+ * measured grid and the measured battery. Computed: the computed grid and the battery ZEPHYR
+ * would ask (nowBattery). Live there is one scenario; both give the same.
+ */
+export function nowFlows(
+  now: {
+    live: boolean;
+    solar_w: number | null;
+    grid_w: number | null;
+    grid_measured_w?: number | null;
+    battery_w: number | null;
+  },
+  scenario: Scenario,
+  excludedW = 0,
+): Flows {
+  if (!hasTwoScenarios(now))
+    return flows(now.solar_w, now.grid_w, now.battery_w, excludedW);
+  return scenario === "measured"
+    ? flows(now.solar_w, now.grid_measured_w ?? null, now.battery_w, excludedW)
+    : flows(now.solar_w, now.grid_w, nowBattery(now), excludedW);
 }

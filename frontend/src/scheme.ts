@@ -6,9 +6,9 @@ import { property } from "lit/decorators.js";
 import { unsafeSVG } from "lit/directives/unsafe-svg.js";
 
 import { aircoPending } from "./airco";
-import { flows } from "./flow";
 import { percent, watts } from "./format";
 import { COLORS, ICON } from "./house";
+import { hasTwoScenarios, nowFlows } from "./now";
 import { t, type Lang } from "./i18n";
 import { deviceName, hvacState, splitMeters } from "./stroom";
 import type { HouseDevice, StroomView } from "./stroom";
@@ -49,7 +49,7 @@ export function schemeValues(
 ): SchemeValues {
   const devices = splitMeters(view?.devices ?? [], tr);
   const airco = now.excluded?.active ? (now.excluded.power_w ?? 0) : 0;
-  const f = flows(now.solar_w, now.grid_w, now.battery_w, airco);
+  const f = nowFlows(now, "measured", airco);
   const shown = devices.filter((d) => d.shown && d.kind !== "ev");
   const known = shown.reduce((s, d) => s + (d.power_w ?? 0), 0);
   return {
@@ -90,6 +90,11 @@ export class ZephyrScheme extends LitElement {
     const evW = v.ev?.power_w ?? 0;
     return html`<section class="card" aria-label=${this.tr("house.title")}>
       <h2>${this.tr("house.title")}</h2>
+      ${
+        hasTwoScenarios(now)
+          ? html`<p class="scenario">${this.tr("house.measured_shadow")}</p>`
+          : nothing
+      }
       <div class="scheme">
         <div
           class="n sun ${sun === "still" ? "dim" : ""}"
@@ -239,6 +244,11 @@ export class ZephyrScheme extends LitElement {
       font-family: var(--z-font-head);
       font-size: 18px;
       margin: 0 0 14px;
+    }
+    .scenario {
+      margin: -8px 0 12px;
+      font-size: 12px;
+      color: var(--z-muted);
     }
     .scheme {
       display: grid;

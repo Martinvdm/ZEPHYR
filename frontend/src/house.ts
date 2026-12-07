@@ -7,7 +7,8 @@ import { property, state } from "lit/decorators.js";
 import { unsafeSVG } from "lit/directives/unsafe-svg.js";
 
 import { aircoPending } from "./airco";
-import { flows } from "./flow";
+import type { Flows } from "./flow";
+import { hasTwoScenarios, nowFlows } from "./now";
 import { percent, watts } from "./format";
 import { t, type Lang } from "./i18n";
 import { splitMeters } from "./stroom";
@@ -502,7 +503,7 @@ export class ZephyrHouse extends LitElement {
     if (!now) return html`<section class="card skeleton"></section>`;
     const devices = this.devices();
     const airco = now.excluded?.active ? (now.excluded.power_w ?? 0) : 0;
-    const f = flows(now.solar_w, now.grid_w, now.battery_w, airco);
+    const f = nowFlows(now, "measured", airco);
     const ev = devices.find((d) => d.kind === "ev") ?? null;
     const items = this.items(now, devices);
     const own = this.view?.picture ?? null;
@@ -513,6 +514,11 @@ export class ZephyrHouse extends LitElement {
     return html`<section class="card" aria-label=${this.tr("house.title")}>
       ${own ? this.ownStage(own, items) : this.newStage(items, storeys)}
       ${this.bar(f, ev)}
+      ${
+        hasTwoScenarios(now)
+          ? html`<p class="scenario">${this.tr("house.measured_shadow")}</p>`
+          : nothing
+      }
       ${this.list(devices, Math.max(0, f.house - this.known(devices)), own ? 3 : storeys)}
     </section>`;
   }
@@ -531,7 +537,7 @@ export class ZephyrHouse extends LitElement {
   /** What each item of the picture shows, and how much power its line carries. */
   private items(now: Now, devices: HouseDevice[]): Record<ItemKey, Item> {
     const airco = now.excluded?.active ? (now.excluded.power_w ?? 0) : 0;
-    const f = flows(now.solar_w, now.grid_w, now.battery_w, airco);
+    const f = nowFlows(now, "measured", airco);
     const ev = devices.find((d) => d.kind === "ev") ?? null;
     const floors = byFloor(devices.filter((d) => d.kind !== "ev"));
     const rest = Math.max(0, f.house - this.known(devices));
@@ -697,7 +703,7 @@ export class ZephyrHouse extends LitElement {
   }
 
   /** Colour of the main line: the source that supplies the most now (with a margin). */
-  private mainColor(f: ReturnType<typeof flows>): string {
+  private mainColor(f: Flows): string {
     const dom = dominant(
       {
         sun: f.solar - f.paths.solar_battery,
@@ -719,7 +725,7 @@ export class ZephyrHouse extends LitElement {
     const L = houseLayout(storeys);
     const now = this.now!;
     const airco = now.excluded?.active ? (now.excluded.power_w ?? 0) : 0;
-    const f = flows(now.solar_w, now.grid_w, now.battery_w, airco);
+    const f = nowFlows(now, "measured", airco);
     const c = this.mainColor(f);
     const bat = f.battery;
     const devices = this.devices().filter((d) => d.kind !== "ev" && d.shown);
@@ -1065,7 +1071,7 @@ export class ZephyrHouse extends LitElement {
     );
     const now = this.now!;
     const airco = now.excluded?.active ? (now.excluded.power_w ?? 0) : 0;
-    const f = flows(now.solar_w, now.grid_w, now.battery_w, airco);
+    const f = nowFlows(now, "measured", airco);
     const px = (k: ItemKey): Pt | null => {
       const p = own.items[k]?.point;
       return p && shown.includes(k) ? [p[0] * w, p[1] * h] : null;
@@ -1238,7 +1244,7 @@ export class ZephyrHouse extends LitElement {
   }
 
   private bar(
-    f: ReturnType<typeof flows>,
+    f: Flows,
     ev: HouseDevice | null,
   ): TemplateResult {
     const items: [string, string, string, string, string, boolean][] = [
@@ -1492,6 +1498,11 @@ export class ZephyrHouse extends LitElement {
     .red {
       color: #ff8a8a;
       font-weight: 600;
+    }
+    .scenario {
+      margin: 6px 2px 0;
+      font-size: 12px;
+      color: var(--z-muted);
     }
     .bar {
       display: flex;

@@ -1472,7 +1472,8 @@ var Be = {
 			shed_box: "Zonnepanelen schuur",
 			not_from_battery: "niet uit de accu",
 			shared_meter: "gedeelde meter",
-			shared_with: "samen met {name}"
+			shared_with: "samen met {name}",
+			measured_shadow: "Schaduwmodus: gemeten, wat er nu echt gebeurt. Plan → Nu toont wat ZEPHYR zou doen."
 		},
 		picture: {
 			title: "Plaatje op Stroom",
@@ -2740,7 +2741,8 @@ var Be = {
 			shed_box: "Solar panels shed",
 			not_from_battery: "not from the battery",
 			shared_meter: "shared meter",
-			shared_with: "together with {name}"
+			shared_with: "together with {name}",
+			measured_shadow: "Shadow mode: measured, what really happens now. Plan → Now shows what ZEPHYR would do."
 		},
 		picture: {
 			title: "Picture on Power",
