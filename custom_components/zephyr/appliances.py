@@ -33,11 +33,15 @@ from .const import (
     SUBENTRY_APPLIANCE,
 )
 from .core.appliances import (
+    CONFIRM_S,
     DAYPARTS,
     DRYERS,
+    HEATING_W,
     OTHER,
     PARTS_HORIZON,
     RUNS_KEPT,
+    WAIT_MIN_S,
+    WAIT_MIN_W,
     WASHER,
     PlannedRun,
     Run,
@@ -51,6 +55,7 @@ from .core.appliances import (
     learned_profile,
     merge_runs,
     parts_from_window,
+    run_threshold,
     standard_window,
     starting,
 )
@@ -61,6 +66,8 @@ if TYPE_CHECKING:
 STORAGE_VERSION = 1
 HISTORY_DAYS = 10
 RUNNING_W = 5.0
+OFF_S = 5 * 60.0
+"""A run ends after this long below the threshold (as the run detection): a pause in a programme is no end."""
 BASE_LOAD_AFTER = timedelta(days=7)
 """An appliance of kind *other* without a run after this long is base load (§4.2.4)."""
 
@@ -94,6 +101,13 @@ class Appliance:
         """The plug's base (10th percentile over time); a run is above base + 5 W (§4.2.2)."""
         self.since: datetime | None = None
         """When ZEPHYR first saw this appliance (for *base load* after 7 days)."""
+        self.above_since: datetime | None = None
+        self.below_since: datetime | None = None
+        self.low_since: datetime | None = None
+        """Since when the plug draws a little (2 W up to the threshold): waiting for a delayed start."""
+        self.confirmed = False
+        """In a run: above the threshold for ``CONFIRM_S`` or once at ``HEATING_W``; ends after 5
+        minutes below it (a pause in a programme is no end)."""
 
     def window(self, now: datetime) -> tuple[datetime, datetime]:
         """Where a run planned with the button may lie: the next 24 hours within the chosen
@@ -103,8 +117,38 @@ class Appliance:
         return standard_window(now, self.window_from, self.window_until)
 
     @property
+    def threshold(self) -> float:
+        return run_threshold(self.kind, self.base_w)
+
+    def observe(self, watts: float, when: datetime) -> None:
+        """A new plug reading (OPDRACHT-apparaat-uitgestelde-start): above the threshold, below
+        it, or a little (a display waiting for a delayed start)."""
+        if watts > self.threshold:
+            self.above_since = self.above_since or when
+            self.below_since = self.low_since = None
+            if watts >= HEATING_W:
+                self.confirmed = True
+        else:
+            self.above_since = None
+            self.below_since = self.below_since or when
+            self.low_since = (self.low_since or when) if watts >= WAIT_MIN_W else None
+
+    def running_at(self, now: datetime) -> bool | None:
+        if self.power_entity is None or self.power_w is None:
+            return None
+        if self.above_since is not None and (now - self.above_since).total_seconds() >= CONFIRM_S:
+            self.confirmed = True
+        if self.confirmed and self.below_since is not None and (now - self.below_since).total_seconds() > OFF_S:
+            self.confirmed = False
+        return self.confirmed
+
+    @property
     def running(self) -> bool | None:
-        return None if self.power_entity is None or self.power_w is None else self.power_w > RUNNING_W
+        return self.running_at(dt_util.utcnow())
+
+    def waiting_at(self, now: datetime, planned: bool) -> bool:
+        """Waiting for a delayed start: a run planned, not running, 2 W up to the threshold for 10 min."""
+        return planned and not self.running_at(now) and self.low_since is not None and (now - self.low_since).total_seconds() >= WAIT_MIN_S
 
     @property
     def counted_runs(self) -> int:
@@ -123,7 +167,7 @@ class Appliance:
 
     def set_base(self, samples: list[tuple[datetime, float]]) -> None:
         self.base_w = base_power(samples)
-        self.meter.on_w = max(RUNNING_W, self.base_w + RUNNING_W)
+        self.meter.on_w = self.threshold
 
     def profile(self) -> list[float]:
         return learned_profile(self.runs[-RUNS_KEPT:]) or default_profile(self.kind)
@@ -150,6 +194,7 @@ class ApplianceManager:
         self._energy_kwh = 0.0
         self._history: asyncio.Task[None] | None = None
         self._starting: set[str] = set()
+        self._running: dict[str, bool | None] = {}
         self._scanned: dict[str, str] = {}
         """Per appliance the plug whose recorder history was read (OPDRACHT-snelle-opstart §3)."""
         """Goes up with every change, so the panel knows when to fetch again."""
@@ -186,7 +231,7 @@ class ApplianceManager:
             known_one = self.appliances.get(appliance_id)
             if known_one is not None and scanned.get(appliance_id) == known_one.power_entity and base is not None:
                 known_one.base_w = float(base)
-                known_one.meter.on_w = max(RUNNING_W, known_one.base_w + RUNNING_W)
+                known_one.meter.on_w = known_one.threshold
         self._scanned = {k: v for k, v in scanned.items() if k in self.appliances}
         unsubs: list[Callable[[], None]] = []
         plugs = [a.power_entity for a in self.appliances.values() if a.power_entity]
@@ -194,6 +239,7 @@ class ApplianceManager:
             state = self.hass.states.get(appliance.power_entity) if appliance.power_entity else None
             if state is not None and (watts := _watts(state.state)) is not None:
                 appliance.power_w, appliance.power_since = watts, dt_util.utcnow()
+                appliance.observe(watts, state.last_changed)
         if plugs:
             unsubs.append(async_track_state_change_event(self.hass, plugs, self._plug_changed))
             new = [a for a in self.appliances.values() if a.power_entity and self._scanned.get(a.id) != a.power_entity]
@@ -305,6 +351,7 @@ class ApplianceManager:
             was = appliance.running
             self._integrate(appliance, state.last_changed)
             appliance.power_w = watts
+            appliance.observe(watts, state.last_changed)
             appliance.samples.append((state.last_changed, watts))
             cutoff = dt_util.utcnow() - timedelta(hours=12)
             appliance.samples = [s for s in appliance.samples if s[0] >= cutoff]
@@ -354,6 +401,11 @@ class ApplianceManager:
     def _tidy(self, now: datetime) -> None:
         """Close finished runs seen on the plugs; drop planned runs that ran or expired."""
         changed = False
+        running_now = {a.id: a.running_at(now) for a in self.appliances.values()}
+        if running_now != self._running:
+            # Confirmed after 60 s, or ended after 5 min below the threshold: without a new reading.
+            self._running = running_now
+            self._changed(replan=False)
         for appliance in self.appliances.values():
             if not appliance.samples:
                 continue
@@ -526,6 +578,9 @@ class ApplianceManager:
                 "kind": a.kind,
                 "plug": a.power_entity is not None,
                 "running": a.running,
+                # OPDRACHT-apparaat-uitgestelde-start §2: a run planned, a few watts: waiting for its delayed start.
+                "waiting": a.waiting_at(dt_util.utcnow(), bool(self.runs_of(a.id))),
+                "threshold_w": round(a.threshold, 1),
                 "profile": a.profile_source,
                 "runs_seen": a.counted_runs,
                 "runs_ignored": len(a.runs) - a.counted_runs,
@@ -573,6 +628,8 @@ class ApplianceManager:
                     "minutes": len(a.profile()),
                     "runs_seen": a.counted_runs,
                     "running": a.running,
+                    "waiting": a.waiting_at(dt_util.utcnow(), bool(self.runs_of(a.id))),
+                    "threshold_w": round(a.threshold, 1),
                     "base_w": round(a.base_w, 1),
                     "base_load": a.base_load(dt_util.utcnow()),
                     # §4.2.1: the last runs, counted or not and why.

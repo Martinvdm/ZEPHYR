@@ -41,6 +41,23 @@ BASE_MIN_HOURS: Final = 6.0
 BASE_MAX_W: Final = 50.0
 """A standby above this is not a standby: the base stays 0 (the old threshold of 5 W)."""
 
+RUN_ON_W: Final = {DISHWASHER: 25.0, WASHER: 25.0, DRYER_CONDENSER: 25.0, DRYER_HEAT_PUMP: 25.0}
+"""A run of these kinds draws more than this (OPDRACHT-apparaat-uitgestelde-start): a washing
+machine waiting for a delayed start draws 5–8 W (display, clock), above base + 5 W. *Other*
+keeps base + 5 W."""
+CONFIRM_S: Final = 60.0
+"""Above the threshold this long (or once at ``HEATING_W``) before an appliance counts as running."""
+WAIT_MIN_W: Final = 2.0
+WAIT_MIN_S: Final = 600.0
+"""2 W up to the threshold for 10 minutes with a run planned: waiting for a delayed start."""
+
+
+def run_threshold(kind: str | None, base_w: float = 0.0) -> float:
+    """The power above which a plug is in a run: base + 5 W, at least 5 W, and per kind at least
+    ``RUN_ON_W`` (a waiting display is no run)."""
+    return max(BASE_MARGIN_W, base_w + BASE_MARGIN_W, RUN_ON_W.get(kind or "", 0.0))
+
+
 MIN_RUNS: Final = 3
 """Runs needed before the learned profile replaces the default one."""
 RUNS_KEPT: Final = 20
@@ -219,7 +236,7 @@ def detect_runs(
     if not ordered:
         return runs
     if on_w is None:
-        on_w = max(BASE_MARGIN_W, base_power(ordered) + BASE_MARGIN_W)
+        on_w = run_threshold(kind, base_power(ordered))
     start: datetime | None = None
     off_since: datetime | None = None
     points: list[tuple[datetime, float]] = []
