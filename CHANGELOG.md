@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### 0.8.358 — Large consumers: Quooker
+- Settings → Large consumers: a fifth kind, *Quooker* (boiling-water tap), with its own heading and a short explanation. It may use the battery by default and has no outdoor-temperature forecast.
+- A charge point chosen for an existing consumer now also turns *Not from the battery* on, as for a new one.
+
 ### 0.8.357 — EpexPredictor als extra prijsverwachting meten
 Er is een nieuwe optie bij de prijzen: **EpexPredictor meten**. [EpexPredictor](https://github.com/b3nn0/EpexPredictor) is een open-source voorspelling van de EPEX-prijs op basis van weer, wind en zon.
 
