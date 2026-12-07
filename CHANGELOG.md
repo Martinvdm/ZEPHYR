@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### 0.8.355 — Laadpaal als soort grote verbruiker
+Bij de grote verbruikers is er nu naast *Warmtepomp*, *Airco* en *Anders* ook de soort **Laadpaal**. Een nieuwe laadpaal staat standaard op *Niet uit de accu*; dat kun je uitzetten. Een laadpaal wordt nooit voorspeld op de buitentemperatuur.
+
+Het paneel krijgt nu bij elke verbruiker de soort mee. Dat geldt voor de verbruikers die buiten de accu blijven, voor de gebeurtenissen *buiten de accu aan/uit* (welke verbruiker, welke soort) en voor Stroom. Zo kan het paneel een warmtepomp of laadpaal bij zijn naam noemen in plaats van *Airco*. In Stroom geldt een laadpaal uit deze lijst als de laadpaal van het huisplaatje.
+
 ### 0.8.354 — Herstart van de set alleen bij een echte herstart, en de setgeschiedenis blijft bewaard
 - **`restart_rewrite`** kwam op een gewone dag ruim 130 keer voor. De sets tellen `messageId` van 0 tot 255 en beginnen daarna opnieuw bij 0. ZEPHYR zag elke keer dat de teller rondliep (om de paar minuten) als een herstart van de set. In de 3 minuten daarna telde een afwijkende limiet niet als tweede regelaar, en ZEPHYR schreef zijn limiet een extra keer. Een herstart is nu alleen:
   - de set komt terug na een offline-periode van minstens 60 s;
