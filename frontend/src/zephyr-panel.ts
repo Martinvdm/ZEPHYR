@@ -72,6 +72,7 @@ import { actionFill, theme } from "./theme";
 import {
   NOW_ROW_MIN_W,
   nowNote,
+  batteryEta,
   nowBattery,
   nowFlows,
   nowRows,
@@ -1934,6 +1935,7 @@ export class ZephyrPanel extends LitElement {
         <div class="mark" style="left:${now.min_soc}%"></div>
         <div class="mark" style="left:${now.max_soc}%"></div>
       </div>
+      ${this.renderEta(now)}
       <div class="foot">
         <span
           >${this.tr("battery.limits", { min: Math.round(now.min_soc), max: Math.round(now.max_soc) })}${
@@ -1946,6 +1948,36 @@ export class ZephyrPanel extends LitElement {
         <span>${sets}</span>
       </div>
     </article>`;
+  }
+
+  /**
+   * "Leeg over ±1 u 50 min · rond 19:26" while delivering, "Vol over …" while charging, nothing
+   * when the battery stands still. At the power of now, so an estimate.
+   */
+  private renderEta(now: Now): TemplateResult | typeof nothing {
+    const eta = batteryEta(now);
+    if (!eta) return nothing;
+    const h = Math.floor(eta.minutes / 60);
+    const m = eta.minutes % 60;
+    const span =
+      eta.minutes >= 48 * 60
+        ? this.tr("battery.eta_days", { d: Math.round(eta.minutes / 1440) })
+        : h > 0
+          ? this.tr("battery.eta_hm", { h, m })
+          : this.tr("battery.eta_m", { m: Math.max(1, m) });
+    const at = new Date(Date.now() + eta.minutes * 60000);
+    const clockAt = new Intl.DateTimeFormat(this.locale, {
+      hour: "2-digit",
+      minute: "2-digit",
+      timeZone: this.timeZone,
+      ...(eta.minutes >= 12 * 60 ? { weekday: "short" } : {}),
+    }).format(at);
+    return html`<p class="eta" title=${this.tr("battery.eta_title")}>
+      <span class="eta-k">${this.tr(`battery.eta_${eta.kind}`)}</span>
+      ${span}<span class="muted">
+        · ${this.tr("battery.eta_at", { time: clockAt })}</span
+      >
+    </p>`;
   }
 
   /** Round-trip efficiency over 7 days, the same figure as on the screen Accu. */
@@ -2633,6 +2665,14 @@ export class ZephyrPanel extends LitElement {
       .muted {
         font-size: 14px;
         color: var(--z-muted);
+      }
+      .eta {
+        margin: 10px 0 0;
+        font-size: 14px;
+      }
+      .eta-k {
+        color: var(--z-muted);
+        margin-right: 4px;
       }
       .foot {
         margin-top: auto;

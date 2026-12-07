@@ -55,7 +55,14 @@
     "set_offline": "set offline",
     "unknown": "Nog geen gegevens van de set",
     "rte": "RTE {value}",
-    "rte_title": "Round-trip efficiency: geleverd ÷ geladen, met de verandering in SoC verrekend, over de laatste 7 dagen (of minder als het kostenlogboek korter loopt). Zelfde als op het scherm Accu."
+    "rte_title": "Round-trip efficiency: geleverd ÷ geladen, met de verandering in SoC verrekend, over de laatste 7 dagen (of minder als het kostenlogboek korter loopt). Zelfde als op het scherm Accu.",
+    "eta_empty": "Leeg over",
+    "eta_full": "Vol over",
+    "eta_hm": "±{h} u {m} min",
+    "eta_m": "±{m} min",
+    "eta_days": "±{d} dagen",
+    "eta_at": "rond {time}",
+    "eta_title": "Bij het vermogen van nu, tot de ondergrens (met buffer) of de bovengrens. Een schatting: het vermogen verandert met het verbruik en het plan."
   },
   "next": {
     "title": "Volgende stap",

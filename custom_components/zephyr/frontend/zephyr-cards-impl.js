@@ -614,7 +614,14 @@ var Be = {
 			set_offline: "set offline",
 			unknown: "Nog geen gegevens van de set",
 			rte: "RTE {value}",
-			rte_title: "Round-trip efficiency: geleverd ÷ geladen, met de verandering in SoC verrekend, over de laatste 7 dagen (of minder als het kostenlogboek korter loopt). Zelfde als op het scherm Accu."
+			rte_title: "Round-trip efficiency: geleverd ÷ geladen, met de verandering in SoC verrekend, over de laatste 7 dagen (of minder als het kostenlogboek korter loopt). Zelfde als op het scherm Accu.",
+			eta_empty: "Leeg over",
+			eta_full: "Vol over",
+			eta_hm: "±{h} u {m} min",
+			eta_m: "±{m} min",
+			eta_days: "±{d} dagen",
+			eta_at: "rond {time}",
+			eta_title: "Bij het vermogen van nu, tot de ondergrens (met buffer) of de bovengrens. Een schatting: het vermogen verandert met het verbruik en het plan."
 		},
 		next: {
 			title: "Volgende stap",
@@ -1894,7 +1901,14 @@ var Be = {
 			set_offline: "set offline",
 			unknown: "No data from the set yet",
 			rte: "RTE {value}",
-			rte_title: "Round-trip efficiency: delivered ÷ charged, corrected for the change in SoC, over the last 7 days (or fewer if the cost log is shorter). Same as on the screen Accu."
+			rte_title: "Round-trip efficiency: delivered ÷ charged, corrected for the change in SoC, over the last 7 days (or fewer if the cost log is shorter). Same as on the screen Accu.",
+			eta_empty: "Empty in",
+			eta_full: "Full in",
+			eta_hm: "±{h} h {m} min",
+			eta_m: "±{m} min",
+			eta_days: "±{d} days",
+			eta_at: "around {time}",
+			eta_title: "At the power of now, to the lower limit (with buffer) or the upper limit. An estimate: the power changes with use and the plan."
 		},
 		next: {
 			title: "Next step",
