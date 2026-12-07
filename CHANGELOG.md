@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### 0.8.371 — Choose roof or shed per inverter
+- Settings, Solar power: each inverter gets a Roof / Shed toggle (stored as `solar_shed_entities`).
+- The house picture and the scheme show inverters chosen as shed at the shed, together with the Zendure set's own panels.
+- `now` gets `solar_external_shed_w`: the part of the external solar on the shed.
+
 ### 0.8.370 — Settings: chosen sensors under each other
 - A field with more sensors (meter counters, solar counters and power, …) lists the chosen sensors under each other, each with its name, the entity id below and a × to remove it. On a desktop the field is wider so a name fits on one line; on a phone it takes the full width.
 
