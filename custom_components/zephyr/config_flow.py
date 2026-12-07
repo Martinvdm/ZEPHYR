@@ -95,6 +95,7 @@ from .const import (
     CONF_SOLAR_FORECAST,
     CONF_SOLAR_MIN_ON,
     CONF_SOLAR_POWER,
+    CONF_SOLAR_SHED,
     CONF_SOLAR_START_POWER,
     CONF_SOLAR_START_WINDOW,
     CONF_SOLAR_STOP_DELAY,
@@ -691,6 +692,7 @@ class ZephyrOptionsFlow(OptionsFlow):
                     CONF_SOLAR_FORECAST,
                     CONF_SOLAR_ENERGY,
                     CONF_SOLAR_POWER,
+                    CONF_SOLAR_SHED,
                     CONF_EXCLUDED_ENERGY,
                     CONF_EXCLUDED_CLIMATE,
                     CONF_WORKDAY_ENTITY,
@@ -792,6 +794,11 @@ class ZephyrOptionsFlow(OptionsFlow):
                     selector.EntitySelectorConfig(domain="sensor", device_class=SensorDeviceClass.ENERGY, multiple=True)
                 ),
                 vol.Optional(CONF_SOLAR_POWER, description={"suggested_value": options.get(CONF_SOLAR_POWER)}): (
+                    selector.EntitySelector(
+                        selector.EntitySelectorConfig(domain="sensor", device_class=SensorDeviceClass.POWER, multiple=True)
+                    )
+                ),
+                vol.Optional(CONF_SOLAR_SHED, description={"suggested_value": options.get(CONF_SOLAR_SHED)}): (
                     selector.EntitySelector(
                         selector.EntitySelectorConfig(domain="sensor", device_class=SensorDeviceClass.POWER, multiple=True)
                     )

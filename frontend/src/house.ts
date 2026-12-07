@@ -541,8 +541,10 @@ export class ZephyrHouse extends LitElement {
     const ev = devices.find((d) => d.kind === "ev") ?? null;
     const floors = byFloor(devices.filter((d) => d.kind !== "ev"));
     const rest = Math.max(0, f.house - this.known(devices));
-    const roofW = now.solar_external_w ?? 0;
-    const shedW = now.solar_sets_w ?? 0;
+    // Inverters chosen as shed move from the roof to the shed (settings, Sources → Solar).
+    const shedExt = now.solar_external_shed_w ?? 0;
+    const roofW = Math.max(0, (now.solar_external_w ?? 0) - shedExt);
+    const shedW = (now.solar_sets_w ?? 0) + shedExt;
     const curtail = now.curtail?.active ? now.curtail : null;
     const floorW = (key: string): number =>
       (floors[key] ?? []).reduce((s, d) => s + (d.power_w ?? 0), 0);

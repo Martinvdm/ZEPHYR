@@ -153,6 +153,20 @@ async def test_panel_now_adds_inverters_the_sets_do_not_see(hass: HomeAssistant,
     snap = now_snapshot(hass, entry)
     assert snap["solar_external_w"] == 2000 and snap["solar_estimated"] is False
     assert snap["solar_w"] == sets_solar + 2000
+    assert not snap["solar_external_shed_w"]  # nothing on the shed
+
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        {
+            "p1_entity": P1,
+            "solar_power_entities": ["sensor.inverter_a", "sensor.inverter_b"],
+            "solar_shed_entities": ["sensor.inverter_b", "sensor.gone"],
+        },
+    )
+    await hass.async_block_till_done()
+    snap = now_snapshot(hass, entry)
+    assert snap["solar_external_w"] == 2000 and snap["solar_external_shed_w"] == 500
 
 
 async def test_more_air_conditioners_from_the_panel(

@@ -54,8 +54,11 @@ export function schemeValues(
   const known = shown.reduce((s, d) => s + (d.power_w ?? 0), 0);
   return {
     solar: f.solar,
-    roof: now.solar_external_w ?? 0,
-    shed: now.solar_sets_w ?? 0,
+    roof: Math.max(
+      0,
+      (now.solar_external_w ?? 0) - (now.solar_external_shed_w ?? 0),
+    ),
+    shed: (now.solar_sets_w ?? 0) + (now.solar_external_shed_w ?? 0),
     battery: f.battery,
     grid: f.grid,
     house: f.house,
