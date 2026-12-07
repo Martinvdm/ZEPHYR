@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### 0.8.352 — Settings: no P1 advice when it is followed already
+- Settings → Sources → Meter: the note that the P1 sensor only reports changes, with the advice to use the separate sensors for import and export, now shows only with *One sensor*. With two sensors that advice is already followed.
+
 ### 0.8.351 — Voorkeursset in de verdeler
 Bij meer dan één set kies je bij de opties een **voorkeursset**. Als één set genoeg is, doet die set het werk: hij levert als eerste en laadt als eerste. Is hij leeg, vol of op zijn maximum, dan neemt de volgende set het over. Vraagt het huis meer dan hij kan, dan schakelt de volgende binnen enkele seconden bij. De voorkeursset doet dan zoveel als hij kan, de andere set krijgt minstens zijn kleinste vermogen. ZEPHYR wisselt niet van de voorkeursset naar een andere set omdat die voller of leger is. Komt de voorkeursset terug nadat hij leeg of vol was, dan neemt hij het pas over als hij weer genoeg ruimte heeft, zodat er niet bij elk procent een start nodig is. *Gelijk vermogen* en *Alle sets tegelijk* gaan voor op de voorkeur. Zonder voorkeursset blijft alles zoals het was.
 
