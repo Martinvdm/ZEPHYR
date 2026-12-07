@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta
+from typing import Any
 
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.core import HomeAssistant, ServiceCall
@@ -22,6 +23,15 @@ SWITCH = "switch.export_limiter"
 NUMBER = "number.solaredge_active_power_limit"
 
 
+EXPORT_SWITCH = [{"id": "inverter_1", "kind": "export_limit", "entity": SWITCH}]
+LIMIT_5K = [{"id": "inverter_1", "kind": "limit", "entity": NUMBER, "rated_w": 5000}]
+
+
+async def _inverters(hass: HomeAssistant, entry: Any, items: list[dict[str, Any]], **options: Any) -> None:
+    hass.config_entries.async_update_entry(entry, options={**entry.options, "curtail_inverters": items, **options})
+    await hass.async_block_till_done()
+
+
 def _prices(hass: HomeAssistant, value: float) -> None:
     start = dt_util.now().replace(hour=0, minute=0, second=0, microsecond=0)
     raw = [{"start": start + timedelta(hours=h), "end": start + timedelta(hours=h + 1), "value": value} for h in range(24)]
@@ -33,7 +43,10 @@ def test_planner_counts_surplus_as_curtailed_only_when_something_curtails() -> N
     assert not planner_curtails({"curtail_negative": "curtail_off"})
     assert planner_curtails({"curtail_negative": "curtail_external"})
     assert not planner_curtails({"curtail_negative": "curtail_zephyr"})  # only the sets' own panels
-    assert planner_curtails({"curtail_negative": "curtail_zephyr", "curtail_switch": SWITCH})
+    assert planner_curtails({"curtail_negative": "curtail_zephyr", "curtail_inverters": EXPORT_SWITCH})
+    assert planner_curtails({"curtail_negative": "curtail_zephyr", "curtail_inverters": LIMIT_5K})
+    # A limit without a rated power cannot regulate.
+    assert not planner_curtails({"curtail_negative": "curtail_zephyr", "curtail_inverters": [{"kind": "limit", "entity": NUMBER}]})
 
 
 async def test_zephyr_blocks_export_and_turns_the_switch_on(
@@ -51,9 +64,10 @@ async def test_zephyr_blocks_export_and_turns_the_switch_on(
     _prices(hass, -0.50)  # even with saldering below zero
     result = await hass.config_entries.options.async_init(entry.entry_id)
     await hass.config_entries.options.async_configure(
-        result["flow_id"], {"p1_entity": P1, "price_entity": PRICE, "curtail_negative": "curtail_zephyr", "curtail_switch": SWITCH}
+        result["flow_id"], {"p1_entity": P1, "price_entity": PRICE, "curtail_negative": "curtail_zephyr"}
     )
     await hass.async_block_till_done()
+    await _inverters(hass, entry, EXPORT_SWITCH)
     await _run(hass, freezer, 10)  # P1 reporting
     await _switch(hass, True)  # live: ZEPHYR may write
     # Then a fake inverter switch (the switch services of HA would otherwise handle it).
@@ -63,7 +77,7 @@ async def test_zephyr_blocks_export_and_turns_the_switch_on(
     await _run(hass, freezer, 30)
     curtail = entry.runtime_data.curtail
     assert curtail.negative and curtail.export_blocked is True and curtail.sell is not None and curtail.sell < 0
-    assert ("turn_on", SWITCH) in calls, (curtail.switch, curtail.last_error)
+    assert ("turn_on", SWITCH) in calls, (curtail.inverters, curtail.last_error)
     await _run(hass, freezer, 20)
     assert any(props.get("gridReverse") == 2 for _, props in fake_sets.writes), fake_sets.writes
 
@@ -76,7 +90,7 @@ async def test_zephyr_blocks_export_and_turns_the_switch_on(
     assert not curtail.negative and curtail.export_blocked is False
     assert calls[-1] == ("turn_off", SWITCH)
     diag = await async_get_config_entry_diagnostics(hass, entry)
-    assert diag["curtail"]["mode"] == "curtail_zephyr" and diag["curtail"]["switch_set"] is True
+    assert diag["curtail"]["mode"] == "curtail_zephyr" and diag["curtail"]["inverters"][0]["kind"] == "export_limit"
 
 
 async def test_zephyr_limits_the_inverter_power(hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory) -> None:
@@ -99,12 +113,11 @@ async def test_zephyr_limits_the_inverter_power(hass: HomeAssistant, fake_sets: 
             "price_entity": PRICE,
             "solar_power_entities": ["sensor.inverter_power"],
             "curtail_negative": "curtail_zephyr",
-            "curtail_number": NUMBER,
-            "curtail_inverter_w": 5000,
             "curtail_in_shadow": True,  # shadow mode, but asked to curtail anyway
         },
     )
     await hass.async_block_till_done()
+    await _inverters(hass, entry, LIMIT_5K)
     hass.services.async_register("number", "set_value", set_value)
     hass.states.async_set(NUMBER, "100")
     await _run(hass, freezer, 30, watts=-1000.0)
@@ -152,11 +165,10 @@ async def test_shadow_mode_writes_nothing_to_the_inverter(hass: HomeAssistant, f
             "price_entity": PRICE,
             "solar_power_entities": ["sensor.inverter_power"],
             "curtail_negative": "curtail_zephyr",
-            "curtail_number": NUMBER,
-            "curtail_inverter_w": 5000,
         },
     )
     await hass.async_block_till_done()
+    await _inverters(hass, entry, LIMIT_5K)
     hass.services.async_register("number", "set_value", set_value)
     hass.states.async_set(NUMBER, "60")  # another system limits the inverter
     await _run(hass, freezer, 30, watts=-1000.0)
@@ -185,9 +197,10 @@ async def test_switch_follows_only_a_turn_of_the_price(hass: HomeAssistant, fake
     _prices(hass, -0.50)
     result = await hass.config_entries.options.async_init(entry.entry_id)
     await hass.config_entries.options.async_configure(
-        result["flow_id"], {"p1_entity": P1, "price_entity": PRICE, "curtail_negative": "curtail_zephyr", "curtail_switch": SWITCH}
+        result["flow_id"], {"p1_entity": P1, "price_entity": PRICE, "curtail_negative": "curtail_zephyr"}
     )
     await hass.async_block_till_done()
+    await _inverters(hass, entry, EXPORT_SWITCH)
     await _run(hass, freezer, 10)
     await _switch(hass, True)
     hass.services.async_register("switch", "turn_on", record)
@@ -218,9 +231,10 @@ async def test_own_switch_is_turned_off_after_going_back_to_shadow(
     _prices(hass, -0.50)
     result = await hass.config_entries.options.async_init(entry.entry_id)
     await hass.config_entries.options.async_configure(
-        result["flow_id"], {"p1_entity": P1, "price_entity": PRICE, "curtail_negative": "curtail_zephyr", "curtail_switch": SWITCH}
+        result["flow_id"], {"p1_entity": P1, "price_entity": PRICE, "curtail_negative": "curtail_zephyr"}
     )
     await hass.async_block_till_done()
+    await _inverters(hass, entry, EXPORT_SWITCH)
     await _run(hass, freezer, 10)
     await _switch(hass, True)
     hass.services.async_register("switch", "turn_on", record)
@@ -235,3 +249,96 @@ async def test_own_switch_is_turned_off_after_going_back_to_shadow(
     await _run(hass, freezer, 10)
     assert calls == ["turn_on", "turn_off"]  # its own switch is undone, then nothing more
     assert entry.runtime_data.curtail.export_blocked is False
+
+
+async def test_the_old_inverter_settings_become_the_list(hass: HomeAssistant) -> None:
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+    from custom_components.zephyr import async_migrate_entry
+    from custom_components.zephyr.const import DOMAIN
+
+    options = {"curtail_negative": "curtail_zephyr", "curtail_number": NUMBER, "curtail_inverter_w": 5000, "curtail_switch": SWITCH}
+    entry = MockConfigEntry(domain=DOMAIN, version=1, minor_version=6, options=options)
+    entry.add_to_hass(hass)
+    assert await async_migrate_entry(hass, entry)
+    assert entry.minor_version == 7
+    assert "curtail_number" not in entry.options and "curtail_switch" not in entry.options and "curtail_inverter_w" not in entry.options
+    assert entry.options["curtail_inverters"] == [
+        {"id": "inverter_1", "name": "", "kind": "limit", "entity": NUMBER, "rated_w": 5000.0},
+        {"id": "inverter_2", "name": "", "kind": "export_limit", "entity": SWITCH, "rated_w": None},
+    ]
+
+
+async def test_the_largest_limits_and_the_smallest_goes_off(
+    hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory, hass_ws_client: Any
+) -> None:
+    """A 3 kW limit inverter and a 2 kW one on a switch: the limit first, then the switch off, all back at a positive price."""
+    small = "switch.shed_inverter"
+    values: list[float] = []
+    calls: list[str] = []
+
+    async def set_value(call: ServiceCall) -> None:
+        values.append(call.data["value"])
+        hass.states.async_set(NUMBER, str(call.data["value"]))
+
+    async def record(call: ServiceCall) -> None:
+        calls.append(call.service)
+        hass.states.async_set(small, "on" if call.service == "turn_on" else "off")
+
+    client = await hass_ws_client(hass)
+    await hass.config.async_set_time_zone("Europe/Amsterdam")
+    freezer.move_to(datetime(2026, 11, 25, 11, 59, 50, tzinfo=dt_util.get_default_time_zone()))
+    entry = await _install_with_p1(hass, fake_sets)
+    hass.states.async_set("sensor.inverter_power", "4000", {"unit_of_measurement": "W"})
+    hass.states.async_set(NUMBER, "100")
+    hass.states.async_set(small, "on")
+    _prices(hass, -0.50)
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        {
+            "p1_entity": P1,
+            "price_entity": PRICE,
+            "solar_power_entities": ["sensor.inverter_power"],
+            "curtail_negative": "curtail_zephyr",
+            "curtail_in_shadow": True,
+            "curtail_switch_off": True,
+        },
+    )
+    await hass.async_block_till_done()
+    await client.send_json_auto_id(
+        {
+            "type": "zephyr/curtail/inverters/update",
+            "inverters": [
+                {"name": "Schuur", "kind": "switch", "entity": small, "rated_w": 2000},
+                {"name": "Dak", "kind": "limit", "entity": NUMBER, "rated_w": 3000},
+            ],
+        }
+    )
+    reply = (await client.receive_json())["result"]
+    assert reply["ok"] and reply["inverters"] == ["inverter_1", "inverter_2"]
+    await hass.async_block_till_done()
+    hass.services.async_register("number", "set_value", set_value)
+    hass.services.async_register("switch", "turn_on", record)
+    hass.services.async_register("switch", "turn_off", record)
+    curtail = entry.runtime_data.curtail
+    curtail._charge_room = lambda: 0.0  # type: ignore[method-assign]  # full sets: no room to charge
+    assert curtail.regulator is not None and curtail.regulator.entity == NUMBER
+    # 800 W export: the limit takes it, the switch stays on.
+    await _run(hass, freezer, 40, watts=-800.0)
+    assert values and values[-1] < 100 and calls == []
+    # 4 kW export: the limit goes to 0 %, and after a minute the small one off.
+    await _run(hass, freezer, 120, watts=-4000.0)
+    assert values[-1] == 0 and calls == ["turn_off"]
+    now = now_snapshot(hass, entry)["curtail"]
+    by_name = {i["name"]: i for i in now["inverters"]}
+    assert by_name["Schuur"]["off"] and by_name["Schuur"]["curtailed"] and by_name["Dak"]["role"] == "regulator"
+    diag = await async_get_config_entry_diagnostics(hass, entry)
+    assert all(i["entity"] is None for i in diag["curtail"]["inverters"]) and diag["curtail"]["off"] == ["inverter_1"]
+    # A positive price: all back.
+    _prices(hass, 0.10)
+    freezer.move_to(datetime(2026, 11, 25, 12, 15, 4, tzinfo=dt_util.get_default_time_zone()))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    await _run(hass, freezer, 20, watts=0.0)
+    assert values[-1] == 100 and calls[-1] == "turn_on" and not curtail.shedder.off
