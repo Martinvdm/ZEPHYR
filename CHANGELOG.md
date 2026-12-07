@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### 0.8.348 — Accu: a calibrating set is clear at a glance
+- When a set calibrates by itself (Zendure `socStatus` 1), its card says *Calibrating* instead of Standby, with a block under the charge bar: since when, a bar up to the latest time delivering resumes, and what it means (no delivering, charging allowed).
+- The top row gets a *Calibration* tile while any set calibrates. With more sets, the small set card shows one line.
+- *Batteries in the set* keeps one grey line: a battery may rest or show another state of charge while the set calibrates.
+
 ### 0.8.347 — Geen reparatie over onleesbare prijzen bij het opstarten
 Bij een herstart heeft de prijssensor van HA's eigen Nord Pool al een waarde voordat ZEPHYR de prijzen per kwartier kan opvragen. Daardoor verscheen kort de reparatie "Prijzen van … niet leesbaar". ZEPHYR maakt die reparatie nu pas aan als de prijzen 10 minuten achter elkaar onleesbaar blijven. Worden ze in de tussentijd leesbaar, dan komt er geen melding.
 
