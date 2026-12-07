@@ -548,14 +548,6 @@
     "pack_added_capacity_fixed": {
       "title": "Set {number}: pack erbij, maar de capaciteit is met de hand ingevuld",
       "description": "Set {number} heeft nu {new} packs in plaats van {old}. De capaciteit staat met de hand op {override} kWh, dus ZEPHYR telt de nieuwe pack niet mee. Volgens de packs: {measured} kWh. Maak de capaciteit leeg of pas hem aan onder Instellingen → Sets → set {number}."
-    },
-    "price_source_supplier": {
-      "title": "Prijssensor van een leverancier vervangen door de marktprijs",
-      "description": "De prijssensor {entity} is de all-in prijs van je leverancier. ZEPHYR heeft de kale marktprijs nodig en rekent de prijs van je leverancier zelf uit; anders tellen opslag, energiebelasting en btw dubbel en heeft de planner geen prijzen vooruit. ZEPHYR gebruikt nu {new}. Kies je leverancier onder Instellingen → Tarieven. Een andere bron kies je onder Instellingen → Bronnen → Prijzen."
-    },
-    "price_source_supplier_none": {
-      "title": "Prijssensor van een leverancier: geen marktprijs gevonden",
-      "description": "De prijssensor {entity} is de all-in prijs van je leverancier. ZEPHYR heeft de kale marktprijs nodig en vond er geen. Installeer Nord Pool, ENTSO-e of EnergyZero en kies die onder Instellingen → Bronnen → Prijzen. Tot dan maakt de planner geen plan."
     }
   },
   "options": {
@@ -751,8 +743,7 @@
       "p1_missing": "Kies een P1-sensor.",
       "p1_pair_incomplete": "Kies zowel de sensor voor afname als die voor teruglevering.",
       "p1_pair_same": "Afname en teruglevering moeten twee verschillende sensoren zijn.",
-      "excluded_needs_counter": "Een klimaat-entiteit van de airco werkt alleen samen met de energieteller. Kies de teller of maak de klimaat-entiteit leeg.",
-      "supplier_all_in": "Dit is de all-in prijs van je leverancier. ZEPHYR heeft de kale marktprijs nodig (Nord Pool, ENTSO-e of EnergyZero) en rekent de prijs van je leverancier zelf uit. Kies een marktbron en bij Tarieven je leverancier."
+      "excluded_needs_counter": "Een klimaat-entiteit van de airco werkt alleen samen met de energieteller. Kies de teller of maak de klimaat-entiteit leeg."
     }
   },
   "selector": {

@@ -678,11 +678,6 @@ class ZephyrOptionsFlow(OptionsFlow):
                 errors["base"] = "p1_missing"
             if not errors and user_input.get(CONF_EXCLUDED_CLIMATE) and not user_input.get(CONF_EXCLUDED_ENERGY):
                 errors["base"] = "excluded_needs_counter"
-            if not errors and user_input.get(CONF_PRICE_ENTITY):
-                from .price_sources import is_supplier
-
-                if is_supplier(self.hass, user_input[CONF_PRICE_ENTITY]):
-                    errors[CONF_PRICE_ENTITY] = "supplier_all_in"  # a supplier's all-in price, not the market
             if not errors:
                 data = {**self.config_entry.options, **user_input}
                 for key in (

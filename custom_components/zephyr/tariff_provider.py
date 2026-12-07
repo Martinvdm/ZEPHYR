@@ -123,7 +123,7 @@ class TariffProvider:
     def __init__(self, hass: HomeAssistant, entry_id: str, options: Mapping[str, Any]) -> None:
         self.hass = hass
         self.entry_id = entry_id
-        self.supplier: str = options.get(CONF_TARIFF_SUPPLIER) or TARIFF_OWN
+        self.supplier: str = self._supplier(options)
         self.user = user_values(options)
         self.fixed = fixed_values(options)
         self.offpeak_from = int(options.get(CONF_TARIFF_OFFPEAK_FROM) or 23)
@@ -153,13 +153,29 @@ class TariffProvider:
         self._store: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry_id}.tariff_table_v2")
         self._old_store: Store[dict[str, Any]] = Store(hass, 1, f"{DOMAIN}.{entry_id}.tariff_table")
 
+    def _supplier(self, options: Mapping[str, Any]) -> str:
+        """The chosen supplier; none or own tariffs with a supplier's price sensor (Tibber …):
+        that supplier (OPDRACHT-prijsbron-all-in-dubbel, new decision §4)."""
+        chosen = options.get(CONF_TARIFF_SUPPLIER) or TARIFF_OWN
+        self.from_sensor = False
+        if chosen != TARIFF_OWN:
+            return str(chosen)
+        from .const import CONF_PRICE_ENTITY
+        from .price_sources import table_supplier
+
+        own = table_supplier(self.hass, options.get(CONF_PRICE_ENTITY))
+        if own is None:
+            return TARIFF_OWN
+        self.from_sensor = True
+        return own
+
     @property
     def core_supplier(self) -> str:
         return CUSTOM if self.supplier == TARIFF_OWN else self.supplier
 
     def apply_options(self, options: Mapping[str, Any]) -> None:
         """Supplier or margins changed without a reload (UI-7)."""
-        self.supplier = options.get(CONF_TARIFF_SUPPLIER) or TARIFF_OWN
+        self.supplier = self._supplier(options)
         self.user = user_values(options)
         self.fixed = fixed_values(options)
         self.offpeak_from = int(options.get(CONF_TARIFF_OFFPEAK_FROM) or 23)
