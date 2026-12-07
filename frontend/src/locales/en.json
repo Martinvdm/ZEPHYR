@@ -55,7 +55,14 @@
     "set_offline": "set offline",
     "unknown": "No data from the set yet",
     "rte": "RTE {value}",
-    "rte_title": "Round-trip efficiency: delivered ÷ charged, corrected for the change in SoC, over the last 7 days (or fewer if the cost log is shorter). Same as on the screen Accu."
+    "rte_title": "Round-trip efficiency: delivered ÷ charged, corrected for the change in SoC, over the last 7 days (or fewer if the cost log is shorter). Same as on the screen Accu.",
+    "eta_empty": "Empty in",
+    "eta_full": "Full in",
+    "eta_hm": "±{h} h {m} min",
+    "eta_m": "±{m} min",
+    "eta_days": "±{d} days",
+    "eta_at": "around {time}",
+    "eta_title": "At the power of now, to the lower limit (with buffer) or the upper limit. An estimate: the power changes with use and the plan."
   },
   "next": {
     "title": "Next step",

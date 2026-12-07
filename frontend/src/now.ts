@@ -214,3 +214,34 @@ export function nowFlows(
     ? flows(now.solar_w, now.grid_measured_w ?? null, now.battery_w, excludedW)
     : flows(now.solar_w, now.grid_w, nowBattery(now), excludedW);
 }
+
+/** Below this the battery counts as standing still: no "empty in" or "full in" (W). */
+const ETA_MIN_W = 50;
+
+/**
+ * How long until the battery is empty (delivering) or full (charging) at the power of now
+ * (Accu card). Empty = the lower limit plus the buffer, where normal delivering stops; full = the
+ * upper limit. Null when it stands still, the numbers are missing, or it is already there.
+ */
+export function batteryEta(now: {
+  soc: number | null;
+  battery_w: number | null;
+  capacity_kwh: number | null;
+  min_soc: number;
+  max_soc: number;
+  buffer_pct?: number;
+}): { kind: "empty" | "full"; minutes: number } | null {
+  const { soc, battery_w: w, capacity_kwh: cap } = now;
+  if (soc === null || w === null || cap === null || cap <= 0) return null;
+  if (Math.abs(w) < ETA_MIN_W) return null;
+  const charging = w > 0;
+  const target = charging
+    ? now.max_soc
+    : now.min_soc + Math.max(0, now.buffer_pct ?? 0);
+  const kwh = (Math.abs(target - soc) / 100) * cap;
+  if ((charging ? target - soc : soc - target) <= 0 || kwh <= 0) return null;
+  return {
+    kind: charging ? "full" : "empty",
+    minutes: Math.round((kwh / (Math.abs(w) / 1000)) * 60),
+  };
+}
