@@ -2512,9 +2512,16 @@ export class ZephyrSettings extends LitElement {
     </li>`;
   }
 
-  /** Under *P1-meting*: the sensor only reports a change (nothing is switched automatically). */
+  /**
+   * Under *P1-meting*: the sensor only reports a change (nothing is switched automatically). Only
+   * with one sensor: the advice is the two DSMR sensors; with those chosen it is followed already.
+   */
   private p1Notice(f: SettingField): TemplateResult | typeof nothing {
-    if (f.key !== "p1_source" || !this.view?.p1_reports_on_change_only)
+    if (
+      f.key !== "p1_source" ||
+      !this.view?.p1_reports_on_change_only ||
+      this.shown(f) !== "single"
+    )
       return nothing;
     return html`<span class="warnline" role="note"
       >${this.tr("settings.p1_on_change")}</span
