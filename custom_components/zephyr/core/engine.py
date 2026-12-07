@@ -24,7 +24,7 @@ from .controller import ControllerInput, ZeroMeterController
 from .counters import SetCounters
 from .device_table import charging_allowed_by_temperature, cold_startup_time, delivering_allowed_by_temperature, startup_time
 from .distributor import FAST, NORMAL, PLANNED, Distributor, DistSet
-from .excluded_load import exclusion_for_controller
+from .excluded_load import ExclusionAligner, exclusion_for_controller
 from .grid_filter import GridFilter
 from .grid_guard import NOMINAL_V, PHASES, GridGuard, PhaseReading
 from .models import AcMode, GridReverse, SetReport
@@ -425,6 +425,11 @@ class ZephyrEngine:
         self.tally_measured = GridTally()
         self._plan: PlanAction | None = None
         self._excluded_load = 0.0
+        self.aligner = ExclusionAligner()
+        """The excluded load lined up with the P1 (OPDRACHT-niet-uit-accu-sync-met-p1)."""
+        self._aligned = 0.0
+        self._battery_last = 0.0
+        self._stepped = False
         self._excluded_now = 0.0
         """W of the excluded load taken out of the P1 in the last zero-meter step (B41)."""
         self._plan_l_seen = -1e9
@@ -613,7 +618,12 @@ class ZephyrEngine:
         if changed or self._p1_interval is None or self._p1_sample_at is None or now - self._p1_sample_at >= self._p1_interval:
             self._p1_seq += 1
             self._p1_sample_at = now
-            self.grid_filter.update(now, value)
+            # §1: the exclusion is taken out before the filter, lined up with this P1 (§2): the
+            # filter and the controller see the same, and an appliance that steps with the P1
+            # gives no step.
+            if self._stepped:  # the meter is known from a step
+                self._aligned = self.aligner.update(now, self._excluded_load, value - self._battery_last)
+            self.grid_filter.update(now, value - self._aligned)
         self._p1_value = value
         self._p1_measured = measured
         self._p1_at = now
@@ -656,6 +666,7 @@ class ZephyrEngine:
         self._plan = plan_action if self.mode is Mode.FORECAST else None
         self._excluded_load = max(0.0, excluded_load)
         self._excluded_now = 0.0
+        self._stepped = True
         if self._plan is PlanAction.HOLD:
             self._price_block = Reason(ReasonCode.PLAN_HOLD)
         elif self._plan is PlanAction.HOLD_EXPORT:
@@ -1410,17 +1421,23 @@ class ZephyrEngine:
             return power, Reason(ReasonCode.RECHARGE_MIN, {"power": power})
 
         battery = sum(v.report.ac_exchange for v in usable if v.report is not None)
+        self._battery_last = battery
+        # B41: the part of the excluded load the battery would deliver for stays on the grid. It is
+        # already out of the filtered P1 (lined up with it): ``grid`` is without it.
+        self._aligned = self.aligner.update(now, self._excluded_load, self._p1_value - battery)
         grid = self._controller_grid(now, battery)
-        # B41: the part of the excluded load the battery would deliver for stays on the grid.
-        excluded = exclusion_for_controller(self._excluded_load, grid, battery)
+        excluded = exclusion_for_controller(self._aligned, self._p1_value, battery)
         self._excluded_now = excluded
+        if self._p1_value > 0 and grid < 0 and excluded > 0 and self.aligner.at_edge(now):
+            # §3: a "surplus" made by the exclusion alone (the meter takes the P1 in) is none.
+            grid = 0.0
         pulsing = self._pulsing(now, battery, deliver, solar_to_grid)
         if pulsing is not None:
             return pulsing
         out = self.controller.step(
             ControllerInput(
                 now=now,
-                grid_power=grid - excluded,
+                grid_power=grid,
                 battery_power=battery,
                 max_charge=charge,
                 max_deliver=deliver,
@@ -1808,8 +1825,9 @@ class ZephyrEngine:
         filtered = self.grid_filter.value(now)
         assert self._p1_value is not None
         charging_side = battery > 0 or self.controller.charging_side
-        value = self._p1_value if filtered is None or (charging_side and self.grid_filter.holding) else filtered
-        self._count_peak(now, self._p1_value - value)
+        raw = self._p1_value - self._aligned
+        value = raw if filtered is None or (charging_side and self.grid_filter.holding) else filtered
+        self._count_peak(now, raw - value)
         if not self._align_p1:
             return value
         # Live: the grid as it was when the set's report was made (see ``set_live``).
@@ -1827,6 +1845,11 @@ class ZephyrEngine:
     def p1_now(self) -> float | None:
         """Latest grid power as measured by the P1 (W, + import): unfiltered, without the twin."""
         return self._p1_measured
+
+    @property
+    def excluded_raw(self) -> float:
+        """The excluded meter(s) as given (W), before lining up with the P1."""
+        return self._excluded_load
 
     @property
     def excluded_now(self) -> float:
