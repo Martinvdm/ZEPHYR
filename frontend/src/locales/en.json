@@ -677,6 +677,11 @@
         "help": "The forecast at the level of the last real prices.",
         "more": "A forecast from yesterday can be a day too dear or too cheap. ZEPHYR measures the difference between the last 6 hours of real prices and what the forecast said for those hours, and shifts the forecast by it: the full difference at the first unknown quarter, nothing after 24 hours. So there is no step at midnight. Off: ZEPHYR only measures whether it would help (diagnostics: mean_error_anchored)."
       },
+      "price_forecast_epex": {
+        "label": "Measure EpexPredictor",
+        "help": "An extra price forecast, measured only.",
+        "more": "EpexPredictor is an open-source forecast of the EPEX price from weather, wind and sun (github.com/b3nn0/EpexPredictor). On: ZEPHYR asks its free public service every 6 hours and keeps one run a day. Diagnose shows it next to jeroen.nl and DynTarNL, measured on the same quarters. The planner does not use it. After 14 days you see which source works best. The service gives no guarantee and may stop."
+      },
       "p1_l1_entity": {
         "label": "Power phase L1",
         "help": "Optional: power on phase L1. With two P1 sensors, the import on L1.",

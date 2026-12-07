@@ -306,6 +306,34 @@ def parse_dyntarnl(response: Mapping[str, Any] | None) -> Forecast:
     return out
 
 
+def parse_epex(response: Mapping[str, Any] | None, fetched: datetime) -> Forecast:
+    """The forecast quarters from EpexPredictor's ``/prices`` (``unit=EUR_PER_KWH``, documented in
+    its OpenAPI): ``prices`` with ``startsAt`` and ``total`` per quarter, and ``knownUntil``, the
+    end of the known prices. Quarters from ``knownUntil`` on are the forecast; the ones before are
+    ``published`` (to check that the price is the bare market price). No band: low = high = market.
+    """
+    out = Forecast(made=fetched)
+    if not isinstance(response, Mapping) or not isinstance(response.get("prices"), list):
+        out.readable = False
+        out.issues.append("no_prices")
+        return out
+    known_until = _time(response.get("knownUntil"))
+    for row in response["prices"]:
+        if not isinstance(row, Mapping):
+            continue
+        start, value = _time(row.get("startsAt")), _float(row.get("total"))
+        if start is None or value is None:
+            continue
+        if known_until is not None and start < known_until:
+            out.published.append((start, value))
+            continue
+        out.slots.append(ForecastSlot(start=start, end=start + QUARTER, market=value, low=value, high=value, band=False))
+    out.slots.sort(key=lambda s: s.start)
+    if known_until is None:
+        out.issues.append("no_known_until: all quarters taken as forecast")
+    return out
+
+
 def converted(forecast: Forecast, convert: Any) -> Forecast:
     """``forecast`` with ``convert(value)`` applied to market, low and high (OPDRACHT-prijsverwachting
     §2.1: back to the bare market price)."""

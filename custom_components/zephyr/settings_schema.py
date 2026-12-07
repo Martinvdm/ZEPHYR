@@ -68,6 +68,7 @@ from .const import (
     CONF_PRICE_FORECAST_ANCHOR,
     CONF_PRICE_FORECAST_DAYS,
     CONF_PRICE_FORECAST_ENTITY,
+    CONF_PRICE_FORECAST_EPEX,
     CONF_PRICE_FORECAST_MODE,
     CONF_PRICE_FORECAST_VALUE,
     CONF_SOLAR_ENERGY,
@@ -255,6 +256,8 @@ FIELDS: Final[tuple[Field, ...]] = (
     Field(CONF_PRICE_FORECAST_DAYS, "sources", "number", 1, "d", 0, 2, 1, show_if=_HAS_FORECAST, section="prices"),
     Field(CONF_PRICE_FORECAST_VALUE, "sources", "select", "low", options=("low", "mid"), show_if=_HAS_FORECAST, section="prices"),
     Field(CONF_PRICE_FORECAST_ANCHOR, "sources", "bool", False, show_if=_HAS_FORECAST, section="prices"),
+    # EpexPredictor as an extra forecast, only measured (compare_all); asks its public API when on.
+    Field(CONF_PRICE_FORECAST_EPEX, "sources", "bool", False, section="prices"),
     Field(CONF_SOLAR_ENERGY, "sources", "entities", device_class="energy", optional=True, reload=True, section="solar"),
     Field(CONF_SOLAR_POWER, "sources", "entities", device_class="power", optional=True, section="solar"),
     # OPDRACHT-zonneladen-instelbaar: charging from solar starts and stops calmly; 0 = off. Live (1-12: under Sources → Solar).
