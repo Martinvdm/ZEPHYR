@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### 0.8.351 — Voorkeursset in de verdeler
+Bij meer dan één set kies je bij de opties een **voorkeursset**. Als één set genoeg is, doet die set het werk: hij levert als eerste en laadt als eerste. Is hij leeg, vol of op zijn maximum, dan neemt de volgende set het over. Vraagt het huis meer dan hij kan, dan schakelt de volgende binnen enkele seconden bij. De voorkeursset doet dan zoveel als hij kan, de andere set krijgt minstens zijn kleinste vermogen. ZEPHYR wisselt niet van de voorkeursset naar een andere set omdat die voller of leger is. Komt de voorkeursset terug nadat hij leeg of vol was, dan neemt hij het pas over als hij weer genoeg ruimte heeft, zodat er niet bij elk procent een start nodig is. *Gelijk vermogen* en *Alle sets tegelijk* gaan voor op de voorkeur. Zonder voorkeursset blijft alles zoals het was.
+
+Ook opgelost: wijzigingen van *Minimaal verschil om te wisselen*, *Alle sets tegelijk* en *Gelijk vermogen* in het paneel werkten pas na een herstart van ZEPHYR. Ze gelden nu meteen.
+
+### 0.8.350 — Settings and Accu: preferred set, clearer distributor options
+- Settings → Battery and limits: a *Preferred set* choice above the options for more sets (None, or Set n · product). Only shown with more than one set, or when a value is set.
+- *Equal power per set* and *Let all sets work together* warn when switched on with a preferred set: they take precedence.
+- Clearer texts with an example for every distributor option. *Switch between sets at* is now *Minimum difference to swap*; *All sets active* is now *Let all sets work together*.
+- Accu: with a preferred set, its card says *★ first* and the others *after*. With more sets, the top row shows the distributor's order for delivering and charging.
+
 ### 0.8.349 — Kalibratie van de set vastleggen
 Als een set zelf kalibreert (socStatus 1), legt ZEPHYR die periode vast. Per periode bewaart het:
 
