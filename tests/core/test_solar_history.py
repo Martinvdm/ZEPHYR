@@ -50,12 +50,17 @@ def test_forecast_totals_and_hourly_production() -> None:
     assert row["actual_kwh"] == 2.0 and row["hours_measured"] == 24 and row["forecast_kwh"] == 4.0
 
 
-def test_counter_drop_gives_no_value_and_old_days_are_pruned() -> None:
+def test_a_counter_that_starts_again_counts_from_0_and_old_days_are_pruned() -> None:
     h = SolarHistory()
     h.record_counter("2025-01-01", 0, 1.0)
     h.record_counter("2026-11-24", 5, 100.0)
-    h.record_counter("2026-11-24", 6, 2.0)  # new meter
-    assert 5 not in h.production_per_hour("2026-11-24")
+    h.record_counter("2026-11-24", 6, 2.0)  # new meter: from 0
+    h.record_counter("2026-11-24", 7, 2.5)
+    h.record_counter("2026-11-24", 8, 9000.0)
+    h.record_counter("2026-11-24", 9, 31.0)  # a total of counters, one started again: not 31 kWh of sun
+    h.record_counter("2026-11-24", 10, 31.5)
+    per_hour = h.production_per_hour("2026-11-24")
+    assert per_hour[5] == 2.0 and per_hour[6] == 0.5 and per_hour[8] == 0.0 and per_hour[9] == 0.5
     assert "2025-01-01" not in h.days
     assert SolarHistory.from_dict(h.as_dict()).days == h.days
 
@@ -163,3 +168,25 @@ def test_the_day_total_uses_each_period_length() -> None:
     assert h.record_forecast("2026-12-07", "2026-12-06T23:00:30+01:00", "energy:forecast_solar", periods)
     assert h.days["2026-12-07"]["forecast"]["total_kwh"] == pytest.approx(4.02)
     assert h.days["2026-12-07"]["forecast"]["period_hours"] == 1.0
+
+
+def test_a_counter_of_today_is_a_reset_and_a_one_off_0_a_glitch() -> None:
+    """OPDRACHT-zonteller-dagreset: an inverter's counter of today goes 0.721 → 0.0 at 04:30 local and
+    then rises from 0; a whole day of hours. A single 0 between two equal readings is left out."""
+    h = SolarHistory()
+    readings = {0: 0.721, 1: 0.721, 2: 0.721, 3: 0.721, 4: 0.721, 5: 0.0, 6: 0.0, 7: 0.0, 8: 0.05, 9: 0.12}
+    for hour in range(10, 24):
+        readings[hour] = 0.12 + (hour - 9) * 0.1
+    for hour, value in readings.items():
+        h.record_counter("2026-12-07", hour, value)
+    h.record_counter("2026-12-08", 0, readings[23])
+    per_hour = h.production_per_hour("2026-12-07")
+    assert len(per_hour) == 24 and per_hour[4] == 0.0 and per_hour[7] == 0.05
+    row = next(r for r in h.summary() if r["day"] == "2026-12-07")
+    assert row["actual_kwh"] == pytest.approx(readings[23]) and row["hours_measured"] == 24
+
+    g = SolarHistory()
+    for hour, value in {9: 5.0, 10: 5.4, 11: 0.0, 12: 6.1, 13: 6.5}.items():
+        g.record_counter("2026-12-07", hour, value)
+    glitch = g.production_per_hour("2026-12-07")
+    assert glitch[10] == 0.0 and glitch[11] == pytest.approx(0.7) and sum(glitch.values()) == pytest.approx(1.5)

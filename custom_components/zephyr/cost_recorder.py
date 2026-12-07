@@ -43,7 +43,7 @@ from .core.costs import (
     Summary,
     add_to_day,
     counter_delta,
-    counter_keeps_basis,
+    counter_step,
     evaluate,
     quarter_status,
     refresh_content,
@@ -182,6 +182,8 @@ class CostRecorder:
         """Start of the last closed quarter: quarters after it up to the next close were missed."""
         self._gap_log: list[dict[str, Any]] = []
         self.counter_glitches: deque[dict[str, Any]] = deque(maxlen=20)
+        self.counter_resets: deque[dict[str, Any]] = deque(maxlen=20)
+        """Counters that started again from a lower value (a reset, not a glitch)."""
         """Counter readings that went back or jumped (OPDRACHT-teller-sprong), for the diagnostics."""
         self.fill_version = FILL_VERSION
         self.repaired: dict[str, Any] | None = None
@@ -322,27 +324,31 @@ class CostRecorder:
         self.hass.async_create_task(self.async_close(quarter_floor(now)), "zephyr: close cost quarter")
 
     def _counter_sum(self, entities: Iterable[str], boundary: datetime, previous: datetime) -> float | None:
-        """Sum of the counter deltas since ``previous``; None when one is unknown. Stores the new readings."""
+        """Sum of the counter deltas since ``previous``; None when one is unknown. Stores the new readings.
+
+        A drop is held one quarter (``counter_step``): back at the old reading it was a glitch
+        (noted, not counted); still low or rising from the low value it was a reset, such as a
+        counter of today that starts at 0 every night (OPDRACHT-zonteller-dagreset).
+        """
         total: float | None = 0.0
         for entity in entities:
             reading = _counter_kwh(self.hass.states.get(entity))
             stored = self.counters.get(entity)
-            basis = stored[1] if stored and stored[0] == previous.isoformat() else None
-            follows = basis is not None
-            delta = counter_delta(basis, reading) if follows else None
-            if basis is not None and counter_keeps_basis(basis, reading):
-                # Unknown, 0 or a step back (no reset): this quarter is filled, the old reading
-                # stays the basis, so the counter coming back adds nothing (OPDRACHT-teller-sprong).
-                self.counters[entity] = [boundary.isoformat(), basis]
-                if reading is not None:
-                    self._note_counter_glitch(entity, boundary, basis, reading)
-            elif reading is not None:
-                if basis is not None and delta is None:
-                    self._note_counter_glitch(entity, boundary, basis, reading)
-                self.counters[entity] = [boundary.isoformat(), reading]
-            else:
+            follows = stored is not None and stored[0] == previous.isoformat()
+            basis = stored[1] if stored is not None and follows else None
+            dropped = stored[2] if stored is not None and follows and len(stored) > 2 else None
+            step = counter_step(basis, dropped, reading)
+            if step.kind in ("glitch", "step_back") and dropped is not None and basis is not None:
+                self._note_counter_glitch(entity, boundary, basis, dropped)
+            elif step.kind == "jump" and basis is not None and reading is not None:
+                self._note_counter_glitch(entity, boundary, basis, reading)
+            elif step.kind == "reset" and basis is not None and reading is not None:
+                self._note_counter_reset(entity, boundary, basis, reading)
+            if step.basis is None:
                 self.counters.pop(entity, None)
-            total = None if total is None or delta is None else total + delta
+            else:
+                self.counters[entity] = [boundary.isoformat(), step.basis, *([step.dropped] if step.dropped is not None else [])]
+            total = None if total is None or step.delta is None else total + step.delta
         return total
 
     async def async_close(self, boundary: datetime) -> dict[str, Any] | None:
@@ -1112,6 +1118,12 @@ class CostRecorder:
             total += delta
         return total
 
+    def _note_counter_reset(self, entity: str, boundary: datetime, before: float, reading: float) -> None:
+        """A counter that started again from a lower value (a counter of today at night): counted on."""
+        self.counter_resets.append(
+            {"time": boundary.isoformat(), "entity": entity, "before": round(before, 3), "reading": round(reading, 3)}
+        )
+
     def _note_counter_glitch(self, entity: str, boundary: datetime, before: float, reading: float) -> None:
         """A counter that went back or jumped: the quarter is filled; kept for the diagnostics."""
         self.counter_glitches.append(
@@ -1767,6 +1779,7 @@ class CostRecorder:
             "self_use": {**self.self_use, "used_w": self.self_use_w()[0], "source": self.self_use_w()[1]},
             "missed_quarters": self._gap_log[-10:],
             "counter_glitches": list(self.counter_glitches),
+            "counter_resets": list(self.counter_resets),
             "price_check": self.price_check,
             "prices_replaced": list(self.prices_replaced),
             "history_filled": self.repaired,

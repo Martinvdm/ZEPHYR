@@ -39,7 +39,7 @@ async def test_the_total_sums_wh_and_kwh_and_is_unknown_when_one_is(hass: HomeAs
     hass.states.async_set(B, "unavailable", ENERGY)
     assert solar_counter_total(hass, [A, B]) is None  # no partial sum
     assert solar_counter_total(hass, []) is None
-    assert counters_view(hass, [A, B]) == {"count": 2, "valid": [True, False], "own_skipped": 0}
+    assert counters_view(hass, [A, B]) == {"count": 2, "valid": [True, False], "own_skipped": 0, "daily": [False, False]}
 
 
 async def test_one_counter_unavailable_gives_no_observation_and_no_hour(
@@ -88,3 +88,21 @@ async def test_the_quarter_counts_both_counters_and_a_reset_of_one(
     await _run(hass, freezer, 900)
     value = costs.current[-1]["solar_ext_kwh"]
     assert value is not None and 0.0 <= value < 1.0
+
+
+async def test_a_counter_of_today_is_recognised(hass: HomeAssistant) -> None:
+    """OPDRACHT-zonteller-dagreset §2: id, name, last_reset or state_class total; a lifetime counter not."""
+    from custom_components.zephyr.solar_counters import counters_view, looks_daily
+
+    energy = {"device_class": "energy", "unit_of_measurement": "kWh", "state_class": "total_increasing"}
+    hass.states.async_set("sensor.sma_vandaag", "0.7", energy)
+    hass.states.async_set("sensor.pv_yield", "3.1", {**energy, "friendly_name": "PV yield today"})
+    hass.states.async_set("sensor.meter_total", "3.1", {**energy, "state_class": "total", "last_reset": "2026-12-07T00:00:00+00:00"})
+    hass.states.async_set("sensor.sma_total_yield", "5559.2", {**energy, "friendly_name": "SMA Total yield"})
+    assert [looks_daily(hass, e) for e in ("sensor.sma_vandaag", "sensor.pv_yield", "sensor.meter_total", "sensor.sma_total_yield")] == [
+        True,
+        True,
+        True,
+        False,
+    ]
+    assert counters_view(hass, ["sensor.sma_vandaag", "sensor.sma_total_yield"])["daily"] == [True, False]

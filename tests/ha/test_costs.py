@@ -537,6 +537,8 @@ async def test_solar_counter_glitch_counts_nothing(hass: HomeAssistant, fake_set
     hass.states.async_set(solar, "5559.4", ENERGY)  # a step back by rounding
     await _run(hass, freezer, 900)
     assert costs.current[-1]["solar_ext_kwh"] < 1.0
+    hass.states.async_set(solar, "5559.6", ENERGY)  # on again (a step back is held one quarter)
+    await _run(hass, freezer, 900)
     diag = await async_get_config_entry_diagnostics(hass, entry)
     assert [g["reading"] for g in diag["costs"]["counter_glitches"]] == [0.0, 5559.4]
     day = costs.days["2026-11-25"]
@@ -764,3 +766,22 @@ async def test_quarters_without_any_price_get_one_later(hass: HomeAssistant, fak
     priced = next(r for r in costs.current if r["start"] == bare["start"])
     assert priced["market"] == pytest.approx(0.10) and priced["cost"] is not None
     assert priced["price_source"] == "nordpool" and "price" not in (priced.get("fill_causes") or [])
+
+
+async def test_a_solar_counter_of_today_is_no_glitch(hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory) -> None:
+    """OPDRACHT-zonteller-dagreset: an inverter's counter of today goes 0.721 → 0.0 at night and
+    stays 0, then 0.05 and 0.12: a reset, no glitches, the energy counted from 0."""
+    solar = "sensor.inverter_today"
+    hass.states.async_set(solar, "0.721", ENERGY)
+    entry = await _setup(hass, fake_sets, freezer, solar_energy_entities=[solar])
+    costs = entry.runtime_data.costs
+    await _run(hass, freezer, 10)
+    await _run(hass, freezer, 900)
+    for reading in ("0.0", "0.0", "0.0", "0.0", "0.05", "0.12"):
+        hass.states.async_set(solar, reading, ENERGY)
+        await _run(hass, freezer, 900)
+    diag = await async_get_config_entry_diagnostics(hass, entry)
+    assert diag["costs"]["counter_glitches"] == []
+    assert [r["reading"] for r in diag["costs"]["counter_resets"]] == [0.0]
+    values = [r["solar_ext_kwh"] for r in costs.current[-6:]]
+    assert values[1:] == [pytest.approx(v) for v in (0.0, 0.0, 0.0, 0.05, 0.07)]

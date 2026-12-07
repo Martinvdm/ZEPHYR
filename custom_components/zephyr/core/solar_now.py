@@ -39,21 +39,35 @@ def total(values: list[float | None]) -> float | None:
     return sum(known) if known else None
 
 
+DROP_EPS_KWH = 0.0005
+"""Rounding of a counter: a drop smaller than this is no drop."""
+
+
 class CounterPower:
     """Power (W) estimated from an energy counter's steps."""
 
-    __slots__ = ("_kwh", "_power", "_step_at", "_step_kwh")
+    __slots__ = ("_dropped", "_kwh", "_power", "_step_at", "_step_kwh")
 
     def __init__(self) -> None:
         self._kwh: float | None = None
+        self._dropped: float | None = None
         self._step_at: float | None = None
         self._step_kwh = 0.0
         self._power = 0.0
 
     def observe(self, kwh: float, now: float) -> None:
-        if self._kwh is None or kwh < self._kwh:
-            self._kwh, self._step_at = kwh, now  # first reading or a reset: reference only
+        if self._kwh is None:
+            self._kwh, self._step_at = kwh, now  # first reading: reference only
             return
+        if kwh < self._kwh - DROP_EPS_KWH:
+            # A drop is held one reading (OPDRACHT-zonteller-dagreset): back at the old reading it
+            # was a glitch (no step of energy from the low value); still low, it was a reset.
+            if self._dropped is not None:
+                self._kwh, self._step_at, self._dropped = kwh, now, None  # a reset: new reference
+            else:
+                self._dropped = kwh
+            return
+        self._dropped = None  # back at the old reading or above: a glitch, measured on from it
         delta = kwh - self._kwh
         if delta <= 0:
             return
