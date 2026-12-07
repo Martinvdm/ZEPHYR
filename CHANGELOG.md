@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### 0.8.363 — Wasmachine met uitgestelde start telt niet meer als "draait"
+Een wasmachine, vaatwasser of droger die op een uitgestelde start wacht, trekt 5–8 W voor het display en de klok. ZEPHYR zag dat als "draait". Bovendien plakte het die uren wachtstand vast aan de echte was, zodat er één run van uren ontstond en de geleerde duur niet meer klopte.
+
+Nu telt een apparaat van deze soorten pas als draaiend boven 25 W (of boven de eigen basis + 5 W als die hoger is). Daarnaast moet het minstens 60 s boven die drempel blijven, of één keer een verwarmingselement (≥ 1 000 W) laten zien. Een run eindigt pas na 5 minuten onder de drempel, zodat een pauze in een programma niet als einde telt.
+
+Trekt een apparaat met een geplande run al minstens 10 minuten 2 W tot de drempel, dan geeft het paneel `waiting` door: het apparaat wacht op de start. De geplande run blijft staan.
+
 ### 0.8.362 — Firmware 2.1.0: `gridReverse` 0 en geen rendement boven 100 %
 - **`gridReverse` 0:** sets op firmware 2.1.0 melden `gridReverse` 0. Dat is waarschijnlijk "niet ingesteld". Gebruik je het afknijpen bij een negatieve terugleverprijs, dan schreef ZEPHYR daar elke minuut "toegestaan" overheen. Nu geldt 0 als toegestaan, en ZEPHYR schrijft alleen nog over 0 heen als het export echt moet blokkeren. Neemt een set de waarde na drie pogingen nog niet over, dan wacht ZEPHYR een uur voor het opnieuw probeert. In de diagnose staat dat onder `grid_reverse_not_taken`.
 - **Geen rendement boven 100 %:** de 2400 Pro (2.0.4) en de 2400 AC+ (2.1.0) melden bij leveren minder vermogen van de packs dan aan de AC-kant. ZEPHYR leerde daardoor een leverrendement van ±101 %, en de planner rekende met leveren zonder verlies. Een geleerd rendement boven 100 % wordt nu niet meer gebruikt. ZEPHYR rekent dan met de standaardwaarde.
