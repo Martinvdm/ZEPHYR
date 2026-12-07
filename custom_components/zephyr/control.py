@@ -1878,6 +1878,10 @@ class ZephyrControl:
             self.engine.set_mode(self._previous_mode, now)
         previous = self.result
         self.result = result
+        for event in self.engine.aligner.take_events():
+            # OPDRACHT-niet-uit-accu-sync-met-p1 §4: a start or stop of the excluded load, its
+            # base and how far the meter and the P1 were apart.
+            self._log_event(event.pop("event"), **event)
         self.idle_small.add(time.monotonic(), result.reason.code.value == "idle_small", result.grid_power)
         self.plan_execution.add(dt_util.utcnow(), None if plan_action is None else plan_action.value, result.reason.code.value, plan_idle)
         for key, target in result.targets.items():
@@ -1913,6 +1917,12 @@ class ZephyrControl:
                     "reason": result.reason.code.value,
                     **({"reason_params": result.reason.params} if result.reason.params else {}),
                     **({"excluded": round(self.engine.excluded_now)} if self.engine.excluded_now else {}),
+                    # OPDRACHT-niet-uit-accu-sync-met-p1 §4: the meter as given next to what was used.
+                    **(
+                        {"excluded_raw": round(self.engine.excluded_raw)}
+                        if self.engine.excluded_raw and round(self.engine.excluded_raw) != round(self.engine.excluded_now)
+                        else {}
+                    ),
                     **({"excluded_by": self._excluded_by()} if self.engine.excluded_now else {}),
                     "commands": [{"set": self.runtime.coordinators[c.key].number, "kind": c.kind, **c.props} for c in result.commands],
                     "sent": not self.shadow and bool(result.commands),

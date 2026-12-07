@@ -20,7 +20,9 @@ Pure Python, no Home Assistant.
 
 from __future__ import annotations
 
+from collections import deque
 from collections.abc import Collection, Iterable, Mapping
+from typing import Any
 
 MAX_POWER = 4000.0
 """W: no estimate above this (a counter that jumps after a gap)."""
@@ -367,3 +369,125 @@ def exclusion_for_controller(excluded: float, grid: float, battery: float) -> fl
     """
     demand = grid - battery
     return max(0.0, min(excluded, demand))
+
+
+ALIGN_ON_W = 50.0
+"""Above this the excluded meter shows a start (OPDRACHT-niet-uit-accu-sync-met-p1)."""
+ALIGN_ESTIMATE_AFTER = 3.0
+"""The P1 shows the start but the meter not yet: after this long take the P1's jump."""
+ALIGN_HOLD_MAX = 60.0
+"""The meter shows the stop but the P1 not yet: hold the exclusion at most this long."""
+ALIGN_MAX_W = 4000.0
+ALIGN_BASE_WINDOW = 20.0
+"""The base is the lowest house demand of this many seconds before the start: the P1 may show the
+appliance before the meter does (and a P1 report can come before the step with the meter)."""
+ALIGN_SETTLE = 30.0
+"""After this long in a run, meter and P1 agree: the meter as before, and the base follows the
+house (demand − meter), so the stop is judged against the house of now (an air conditioner
+runs for hours while the rest of the house changes)."""
+
+
+class ExclusionAligner:
+    """The excluded load lined up with what the P1 shows (OPDRACHT-niet-uit-accu-sync-met-p1).
+
+    A plug or cloud meter and the P1 do not step at the same moment: at a start the meter lags
+    (or shows odd values in between), at a stop it leads. Taking the meter out of the P1 as is
+    gave a dip or a peak the size of the appliance (a boiling-water tap: −660 W "surplus" at the
+    start, 1 644 W into the grid at the stop). So the exclusion follows the house demand
+    (P1 − battery) against the demand just before the start:
+
+    * start (meter above ``ALIGN_ON_W``): at most ``min(meter, demand − base)``; after
+      ``ALIGN_ESTIMATE_AFTER`` s with the P1 ahead, the P1's jump, capped by the learned power;
+    * stop (meter back): held while the demand is still above half of it, at most ``ALIGN_HOLD_MAX``;
+    * below ``ALIGN_ON_W`` (a standby): the meter as before, never more than the demand.
+
+    For several appliances at once on the sum: rough, but without a dip or a peak.
+    """
+
+    def __init__(self) -> None:
+        self.base = 0.0
+        self.has_base = False
+        self._seen: deque[tuple[float, float]] = deque()
+        """(time, house demand without the load) while no run: for the base at a start."""
+        """A demand seen without the load (meter below ``ALIGN_ON_W``): without one (the load
+        was on already when ZEPHYR started) the run counts as settled at once."""
+        self.active = False
+        self.started_at = 0.0
+        self.stop_since: float | None = None
+        self.value = 0.0
+        self.peak = 0.0
+        self.learned: float | None = None
+        self.meter_on_at: float | None = None
+        self.p1_on_at: float | None = None
+        self.meter_off_at: float | None = None
+        self.events: list[dict[str, Any]] = []
+        """``excluded_start`` / ``excluded_stop`` for the log: the base and the lag meter ↔ P1."""
+
+    def update(self, now: float, meter: float, demand: float) -> float:
+        """The exclusion (W) for the controller. ``meter``: the excluded meter(s), ``demand``: P1 − battery."""
+        meter = max(meter, 0.0)
+        if not self.active:
+            if meter <= ALIGN_ON_W:
+                self.value = max(0.0, min(meter, demand))
+                self._seen.append((now, demand - self.value))
+                while self._seen and now - self._seen[0][0] > ALIGN_BASE_WINDOW:
+                    self._seen.popleft()
+                self.base = min(v for _, v in self._seen)
+                self.has_base = True
+                return self.value
+            self.active, self.started_at, self.peak = True, now if self.has_base else now - ALIGN_SETTLE, 0.0
+            self.meter_on_at, self.p1_on_at, self.stop_since, self.meter_off_at = now, None, None, None
+        jump = max(0.0, demand - self.base)
+        if self.p1_on_at is None and jump > ALIGN_ON_W:
+            self.p1_on_at = now
+            self.events.append(
+                {
+                    "event": "excluded_start",
+                    "base": round(self.base),
+                    "meter": round(meter),
+                    "p1_jump": round(jump),
+                    "lag_s": round(now - (self.meter_on_at or now), 1),
+                }
+            )
+        if meter > ALIGN_ON_W:
+            self.stop_since = None
+            self.peak = max(self.peak, meter)
+            if now - self.started_at >= ALIGN_SETTLE:
+                self.value = max(0.0, min(meter, demand))
+                self.base = demand - self.value
+                self._seen.clear()
+                return self.value
+            cap = meter
+            if now - self.started_at >= ALIGN_ESTIMATE_AFTER and jump > meter:
+                cap = min(jump, self.learned if self.learned is not None else ALIGN_MAX_W)
+            self.value = min(cap, jump)
+            return self.value
+        if self.stop_since is None:
+            self.stop_since = self.meter_off_at = now
+        if jump > self.value / 2 and now - self.stop_since < ALIGN_HOLD_MAX:
+            self.value = min(self.value, jump)
+            return self.value
+        self.events.append(
+            {
+                "event": "excluded_stop",
+                "base": round(self.base),
+                "held_s": round(now - self.stop_since, 1),
+                "peak": round(self.peak),
+            }
+        )
+        if self.peak > ALIGN_ON_W:
+            self.learned = self.peak
+        self.active = False
+        self.value = max(0.0, min(meter, demand))
+        self.base = demand - self.value
+        self._seen.clear()
+        self._seen.append((now, self.base))
+        return self.value
+
+    def at_edge(self, now: float) -> bool:
+        """At a start (before it settled) or a stop being held: meter and P1 may disagree."""
+        return self.active and (self.stop_since is not None or now - self.started_at < ALIGN_SETTLE)
+
+    def take_events(self) -> list[dict[str, Any]]:
+        events, self.events = self.events, []
+        return events

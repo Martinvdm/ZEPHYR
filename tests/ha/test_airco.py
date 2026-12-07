@@ -66,9 +66,13 @@ async def test_airco_heating_is_not_fed_from_the_battery(hass: HomeAssistant, fa
     record = await costs.async_close(boundary + timedelta(minutes=15))
     assert record is not None and record["excluded_kwh"] == 0.25
 
-    # The airco stops: at once nothing is excluded any more.
+    # The airco stops: held while the P1 still shows it (OPDRACHT-niet-uit-accu-sync-met-p1),
+    # at most 60 s; then nothing is excluded any more.
     _climate(hass, "heat", "idle")
     await _p1(hass, freezer, 2000)
+    assert control.engine.excluded_now > 0
+    for _ in range(7):
+        await _p1(hass, freezer, 2000, seconds=10)
     assert control.engine.excluded_now == 0
 
     # Cooling may come from the battery (default: only heating is blocked).
