@@ -17431,7 +17431,7 @@ var $ = class extends w {
 				clear: !0
 			});
 			return t.ok && await this.loadSavings(), t;
-		}, this.smallPowerAct = async (e) => {
+		}, this.settingsAsked = !1, this.smallPowerAct = async (e) => {
 			this.hass && (this.smallPower = wa(await this.hass.callWS({ type: `zephyr/measure_small_power/${e.kind}` })), this.smallPower?.running && await this.loadSmallPower());
 		}, this.selfUseAct = async (e) => {
 			if (this.hass) {
@@ -17768,7 +17768,7 @@ var $ = class extends w {
 		if (e.type === "now") {
 			this.now = e.data, this.pendingMode === e.data.mode && (this.pendingMode = null);
 			let t = this.link({ type: "now" });
-			this.clockMs = Date.now(), this.loadPlan(), this.loadAppliances(), this.loadBatteryDays(), e.data.sets_total > 1 && this.loadSetNames(), t && this.refreshView();
+			this.clockMs = Date.now(), this.loadPlan(), this.loadAppliances(), this.loadBatteryDays(), e.data.sets_total > 1 && this.loadSetNames(), this.view === "plan" && !this.settingsView && !this.settingsAsked && (this.settingsAsked = !0, this.loadSettings()), t && this.refreshView();
 		} else e.type === "unloaded" && (this.unsubscribe = void 0, this.link({
 			type: "unloaded",
 			at: Date.now()
