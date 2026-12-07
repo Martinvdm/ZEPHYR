@@ -67,6 +67,8 @@ export interface SetInfo {
   id: string;
   distributor?: SetDistributor | null;
   number: number;
+  /** The preferred set of the distributor: delivers and charges first (OPDRACHT-ui-voorkeursset). */
+  preferred?: boolean;
   /** Own name (0.8.142); null = "Set n". */
   name?: string | null;
   phase?: Phase | null;
@@ -189,6 +191,8 @@ export interface SetsView {
   now: string;
   sets: SetInfo[];
   activity_24h: Activity[];
+  /** The distributor's current order per direction, set numbers (OPDRACHT-verdeler-voorkeursset). */
+  distributor_rank?: { deliver: number[]; charge: number[] } | null;
 }
 
 /** The name of a set: its own name, else "Set n" (OPDRACHT-ui-sets-naam-fase §4). */
@@ -581,6 +585,17 @@ export class ZephyrSets extends LitElement {
       ${this.stat(this.tr("sets.inverter"), sum.inverter === null ? "–" : `${this.num(sum.inverter)} °C`, tempBand(sum.inverter))}
       ${this.stat(this.tr("sets.cell_spread_today"), cells)}
       ${
+        this.view?.distributor_rank && (this.view.sets.length ?? 0) > 1
+          ? this.stat(
+              this.tr("sets.rank"),
+              this.tr("sets.rank_v", {
+                deliver: this.view.distributor_rank.deliver.join(", "),
+                charge: this.view.distributor_rank.charge.join(", "),
+              }),
+            )
+          : nothing
+      }
+      ${
         this.view?.sets.some((x) => x.calibration)
           ? this.stat(
               this.tr("sets.cal_stat"),
@@ -782,7 +797,11 @@ export class ZephyrSets extends LitElement {
           ${this.renderName(s, "h3")}
           <span class="muted idl">${this.renderId(s)}</span>
         </div>
-        <span class="chip ${status}">${this.tr(`sets.status.${status}`)}</span>
+        <span class="heads"
+          >${this.renderPref(s)}<span class="chip ${status}"
+            >${this.tr(`sets.status.${status}`)}</span
+          ></span
+        >
       </div>
       <div class="crow">
         <span class="csoc t-${socBand(s.soc) ?? "none"}"
@@ -883,7 +902,11 @@ export class ZephyrSets extends LitElement {
             }</span
           >
         </div>
-        <span class="chip ${status}">${this.tr(`sets.status.${status}`)}</span>
+        <span class="heads"
+          >${this.renderPref(s)}<span class="chip ${status}"
+            >${this.tr(`sets.status.${status}`)}</span
+          ></span
+        >
       </div>
       ${this.renderLimits(s)}
       ${
@@ -1097,6 +1120,17 @@ export class ZephyrSets extends LitElement {
         cause: this.tr(`sets.sf.short_${last.cause}`),
       })}
     </p>`;
+  }
+
+  /** Only with a preferred set: "★ first" on it, "after" on the others (OPDRACHT-ui-voorkeursset §4). */
+  private renderPref(s: SetInfo): TemplateResult | typeof nothing {
+    if (!this.view?.sets.some((x) => x.preferred) || this.view.sets.length < 2)
+      return nothing;
+    return s.preferred
+      ? html`<span class="pref on" title=${this.tr("sets.pref_title")}
+          >★ ${this.tr("sets.pref_first")}</span
+        >`
+      : html`<span class="pref">${this.tr("sets.pref_after")}</span>`;
   }
 
   /**
@@ -1692,6 +1726,26 @@ export class ZephyrSets extends LitElement {
       color: var(--z-warn-text);
     }
     .chip.offline,
+    .heads {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+    .pref {
+      font-size: 11.5px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--z-border);
+      color: var(--z-muted);
+      white-space: nowrap;
+    }
+    .pref.on {
+      border-color: var(--z-accent, var(--z-charge));
+      color: var(--z-accent, var(--z-charge));
+      font-weight: 600;
+    }
     .chip.calibrating {
       background: var(--z-warn-bg);
       color: var(--z-warn-text);
