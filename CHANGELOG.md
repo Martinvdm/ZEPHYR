@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### 0.8.357 — EpexPredictor als extra prijsverwachting meten
+Er is een nieuwe optie bij de prijzen: **EpexPredictor meten**. [EpexPredictor](https://github.com/b3nn0/EpexPredictor) is een open-source voorspelling van de EPEX-prijs op basis van weer, wind en zon.
+
+Staat de optie aan, dan vraagt ZEPHYR elke 6 uur de verwachting op bij de gratis openbare dienst en bewaart het één run per dag. ZEPHYR meet die met dezelfde maten als jeroen.nl en DynTarNL: gemiddelde fout, scheefheid, volgorde binnen de dag, de goedkoopste en duurste kwartieren, het niveau en de spreiding.
+
+Een nieuwe vergelijking (`compare_all`) zet alle bronnen naast elkaar, op de kwartieren die ze allemaal voorspelden. Na 14 dagen volgt een advies welke bron het beste werkt.
+
+De planner gebruikt EpexPredictor niet. Standaard staat de optie uit: de dienst is gratis, geeft geen garantie en vraagt om redelijk gebruik.
+
 ### 0.8.356 — Large consumers named by their kind; charge point in Settings
 - Settings → Large consumers: a fourth kind, *Charge point*, with its own heading. A new charge point is not fed from the battery, and has no outdoor-temperature forecast.
 - No more "Airco" for a heat pump, charge point or other consumer. The Now card says e.g. *Charge point 4,000 W · not from the battery*, *Heat pumps …* for more of one kind, or *2 consumers …* when mixed. The heat/cool icon shows only for an air conditioner.
