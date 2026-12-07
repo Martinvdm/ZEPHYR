@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+### 0.8.367 — Prijsbron: geen leveranciersensor, en een all-in Nord Pool-sensor zonder dubbele belasting
+- De all-in sensor van een leverancier (Tibber, Zonneplan, Frank …) is niet meer te kiezen als prijsbron, niet in het paneel en niet in de opties (`supplier_all_in`). ZEPHYR heeft de kale marktprijs nodig en rekent de prijs van je leverancier zelf uit.
+- Staat er al zo'n sensor ingesteld, dan kiest ZEPHYR vanzelf de beste gevonden marktbron (Nord Pool, ENTSO-e, EnergyZero), met een melding. Is er geen marktbron, dan alleen de melding: de toestand van de leveranciersensor gaat nooit als marktprijs naar de planner of de kosten.
+- Nieuwe instelling *Deze bron is al all-in* (`price_all_in`) voor een Nord Pool- of ENTSO-e-sensor met btw/opslag erin: ZEPHYR rekent hem met de tarieventabel terug naar de marktprijs. De inkoopprijs is dan precies de sensorprijs (€ 0,5232 blijft € 0,5232, niet € 0,76). Teruglevering en saldering volgen de tabel.
+- De status van de prijssensor meldt `no_prices` (geen prijzen in de sensor) en `supplier_all_in` als fout, en de vervanging (`replaced`), voor het paneel.
+
+### 0.8.366 — Diagnose: 3,5 dag beslislogboek, en de nieuwe velden van firmware 2.0.5+
+- **Langer terugkijken:** het beslislogboek beslaat nu 3,5 dag in plaats van 2, bij dezelfde omvang (±10 MB). Elke regel is kleiner geworden:
+  - de modus staat er alleen nog bij als die verandert;
+  - lege opdrachten vallen weg;
+  - de leeftijd van het rapport staat er alleen bij vanaf 3 s;
+  - vermogen en net staan niet meer dubbel in de reden.
+
+  De gebeurtenissen in het paneel vullen die waarden zelf weer aan.
+- **Nieuwe velden:** sets op firmware 2.0.5 en later melden velden waarvan de betekenis onbekend is: `chargeAvailPower`, `dischargeAvailPower`, `derateFlag`, `acReverse`, `offGridSurplus` en `reset`. ZEPHYR houdt die nu per set bij, samen met `gridReverse`, `smartMode` en de API-versie. De diagnose (`sets[n].new_fields`) toont per verandering wat de set op dat moment deed, en per waarde hoe lang die gold. ZEPHYR doet er verder niets mee.
+
 ### 0.8.365 — "Niet uit de accu" met een snel apparaat: geen dip of piek meer
 Bij een apparaat op *niet uit de accu* trekt ZEPHYR het vermogen van de meter van dat apparaat af van de P1, zoals een Quooker met een stekkermeter of een cloudmeter. Die meter loopt niet gelijk met de P1. Bij het aangaan liep hij achter of gaf hij rare tussenwaarden, en bij het uitgaan liep hij voor. Daardoor zakte de accu even naar ±100 W als de Quooker aanging, en ging hij bij het uitgaan kort naar het maximum. Op het moment dat de Quooker echt stopte, ging er ±1,6 kW het net op.
 
