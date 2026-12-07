@@ -47,8 +47,43 @@ SUPPLIERS: Final = {
 }
 """Integrations of suppliers (all-in prices): not a source; later a check (§5b of the price assignment)."""
 ENTSOE: Final = "entsoe"
+ISSUE_SUPPLIER: Final = "price_source_supplier"
+"""A supplier's all-in sensor was set as the price source (OPDRACHT-prijsbron-all-in-dubbel §1)."""
 ORDER: Final = ("nordpool_hacs", "nordpool_core", "entsoe", "energyzero")
 _REFERENCE: Final = "price_reference"
+
+
+def is_supplier(hass: HomeAssistant, entity: Any) -> bool:
+    """Is ``entity`` a sensor of a supplier's integration (an all-in price, not the market)?"""
+    if not isinstance(entity, str) or not entity:
+        return False
+    reg = er.async_get(hass).async_get(entity)
+    return reg is not None and reg.platform in SUPPLIERS
+
+
+async def async_replace_supplier(hass: HomeAssistant, entry: ZephyrConfigEntry) -> str | None:
+    """A supplier's sensor as the price source: switch to the best market source found, with a notice.
+
+    Returns the new source (None: none found; then the issue only, and the planner gets no prices
+    from the all-in state, see ``prices.price_state``)."""
+    current = entry.options.get(CONF_PRICE_ENTITY)
+    if not is_supplier(hass, current):
+        return None  # a notice from an earlier switch stays until a source is chosen (settings)
+    found = await async_sources(hass, entry)
+    new = found.get("recommended")
+    ir.async_create_issue(
+        hass,
+        DOMAIN,
+        ISSUE_SUPPLIER,
+        is_fixable=False,
+        severity=ir.IssueSeverity.WARNING,
+        translation_key=ISSUE_SUPPLIER if new else f"{ISSUE_SUPPLIER}_none",
+        translation_placeholders={"entity": str(current), "new": new or "-"},
+    )
+    if new:
+        LOGGER.warning("Price source %s is a supplier's all-in price; switched to the market price %s", current, new)
+        hass.config_entries.async_update_entry(entry, options={**entry.options, CONF_PRICE_ENTITY: new})
+    return new
 
 
 async def _reference(hass: HomeAssistant, entry: ZephyrConfigEntry) -> dict[datetime, float]:
@@ -200,6 +235,9 @@ async def async_check(hass: HomeAssistant, entry: ZephyrConfigEntry) -> dict[str
     if not current:
         ir.async_delete_issue(hass, DOMAIN, ISSUE_NOT_BARE)
         return None
+    if is_supplier(hass, current):
+        ir.async_delete_issue(hass, DOMAIN, ISSUE_NOT_BARE)  # the supplier issue says it already
+        return None
     found = await async_sources(hass, entry)
     item = next((c for c in found["candidates"] if c["entity"] == current), None)
     status = item.get("status") if item is not None else None
@@ -225,6 +263,8 @@ def async_schedule(hass: HomeAssistant, entry: ZephyrConfigEntry) -> list[Any]:
 
     async def run(_now: Any = None) -> None:
         try:
+            if await async_replace_supplier(hass, entry):
+                return  # the options changed: ZEPHYR reloads and checks again
             await async_check(hass, entry)
         except Exception:  # a check must never stop ZEPHYR
             LOGGER.exception("Price source check failed")

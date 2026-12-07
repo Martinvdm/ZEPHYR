@@ -27,6 +27,7 @@ from .const import (
     CONF_LIVE_OFF_AFTER_RESTART,
     CONF_P1_PHASE,
     CONF_P1_PHASE_EXPORT,
+    CONF_PRICE_ALL_IN,
     CONF_PRICE_ENTITY,
     CONF_SOLAR_ENERGY,
     CONF_TARIFF_MARKUP_EXPORT,
@@ -355,6 +356,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ZephyrConfigEntry) -> bo
     entry.async_on_unload(await runtime.prices.async_start())
     lap("prices")
     runtime.tariffs = TariffProvider(hass, entry.entry_id, dict(entry.options))
+    if entry.options.get(CONF_PRICE_ALL_IN):
+        from .prices import set_all_in
+
+        entry.async_on_unload(set_all_in(entry.options.get(CONF_PRICE_ENTITY), runtime.tariffs.tariffs_for))
     runtime.costs = CostRecorder(hass, entry.entry_id, dict(entry.options), runtime, runtime.tariffs)
     from .planner_runner import PlanRunner
 

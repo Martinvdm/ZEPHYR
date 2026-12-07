@@ -794,8 +794,26 @@ def _source_status(hass: HomeAssistant, entry: ZephyrConfigEntry, key: str, valu
             "slow": None if interval is None else interval > slow_after,
             "slow_after_s": slow_after,
         }
-    if key == CONF_PRICE_ENTITY and runtime.planner is not None:
-        return {"state": "ok", "price_slots": runtime.planner.inputs.get("price_slots")}
+    if key == CONF_PRICE_ENTITY:
+        # OPDRACHT-prijsbron-all-in-dubbel §1–2: a supplier's all-in sensor is not a source, and
+        # no prices in the sensor is an error (the planner cannot plan), not a detail.
+        from .price_sources import is_supplier
+
+        slots = runtime.planner.inputs.get("price_slots") if runtime.planner is not None else None
+        out: dict[str, Any] = {"state": "ok", "price_slots": slots}
+        from homeassistant.helpers import issue_registry as ir
+
+        from .price_sources import ISSUE_SUPPLIER
+
+        issue = ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_SUPPLIER)
+        if issue is not None and issue.translation_placeholders:
+            # The notice at the top of Prices and Plan: the supplier's sensor was replaced (or not).
+            out["replaced"] = {"from": issue.translation_placeholders.get("entity"), "to": issue.translation_placeholders.get("new")}
+        if is_supplier(hass, value):
+            out.update({"state": "error", "reason": "supplier_all_in"})
+        elif slots == 0:
+            out.update({"state": "error", "reason": "no_prices"})
+        return out
     return {"state": "ok"}
 
 
@@ -1045,6 +1063,17 @@ async def ws_settings_set(hass: HomeAssistant, connection: ActiveConnection, msg
         area = new.get("tariff_grid_area")
         if area and country == "BE" and new.get("tariff_region") and table.grid_area_region(area) != new.get("tariff_region"):
             result.errors["tariff_grid_area" if "tariff_grid_area" in msg["changes"] else "tariff_region"] = "wrong_region"
+    if "price_entity" in msg["changes"] and not result.errors:
+        from .price_sources import is_supplier
+
+        if is_supplier(hass, msg["changes"]["price_entity"]):
+            result.errors["price_entity"] = "supplier_all_in"  # a supplier's all-in price is no source
+        else:
+            from homeassistant.helpers import issue_registry as ir
+
+            from .price_sources import ISSUE_SUPPLIER
+
+            ir.async_delete_issue(hass, DOMAIN, ISSUE_SUPPLIER)  # a source is chosen: the notice has done its work
     control = entry.runtime_data.control
     if control is not None:
         # MEET-W9 §7.1.2: not below what the model reaches stably.
@@ -1185,7 +1214,10 @@ SAVINGS_DAYS = 30
 def _backfill_price(costs: Any) -> str:
     """Price for the backfill: the price sensor only if HA keeps statistics of it (state_class), otherwise EnergyZero."""
     from .core.backfill import PRICE_ENERGYZERO
+    from .prices import is_all_in
 
+    if is_all_in(costs.price_entity):
+        return PRICE_ENERGYZERO  # its statistics are all-in prices, not the market
     state = price_state(costs.hass, costs.price_entity)
     return costs.price_entity if state is not None and state.attributes.get("state_class") else PRICE_ENERGYZERO
 

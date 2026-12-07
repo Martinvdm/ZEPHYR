@@ -64,6 +64,7 @@ from .const import (
     CONF_PLAN_LOAD_MARGIN,
     CONF_PLAN_WEAR_COST,
     CONF_PREFERRED_SET,
+    CONF_PRICE_ALL_IN,
     CONF_PRICE_ENTITY,
     CONF_PRICE_FORECAST_ANCHOR,
     CONF_PRICE_FORECAST_DAYS,
@@ -242,6 +243,8 @@ FIELDS: Final[tuple[Field, ...]] = (
         for index, key in enumerate(keys)
     ),
     Field(CONF_PRICE_ENTITY, "sources", "entity", optional=True, reload=True, section="prices"),
+    # OPDRACHT-prijsbron-all-in-dubbel: a Nord Pool/ENTSO-E sensor with VAT or a margin in it.
+    Field(CONF_PRICE_ALL_IN, "sources", "bool", False, reload=True, section="prices"),
     Field(CONF_SOLAR_FORECAST, "sources", "entity", optional=True, reload=True, section="solar"),
     Field(CONF_PRICE_FORECAST_ENTITY, "sources", "entity", optional=True, reload=True, domain="sensor", section="prices"),
     Field(

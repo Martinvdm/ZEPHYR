@@ -548,6 +548,14 @@
     "pack_added_capacity_fixed": {
       "title": "Set {number}: a pack added, but the capacity is filled in by hand",
       "description": "Set {number} now has {new} packs instead of {old}. Its capacity is filled in by hand ({override} kWh), so ZEPHYR does not count the new pack. Measured from the packs: {measured} kWh. Clear or change the capacity under Settings → Sets → set {number}."
+    },
+    "price_source_supplier": {
+      "title": "Supplier price sensor replaced by the market price",
+      "description": "The price sensor {entity} is your supplier's all-in price. ZEPHYR needs the bare market price and calculates your supplier's price itself; otherwise markup, energy tax and VAT count twice and the planner has no prices ahead. ZEPHYR now uses {new}. Choose your supplier under Settings → Tariffs. Choose another source under Settings → Sources → Prices."
+    },
+    "price_source_supplier_none": {
+      "title": "Supplier price sensor: no market price found",
+      "description": "The price sensor {entity} is your supplier's all-in price. ZEPHYR needs the bare market price and found none. Install Nord Pool, ENTSO-E or EnergyZero and choose it under Settings → Sources → Prices. Until then the planner makes no plan."
     }
   },
   "options": {
@@ -643,7 +651,8 @@
           "peak_target_kw": "Target peak (kW)",
           "peak_reserve_kwh": "Reserve for peaks (kWh)",
           "peak_month_entity": "Month peak of the meter",
-          "preferred_set": "Preferred set"
+          "preferred_set": "Preferred set",
+          "price_all_in": "This source is already all-in"
         },
         "data_description": {
           "p1_entity": "A meter that reports every second controls best. With corrections (EV, air conditioning) you can choose the corrected sensor of your current setup.",
@@ -733,7 +742,8 @@
           "peak_target_kw": "Empty: automatic, the month peak so far (at least 2.5 kW); only a new, higher peak is avoided.",
           "peak_reserve_kwh": "Charge the planner keeps for peaks. Empty: 2 kWh per set, at most 30 % of the usable charge; 0 = none.",
           "peak_month_entity": "Optional: the meter's peak of this month (1-0:1.6.0), e.g. from DSMR or HomeWizard.",
-          "preferred_set": "Several sets: this set delivers and charges first. When it is empty, full or at its maximum, the next one takes over. Empty = by charge level."
+          "preferred_set": "Several sets: this set delivers and charges first. When it is empty, full or at its maximum, the next one takes over. Empty = by charge level.",
+          "price_all_in": "If the price sensor already includes VAT or a markup (Nord Pool/ENTSO-E), ZEPHYR converts it back to the market price. Not for your supplier's own sensor."
         }
       }
     },
@@ -741,7 +751,8 @@
       "p1_missing": "Choose a P1 sensor.",
       "p1_pair_incomplete": "Choose both the import and the export sensor.",
       "p1_pair_same": "Import and export must be two different sensors.",
-      "excluded_needs_counter": "An air-conditioner climate entity only works together with its energy counter. Choose the counter or clear the climate entity."
+      "excluded_needs_counter": "An air-conditioner climate entity only works together with its energy counter. Choose the counter or clear the climate entity.",
+      "supplier_all_in": "This is your supplier's all-in price. ZEPHYR needs the bare market price (Nord Pool, ENTSO-E or EnergyZero) and calculates your supplier's price itself. Choose a market source, and your supplier under Tariffs."
     }
   },
   "selector": {
