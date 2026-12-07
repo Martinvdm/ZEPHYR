@@ -178,3 +178,32 @@ def test_without_known_phases_the_total_is_guarded() -> None:
         result = e.step(float(t), views, phases=_three(26.0, 10.0, 10.0))
     assert "phases" not in result.reason.params and e.grid_guard.view()["phase_caps_w"] == {}
     assert e.grid_guard.cap is not None
+
+
+def _full_set(key: str, phase: str | None) -> SetView:
+    data = load_fixture("charge_2400")
+    data["properties"]["electricLevel"] = 50
+    data["properties"]["chargeMaxLimit"] = 2400
+    for pack in data["packData"]:
+        pack["socLevel"] = 50
+    return SetView(key, int(key), parse_report(data), True, capacity_kwh=2.4, phase=phase)
+
+
+def test_the_default_circuit_is_per_phase_not_over_all_sets() -> None:
+    """OPDRACHT-groepszekering-per-fase: two 2400 W sets on L1 and L3 charge 4,800 W, not 3,680."""
+    e = ZephyrEngine(Settings(fuse_margin=100), Mode.FAST_CHARGE)
+    e.enable_twin()
+    views = [_full_set("1", "L1"), _full_set("2", "L3")]
+    result = None
+    for t in range(0, 60, 2):
+        result = e.step(float(t), views)
+    assert result is not None and result.setpoint > 16 * 230
+    assert e.fuse_view() == []
+    # On one phase they share 16 A, as before.
+    e = ZephyrEngine(Settings(fuse_margin=100), Mode.FAST_CHARGE)
+    e.enable_twin()
+    views = [_full_set("1", "L3"), _full_set("2", "L3")]
+    for t in range(0, 60, 2):
+        result = e.step(float(t), views)
+    assert result is not None and result.setpoint <= 16 * 230
+    assert e.fuse_view() == [{"name": "phase:L3", "sets": [1, 2], "fuse_a": 16.0, "cap_w": 3680, "default": True}]

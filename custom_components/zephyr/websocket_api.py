@@ -28,6 +28,7 @@ from .const import (
     CONF_PLAN_BUFFER,
     CONF_PREFERRED_SET,
     CONF_SET_CYCLES_BEFORE,
+    CONF_SET_GROUP,
     CONF_SET_MAX_CHARGE,
     CONF_SET_MAX_DELIVER,
     CONF_SET_MIN_SOC,
@@ -341,6 +342,8 @@ def now_snapshot(hass: HomeAssistant, entry: ZephyrConfigEntry) -> dict[str, Any
         "excluded": _excluded(control),
         "plan": None if outcome is None else _plan(hass, outcome),
         "curtail": runtime.curtail.view() if runtime.curtail is not None else None,
+        # OPDRACHT-groepszekering-per-fase §3: the circuits that limit the sets together (why *Samen* asks less).
+        "fuse_groups": control.engine.fuse_view(),
         "appliances_revision": runtime.appliances.revision if runtime.appliances is not None else None,
     }
 
@@ -640,6 +643,8 @@ async def ws_sets_offgrid(hass: HomeAssistant, connection: ActiveConnection, msg
                 vol.Optional("max_charge"): vol.Any(None, vol.All(vol.Coerce(int), vol.Range(min=0, max=10_000))),
                 vol.Optional("max_deliver"): vol.Any(None, vol.All(vol.Coerce(int), vol.Range(min=0, max=10_000))),
                 vol.Optional("min_soc"): vol.Any(None, vol.All(vol.Coerce(float), vol.Range(min=5, max=90))),
+                # OPDRACHT-groepszekering-per-fase §2: the circuit of the set (empty: by its phase).
+                vol.Optional("group"): vol.Any(None, "", vol.In(["A", "B", "C", "D"])),
                 vol.Optional("capacity_kwh"): vol.Any(None, vol.All(vol.Coerce(float), vol.Range(min=0.1, max=100))),
             }
         ],
@@ -675,7 +680,7 @@ def ws_sets_update(hass: HomeAssistant, connection: ActiveConnection, msg: dict[
         coordinator = by_id[item["id"]]
         subentry = entry.subentries[coordinator.subentry_id]
         data = dict(subentry.data)
-        for key, conf in (("name", CONF_SET_NAME), ("phase", CONF_SET_PHASE)):
+        for key, conf in (("name", CONF_SET_NAME), ("phase", CONF_SET_PHASE), ("group", CONF_SET_GROUP)):
             if key not in item:
                 continue
             value = item[key].strip() if isinstance(item[key], str) else item[key]

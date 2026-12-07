@@ -21,6 +21,7 @@ from .const import (
     CONF_NUMBER,
     CONF_PRODUCT,
     CONF_SERIAL,
+    CONF_SET_GROUP,
     CONF_SET_MAX_CHARGE,
     CONF_SET_MAX_DELIVER,
     CONF_SET_MIN_SOC,
@@ -78,6 +79,8 @@ class SetOwn:
     max_charge: int | None = None
     max_deliver: int | None = None
     min_soc: float | None = None
+    group: str | None = None
+    """The circuit the user put the set on (A–D); None: by its phase."""
 
     @classmethod
     def from_data(cls, data: Mapping[str, Any]) -> SetOwn:
@@ -92,10 +95,23 @@ class SetOwn:
             min_soc = float(data[CONF_SET_MIN_SOC]) if data.get(CONF_SET_MIN_SOC) is not None else None
         except (TypeError, ValueError):
             min_soc = None
-        return cls(bool(data.get(CONF_SET_USE, True)), watts(CONF_SET_MAX_CHARGE), watts(CONF_SET_MAX_DELIVER), min_soc)
+        group = data.get(CONF_SET_GROUP)
+        return cls(
+            bool(data.get(CONF_SET_USE, True)),
+            watts(CONF_SET_MAX_CHARGE),
+            watts(CONF_SET_MAX_DELIVER),
+            min_soc,
+            str(group) if isinstance(group, str) and group else None,
+        )
 
     def view(self) -> dict[str, Any]:
-        return {"use": self.use, "max_charge": self.max_charge, "max_deliver": self.max_deliver, "min_soc": self.min_soc}
+        return {
+            "use": self.use,
+            "max_charge": self.max_charge,
+            "max_deliver": self.max_deliver,
+            "min_soc": self.min_soc,
+            "group": self.group,
+        }
 
 
 @dataclass(frozen=True, slots=True)

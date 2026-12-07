@@ -387,7 +387,16 @@ async def test_set_name_and_phase(hass: HomeAssistant, fake_sets: FakeSets, hass
     assert coordinator.display_name == "Schuur links" and coordinator.phase == "L2"
     await client.send_json_auto_id({"type": "zephyr/sets"})
     s = (await client.receive_json())["result"]["sets"][0]
-    assert s["name"] == "Schuur links" and s["phase"] == "L2"
+    assert s["name"] == "Schuur links" and s["phase"] == "L2" and s["group"] is None
+    # OPDRACHT-groepszekering-per-fase §2: a circuit per set, live.
+    await client.send_json_auto_id({"type": "zephyr/sets/update", "sets": [{"id": key, "group": "E"}]})
+    assert (await client.receive_json())["success"] is False
+    await client.send_json_auto_id({"type": "zephyr/sets/update", "sets": [{"id": key, "group": "B"}]})
+    assert (await client.receive_json())["success"] is True
+    assert coordinator.own.group == "B"
+    assert next(v for v in runtime.control._views() if v.key == key).fuse_group == "B"
+    await client.send_json_auto_id({"type": "zephyr/sets/update", "sets": [{"id": key, "group": ""}]})
+    assert (await client.receive_json())["success"] is True and coordinator.own.group is None
 
     # A command from someone else, reached two reads later: the start time.
     old = coordinator.data.report
