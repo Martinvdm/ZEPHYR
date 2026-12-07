@@ -146,9 +146,103 @@ def entsoe_raw(attributes: Mapping[str, Any], today: date) -> dict[str, Any] | N
     }
 
 
+_ALL_IN: dict[str, Callable[[date], Any]] = {}
+"""Price sensors that are already all-in (``price_all_in``): entity → the day's ``Tariffs``."""
+
+
+def set_all_in(entity: str | None, tariffs_for: Callable[[date], Any] | None) -> Callable[[], None]:
+    """Mark ``entity`` as an all-in price (OPDRACHT-prijsbron-all-in-dubbel §3b); returns the undo."""
+    if not entity or tariffs_for is None:
+        return lambda: None
+    _ALL_IN[entity] = tariffs_for
+
+    def undo() -> None:
+        if _ALL_IN.get(entity) is tariffs_for:
+            _ALL_IN.pop(entity, None)
+
+    return undo
+
+
+def is_all_in(entity: str | None) -> bool:
+    return bool(entity) and entity in _ALL_IN
+
+
+def bare_from_all_in(value: float, tariffs: Any) -> float:
+    """The market price whose all-in import price (``tariffs.buy``) is ``value`` (€/kWh).
+
+    The import price is linear in the market price (margin, energy tax, VAT; in Belgium the
+    factor too), so two points give the inverse. A fixed contract has no market: unchanged."""
+    if getattr(tariffs, "fixed", None) is not None:
+        return value
+    b0 = float(tariffs.buy(0.0))
+    slope = float(tariffs.buy(1.0)) - b0
+    if abs(slope) < 1e-9:
+        return value
+    return (value - b0) / slope
+
+
+def _bare_items(items: Any, factor: float, tariffs_for: Callable[[date], Any], cache: dict[date, Any]) -> Any:
+    if not isinstance(items, list):
+        return items
+    out: list[Any] = []
+    for item in items:
+        if not isinstance(item, Mapping) or item.get("value") is None:
+            out.append(item)
+            continue
+        start = item.get("start")
+        when = start if isinstance(start, datetime) else dt_util.parse_datetime(str(start)) if start else None
+        day = dt_util.as_local(when).date() if when is not None else dt_util.now().date()
+        if day not in cache:
+            cache[day] = tariffs_for(day)
+        try:
+            bare = bare_from_all_in(float(item["value"]) * factor, cache[day]) / factor
+        except (TypeError, ValueError):
+            out.append(item)
+            continue
+        out.append({**item, "value": round(bare, 6)})
+    return out
+
+
+def _as_bare(state: State, tariffs_for: Callable[[date], Any]) -> State:
+    """An all-in sensor's state and day prices turned back into the market price (same unit)."""
+    from .core.forecast_plan import unit_factor
+
+    attrs = dict(state.attributes)
+    factor = unit_factor(attrs) or 1.0
+    cache: dict[date, Any] = {}
+    for key in ("raw_today", "raw_tomorrow"):
+        if key in attrs:
+            attrs[key] = _bare_items(attrs[key], factor, tariffs_for, cache)
+    value = state.state
+    try:
+        today = dt_util.now().date()
+        cache.setdefault(today, tariffs_for(today))
+        value = str(round(bare_from_all_in(float(state.state) * factor, cache[today]) / factor, 6))
+    except (TypeError, ValueError):
+        pass
+    attrs["all_in_sensor"] = state.state
+    return State(state.entity_id, value, attrs, state.last_changed, state.last_updated)
+
+
+def _supplier(hass: HomeAssistant, entity: str | None) -> bool:
+    from .price_sources import is_supplier
+
+    return is_supplier(hass, entity)
+
+
 def price_state(hass: HomeAssistant, entity: str | None) -> State | None:
-    """The price sensor's state, with ``raw_today``/``raw_tomorrow`` added for HA's own Nord Pool
-    and for the ENTSO-e integration."""
+    """The price sensor's state as the bare market price: with ``raw_today``/``raw_tomorrow`` added
+    for HA's own Nord Pool and the ENTSO-e integration, and an all-in sensor turned back."""
+    if _supplier(hass, entity):
+        return None  # a supplier's all-in price is not the market (OPDRACHT-prijsbron-all-in-dubbel)
+    state = _price_state(hass, entity)
+    tariffs_for = _ALL_IN.get(entity) if entity else None
+    if state is None or tariffs_for is None:
+        return state
+    return _as_bare(state, tariffs_for)
+
+
+def _price_state(hass: HomeAssistant, entity: str | None) -> State | None:
     state = hass.states.get(entity) if entity else None
     if state is None or entity is None or "raw_today" in state.attributes:
         return state

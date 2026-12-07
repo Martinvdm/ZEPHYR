@@ -81,6 +81,7 @@ from .const import (
     CONF_PLAN_LOAD_MARGIN,
     CONF_PLAN_WEAR_COST,
     CONF_PREFERRED_SET,
+    CONF_PRICE_ALL_IN,
     CONF_PRICE_ENTITY,
     CONF_PRICE_FORECAST_ANCHOR,
     CONF_PRICE_FORECAST_DAYS,
@@ -677,6 +678,11 @@ class ZephyrOptionsFlow(OptionsFlow):
                 errors["base"] = "p1_missing"
             if not errors and user_input.get(CONF_EXCLUDED_CLIMATE) and not user_input.get(CONF_EXCLUDED_ENERGY):
                 errors["base"] = "excluded_needs_counter"
+            if not errors and user_input.get(CONF_PRICE_ENTITY):
+                from .price_sources import is_supplier
+
+                if is_supplier(self.hass, user_input[CONF_PRICE_ENTITY]):
+                    errors[CONF_PRICE_ENTITY] = "supplier_all_in"  # a supplier's all-in price, not the market
             if not errors:
                 data = {**self.config_entry.options, **user_input}
                 for key in (
@@ -842,6 +848,7 @@ class ZephyrOptionsFlow(OptionsFlow):
                 vol.Optional(CONF_PRICE_ENTITY, description={"suggested_value": price}): selector.EntitySelector(
                     selector.EntitySelectorConfig(domain="sensor")
                 ),
+                vol.Required(CONF_PRICE_ALL_IN, default=options.get(CONF_PRICE_ALL_IN, False)): bool,
                 vol.Optional(
                     CONF_TARIFF_COUNTRY, description={"suggested_value": options.get(CONF_TARIFF_COUNTRY)}
                 ): selector.SelectSelector(

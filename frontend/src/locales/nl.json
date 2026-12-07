@@ -438,7 +438,9 @@
       "unavailable": "niet beschikbaar",
       "climate": "{mode} · {action}",
       "no_step": "nog geen meting",
-      "steps": "elke {every} een stap van {kwh} kWh"
+      "steps": "elke {every} een stap van {kwh} kWh",
+      "no_prices": "Deze sensor heeft geen prijzen voor vandaag/morgen; de planner kan niet plannen.",
+      "supplier_all_in": "Dit is de all-in prijs van je leverancier. ZEPHYR heeft de kale marktprijs nodig (Nord Pool, ENTSO-e of EnergyZero) en rekent de prijs van je leverancier zelf uit. Kies een marktbron en bij Tarieven je leverancier."
     },
     "own": "Eigen tarieven",
     "options": {
@@ -908,6 +910,11 @@
         "label": "Voorkeursset",
         "help": "Deze set doet het werk als één set genoeg is: hij levert eerst en laadt eerst. Is hij leeg, vol of op zijn maximum, dan neemt de volgende het over. Geen = op SOC (leegste eerst laden, volste eerst leveren).",
         "more": "Boven het vermogen van de voorkeursset schakelt de volgende set binnen enkele seconden bij. De voorkeur gaat voor op het gemeten rendement. Een set die terugkomt na leeg, vol of kalibreren neemt het pas over met wat marge, zodat er niet steeds gewisseld wordt (elke wissel is een start). Voorbeeld: 1600 AC+ (voorkeur) en 800 Plus, 's nachts 350 W: de 1600 levert alleen, tot hij op zijn minimum zit; daarna neemt de 800 Plus het over. Overdag 900 W zon: de 1600 laadt alleen; boven 1600 W schakelt de 800 Plus binnen enkele seconden bij."
+      },
+      "price_all_in": {
+        "label": "Deze bron is al all-in",
+        "help": "Aan: de prijssensor bevat al btw, energiebelasting en opslag. ZEPHYR rekent hem terug naar de marktprijs en telt niets dubbel.",
+        "more": "Alleen voor een Nord Pool- of ENTSO-e-sensor die al btw of opslag bevat. Beter is een kale sensor (btw 0, extra kosten 0). Met deze optie rekent ZEPHYR de prijs terug met de tarieventabel van je leverancier: de inkoopprijs is dan precies de sensorprijs. Wijkt de opslag in je sensor af van die van je leverancier, dan wijkt de terugleverprijs iets af. Niet voor de sensor van je leverancier zelf (Tibber, Zonneplan …): kies die bij Tarieven."
       }
     },
     "restarting": "ZEPHYR start opnieuw met de nieuwe instellingen…",
@@ -953,7 +960,8 @@
       "range": "Kies een waarde van {min} tot en met {max}{unit}.",
       "entity_domain": "Dit veld verwacht een {domain}-entiteit",
       "wrong_country": "Deze leverancier hoort niet bij het gekozen land.",
-      "wrong_region": "Dit netgebied hoort niet bij het gekozen gewest."
+      "wrong_region": "Dit netgebied hoort niet bij het gekozen gewest.",
+      "supplier_all_in": "Dit is de all-in prijs van je leverancier. ZEPHYR heeft de kale marktprijs nodig (Nord Pool, ENTSO-e of EnergyZero) en rekent de prijs van je leverancier zelf uit. Kies een marktbron en bij Tarieven je leverancier."
     },
     "vac_active": "Op vakantie",
     "vac_home": "Thuis",

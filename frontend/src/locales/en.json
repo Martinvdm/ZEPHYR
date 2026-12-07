@@ -438,7 +438,9 @@
       "unavailable": "unavailable",
       "climate": "{mode} · {action}",
       "no_step": "no measurement yet",
-      "steps": "a step of {kwh} kWh every {every}"
+      "steps": "a step of {kwh} kWh every {every}",
+      "no_prices": "This sensor has no prices for today/tomorrow; the planner cannot plan.",
+      "supplier_all_in": "This is your supplier's all-in price. ZEPHYR needs the bare market price (Nord Pool, ENTSO-E or EnergyZero) and calculates your supplier's price itself. Choose a market source, and your supplier under Tariffs."
     },
     "own": "Own tariffs",
     "options": {
@@ -908,6 +910,11 @@
         "label": "Preferred set",
         "help": "This set does the work when one set is enough: it delivers first and charges first. When it is empty, full or at its maximum, the next one takes over. None = by state of charge (emptiest charges first, fullest delivers first).",
         "more": "Above the preferred set's power, the next set joins within a few seconds. The preference goes before the measured efficiency. A set coming back after empty, full or calibrating takes over only with some margin, so the sets do not keep swapping (every swap is a start). Example: 1600 AC+ (preferred) and 800 Plus, 350 W at night: the 1600 delivers alone until it reaches its minimum; then the 800 Plus takes over. 900 W of sun in the day: the 1600 charges alone; above 1600 W the 800 Plus joins within a few seconds."
+      },
+      "price_all_in": {
+        "label": "This source is already all-in",
+        "help": "On: the price sensor already includes VAT, energy tax and markup. ZEPHYR converts it back to the market price and counts nothing twice.",
+        "more": "Only for a Nord Pool or ENTSO-E sensor that already includes VAT or a markup. A bare sensor is better (VAT 0, additional costs 0). With this option ZEPHYR converts the price back with your supplier's tariff table: the import price is then exactly the sensor price. If the markup in your sensor differs from your supplier's, the export price differs slightly. Not for your supplier's own sensor (Tibber, Zonneplan …): choose your supplier under Tariffs."
       }
     },
     "restarting": "ZEPHYR is restarting with the new settings…",
@@ -953,7 +960,8 @@
       "range": "Choose a value from {min} to {max}{unit}.",
       "entity_domain": "This field expects a {domain} entity",
       "wrong_country": "This supplier is not in the chosen country.",
-      "wrong_region": "This grid area is not in the chosen region."
+      "wrong_region": "This grid area is not in the chosen region.",
+      "supplier_all_in": "This is your supplier's all-in price. ZEPHYR needs the bare market price (Nord Pool, ENTSO-E or EnergyZero) and calculates your supplier's price itself. Choose a market source, and your supplier under Tariffs."
     },
     "vac_active": "On vacation",
     "vac_home": "At home",
