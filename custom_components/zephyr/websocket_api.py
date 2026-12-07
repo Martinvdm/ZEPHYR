@@ -1691,7 +1691,7 @@ KEEP_FIELDS: Final = (
                 vol.Optional("temperature"): bool,
                 vol.Optional("heating_limit_c"): vol.All(vol.Coerce(float), vol.Range(min=10, max=22)),
                 vol.Optional("outdoor_entity"): vol.Any(None, str),
-                vol.Optional("kind"): vol.In(["airco", "heat_pump", "ev", "other"]),
+                vol.Optional("kind"): vol.In(["airco", "heat_pump", "ev", "quooker", "other"]),
                 vol.Optional("not_from_battery"): bool,
                 # OPDRACHT-airco-standen: the modes of this air conditioner (empty = always from the battery).
                 vol.Optional("excluded_modes"): [vol.In(HVAC_MODE_CHOICES)],
@@ -1736,7 +1736,7 @@ def ws_aircos_update(hass: HomeAssistant, connection: ActiveConnection, msg: dic
         item["heating_limit_c"] = float(raw.get("heating_limit_c", 16.0))
         item["kind"] = raw.get("kind", "airco")
         # A charge point is never forecast on the outdoor temperature (OPDRACHT-ui-verbruiker-naam-per-soort).
-        item["temperature"] = bool(raw.get("temperature")) and item["kind"] != "ev"
+        item["temperature"] = bool(raw.get("temperature")) and item["kind"] not in ("ev", "quooker")
         # Default: an air conditioner and a charge point are not fed from the battery (as before for
         # the air conditioner); a heat pump or other may be.
         item["not_from_battery"] = bool(raw["not_from_battery"]) if "not_from_battery" in raw else item["kind"] in ("airco", "ev")

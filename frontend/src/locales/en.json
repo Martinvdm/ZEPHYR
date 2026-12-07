@@ -1004,7 +1004,7 @@
     "group_sub": {
       "battery": "sets, min, max, calibration",
       "tariffs": "supplier, margins, fixed costs",
-      "corrections": "heat pump, air conditioners, boiler",
+      "corrections": "heat pump, air conditioner, charge point, Quooker",
       "vacation": "nobody home",
       "house": "picture, floors, appliances",
       "testing": "live after restart"
@@ -1566,7 +1566,8 @@
     "unit_off": "{name} off",
     "kind_heat_pump": "Heat pump",
     "outdoor_note": "power measured at the outdoor unit, together with {names}",
-    "kind_ev": "Charge point"
+    "kind_ev": "Charge point",
+    "kind_quooker": "Quooker"
   },
   "appl": {
     "title": "Plan appliances",
@@ -1788,13 +1789,15 @@
       "airco": "Air conditioner",
       "heat_pump": "Heat pump",
       "other": "Other",
-      "ev": "Charge point"
+      "ev": "Charge point",
+      "quooker": "Quooker"
     },
     "kinds_head": {
       "heat_pump": "Heat pumps",
       "airco": "Air conditioners",
       "other": "Other",
-      "ev": "Charge points"
+      "ev": "Charge points",
+      "quooker": "Quookers"
     },
     "not_from_battery": "Not from the battery",
     "nfb_on_airco": "Without a climate entity ZEPHYR cannot see the mode: always off the battery. Choose a climate entity to pick modes.",
@@ -1814,7 +1817,8 @@
     "outdoor_ok": "Reports the same current as {names} (outdoor unit). ZEPHYR counts it once; the kWh stay per unit.",
     "nfb_on_ev": "While the car charges the battery does not join in; sun or grid tops up.",
     "kind_text_other": "Consumer",
-    "n_consumers": "{n} consumers"
+    "n_consumers": "{n} consumers",
+    "kind_sub_quooker": "Boiling-water tap: short bursts of about 1,600–2,200 W to keep the water hot."
   },
   "bill": {
     "title": "Energy bill · {period}",

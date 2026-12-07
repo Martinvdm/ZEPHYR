@@ -61,9 +61,15 @@ export function toggleMode(
   return { excluded_modes: modes, not_from_battery: modes.length > 0 };
 }
 
-export type ConsumerKind = "airco" | "heat_pump" | "ev" | "other";
+export type ConsumerKind = "airco" | "heat_pump" | "ev" | "quooker" | "other";
 /** The order of the kinds in the list: heat pumps first, then air conditioners, then the rest. */
-export const KIND_ORDER: ConsumerKind[] = ["heat_pump", "airco", "ev", "other"];
+export const KIND_ORDER: ConsumerKind[] = [
+  "heat_pump",
+  "airco",
+  "ev",
+  "quooker",
+  "other",
+];
 
 /** What ZEPHYR learned against the outdoor temperature (``learned`` in ``settings/get``). */
 export interface AircoLearned {

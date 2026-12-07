@@ -1702,13 +1702,24 @@ export class ZephyrSettings extends LitElement {
                         this.setAirco(
                           i,
                           d.id
-                            ? { kind: k, not_from_battery: k === "airco" }
+                            ? {
+                                kind: k,
+                                not_from_battery:
+                                  kindDefaults(k).not_from_battery,
+                              }
                             : kindDefaults(k),
                         )}
                     >
                       ${this.tr(`aircos.kinds.${k}`)}
                     </button>`,
                 )}
+                ${
+                  d.kind === "quooker"
+                    ? html`<span class="muted small kindsub"
+                        >${this.tr("aircos.kind_sub_quooker")}</span
+                      >`
+                    : nothing
+                }
               </div>
               ${this.aircoEntity(i, "energy_entity", canEdit)}
               ${this.renderExtraCounters(i, canEdit)}
@@ -1776,7 +1787,7 @@ export class ZephyrSettings extends LitElement {
                         >
                       </div>`
               }
-              ${d.kind === "ev" ? nothing : this.renderAircoTemp(i, canEdit)}
+              ${d.kind === "ev" || d.kind === "quooker" ? nothing : this.renderAircoTemp(i, canEdit)}
             </div>
           </div>`;
       })}
@@ -4129,6 +4140,9 @@ export class ZephyrSettings extends LitElement {
       gap: 6px;
       flex-wrap: wrap;
       justify-content: flex-end;
+    }
+    .chips .kindsub {
+      flex-basis: 100%;
     }
     .areapick.supplier .warnline {
       max-width: 420px;

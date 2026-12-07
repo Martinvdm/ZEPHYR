@@ -25,8 +25,11 @@ HEAT_PUMP: Final = "heat_pump"
 EV: Final = "ev"
 """A charge point (OPDRACHT-ui-verbruiker-naam-per-soort): not from the battery by default, no
 forecast on the outdoor temperature."""
+QUOOKER: Final = "quooker"
+"""A boiling-water tap: short bursts to keep the water hot. May use the battery by default, no
+forecast on the outdoor temperature."""
 OTHER: Final = "other"
-KINDS: Final = (AIRCO, HEAT_PUMP, EV, OTHER)
+KINDS: Final = (AIRCO, HEAT_PUMP, EV, QUOOKER, OTHER)
 """OPDRACHT-verbruikers-temperatuur §1: the large consumers in the list (before 0.8.246 only air conditioners)."""
 POWER: Final = "power"
 CURRENT: Final = "current"
@@ -157,7 +160,8 @@ def aircos_from_options(
                 not_from_battery=not_fed,
                 excluded_modes=modes if kind == AIRCO else (),
                 extra_energy=extra,
-                temperature=bool(item.get("temperature")) and kind != EV,  # a car is not the weather
+                # A car or a tap of boiling water does not follow the weather.
+                temperature=bool(item.get("temperature")) and kind not in (EV, QUOOKER),
                 heating_limit_c=_limit(item.get("heating_limit_c")),
                 outdoor_entity=_text(item.get("outdoor_entity")),
             )
