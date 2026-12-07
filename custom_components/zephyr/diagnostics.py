@@ -81,6 +81,8 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ZephyrC
                 # M7a: how the sets are driven now (another controller in shadow mode).
                 "history": {"columns": list(HISTORY_COLUMNS), "rows": list(coordinator.history)},
                 "temp_days": {"columns": ["inv_temp_max_c", "pack_temp_max_c"], "days": dict(coordinator.temp_days)},
+                # BEVINDING-firmware-210: fields of firmware 2.0.5+ without a known meaning, per change.
+                "new_fields": coordinator.field_watch.view(),
                 "shortfall": runtime.control.shortfall_view(key) if runtime.control is not None else None,
                 # OPDRACHT-kalibratie-duur-vastleggen: the running own calibration, and the last 20.
                 "calibration": runtime.control.set_calibration_watch.view(key) if runtime.control is not None else None,

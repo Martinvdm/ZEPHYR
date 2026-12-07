@@ -1,9 +1,9 @@
-"""The control log over the last 48 hours, kept over restarts and updates.
+"""The control log over the last 84 hours (3.5 days), kept over restarts and updates.
 
 The log (decisions on a change of setpoint or reason, and events such as live, shadow,
 calibration and a write test) lives in memory for the panel and the diagnostics. Once a
 minute the new lines are appended to one file per UTC hour under
-``.storage/zephyr_log/<entry>/``; files older than 48 hours are removed. Appending a few
+``.storage/zephyr_log/<entry>/``; files older than ``KEEP`` are removed. Appending a few
 lines a minute keeps the disk writes small, unlike a Store that rewrites its whole file.
 """
 
@@ -22,9 +22,11 @@ from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN, LOGGER
 
-KEEP = timedelta(hours=48)
-MAX_LINES = 40_000
-"""Upper bound in memory and in the diagnostics (about 6 MB at most)."""
+KEEP = timedelta(hours=84)
+MAX_LINES = 80_000
+"""Upper bound in memory and in the diagnostics. 7-12 (option B): the lines are about 45 %
+smaller (``control.compact_params`` and the mode, commands and ages only when they say
+something), so 3.5 days fit in the size 2 days had (±10 MB)."""
 FLUSH_EVERY = timedelta(minutes=1)
 
 _LAST_FLUSH: dict[str, asyncio.Task[None]] = {}
@@ -36,7 +38,7 @@ def log_dir(hass: HomeAssistant, entry_id: str) -> Path:
 
 
 def _cutoff(now: datetime) -> str:
-    """ISO time 48 hours back, comparable as text with the log's ``time`` (UTC, seconds)."""
+    """ISO time ``KEEP`` back, comparable as text with the log's ``time`` (UTC, seconds)."""
     return (now - KEEP).astimezone(dt_util.UTC).isoformat(timespec="seconds")
 
 
@@ -79,7 +81,7 @@ def read_lines(directory: Path, cutoff: str) -> list[dict[str, Any]]:
 
 
 class LogFile:
-    """Keeps ``log`` (the control log in memory) at 48 hours and writes it to disk."""
+    """Keeps ``log`` (the control log in memory) at ``KEEP`` and writes it to disk."""
 
     def __init__(self, hass: HomeAssistant, entry_id: str, log: deque[dict[str, Any]]) -> None:
         self.hass = hass

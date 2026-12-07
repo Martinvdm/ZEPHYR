@@ -58,3 +58,16 @@ def test_which_consumers_are_out_of_the_battery() -> None:
     on, off = [e for e in events_from_log(log)[::-1] if e["kind"] in ("excluded_on", "excluded_off")]
     assert on["by"] == [["airco_2", "ev"]] and on["power"] == 4000
     assert off["by"] == [["airco_2", "ev"]]
+
+
+def test_a_compact_line_gets_its_parameters_back() -> None:
+    """Diagnostics option B (7-12): the log leaves out power = |setpoint| and grid = p1; the
+    event text fills them back in."""
+    from zephyr_core.events import full_params
+
+    line = {"time": "10:00", "p1": 5, "setpoint": -980, "reason": "delivering"}
+    assert full_params(line) == {"power": 980, "grid": 5}
+    assert full_params({"setpoint": 0, "reason": "idle_small", "reason_params": {"power": 12}}) == {"power": 12}
+    events = events_from_log([_d("10:00", "delivering") | {"p1": 5, "setpoint": -980, "reason_params": {}}])
+    reason = next(e for e in events if e["kind"] == "reason")
+    assert reason["text"] is not None and "980" in reason["text"]["nl"]

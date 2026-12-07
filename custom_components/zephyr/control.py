@@ -182,6 +182,21 @@ ISSUE_START_FAILURES: Final = "start_failures"
 """Key in the writes store with the last own limits per set (scan #17)."""
 
 
+AGE_LOGGED_S = 3.0
+"""A report age in the log only from this many seconds (diagnostics option B, 7-12)."""
+
+
+def compact_params(params: dict[str, Any] | None, setpoint: int | None, p1: int | None) -> dict[str, Any]:
+    """The reason's parameters without ``power`` = |setpoint| and ``grid`` = p1: the line says
+    that already (``core.events.full_params`` puts them back)."""
+    out = dict(params or {})
+    if setpoint and out.get("power") == abs(setpoint):
+        out.pop("power")
+    if p1 is not None and out.get("grid") == p1 and setpoint is not None and setpoint < 0:
+        out.pop("grid")
+    return out
+
+
 class ZephyrControl:
     """Owns the engine and feeds it."""
 
@@ -365,6 +380,7 @@ class ZephyrControl:
         self._zero_store: Store[dict[str, Any]] = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}.zero")
         self._watch_reports_until = 0.0
         self._last_logged_ac: list[int] | None = None
+        self._last_logged_mode: str | None = None
         self.plan_execution = QuarterActions()
         """Seconds per plan action and reason per quarter, for the cost log (scan #10)."""
         self.handed_over = False
@@ -1893,11 +1909,19 @@ class ZephyrControl:
         watching = now < self._watch_reports_until and report.get("ac") != self._last_logged_ac
         if changed or watching:
             self._last_logged_ac = report.get("ac")
+            p1 = None if result.grid_power is None else round(result.grid_power)
+            mode = result.mode.value
+            log_mode = mode != self._last_logged_mode
+            self._last_logged_mode = mode
+            commands = [{"set": self.runtime.coordinators[c.key].number, "kind": c.kind, **c.props} for c in result.commands]
             self.log_file.add(
                 {
                     "time": dt_util.utcnow().isoformat(timespec="seconds"),
-                    "mode": result.mode.value,
-                    "p1": None if result.grid_power is None else round(result.grid_power),
+                    # Compact (diagnostics option B, 7-12): the mode only when it changed, no
+                    # empty commands, params without what the line already says, report ages
+                    # only when old. ``events_from_log`` fills them back in.
+                    **({"mode": mode} if log_mode else {}),
+                    "p1": p1,
                     "battery": None if result.battery_power is None else round(result.battery_power),
                     **(
                         {
@@ -1911,11 +1935,10 @@ class ZephyrControl:
                     ),
                     "setpoint": result.setpoint,
                     "reason": result.reason.code.value,
-                    **({"reason_params": result.reason.params} if result.reason.params else {}),
+                    **({"reason_params": params} if (params := compact_params(result.reason.params, result.setpoint, p1)) else {}),
                     **({"excluded": round(self.engine.excluded_now)} if self.engine.excluded_now else {}),
                     **({"excluded_by": self._excluded_by()} if self.engine.excluded_now else {}),
-                    "commands": [{"set": self.runtime.coordinators[c.key].number, "kind": c.kind, **c.props} for c in result.commands],
-                    "sent": not self.shadow and bool(result.commands),
+                    **({"commands": commands, "sent": not self.shadow} if commands else {}),
                     **report,
                     **({} if changed else {"report_only": True}),
                 }
@@ -1964,8 +1987,9 @@ class ZephyrControl:
                 content_age = age if content_age is None else max(content_age, age)
         return {
             "ac": [grid_in, home_out],
-            "report_age_s": None if read_age is None else round(max(read_age, 0.0), 1),
-            "content_age_s": None if content_age is None else round(max(content_age, 0.0), 1),
+            # Only when old (diagnostics option B): a fresh report is the normal case.
+            **({"report_age_s": round(read_age, 1)} if read_age is not None and read_age >= AGE_LOGGED_S else {}),
+            **({"content_age_s": round(content_age, 1)} if content_age is not None and content_age >= AGE_LOGGED_S else {}),
             # socStatus per set, only when one calibrates (6-12: was the set calibrating while stuck?)
             **({"soc_status": calibrating} if any(calibrating) else {}),
         }
