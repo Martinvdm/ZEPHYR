@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### 0.8.359 — Diagnostics: the relay "!" only for a real problem
+- Relays per day: a day is marked red with "!" only when the set switched its relay 100 times or more and far more than ZEPHYR asked. A few switches above the expectation no longer get a mark.
+
 ### 0.8.358 — Large consumers: Quooker
 - Settings → Large consumers: a fifth kind, *Quooker* (boiling-water tap), with its own heading and a short explanation. It may use the battery by default and has no outdoor-temperature forecast.
 - A charge point chosen for an existing consumer now also turns *Not from the battery* on, as for a new one.
