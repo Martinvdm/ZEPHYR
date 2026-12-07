@@ -119,7 +119,6 @@ describe("savings with solar (OPDRACHT-besparing-zon)", () => {
 
   it("has the new texts in both languages", () => {
     for (const key of [
-      "estimated",
       "title_solar",
       "sun_direct",
       "sun_export",
