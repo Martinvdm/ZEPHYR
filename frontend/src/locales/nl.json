@@ -412,7 +412,17 @@
     "pref_after": "daarna",
     "pref_title": "Voorkeursset: levert en laadt eerst als één set genoeg is",
     "rank": "Volgorde",
-    "rank_v": "leveren {deliver} · laden {charge}"
+    "rank_v": "leveren {deliver} · laden {charge}",
+    "group": "Groep",
+    "group_by_phase": "Per fase",
+    "group_hint_phase": "Sets op dezelfde fase delen een groep van 16 A, tenzij je bij Instellingen een groepszekering invult.",
+    "group_hint_own": "Sets in groep {group} delen één groep; de zekering is de groepszekering bij Instellingen (leeg: 16 A).",
+    "fuse_phase": "op {phase}",
+    "fuse_group": "groep {group}",
+    "fuse_unknown": "sets zonder fase",
+    "fuse_all": "alle sets samen",
+    "fuse_capped": "{sets}: samen max. {w}, groep van {a} A {where}.",
+    "fuse_capped_default": "{sets}: samen max. {w}, groep van {a} A {where} (standaard; aan te passen per set of bij Instellingen)."
   },
   "settings": {
     "title": "Instellingen",

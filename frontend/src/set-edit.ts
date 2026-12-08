@@ -13,7 +13,7 @@ import { property, state } from "lit/decorators.js";
 import { element } from "./define";
 import { signedWatts } from "./format";
 import { t, type Lang } from "./i18n";
-import { setLabel, type Phase, type SetInfo } from "./sets";
+import { setLabel, type FuseGroupName, type Phase, type SetInfo } from "./sets";
 
 @element("zephyr-set-edit")
 export class ZephyrSetEdit extends LitElement {
@@ -25,6 +25,7 @@ export class ZephyrSetEdit extends LitElement {
       id: string;
       name: string | null;
       phase: Phase | null;
+      group?: FuseGroupName | null;
       cycles_before?: number | null;
     }[],
   ) => Promise<void>;
@@ -32,6 +33,8 @@ export class ZephyrSetEdit extends LitElement {
   @property({ attribute: false }) reload?: () => Promise<void>;
   @state() private draftName = "";
   @state() private draftPhase: Phase | null = null;
+  /** OPDRACHT-groepszekering-per-fase §2: the circuit; null = by its phase. */
+  @state() private draftGroup: FuseGroupName | null = null;
   @state() private draftCycles = "";
   @state() private busy = false;
   @state() private editError: string | null = null;
@@ -56,6 +59,7 @@ export class ZephyrSetEdit extends LitElement {
       this.forId = this.set.id;
       this.draftName = this.set.name ?? "";
       this.draftPhase = this.set.phase ?? null;
+      this.draftGroup = this.set.group ?? null;
       this.draftCycles =
         this.set.cycles_before == null
           ? ""
@@ -103,6 +107,7 @@ export class ZephyrSetEdit extends LitElement {
           id: this.set.id,
           name: this.draftName.trim() || null,
           phase: this.draftPhase,
+          group: this.draftGroup,
           ...("cycles_before" in this.set ? { cycles_before: cycles } : {}),
         },
       ]);
@@ -174,6 +179,26 @@ export class ZephyrSetEdit extends LitElement {
                   ${p ?? this.tr("sets.phase_dont_know")}
                 </button>`,
             )}
+          </div>
+          <span class="lab">${this.tr("sets.group")}</span>
+          <div>
+            <div class="seg" role="group" aria-label=${this.tr("sets.group")}>
+              ${([null, "A", "B", "C", "D"] as (FuseGroupName | null)[]).map(
+                (g) =>
+                  html`<button
+                    type="button"
+                    class=${this.draftGroup === g ? "on" : ""}
+                    aria-pressed=${this.draftGroup === g ? "true" : "false"}
+                    ?disabled=${this.busy}
+                    @click=${() => (this.draftGroup = g)}
+                  >
+                    ${g ?? this.tr("sets.group_by_phase")}
+                  </button>`,
+              )}
+            </div>
+            <p class="hint">
+              ${this.tr(this.draftGroup ? "sets.group_hint_own" : "sets.group_hint_phase", { group: this.draftGroup ?? "" })}
+            </p>
           </div>
           ${
             "cycles_before" in s
@@ -274,6 +299,11 @@ export class ZephyrSetEdit extends LitElement {
   }
 
   static override styles = css`
+    .hint {
+      margin: 4px 0 0;
+      color: var(--z-muted);
+      font-size: 12.5px;
+    }
     :host {
       color: var(--z-text);
       font-family: var(--z-font);
