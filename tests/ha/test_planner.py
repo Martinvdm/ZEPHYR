@@ -1128,3 +1128,37 @@ async def test_a_flexible_load_is_planned_with_the_batteries(
             blocking=True,
             return_response=True,
         )
+
+
+async def test_a_flexible_load_has_an_event_and_entities(hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory) -> None:
+    """SPEC-zephyr-control Z3: zephyr_plan_changed when its blocks move, and per load the power
+    and whether it runs now."""
+    events: list[dict[str, Any]] = []
+    hass.bus.async_listen("zephyr_plan_changed", lambda e: events.append(dict(e.data)))
+    _set_prices(hass)
+    await _setup(hass, fake_sets, freezer, (17, 30), price_entity=PRICE)
+    await _tick(hass, freezer, 10)
+    deadline = dt_util.now().replace(hour=7, minute=0) + timedelta(days=1)
+    data = {"load": "ev", "energy_kwh": 7.4, "deadline": deadline.isoformat(), "max_w": 7400, "min_w": 1380}
+    result = await hass.services.async_call(DOMAIN, "plan_flexible", data, blocking=True, return_response=True)
+    await hass.async_block_till_done()
+    assert [e["load"] for e in events] == ["ev"] and events[0]["blocks"] == result["blocks"]
+    power = hass.states.get("sensor.zephyr_ev_target_power")
+    run = hass.states.get("binary_sensor.zephyr_ev_run_now")
+    assert power is not None and run is not None and run.state == "off" and float(power.state) == 0
+    assert power.attributes["reachable"] is True and power.attributes["blocks"] == result["blocks"]
+    # The same plan again: no new event.
+    await hass.services.async_call(DOMAIN, "recalculate", {}, blocking=True)
+    await hass.async_block_till_done()
+    assert len(events) == 1
+    # In its first block the entities say so.
+    first = datetime.fromisoformat(result["blocks"][0]["start"])
+    freezer.move_to(first + timedelta(minutes=1))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert hass.states.get("binary_sensor.zephyr_ev_run_now").state == "on"
+    assert float(hass.states.get("sensor.zephyr_ev_target_power").state) == result["blocks"][0]["power_w"]
+    await hass.services.async_call(DOMAIN, "clear_flexible", {"load": "ev"}, blocking=True)
+    await hass.async_block_till_done()
+    assert events[-1]["cleared"] is True and events[-1]["blocks"] == []
+    assert hass.states.get("binary_sensor.zephyr_ev_run_now").state == "off"

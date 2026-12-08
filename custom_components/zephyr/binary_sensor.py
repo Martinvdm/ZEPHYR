@@ -13,7 +13,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from . import ZephyrConfigEntry, ZephyrRuntime
 from .const import DOMAIN
 from .coordinator import SetCoordinator
-from .entity import ZephyrApplianceEntity, ZephyrControlEntity, ZephyrSetEntity
+from .entity import ZephyrApplianceEntity, ZephyrControlEntity, ZephyrFlexibleEntity, ZephyrSetEntity
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ZephyrConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback) -> None:
@@ -35,6 +35,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: ZephyrConfigEntry, async
             [ZephyrOnlineSensor(coordinator, entry), ZephyrFaultSensor(coordinator, entry)],
             config_subentry_id=subentry_id,
         )
+    flexible = entry.runtime_data.flexible
+    if flexible is not None:
+        # SPEC-zephyr-control Z3: per flexible load whether its plan has it run now.
+        def add(load: str) -> None:
+            async_add_entities([ZephyrFlexibleRunSensor(entry.runtime_data, entry, load)])
+
+        for load in list(flexible.requests):
+            add(load)
+        entry.async_on_unload(flexible.async_on_new_load(add))
 
 
 class ZephyrOnlineSensor(ZephyrSetEntity, BinarySensorEntity):
@@ -124,3 +133,14 @@ class ZephyrApplianceStartSensor(ZephyrApplianceEntity, BinarySensorEntity):
             "finish": (run.start + timedelta(minutes=minutes)).isoformat() if minutes else None,
             "done_before": run.window_end.isoformat(),
         }
+
+
+class ZephyrFlexibleRunSensor(ZephyrFlexibleEntity, BinarySensorEntity):
+    """On while the plan has the flexible load run in this quarter."""
+
+    def __init__(self, runtime: ZephyrRuntime, entry: ZephyrConfigEntry, load: str) -> None:
+        super().__init__(runtime, entry, load, "run_now", "binary_sensor")
+
+    @property
+    def is_on(self) -> bool:
+        return self._flexible.power_now(self._load) > 0

@@ -40,7 +40,15 @@ from .core.record_throttle import PowerThrottle, RssiThrottle, SlowThrottle
 from .core.totals import Totals
 from .cost_recorder import CostRecorder
 from .energy_recorder import EnergyRecorder
-from .entity import InstallationIds, ZephyrApplianceEntity, ZephyrControlEntity, ZephyrSetEntity, ZephyrTotalEntity, installation_device
+from .entity import (
+    InstallationIds,
+    ZephyrApplianceEntity,
+    ZephyrControlEntity,
+    ZephyrFlexibleEntity,
+    ZephyrSetEntity,
+    ZephyrTotalEntity,
+    installation_device,
+)
 from .planner_runner import PlanRunner
 
 StateValue = float | int | str | None
@@ -280,6 +288,48 @@ async def async_setup_entry(hass: HomeAssistant, entry: ZephyrConfigEntry, async
             ],
             config_subentry_id=subentry_id,
         )
+    _flexible_entities(runtime, entry, async_add_entities)
+
+
+def _flexible_entities(runtime: ZephyrRuntime, entry: ZephyrConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback) -> None:
+    """SPEC-zephyr-control Z3: per flexible load the power its plan has now (also for new loads)."""
+    flexible = runtime.flexible
+    if flexible is None:
+        return
+
+    def add(load: str) -> None:
+        async_add_entities([ZephyrFlexiblePowerSensor(runtime, entry, load)])
+
+    for load in list(flexible.requests):
+        add(load)
+    entry.async_on_unload(flexible.async_on_new_load(add))
+
+
+class ZephyrFlexiblePowerSensor(ZephyrFlexibleEntity, SensorEntity):
+    """W the plan has for the flexible load in this quarter (0: not now)."""
+
+    _attr_device_class = SensorDeviceClass.POWER
+    _attr_native_unit_of_measurement = UnitOfPower.WATT
+    _attr_state_class = SensorStateClass.MEASUREMENT
+
+    def __init__(self, runtime: ZephyrRuntime, entry: ZephyrConfigEntry, load: str) -> None:
+        super().__init__(runtime, entry, load, "target_power", "sensor")
+
+    @property
+    def native_value(self) -> float:
+        return round(self._flexible.power_now(self._load))
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        plan = self._flexible.plans.get(self._load)
+        request = self._flexible.requests.get(self._load)
+        return {
+            "blocks": plan.blocks() if plan is not None else [],
+            "kwh": round(plan.kwh, 3) if plan is not None else 0.0,
+            "need_kwh": request.energy_kwh if request is not None else 0.0,
+            "reachable": plan.reachable if plan is not None else False,
+            "deadline": request.deadline.isoformat() if request is not None else None,
+        }
 
 
 POWER_KEYS = frozenset({"power", "charge_power", "discharge_power", "solar_power", "offgrid_power", "setpoint", "grid_power"})

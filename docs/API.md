@@ -15,7 +15,7 @@ response_variable: api
 ```
 
 ```json
-{"api_version": 1, "zephyr_version": "0.8.x", "features": ["get_plan", "plan_appliance", "clear_appliance", "appliance_start_event", "plan_flexible"]}
+{"api_version": 1, "zephyr_version": "0.8.x", "features": ["get_plan", "plan_appliance", "clear_appliance", "appliance_start_event", "plan_flexible", "plan_changed_event"]}
 ```
 
 - `api_version` changes only when something is **removed** or its **meaning changes**. ZEPHYR
@@ -100,11 +100,30 @@ Response:
 ### `zephyr.clear_flexible` (feature `plan_flexible`)
 `load`: removes its request.
 
+### Event `zephyr_plan_changed` (feature `plan_changed_event`)
+Fired when the blocks of a flexible load move (new prices, a new forecast, a new request), and
+when it is cleared or its deadline passed. Not fired for a new plan that leaves them as they were.
+
+```json
+{"load": "ev", "blocks": [{"start": "…", "end": "…", "power_w": 7360}], "kwh": 11.0, "need_kwh": 11.0, "cost": 1.42, "reachable": true}
+```
+
+Cleared or expired: `{"load": "ev", "blocks": [], "reachable": false, "cleared": true, …}`.
+
+### Entities per flexible load (feature `plan_changed_event`)
+Created with the first request of a load; `<load>` as a slug in the entity id:
+
+| Entity | |
+|---|---|
+| `sensor.zephyr_<load>_target_power` | W the plan has for it in this quarter (0: not now); attributes `blocks`, `kwh`, `need_kwh`, `reachable`, `deadline` |
+| `binary_sensor.zephyr_<load>_run_now` | on while the plan has it run in this quarter |
+
+They follow the plan at each quarter: an automation or ZEPHYR Control can switch on these alone.
+
 ## Planned (not yet in version 1)
 These become new features of version 1 when they are built (SPEC-zephyr-control §4):
 
 | Feature | What |
 |---|---|
-| `plan_changed_event` | event `zephyr_plan_changed` when the blocks of a flexible load move |
 | `grid_headroom` | `sensor.zephyr_grid_headroom` and `sensor.zephyr_solar_surplus`, live |
 | `register_load` | `zephyr.register_load` and the event `zephyr_control_state` |
