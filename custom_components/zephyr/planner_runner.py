@@ -787,7 +787,9 @@ class PlanRunner:
                 "reserve_slots": len(self.reserve),
                 "price_source": "reserve" if from_reserve else "source",
                 "solar_source": solar_source,
-                "solar_entities": solar_entities(self.runtime.solar.forecast_entity) if self.runtime.solar is not None else [],
+                "solar_entities": solar_entities(self.hass, self.runtime.solar.forecast_entity) if self.runtime.solar is not None else [],
+                # OPDRACHT-solcast-andere-dag-nl-namen §4: kWh per day the forecast holds.
+                "solar_days": self.runtime.solar.forecast_days() if self.runtime.solar is not None else {},
                 "solar_forecast_source": self.runtime.solar.source if self.runtime.solar is not None else None,
                 "tariffs": tariffs.tariffs_for(dt_util.as_local(now).date()).source,
                 "battery": {

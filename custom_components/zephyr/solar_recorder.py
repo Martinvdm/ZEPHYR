@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from datetime import datetime, timedelta
+from itertools import pairwise
 from typing import Any, cast
 
 from homeassistant.core import HomeAssistant, callback
@@ -40,14 +41,57 @@ PERIOD_END_DOMAINS = frozenset({"forecast_solar"})
 """Energy-dashboard forecasts whose times are the end of each period (issue #394, notes.md)."""
 
 
-def solar_entities(entity: str | None) -> list[str]:
-    """The chosen forecast sensor and its Solcast sibling (today ↔ tomorrow), so the horizon has both days."""
+SOLCAST_PLATFORM = "solcast_solar"
+SOLCAST_DAYS = ("forecast_today", "forecast_tomorrow", *(f"forecast_day_{n}" for n in range(3, 8)))
+"""The day sensors of one Solcast entry (translation keys), in order (OPDRACHT-solcast-andere-dag-nl-namen)."""
+NAME_PAIRS = (
+    ("forecast_today", "forecast_tomorrow"),
+    ("voorspelling_vandaag", "voorspelling_morgen"),
+    ("prognose_heute", "prognose_morgen"),
+)
+"""Without the entity registry (a YAML or template sensor): the sibling by its entity id."""
+
+
+def solcast_day(entry: Any) -> int | None:
+    """Place of a Solcast day sensor in ``SOLCAST_DAYS`` (by its translation key, else the end of
+    its unique id), None for another sensor."""
+    key = entry.translation_key
+    if key in SOLCAST_DAYS:
+        return SOLCAST_DAYS.index(key)
+    unique = str(entry.unique_id or "")
+    return next((i for i, day in enumerate(SOLCAST_DAYS) if unique.endswith(day)), None)
+
+
+def solar_entities(hass: HomeAssistant | None, entity: str | None) -> list[str]:
+    """The chosen forecast sensor and the other days of the same Solcast entry, so the horizon
+    has every day the forecast offers.
+
+    The other days are found in the entity registry (platform, config entry, translation key),
+    whatever the language of the entity ids; without a registry entry, by the entity id
+    (today ↔ tomorrow in English, Dutch or German)."""
     if not entity:
         return []
+    if hass is not None:
+        from homeassistant.helpers import entity_registry as er
+
+        registry = er.async_get(hass)
+        chosen = registry.async_get(entity)
+        if chosen is not None and chosen.platform == SOLCAST_PLATFORM and chosen.config_entry_id:
+            days = sorted(
+                (
+                    (day, e.entity_id)
+                    for e in er.async_entries_for_config_entry(registry, chosen.config_entry_id)
+                    if e.domain == "sensor" and e.disabled_by is None and (day := solcast_day(e)) is not None
+                ),
+            )
+            found = [entity_id for _day, entity_id in days]
+            if found:
+                return [entity, *(e for e in found if e != entity)]
     out = [entity]
-    for a, b in (("forecast_tomorrow", "forecast_today"), ("forecast_today", "forecast_tomorrow")):
-        if entity.endswith(a):
-            out.append(entity[: -len(a)] + b)
+    for today, tomorrow in NAME_PAIRS:
+        for a, b in ((tomorrow, today), (today, tomorrow)):
+            if entity.endswith(a):
+                out.append(entity[: -len(a)] + b)
     return out
 
 
@@ -80,13 +124,36 @@ class SolarRecorder:
             return self.forecast_entity
         return f"energy:{','.join(self.energy_sources)}" if self._energy_periods else None
 
+    def forecast_days(self) -> dict[str, float]:
+        """kWh per local day in the forecast, for the diagnostics."""
+        days: dict[str, float] = {}
+        periods = self.forecast_periods()
+        starts = [dt_util.parse_datetime(p.start) for p in periods]
+        valid = sorted(t for t in starts if t is not None)
+        step = min((b - a for a, b in pairwise(valid) if b > a), default=timedelta(minutes=30))
+        hours = step.total_seconds() / 3600
+        for period, start in zip(periods, starts, strict=True):
+            if start is None:
+                continue
+            day = dt_util.as_local(start).date().isoformat()
+            days[day] = round(days.get(day, 0.0) + period.estimate * hours, 2)
+        return days
+
     def forecast_periods(self) -> list[ForecastPeriod]:
         if self.forecast_entity:
             periods: list[ForecastPeriod] = []
-            for entity in solar_entities(self.forecast_entity):
+            seen: set[datetime] = set()
+            for entity in solar_entities(self.hass, self.forecast_entity):
                 state = self.hass.states.get(entity)
-                if state is not None:
-                    periods += parse_detailed_forecast(state.attributes.get("detailedForecast"))
+                if state is None:
+                    continue
+                for period in parse_detailed_forecast(state.attributes.get("detailedForecast")):
+                    # Days that overlap (today's sensor runs into tomorrow) count once.
+                    start = dt_util.parse_datetime(period.start)
+                    if start is None or start in seen:
+                        continue
+                    seen.add(start)
+                    periods.append(period)
             return periods
         return list(self._energy_periods)
 

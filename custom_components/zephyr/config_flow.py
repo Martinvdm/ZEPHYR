@@ -542,7 +542,18 @@ def suggest_workday(hass: HomeAssistant) -> str | None:
 
 def suggest_solar(hass: HomeAssistant) -> tuple[str | None, str | None]:
     """A day-ahead forecast sensor with half-hour detail (Solcast) and a solar production counter."""
+    from .solar_recorder import SOLCAST_PLATFORM, solcast_day
+
+    registry = er.async_get(hass)
+    # Solcast's tomorrow sensor by the registry, whatever the language of its entity id.
     forecast = next(
+        (
+            e.entity_id
+            for e in sorted(registry.entities.values(), key=lambda e: e.entity_id)
+            if e.platform == SOLCAST_PLATFORM and e.domain == "sensor" and solcast_day(e) == 1 and e.disabled_by is None
+        ),
+        None,
+    ) or next(
         (
             st.entity_id
             for st in sorted(hass.states.async_all("sensor"), key=lambda st: st.entity_id)
