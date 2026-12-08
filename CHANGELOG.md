@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### 0.8.388 — Sets: a circuit per set, and why the sets together ask less
+- Editing a set: **Circuit** — *By phase* (default) · A · B · C · D, with a short explanation; saved as `group` with `zephyr/sets/update`.
+- *Together*: a line per circuit that limits the sets now, e.g. *Shed left + Shed right: together at most 3,680 W, 16 A circuit on L1 (default; …)*, from `now.fuse_groups`.
+
 ### 0.8.387 — Air conditioner: cooling limit and what was learned per mode
 - *Outdoor temperature*: a **Cooling limit** field (°C, 18–28, default 22) below the heating limit, only for an air conditioner that can cool.
 - What was learned is shown per mode: *Heating: … kWh per degree day · from 10 cold days*, *Cooling: not learned yet (2 of 10 warm days)* or *Cooling: … kWh per cooling degree day · from 14 warm days (summer 2026)*. The season shows only for an older dataset.
