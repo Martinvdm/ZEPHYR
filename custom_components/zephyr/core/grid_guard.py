@@ -197,3 +197,35 @@ class GridGuard:
             "interventions": dict(self.interventions),
             "peak_a": dict(self.peak_a),
         }
+
+
+def headroom(
+    phases: Sequence[PhaseReading],
+    grid_w: float | None,
+    limit_a: float,
+    max_import_w: float | None = None,
+    peak_room_w: float | None = None,
+) -> tuple[float | None, list[float | None]]:
+    """How many W more may come from the grid now (SPEC-zephyr-control Z4), and per phase.
+
+    Per phase: (fuse × margin − current) × volts, from the readings per phase (one phase: the
+    total). The whole: the smallest phase times the number of phases (a load spread over them, as
+    a three-phase EV charger), within the maximum import and what the peak target leaves for this
+    quarter. None: nothing known (no grid reading)."""
+    per_phase: list[float | None] = []
+    for p in phases:
+        amps = p.amps()
+        per_phase.append(None if amps is None else round((limit_a - amps) * p.volts))
+    if len(phases) <= 1 and not any(v is not None for v in per_phase) and grid_w is not None:
+        per_phase = [round((limit_a - grid_w / NOMINAL_V) * NOMINAL_V)]
+    known = [v for v in per_phase if v is not None]
+    rooms: list[float] = []
+    if known:
+        rooms.append(min(known) * max(len(per_phase), 1))
+    if max_import_w is not None and grid_w is not None:
+        rooms.append(max_import_w - grid_w)
+    if peak_room_w is not None:
+        rooms.append(peak_room_w)
+    if not rooms:
+        return None, per_phase
+    return round(max(min(rooms), 0.0)), per_phase

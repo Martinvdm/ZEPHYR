@@ -169,7 +169,15 @@ SERVICE_GET_PLAN = "get_plan"
 API_VERSION = 1
 """The contract with other integrations (docs/API.md). A new field is no new version; removing or
 changing the meaning of one is (with a period in which the old version is still served)."""
-API_FEATURES = ("get_plan", "plan_appliance", "clear_appliance", "appliance_start_event", "plan_flexible", "plan_changed_event")
+API_FEATURES = (
+    "get_plan",
+    "plan_appliance",
+    "clear_appliance",
+    "appliance_start_event",
+    "plan_flexible",
+    "plan_changed_event",
+    "grid_headroom",
+)
 """What this ZEPHYR offers under ``API_VERSION``; new parts of the contract add a feature."""
 
 

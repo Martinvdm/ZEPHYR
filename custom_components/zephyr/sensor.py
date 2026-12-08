@@ -332,7 +332,9 @@ class ZephyrFlexiblePowerSensor(ZephyrFlexibleEntity, SensorEntity):
         }
 
 
-POWER_KEYS = frozenset({"power", "charge_power", "discharge_power", "solar_power", "offgrid_power", "setpoint", "grid_power"})
+POWER_KEYS = frozenset(
+    {"power", "charge_power", "discharge_power", "solar_power", "offgrid_power", "setpoint", "grid_power", "grid_headroom", "solar_surplus"}
+)
 """Recorder §2.3: these write a new state only by the rules of ``PowerThrottle``."""
 PER_SET_SINGLE_OFF = frozenset({"power", "charge_power", "discharge_power", "setpoint"})
 """Recorder §2.5: with one set these duplicate the total: diagnostic and off by default."""
@@ -425,6 +427,24 @@ def _language(control: ZephyrControl) -> str:
 
 
 CONTROL_SENSORS: tuple[ZephyrControlSensorDescription, ...] = (
+    # SPEC-zephyr-control Z4: what other loads may still use now (ZEPHYR Control, docs/API.md).
+    ZephyrControlSensorDescription(
+        key="grid_headroom",
+        device_class=SensorDeviceClass.POWER,
+        native_unit_of_measurement=UnitOfPower.WATT,
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=0,
+        value_fn=lambda c: c.grid_room()["headroom_w"],
+        attrs_fn=lambda c: {k: v for k, v in c.grid_room().items() if k in ("phases_w", "grid_w", "battery_w", "limits")},
+    ),
+    ZephyrControlSensorDescription(
+        key="solar_surplus",
+        device_class=SensorDeviceClass.POWER,
+        native_unit_of_measurement=UnitOfPower.WATT,
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=0,
+        value_fn=lambda c: c.grid_room()["surplus_w"],
+    ),
     ZephyrControlSensorDescription(
         key="setpoint",
         device_class=SensorDeviceClass.POWER,
@@ -471,7 +491,7 @@ CONTROL_SENSORS: tuple[ZephyrControlSensorDescription, ...] = (
 
 class ZephyrControlSensor(ZephyrControlEntity, SensorEntity):
     entity_description: ZephyrControlSensorDescription
-    _unrecorded_attributes = frozenset({"text", "params"})
+    _unrecorded_attributes = frozenset({"text", "params", "phases_w", "grid_w", "battery_w", "limits"})
 
     def __init__(self, runtime: ZephyrRuntime, entry: ZephyrConfigEntry, description: ZephyrControlSensorDescription) -> None:
         super().__init__(runtime, entry, description.key, "sensor")

@@ -99,7 +99,7 @@ from .core.calibration import SetCalibration
 from .core.device_table import min_power_floor, min_power_of
 from .core.engine import Mode, SetView, StepResult, ZephyrEngine, fuse_groups, within_groups
 from .core.excluded_load import ExcludedLoad, ExcludedLoads, exclusion_for_controller
-from .core.grid_guard import NOMINAL_V, PhaseReading
+from .core.grid_guard import NOMINAL_V, PhaseReading, headroom
 from .core.grid_history import GridHistory
 from .core.phase_suggest import PhaseSuggest
 from .core.plan_execution import QuarterActions
@@ -973,6 +973,33 @@ class ZephyrControl:
                 )
             )
         return out
+
+    def grid_room(self) -> dict[str, Any]:
+        """SPEC-zephyr-control Z4: what other loads (ZEPHYR Control) may still use now.
+
+        ``headroom_w``: W more from the grid within the main fuse, the maximum import and the peak
+        target, after the house and the batteries as they are now (ZEPHYR lowers grid charging
+        first when it gets tight). ``surplus_w``: solar the house does not use (what goes to the
+        grid plus what the batteries charge from it), as battery − grid."""
+        engine = self.engine
+        grid = self.p1_watts
+        battery = sum(v.report.ac_exchange for v in self._views() if v.report is not None and v.online)
+        peak = engine.peak
+        peak_room = peak.room_w(time.time(), grid) if peak.enabled and grid is not None else None
+        total, per_phase = headroom(self._phases(), grid, engine.grid_guard.limit_a, engine.settings.max_grid_import, peak_room)
+        return {
+            "headroom_w": total,
+            "phases_w": per_phase,
+            "surplus_w": None if grid is None else round(max(0.0, battery - grid)),
+            "grid_w": None if grid is None else round(grid),
+            "battery_w": round(battery),
+            "limits": {
+                "fuse_a": engine.grid_guard.fuse_a,
+                "margin": engine.grid_guard.margin,
+                "max_import_w": engine.settings.max_grid_import,
+                "peak_room_w": None if peak_room is None else round(peak_room),
+            },
+        }
 
     def _phase_watts(self) -> list[float | None]:
         out: list[float | None] = []

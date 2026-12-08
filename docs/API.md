@@ -15,7 +15,7 @@ response_variable: api
 ```
 
 ```json
-{"api_version": 1, "zephyr_version": "0.8.x", "features": ["get_plan", "plan_appliance", "clear_appliance", "appliance_start_event", "plan_flexible", "plan_changed_event"]}
+{"api_version": 1, "zephyr_version": "0.8.x", "features": ["get_plan", "plan_appliance", "clear_appliance", "appliance_start_event", "plan_flexible", "plan_changed_event", "grid_headroom"]}
 ```
 
 - `api_version` changes only when something is **removed** or its **meaning changes**. ZEPHYR
@@ -120,10 +120,20 @@ Created with the first request of a load; `<load>` as a slug in the entity id:
 
 They follow the plan at each quarter: an automation or ZEPHYR Control can switch on these alone.
 
+### Live room on the grid (feature `grid_headroom`)
+Updated with the control loop (every few seconds; a power sensor writes a new state when it changes
+noticeably). **The grid comes first:** when `grid_headroom` drops to 0, a load driven by another
+integration must go down within a few seconds; ZEPHYR itself lowers grid charging first.
+
+| Entity | |
+|---|---|
+| `sensor.zephyr_grid_headroom` | W more that may come from the grid now, after the house and the batteries as they are: within the main fuse × margin (per phase; the busiest phase times the number of phases), the maximum import and what the peak target (capacity tariff) leaves for this quarter. Attributes: `phases_w` (per phase), `grid_w`, `battery_w`, `limits` |
+| `sensor.zephyr_solar_surplus` | W of solar the house does not use now: what goes to the grid plus what the batteries charge from it (battery − grid, not below 0) |
+| `binary_sensor.zephyr_negative_price` | on while the export price of this quarter is below zero; attribute `sell_price` |
+
 ## Planned (not yet in version 1)
 These become new features of version 1 when they are built (SPEC-zephyr-control §4):
 
 | Feature | What |
 |---|---|
-| `grid_headroom` | `sensor.zephyr_grid_headroom` and `sensor.zephyr_solar_surplus`, live |
 | `register_load` | `zephyr.register_load` and the event `zephyr_control_state` |

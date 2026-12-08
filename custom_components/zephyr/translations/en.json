@@ -368,6 +368,12 @@
       },
       "flexible_target_power": {
         "name": "Target power {load}"
+      },
+      "grid_headroom": {
+        "name": "Grid headroom"
+      },
+      "solar_surplus": {
+        "name": "Solar surplus"
       }
     },
     "binary_sensor": {
@@ -388,6 +394,9 @@
       },
       "flexible_run_now": {
         "name": "Run now {load}"
+      },
+      "negative_price": {
+        "name": "Negative export price"
       }
     },
     "select": {

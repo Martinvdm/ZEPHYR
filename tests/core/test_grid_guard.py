@@ -207,3 +207,22 @@ def test_the_default_circuit_is_per_phase_not_over_all_sets() -> None:
         result = e.step(float(t), views)
     assert result is not None and result.setpoint <= 16 * 230
     assert e.fuse_view() == [{"name": "phase:L3", "sets": [1, 2], "fuse_a": 16.0, "cap_w": 3680, "default": True}]
+
+
+def test_headroom_per_phase_import_and_peak() -> None:
+    """SPEC-zephyr-control Z4: W more from the grid now, after the house and the batteries."""
+    from zephyr_core.grid_guard import headroom
+
+    # One phase, 25 A × 90 % = 22.5 A, 2,300 W now: (22.5 − 10) × 230 = 2,875 W.
+    total, per = headroom([PhaseReading(power=2300.0)], 2300.0, 22.5)
+    assert total == 2875 and per == [2875]
+    # Three phases: the busiest one counts, for a load spread over the three.
+    phases = [PhaseReading(current=5.0), PhaseReading(current=15.0), PhaseReading(current=10.0)]
+    total, per = headroom(phases, 6900.0, 22.5)
+    assert per == [4025, 1725, 2875] and total == 3 * 1725
+    # Within the maximum import and what the peak target leaves.
+    assert headroom(phases, 6900.0, 22.5, max_import_w=9000)[0] == 2100
+    assert headroom(phases, 6900.0, 22.5, max_import_w=9000, peak_room_w=500.0)[0] == 500
+    # Over a limit: 0, not negative. Nothing known: None.
+    assert headroom([PhaseReading(power=6000.0)], 6000.0, 22.5)[0] == 0
+    assert headroom([PhaseReading()], None, 22.5) == (None, [None])

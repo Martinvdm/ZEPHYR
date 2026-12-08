@@ -29,7 +29,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ZephyrConfigEntry, async
     old = registry.async_get_entity_id("binary_sensor", DOMAIN, f"{entry.entry_id}_expensive_hour")
     if old is not None:
         registry.async_remove(old)
-    async_add_entities([ZephyrP1Sensor(entry.runtime_data, entry)])
+    async_add_entities([ZephyrP1Sensor(entry.runtime_data, entry), ZephyrNegativePriceSensor(entry.runtime_data, entry)])
     for subentry_id, coordinator in entry.runtime_data.coordinators.items():
         async_add_entities(
             [ZephyrOnlineSensor(coordinator, entry), ZephyrFaultSensor(coordinator, entry)],
@@ -97,6 +97,23 @@ class ZephyrP1Sensor(ZephyrControlEntity, BinarySensorEntity):
     def extra_state_attributes(self) -> dict[str, Any]:
         result = self._control.result
         return {"source": self._control.p1_entity, "interval_s": result.p1_interval if result else None}
+
+
+class ZephyrNegativePriceSensor(ZephyrControlEntity, BinarySensorEntity):
+    """On while the export price of this quarter is below zero (SPEC-zephyr-control §4.3)."""
+
+    def __init__(self, runtime: ZephyrRuntime, entry: ZephyrConfigEntry) -> None:
+        super().__init__(runtime, entry, "negative_price", "binary_sensor")
+
+    @property
+    def is_on(self) -> bool:
+        curtail = self._runtime.curtail
+        return bool(curtail is not None and curtail.negative)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        curtail = self._runtime.curtail
+        return {"sell_price": None if curtail is None or curtail.sell is None else round(curtail.sell, 4)}
 
 
 class ZephyrApplianceRunningSensor(ZephyrApplianceEntity, BinarySensorEntity):
