@@ -26,6 +26,8 @@ ANY: Final = "any"
 SOLAR_ONLY: Final = "solar_only"
 SOURCES: Final = (ANY, SOLAR_ONLY)
 REACHED_KWH: Final = 0.01
+HOLD_SAVING_EUR: Final = 0.05
+"""A run that has started moves only for at least this much less cost (SPEC-zephyr-control §4.2.4)."""
 HOURS: Final = QUARTER.total_seconds() / 3600
 
 
@@ -186,21 +188,65 @@ def _windows(quarters: Sequence[_Quarter], length: int) -> list[tuple[float, int
     return sorted(out)
 
 
-def place_flexible(slots: Sequence[HorizonSlot], req: FlexRequest, limits: Sequence[GridLimit], now: datetime) -> FlexPlan:
+def place_flexible(
+    slots: Sequence[HorizonSlot], req: FlexRequest, limits: Sequence[GridLimit], now: datetime, previous: FlexPlan | None = None
+) -> FlexPlan:
     """The cheapest quarters for ``req`` before its deadline.
 
     Interruptible: the cheapest runs of at least ``min_block_min`` (no start-stop each quarter),
     until the energy is there; the last run only as long and as strong as still needed. Not
     interruptible: one run, the cheapest window that is long enough. What cannot be reached
-    before the deadline is planned as far as it goes (``reachable`` false)."""
+    before the deadline is planned as far as it goes (``reachable`` false).
+
+    ``previous``: the plan of before. A run of it that has started (the quarter of ``now`` is in
+    it) goes on to its end, unless a fresh plan costs at least ``HOLD_SAVING_EUR`` less and
+    reaches as much; a run that may not be interrupted always goes on."""
+    quarters = _quarters(slots, req, limits, now) if req.energy_kwh > 0 and req.max_w > 0 else []
+    fresh = _place(quarters, req, {})
+    held_run = _running(previous, quarters, now) if previous is not None else {}
+    if not held_run:
+        return fresh
+    held = _place(quarters, req, held_run)
+    if req.interruptible and fresh.cost + HOLD_SAVING_EUR <= held.cost and fresh.kwh >= held.kwh - REACHED_KWH:
+        return fresh
+    return held
+
+
+def _running(previous: FlexPlan, quarters: Sequence[_Quarter], now: datetime) -> dict[datetime, float]:
+    """The run of ``previous`` that ``now`` is in: from this quarter to its end, at its power
+    (as far as the quarter still allows)."""
+    here = now.replace(minute=now.minute - now.minute % 15, second=0, microsecond=0)
+    if here not in previous.quarters:
+        return {}
+    by_start = {q.start: q for q in quarters}
+    out: dict[datetime, float] = {}
+    start = here
+    while start in previous.quarters and start in by_start:
+        q = by_start[start]
+        kw = min(previous.quarters[start] / HOURS, q.kw)
+        if kw <= 0:
+            break
+        out[start] = kw * q.hours
+        start += QUARTER
+    return out
+
+
+def _place(quarters: Sequence[_Quarter], req: FlexRequest, fixed: Mapping[datetime, float]) -> FlexPlan:
     plan = FlexPlan(req.load, max(req.energy_kwh, 0.0))
-    if req.energy_kwh <= 0 or req.max_w <= 0:
-        return plan
-    quarters = _quarters(slots, req, limits, now)
     if not quarters:
         return plan
     need = req.energy_kwh
+    by_start = {q.start: q for q in quarters}
+    for start, kwh in fixed.items():  # a running run first
+        kwh = min(kwh, max(need - plan.kwh, 0.0)) if req.interruptible else kwh
+        if kwh > 0:
+            plan.quarters[start] = kwh
+            plan.cost += by_start[start].cost(kwh)
+    if plan.kwh >= need - REACHED_KWH:
+        return plan
     if not req.interruptible:
+        if fixed:
+            return plan  # the run goes on as it is; no second run
         full = max((q.full_kwh for q in quarters if q.kw > 0), default=0.0)
         length = max(1, math.ceil(need / full - 1e-9)) if full > 0 else 1
         while length > 0:
@@ -211,7 +257,7 @@ def place_flexible(slots: Sequence[HorizonSlot], req: FlexRequest, limits: Seque
             length -= 1  # not that long a window before the deadline: the longest there is
         return plan
     block = max(1, math.ceil(req.min_block_min / 15))
-    taken: set[int] = set()
+    taken: set[int] = {i for i, q in enumerate(quarters) if q.start in fixed}
     for length in (block, 1):  # with too few long runs left, single quarters for the rest
         for _cost, first in _windows(quarters, length):
             if plan.kwh >= need - REACHED_KWH:
@@ -259,13 +305,18 @@ def with_flexible(slots: Sequence[HorizonSlot], plan: FlexPlan) -> list[HorizonS
 
 
 def place_all(
-    slots: Sequence[HorizonSlot], requests: Sequence[FlexRequest], limits: Sequence[GridLimit], now: datetime
+    slots: Sequence[HorizonSlot],
+    requests: Sequence[FlexRequest],
+    limits: Sequence[GridLimit],
+    now: datetime,
+    previous: Mapping[str, FlexPlan] | None = None,
 ) -> tuple[list[HorizonSlot], dict[str, FlexPlan]]:
-    """All flexible loads, the earliest deadline first; each sees the room the ones before it left."""
+    """All flexible loads, the earliest deadline first; each sees the room the ones before it left.
+    ``previous``: the plans of before, so a run that has started goes on (``place_flexible``)."""
     plans: dict[str, FlexPlan] = {}
     out = list(slots)
     for req in sorted(requests, key=lambda r: r.deadline):
-        plan = place_flexible(out, req, limits, now)
+        plan = place_flexible(out, req, limits, now, (previous or {}).get(req.load))
         plans[req.load] = plan
         out = with_flexible(out, plan)
     return out, plans
