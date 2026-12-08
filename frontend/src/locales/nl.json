@@ -185,7 +185,7 @@
     "what_charge": "Laden uit het net",
     "what_deliver": "Leveren aan het huis",
     "what_hold": "Vasthouden",
-    "what_export": "Terugleveren uit de accu",
+    "what_export": "Overschot terugleveren",
     "indicative": "indicatief",
     "title_today": "Blokken vandaag",
     "title_tomorrow": "Blokken morgen",
@@ -602,9 +602,9 @@
         "more": "Standaard € 0,02. Telt alleen mee in de keuze van de planner, niet in de kosten. Een aaneengesloten laadblok betaalt hem één keer, losse blokjes elk opnieuw. Hoger = minder losse laadblokjes."
       },
       "plan_allow_export": {
-        "label": "Terugleveren uit de accu",
-        "help": "Mag de accu naar het net leveren als dat loont?",
-        "more": "Standaard uit. Aan is alleen zinvol als de terugleverprijs soms hoger is dan wat bijladen later kost, inclusief ± 15 % verlies en slijtage. Met saldering (tot 2027) levert het zelden iets op."
+        "label": "Overschot slim terugleveren",
+        "help": "ZEPHYR mag stroom uit de accu aan het net leveren als dat meer oplevert dan het later kost.",
+        "more": "Twee momenten. Komen er negatieve prijzen aan, dan levert ZEPHYR de accu vooraf terug op de duurste momenten en laadt hij hem tijdens de negatieve prijzen vol. Zit er meer in de accu dan nodig is tot de zon het overneemt (bijvoorbeeld 50 % terwijl 20 % genoeg is), dan levert hij het verschil terug, alleen als de verwachting zeker genoeg is. Hij rekent met ± 15 % verlies en slijtage. Met saldering (tot 2027) levert het zelden iets op. Standaard uit."
       },
       "plan_load_margin": {
         "label": "Laadmarge",

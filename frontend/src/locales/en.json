@@ -185,7 +185,7 @@
     "what_charge": "Charging from the grid",
     "what_deliver": "Delivering to the house",
     "what_hold": "Holding",
-    "what_export": "Exporting from the battery",
+    "what_export": "Export surplus",
     "indicative": "indicative",
     "title_today": "Blocks today",
     "title_tomorrow": "Blocks tomorrow",
@@ -602,9 +602,9 @@
         "more": "Default € 0.02. Only counts in the planner's choice, not in the costs. A continuous charge block pays it once, separate blocks each again. Higher = fewer scattered charge blocks."
       },
       "plan_allow_export": {
-        "label": "Export from the battery",
-        "help": "May the battery deliver to the grid when that pays?",
-        "more": "Default off. On only makes sense if the export price is sometimes higher than what recharging costs later, including about 15 % loss and wear. With net metering (until 2027) it rarely pays."
+        "label": "Export surplus smartly",
+        "help": "ZEPHYR may export power from the battery to the grid when that earns more than it costs later.",
+        "more": "Two moments. When negative prices are coming, ZEPHYR exports the battery beforehand at the most expensive moments and charges it full during the negative prices. When the battery holds more than needed until the sun takes over (say 50 % while 20 % is enough), it exports the difference, only when the forecast is certain enough. It counts ± 15 % loss and wear. With net metering (until 2027) it rarely pays. Off by default."
       },
       "plan_load_margin": {
         "label": "Consumption margin",

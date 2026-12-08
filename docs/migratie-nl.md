@@ -55,7 +55,7 @@ Let op: de tellers van ZEPHYR beginnen bij de installatie op 0. Voor de dagen da
 | `binary_sensor.hvac_ontladen_geblokkeerd`, `sensor.hvac_ontlaad_correctie` | instelling *Correcties → Airco's niet uit de accu* |
 | `sensor.ev_ontlaad_correctie` | geen; een verbruiker die niet uit de accu mag, stel je in bij *Correcties* |
 | `sensor.zendure_quooker_ontlaad_correctie` | geen instelling nodig: korte pieken komen kort uit het net (stapfilter) en worden apart geteld (diagnose) |
-| `input_boolean.forecast_nieuwe_planner_terugleveren` | instelling *Planner → Terugleveren uit de accu* |
+| `input_boolean.forecast_nieuwe_planner_terugleveren` | instelling *Planner → Overschot slim terugleveren* |
 | `input_number.forecast_laad_marge`, `input_number.zendure_2400_ac_oplaadmarge` | instelling *Planner → Marge* |
 | `input_number.dynamisch_minimale_spread` | vervalt: de planner weegt prijsverschil, verlies en slijtage zelf af (instellingen *Slijtage*, *Drempel netladen*) |
 | `input_number.forecast_kalibratie_dagen` | instelling *Kalibratie na dagen* |
