@@ -63,6 +63,19 @@ export interface SetDistributor {
   learned_start_s?: { cold_s: number | null; awake_s: number | null };
 }
 
+export type FuseGroupName = "A" | "B" | "C" | "D";
+
+/** A circuit that limits the sets now (`now.fuse_groups`). */
+export interface FuseGroup {
+  /** ``phase:L3``, ``phase:?``, ``group:A`` or ``all``. */
+  name: string;
+  sets: number[];
+  fuse_a: number;
+  cap_w: number;
+  /** The 16 A assumed without a group fuse filled in. */
+  default: boolean;
+}
+
 export interface SetInfo {
   id: string;
   distributor?: SetDistributor | null;
@@ -72,6 +85,8 @@ export interface SetInfo {
   /** Own name (0.8.142); null = "Set n". */
   name?: string | null;
   phase?: Phase | null;
+  /** OPDRACHT-groepszekering-per-fase: the circuit the user put the set in; null = by its phase. */
+  group?: FuseGroupName | null;
   /** Cycles before ZEPHYR (OPDRACHT-sensoren-pack-cycli §2); the key is only there with a backend that knows it. */
   cycles_before?: number | null;
   /** Running cycle count, as the sensor (sets card). */
@@ -456,6 +471,8 @@ export function summarize(sets: SetInfo[]): Summary {
 export class ZephyrSets extends LitElement {
   @property({ attribute: false }) days?: BatteryDaysView;
   @property({ attribute: false }) view?: SetsView;
+  /** The circuits that limit the sets now (OPDRACHT-groepszekering-per-fase §3). */
+  @property({ attribute: false }) fuseGroups?: FuseGroup[] | null;
   @property({ attribute: false }) uiLang: Lang = "en";
   @property() locale = "en";
   @property() timeZone = "UTC";
@@ -740,6 +757,7 @@ export class ZephyrSets extends LitElement {
     const c = limitTotal(sets, "charge");
     const d = limitTotal(sets, "deliver");
     if (c === null && d === null) return nothing;
+    const groups = this.fuseGroups ?? [];
     return html`<section class="card phases total">
       <b>${this.tr("sets.together")}</b>
       <span
@@ -747,7 +765,35 @@ export class ZephyrSets extends LitElement {
         ·
         ${this.tr("sets.max_deliver", { w: d === null ? "–" : watts(d, this.locale) })}</span
       >
+      ${groups.map((g) => html`<span class="fuse">${this.fuseText(g)}</span>`)}
     </section>`;
+  }
+
+  /** Why the sets together ask less: the circuit and its fuse (OPDRACHT-groepszekering-per-fase §3). */
+  private fuseText(g: FuseGroup): string {
+    const [kind, which] = g.name.split(":");
+    const where =
+      kind === "group"
+        ? this.tr("sets.fuse_group", { group: which })
+        : kind === "phase" && which && which !== "?"
+          ? this.tr("sets.fuse_phase", { phase: which })
+          : kind === "phase"
+            ? this.tr("sets.fuse_unknown")
+            : this.tr("sets.fuse_all");
+    return this.tr(
+      g.default ? "sets.fuse_capped_default" : "sets.fuse_capped",
+      {
+        w: watts(g.cap_w, this.locale),
+        a: g.fuse_a,
+        where,
+        sets: g.sets
+        .map((n) => {
+          const set = this.view?.sets.find((x) => x.number === n);
+          return set ? setLabel(set, this.uiLang) : String(n);
+        })
+        .join(" + "),
+      },
+    );
   }
 
   /** With 2 or more sets: the sets per phase (OPDRACHT-ui-sets-naam-fase §5). */
@@ -1566,6 +1612,11 @@ export class ZephyrSets extends LitElement {
       gap: 6px 16px;
       padding: 12px 16px;
       font-size: 13px;
+    }
+    .total .fuse {
+      flex-basis: 100%;
+      color: var(--z-warn-text);
+      font-size: 12.5px;
     }
     .limits {
       display: flex;

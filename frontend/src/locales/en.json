@@ -412,7 +412,17 @@
     "pref_after": "after",
     "pref_title": "Preferred set: delivers and charges first when one set is enough",
     "rank": "Order",
-    "rank_v": "delivering {deliver} · charging {charge}"
+    "rank_v": "delivering {deliver} · charging {charge}",
+    "group": "Circuit",
+    "group_by_phase": "By phase",
+    "group_hint_phase": "Sets on the same phase share a 16 A circuit, unless you fill in a group fuse in Settings.",
+    "group_hint_own": "Sets in circuit {group} share one circuit; its fuse is the group fuse in Settings (empty: 16 A).",
+    "fuse_phase": "on {phase}",
+    "fuse_group": "circuit {group}",
+    "fuse_unknown": "sets without a phase",
+    "fuse_all": "all sets together",
+    "fuse_capped": "{sets}: together at most {w}, {a} A circuit {where}.",
+    "fuse_capped_default": "{sets}: together at most {w}, {a} A circuit {where} (default; change per set or in Settings)."
   },
   "settings": {
     "title": "Settings",

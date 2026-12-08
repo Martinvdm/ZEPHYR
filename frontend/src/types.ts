@@ -106,6 +106,8 @@ export interface Now {
     /** Per inverter (OPDRACHT-afknijpen-meerdere-omvormers). */
     inverters?: import("./curtail-inverters").InverterNow[];
   } | null;
+  /** The circuits that limit the sets now (OPDRACHT-groepszekering-per-fase). */
+  fuse_groups?: import("./sets").FuseGroup[];
   /** Quiet because the demand was too small, the last 24 h (0.8.214). */
   idle_small_24h?: { seconds: number; kwh: number; times: number };
 }
