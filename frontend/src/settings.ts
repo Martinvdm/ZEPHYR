@@ -50,6 +50,9 @@ import {
   draftMeterKind,
   draftsChanged,
   HEATING_LIMIT,
+  COOLING_LIMIT,
+  type LearnedMode,
+  seasonOf,
   HVAC_MODES,
   KIND_ORDER,
   choosesModes,
@@ -1415,12 +1418,93 @@ export class ZephyrSettings extends LitElement {
                         >`
                   }
                 </div>
+                ${this.renderCoolingLimit(i, canEdit)}
                 ${this.aircoEntity(i, "outdoor_entity", canEdit)}
               </div>
               ${this.renderLearned(d)}
             </div>`
           : nothing
       }`;
+  }
+
+  /** *Koelgrens* under *Stookgrens*, only for an airco that can cool (OPDRACHT-airco-koelgrens). */
+  private renderCoolingLimit(
+    i: number,
+    canEdit: boolean,
+  ): TemplateResult | typeof nothing {
+    const d = this.aircoList()[i];
+    const saved = this.view?.aircos?.find((a) => a.id === d.id);
+    if (d.kind !== "airco" || !(saved?.can_cool ?? saved?.learned?.can_cool))
+      return nothing;
+    const err = this.aircoErrors[`${i}.cooling_limit_c`];
+    return html`<label for=${`a-${i}-cool`}
+        >${this.tr("aircos.cooling_limit")}</label
+      >
+      <div class="afield">
+        <span class="num">
+          <input
+            id=${`a-${i}-cool`}
+            type="text"
+            inputmode="decimal"
+            placeholder=${String(COOLING_LIMIT.default)}
+            .value=${live(d.cooling_limit_c)}
+            ?disabled=${!canEdit || this.aircoBusy}
+            @input=${(e: Event) =>
+              this.setAirco(i, {
+                cooling_limit_c: (e.target as HTMLInputElement).value,
+              })}
+          />
+          <span class="unit">°C</span>
+        </span>
+        ${
+          err
+            ? html`<span class="error" role="alert"
+                >${this.tr(`aircos.errors.${err}`, { min: COOLING_LIMIT.min, max: COOLING_LIMIT.max })}</span
+              >`
+            : html`<span class="hint"
+                >${this.tr("aircos.cooling_limit_hint")}</span
+              >`
+        }
+      </div>`;
+  }
+
+  /** One line per mode: what was learned, or how far learning is. */
+  private learnedModeLine(
+    mode: "heat" | "cool",
+    m: LearnedMode,
+    nf: (v: number | null, digits?: number) => string,
+  ): TemplateResult {
+    const name = this.tr(`aircos.mode_${mode}`);
+    const days = this.tr(`aircos.learned_days_${mode}`, { n: m.days ?? 0 });
+    // The season only for an older dataset (a summer seen from the winter), not for the current one.
+    const old =
+      !!m.last && Date.now() - Date.parse(m.last) > 30 * 24 * 3600 * 1000;
+    const season = old && m.last ? seasonOf(m.last) : null;
+    const when = season
+      ? ` (${this.tr(`aircos.season.${season.season}`)} ${season.year})`
+      : "";
+    if (m.active)
+      return html`<p>
+        <b>${name}:</b>
+        ${this.tr(`aircos.learned_${mode}`, {
+          a: nf(m.kwh_per_degree_day, 2),
+          w: nf(m.standby_w, 0),
+        })}
+        · ${days}${when}
+      </p>`;
+    return html`<p>
+      <b>${name}:</b>
+      ${
+        m.reason === "too_little_spread"
+          ? this.tr("aircos.learning_spread_mode", { n: m.days ?? 0 })
+          : m.reason === "no_slope"
+            ? this.tr("aircos.learning_no_slope")
+            : this.tr(`aircos.learning_${mode}`, {
+                n: m.days ?? 0,
+                of: m.needed_days ?? 10,
+              })
+      }
+    </p>`;
   }
 
   private renderLearned(d: AircoDraft): TemplateResult {
@@ -1434,7 +1518,13 @@ export class ZephyrSettings extends LitElement {
             maximumFractionDigits: digits,
           }).format(v);
     const lines: TemplateResult[] = [];
+    const modes = l?.modes;
     if (!l) lines.push(html`<p>${this.tr("aircos.learn_after_save")}</p>`);
+    else if (modes && (modes.heat || modes.cool))
+      (["heat", "cool"] as const).forEach((m) => {
+        const v = modes[m];
+        if (v) lines.push(this.learnedModeLine(m, v, nf));
+      });
     else if (l.active)
       lines.push(
         html`<p>
@@ -1479,7 +1569,11 @@ export class ZephyrSettings extends LitElement {
       );
     lines.push(
       html`<p class="muted">
-        ${this.tr(l?.active ? "aircos.in_plan" : "aircos.not_in_plan_yet")}
+        ${this.tr(
+          l?.active || l?.modes?.heat?.active || l?.modes?.cool?.active
+            ? "aircos.in_plan"
+            : "aircos.not_in_plan_yet",
+        )}
       </p>`,
     );
     return html`<div class="tlearn">${lines}</div>`;

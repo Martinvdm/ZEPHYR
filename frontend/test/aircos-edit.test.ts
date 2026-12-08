@@ -9,6 +9,8 @@ import {
   draftsChanged,
   meterKind,
   newDraft,
+  coolingLimit,
+  seasonOf,
   suggestedFirst,
   toDrafts,
   toPayload,
@@ -117,6 +119,7 @@ describe("form", () => {
         energy_entities: ["sensor.e1"],
         temperature: false,
         heating_limit_c: 16,
+        cooling_limit_c: 22,
         outdoor_entity: null,
       },
       {
@@ -132,6 +135,7 @@ describe("form", () => {
         energy_entities: ["sensor.e2"],
         temperature: false,
         heating_limit_c: 16,
+        cooling_limit_c: 22,
         outdoor_entity: null,
       },
     ]);
@@ -254,5 +258,26 @@ describe("modes per airco (OPDRACHT-airco-standen)", () => {
     const d = { ...base(), climate_entity: "", excluded_modes: [] };
     expect(choosesModes(d)).toBe(false);
     expect(toPayload([d], {})[0]).toMatchObject({ not_from_battery: true });
+  });
+});
+
+describe("cooling limit and season (OPDRACHT-airco-koelgrens)", () => {
+  it("checks the cooling limit between 18 and 28 °C", () => {
+    const d = { ...newDraft(), cooling_limit_c: "" };
+    expect(coolingLimit(d)).toBe(22);
+    expect(coolingLimit({ ...d, cooling_limit_c: "24,5" })).toBe(24.5);
+    expect(coolingLimit({ ...d, cooling_limit_c: "30" })).toBeNull();
+  });
+
+  it("names the season of the last learned day", () => {
+    expect(seasonOf("2026-07-14")).toEqual({ season: "summer", year: "2026" });
+    expect(seasonOf("2026-12-20")).toEqual({
+      season: "winter",
+      year: "2026/27",
+    });
+    expect(seasonOf("2027-02-01")).toEqual({
+      season: "winter",
+      year: "2026/27",
+    });
   });
 });
