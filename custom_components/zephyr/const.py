@@ -191,14 +191,14 @@ CURTAIL_EXTERNAL: Final = "curtail_external"
 CURTAIL_ZEPHYR: Final = "curtail_zephyr"
 """ZEPHYR blocks export: ``gridReverse`` on the sets, and the chosen switch for the inverter."""
 CURTAIL_MODES: Final = (CURTAIL_OFF, CURTAIL_EXTERNAL, CURTAIL_ZEPHYR)
-CONF_CURTAIL_SWITCH: Final = "curtail_switch"
-"""Switch that limits the inverter's export (on = limited), e.g. a template switch for a limiter."""
-CONF_CURTAIL_NUMBER: Final = "curtail_number"
-"""Number entity limiting the inverter's active power in % (e.g. SolarEdge Modbus), set by ZEPHYR."""
-CONF_CURTAIL_INVERTER_W: Final = "curtail_inverter_w"
+OLD_CURTAIL_KEYS: Final = ("curtail_switch", "curtail_number", "curtail_inverter_w")
+"""Before 1.7: one switch or one limit; they became the first items of ``curtail_inverters``."""
+CONF_CURTAIL_INVERTERS: Final = "curtail_inverters"
+"""OPDRACHT-afknijpen-meerdere-omvormers: the inverters ZEPHYR curtails (limit, switch, export limit)."""
+CONF_CURTAIL_SWITCH_OFF: Final = "curtail_switch_off"
+"""ZEPHYR may switch inverters off when the regulator alone cannot stop the export (one knob)."""
 CONF_CURTAIL_IN_SHADOW: Final = "curtail_in_shadow"
 """Curtail the inverter also while ZEPHYR is in shadow mode (default off: shadow writes nothing)."""
-"""Rated AC power of that inverter (W), to turn the wanted production into a %."""
 
 # Planned appliances (B36, SPEC-geplande-verbruikers).
 SUBENTRY_APPLIANCE: Final = "appliance"

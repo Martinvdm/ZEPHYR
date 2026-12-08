@@ -86,6 +86,7 @@ def async_setup(hass: HomeAssistant) -> None:
     async_register_command(hass, ws_appliances_clear)
     async_register_command(hass, ws_costs_csv)
     async_register_command(hass, ws_aircos_update)
+    async_register_command(hass, ws_curtail_inverters_update)
     async_register_command(hass, ws_self_use)
     async_register_command(hass, ws_self_use_start)
     async_register_command(hass, ws_self_use_stop)
@@ -967,6 +968,8 @@ def settings_view(hass: HomeAssistant, entry: ZephyrConfigEntry) -> dict[str, An
         "house": runtime.house.view() if runtime.house is not None else [],
         "house_picture": runtime.house.picture_view() if runtime.house is not None else None,
         "aircos": _aircos_view(hass, entry),
+        # OPDRACHT-afknijpen-meerdere-omvormers: the inverters ZEPHYR curtails at a negative price.
+        "curtail_inverters": _curtail_inverters_view(entry),
         # OPDRACHT-airco-standen: the modes an air conditioner can choose (chips per air conditioner).
         "airco_modes": list(HVAC_MODE_CHOICES),
         # OPDRACHT-verbruikers-temperatuur: the forecast for the outdoor temperature (chosen, or the first weather.*).
@@ -2097,3 +2100,76 @@ def tariff_country(hass: HomeAssistant, options: Mapping[str, Any], table: Any) 
 def _can_cool(hass: HomeAssistant, climate: str | None) -> bool:
     state = hass.states.get(climate) if climate else None
     return state is not None and "cool" in (state.attributes.get("hvac_modes") or [])
+
+
+def _curtail_inverters_view(entry: ZephyrConfigEntry) -> list[dict[str, Any]]:
+    from .const import CONF_CURTAIL_INVERTERS
+    from .core.curtail_inverters import inverters_from_options, roles
+
+    inverters = inverters_from_options(entry.options, CONF_CURTAIL_INVERTERS)
+    regulator, _units, _export = roles(inverters)
+    return [
+        i.as_dict() | {"role": "regulator" if i is regulator else "export_limit" if i.kind == "export_limit" else "unit"} for i in inverters
+    ]
+
+
+@websocket_command(
+    {
+        vol.Required("type"): "zephyr/curtail/inverters/update",
+        vol.Required("inverters"): [
+            {
+                vol.Optional("id"): str,
+                vol.Optional("name", default=""): str,
+                vol.Required("kind"): vol.In(["limit", "switch", "export_limit"]),
+                vol.Required("entity"): str,
+                vol.Optional("rated_w"): vol.Any(None, vol.All(vol.Coerce(float), vol.Range(min=0, max=100000))),
+            }
+        ],
+    }
+)
+@require_admin
+@callback
+def ws_curtail_inverters_update(hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]) -> None:
+    """The inverters ZEPHYR curtails (Instellingen → Zon → Afknijpen); one reload.
+
+    A limit needs a number entity and, for the regulator, its rated power; a switch a switch entity."""
+    from .const import CONF_CURTAIL_INVERTERS
+
+    entry = _entry(hass)
+    if entry is None:
+        connection.send_error(msg["id"], "not_loaded", "ZEPHYR is not loaded")
+        return
+    errors: dict[str, str] = {}
+    items: list[dict[str, Any]] = []
+    used: set[str] = set()
+    for index, raw in enumerate(msg["inverters"]):
+        ident = raw.get("id") or ""
+        if not ident or ident in used:
+            ident = next(
+                f"inverter_{n}"
+                for n in range(1, 100)
+                if f"inverter_{n}" not in used and f"inverter_{n}" not in {r.get("id") for r in msg["inverters"]}
+            )
+        used.add(ident)
+        domain = "number" if raw["kind"] == "limit" else "switch"
+        entity = raw["entity"]
+        if not entity.startswith(f"{domain}."):
+            errors[f"{index}.entity"] = f"not_{domain}"
+        elif hass.states.get(entity) is None:
+            errors[f"{index}.entity"] = "not_found"
+        rated = raw.get("rated_w") or None
+        if raw["kind"] == "limit" and not rated:
+            errors[f"{index}.rated_w"] = "required"  # a % needs the rated power
+        items.append({"id": ident, "name": raw.get("name", ""), "kind": raw["kind"], "entity": entity, "rated_w": rated})
+    if errors:
+        connection.send_result(msg["id"], {"ok": False, "errors": errors})
+        return
+    options = dict(entry.options)
+    changed = options.get(CONF_CURTAIL_INVERTERS) != items
+    if items:
+        options[CONF_CURTAIL_INVERTERS] = items
+    else:
+        options.pop(CONF_CURTAIL_INVERTERS, None)
+    if changed:
+        hass.config_entries.async_update_entry(entry, options=options)
+    connection.send_result(msg["id"], {"ok": True, "changed": changed, "reload": changed, "inverters": [i["id"] for i in items]})

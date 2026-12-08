@@ -1,12 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  curtailShown,
-  curtailWay,
-  draftToSave,
-  fieldVisible,
-  type SettingField,
-} from "../src/settings";
+import { draftToSave, fieldVisible, type SettingField } from "../src/settings";
 
 const field = (
   key: string,
@@ -22,7 +16,7 @@ const climate = field("excluded_climate_entity", {
   key: "excluded_energy_entity",
   values: ["*"],
 });
-const curtail = field("curtail_number", {
+const curtail = field("curtail_switch_off", {
   key: "curtail_negative",
   values: ["curtail_zephyr"],
 });
@@ -63,32 +57,5 @@ describe("draftToSave", () => {
       p1_source: "single",
       p1_entity: "sensor.p1",
     });
-  });
-});
-
-describe("inverter outside the sets: one way (30-11)", () => {
-  it("shows both when neither is filled in, without the rated power", () => {
-    expect(curtailShown("curtail_switch", null, null)).toBe(true);
-    expect(curtailShown("curtail_number", "", null)).toBe(true);
-    expect(curtailShown("curtail_inverter_w", null, null)).toBe(false);
-    expect(curtailWay(null, "")).toBe("choose");
-  });
-  it("hides the other way once one is filled in", () => {
-    expect(curtailShown("curtail_switch", null, "number.limit")).toBe(false);
-    expect(curtailShown("curtail_number", null, "number.limit")).toBe(true);
-    expect(curtailShown("curtail_inverter_w", null, "number.limit")).toBe(true);
-    expect(curtailWay(null, "number.limit")).toBe("number");
-    expect(curtailShown("curtail_number", "switch.inv", null)).toBe(false);
-    expect(curtailShown("curtail_inverter_w", "switch.inv", null)).toBe(false);
-    expect(curtailWay("switch.inv", null)).toBe("switch");
-  });
-  it("shows both when both are filled in (older setup)", () => {
-    expect(curtailShown("curtail_switch", "switch.inv", "number.limit")).toBe(
-      true,
-    );
-    expect(curtailShown("curtail_number", "switch.inv", "number.limit")).toBe(
-      true,
-    );
-    expect(curtailWay("switch.inv", "number.limit")).toBe("choose");
   });
 });

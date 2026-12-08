@@ -23,10 +23,8 @@ from .const import (
     CONF_COST_EXPORT_COUNTERS,
     CONF_COST_IMPORT_COUNTERS,
     CONF_CURTAIL_IN_SHADOW,
-    CONF_CURTAIL_INVERTER_W,
     CONF_CURTAIL_MODE,
-    CONF_CURTAIL_NUMBER,
-    CONF_CURTAIL_SWITCH,
+    CONF_CURTAIL_SWITCH_OFF,
     CONF_EQUAL_POWER,
     CONF_EXCLUDED_CLIMATE,
     CONF_EXCLUDED_ENERGY,
@@ -322,13 +320,8 @@ FIELDS: Final[tuple[Field, ...]] = (
     Field(CONF_CALIBRATION_DAYS, "battery", "number", 21, "d", 0, 90, 1),
     Field(CONF_WORKDAY_ENTITY, "sources", "entity", optional=True, reload=True, domain="binary_sensor", section="counters"),
     Field(CONF_CURTAIL_MODE, "planner", "select", CURTAIL_OFF, options=CURTAIL_MODES, reload=True, section="curtail"),
-    Field(
-        CONF_CURTAIL_SWITCH, "planner", "entity", optional=True, reload=True, domain="switch", show_if=_ZEPHYR_CURTAILS, section="curtail"
-    ),
-    Field(
-        CONF_CURTAIL_NUMBER, "planner", "entity", optional=True, reload=True, domain="number", show_if=_ZEPHYR_CURTAILS, section="curtail"
-    ),
-    Field(CONF_CURTAIL_INVERTER_W, "planner", "number", 0, "W", 0, 100000, 1, reload=True, show_if=_ZEPHYR_CURTAILS, section="curtail"),
+    # OPDRACHT-afknijpen-meerdere-omvormers: the list itself is edited in the panel (zephyr/curtail/inverters).
+    Field(CONF_CURTAIL_SWITCH_OFF, "planner", "bool", False, reload=True, show_if=_ZEPHYR_CURTAILS, section="curtail"),
     Field(CONF_CURTAIL_IN_SHADOW, "planner", "bool", False, reload=True, show_if=_ZEPHYR_CURTAILS, section="curtail"),
     Field(CONF_VACATION_AWAY, "vacation", "bool", False, reload=True),
     Field(CONF_LIVE_OFF_AFTER_RESTART, "testing", "bool", False),

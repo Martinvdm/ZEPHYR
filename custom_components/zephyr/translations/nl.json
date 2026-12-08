@@ -588,9 +588,6 @@
           "vacation_when_away": "Vakantie als niemand thuis is",
           "workday_entity": "Werkdag-sensor (feestdagen)",
           "curtail_negative": "Zonoverschot bij negatieve prijs",
-          "curtail_switch": "Schakelaar omvormer afknijpen",
-          "curtail_number": "Vermogensbegrenzing omvormer",
-          "curtail_inverter_w": "Nominaal vermogen omvormer",
           "curtail_in_shadow": "Ook afknijpen in schaduwmodus",
           "calibration_days": "Planner: kalibratie na dagen",
           "price_forecast_entity": "Planner: prijsvoorspelling (jeroen.nl of DynTarNL)",
@@ -645,7 +642,8 @@
           "peak_reserve_kwh": "Reserve voor pieken (kWh)",
           "peak_month_entity": "Maandpiek van de meter",
           "preferred_set": "Voorkeursset",
-          "price_all_in": "Deze bron is al all-in"
+          "price_all_in": "Deze bron is al all-in",
+          "curtail_switch_off": "Omvormers mogen uit"
         },
         "data_description": {
           "p1_entity": "Een meter die elke seconde meldt, regelt het nauwkeurigst. Met correcties (EV, airco) kun je de gecorrigeerde sensor van je huidige systeem kiezen.",
@@ -680,9 +678,6 @@
           "vacation_when_away": "Zet de vakantie vanzelf aan als er 24 uur niemand thuis is geweest (zone.home = 0), en weer uit zodra er iemand terug is. Tijdens vakantie rekent de planner met het sluimerverbruik, telt de airco als uit en leert hij die uren apart van het gewone profiel.",
           "workday_entity": "Optioneel. De binary sensor van de integratie Workday. Feestdagen tellen dan als weekenddag in het verbruiksprofiel (leren en plannen). Zonder: maandag t/m vrijdag zijn werkdagen.",
           "curtail_negative": "Wat er met zonoverschot gebeurt als de terugleverprijs onder nul is. Uit: het gaat het net op en kost geld, de planner maakt eerst ruimte in de accu. Ander systeem: een omvormerbegrenzer knijpt zelf af. ZEPHYR: ZEPHYR blokkeert teruglevering van de eigen panelen van de sets en knijpt de omvormer af: met de schakelaar of met de vermogensbegrenzing hieronder (één van beide).",
-          "curtail_switch": "Aan zolang de terugleverprijs negatief is. Alternatief voor de vermogensbegrenzing.",
-          "curtail_number": "Getal-entiteit die het vermogen van de omvormer begrenst in % (bijv. SolarEdge Modbus active power limit). Alleen met ZEPHYR knijpt af.",
-          "curtail_inverter_w": "Nominaal AC-vermogen van die omvormer (W), om de gewenste productie om te zetten in %. 0 = niet ingesteld.",
           "curtail_in_shadow": "Uit: in schaduwmodus schrijft ZEPHYR niets naar de omvormer, het afknijpen wordt alleen berekend.",
           "calibration_days": "Haalt de accu zoveel dagen geen 100 %, dan laadt de planner hem op het goedkoopste moment vol (de bovengrens gaat tijdelijk naar 100 %) en levert hij niet tot de set zichzelf heeft gekalibreerd (max. 2 uur). Vanaf de helft van deze dagen laadt hij al vol als dat goedkoop kan. 0 = uit.",
           "price_forecast_entity": "Optioneel. Een sensor van de Marketplace-integratie ha-jeroen-nl (met je eigen API-sleutel van jeroen.nl) of van DynTarNL (zonder sleutel). ZEPHYR kijkt dan ook voorbij de bekende prijzen; die blijven leidend. ZEPHYR haalt zelf niets op bij jeroen.nl of DynTarNL.",
@@ -737,7 +732,8 @@
           "peak_reserve_kwh": "Lading die de planner vasthoudt voor pieken. Leeg: 2 kWh per set, hoogstens 30 % van de bruikbare lading; 0 = geen.",
           "peak_month_entity": "Optioneel: de piek van deze maand volgens de meter (1-0:1.6.0), bijv. van DSMR of HomeWizard.",
           "preferred_set": "Meerdere sets: deze set levert en laadt eerst. Is hij leeg, vol of op zijn maximum, dan neemt de volgende het over. Leeg = op laadniveau.",
-          "price_all_in": "Bevat de prijssensor al btw of opslag (Nord Pool/ENTSO-e), dan rekent ZEPHYR hem terug naar de marktprijs. Niet voor de sensor van je leverancier zelf."
+          "price_all_in": "Bevat de prijssensor al btw of opslag (Nord Pool/ENTSO-e), dan rekent ZEPHYR hem terug naar de marktprijs. Niet voor de sensor van je leverancier zelf.",
+          "curtail_switch_off": "Aan: kan de grootste omvormer het overschot niet meer wegregelen, dan zet ZEPHYR de kleinste omvormers één voor één uit, en weer aan als het huis van het net gaat halen. Uit: ZEPHYR begrenst alleen."
         }
       }
     },

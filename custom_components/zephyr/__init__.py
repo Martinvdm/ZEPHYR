@@ -23,6 +23,7 @@ from homeassistant.helpers import translation
 from homeassistant.helpers.typing import ConfigType
 
 from .const import (
+    CONF_CURTAIL_INVERTERS,
     CONF_GRID_PHASES,
     CONF_LIVE_OFF_AFTER_RESTART,
     CONF_P1_PHASE,
@@ -37,6 +38,7 @@ from .const import (
     GRID_PHASES_ONE,
     GRID_PHASES_THREE,
     LOGGER,
+    OLD_CURTAIL_KEYS,
     OLD_SOLAR_ENERGY,
     REMOVED_PRICE_WINDOW_KEYS,
     SUBENTRY_SET,
@@ -276,6 +278,8 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry[Any]) -> b
 
     1.6: the solar production counter becomes a list (``solar_energy_entities``).
 
+    1.7: the curtailed inverter becomes a list (``curtail_inverters``).
+
     1.3 (P4): energy tax and VAT come from the central table, the solar bonus from the supplier;
     the margins are overrides (empty = the table's value). With a supplier the old margin fields
     (always stored, often 0) are dropped, so the table applies; own tariffs keep theirs."""
@@ -310,6 +314,16 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry[Any]) -> b
         if old and CONF_SOLAR_ENERGY not in options:
             options[CONF_SOLAR_ENERGY] = [old] if isinstance(old, str) else list(old)
         hass.config_entries.async_update_entry(entry, options=options, minor_version=6)
+    if entry.minor_version < 7:
+        # 1.7 (OPDRACHT-afknijpen-meerdere-omvormers): the one switch / limit becomes a list.
+        from .core.curtail_inverters import from_legacy
+
+        options = {k: v for k, v in entry.options.items() if k not in OLD_CURTAIL_KEYS}
+        if CONF_CURTAIL_INVERTERS not in options:
+            items = from_legacy(entry.options)
+            if items:
+                options[CONF_CURTAIL_INVERTERS] = items
+        hass.config_entries.async_update_entry(entry, options=options, minor_version=7)
     return True
 
 

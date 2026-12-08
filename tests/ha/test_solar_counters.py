@@ -23,7 +23,7 @@ async def test_migration_makes_the_solar_counter_a_list(hass: HomeAssistant) -> 
     entry = MockConfigEntry(domain=DOMAIN, version=1, minor_version=5, options={"solar_energy_entity": A, "p1_entity": "sensor.p1"})
     entry.add_to_hass(hass)
     assert await async_migrate_entry(hass, entry)
-    assert entry.minor_version == 6
+    assert entry.minor_version == 7
     assert dict(entry.options) == {"solar_energy_entities": [A], "p1_entity": "sensor.p1"}
     empty = MockConfigEntry(domain=DOMAIN, version=1, minor_version=5, options={"solar_energy_entity": None})
     empty.add_to_hass(hass)
