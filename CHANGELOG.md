@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### 0.8.379 — Flexibel verbruik: een event en entiteiten per verbruiker
+SPEC-zephyr-control Z3.
+- Event `zephyr_plan_changed` zodra de blokken van een flexibele verbruiker verschuiven, en als hij gewist of verlopen is; niet bij een nieuw plan dat ze gelijk laat.
+- Per flexibele verbruiker `sensor.zephyr_<verbruiker>_target_power` (het geplande vermogen in dit kwartier, met de blokken als attribuut) en `binary_sensor.zephyr_<verbruiker>_run_now`. Een automation of ZEPHYR Control kan daar alleen al op schakelen.
+
 ### 0.8.378 — Flexibel verbruik plannen (laadpaal, boiler, warmtepompbuffer)
 SPEC-zephyr-control Z2.
 - Nieuwe actie `zephyr.plan_flexible`: een hoeveelheid energie vóór een tijdstip, met een minimaal en maximaal vermogen (bijvoorbeeld een auto die om 07:00 11 kWh erbij moet hebben). ZEPHYR zet het in de goedkoopste kwartieren binnen de netruimte die het huis overlaat, en plant de accu's ermee: die voeden het niet en laden niet tegelijk boven de netgrens.
