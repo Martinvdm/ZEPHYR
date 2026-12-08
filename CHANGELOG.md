@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### 0.8.385 — Plan: forecast age and alignment moved to Diagnostics
+- The plan no longer shows the lines about how old the price forecast is and how much it was aligned to the last known prices.
+- Diagnostics → Price forecast shows both, always, below the choice.
+
 ### 0.8.384 — ZEPHYR Control: apparaten opvragen, gekozen start en kosten, proefplan
 - Nieuwe actie `zephyr.get_appliances`: de geplande apparaten met hun vaste id, soort en profiel (kWh, minuten, geleerd of standaard).
 - `zephyr.plan_appliance` antwoordt nu ná het plannen met de gekozen start, het einde, de kosten, de kosten bij nu starten, de besparing en het geschatte aandeel uit eigen zon. De oude velden blijven zoals ze waren.
