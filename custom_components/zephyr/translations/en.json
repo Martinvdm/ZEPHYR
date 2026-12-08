@@ -883,6 +883,18 @@
     },
     "min_above_max": {
       "message": "The minimum power is above the maximum."
+    },
+    "entity_not_found": {
+      "message": "Entity {entity} does not exist."
+    },
+    "bad_kind": {
+      "message": "Unknown kind of load."
+    },
+    "load_taken": {
+      "message": "The id {load} is already a consumer added in the panel."
+    },
+    "meter_taken": {
+      "message": "This energy counter already belongs to another registered load."
     }
   },
   "services": {
@@ -1029,6 +1041,46 @@
         "load": {
           "name": "Load",
           "description": "The id used with Plan a flexible load."
+        }
+      }
+    },
+    "register_load": {
+      "name": "Register a load",
+      "description": "A device another integration (ZEPHYR Control) drives becomes a large consumer of ZEPHYR. A consumer with the same energy counter is not added again: the answer gives its id.",
+      "fields": {
+        "load": {
+          "name": "Load",
+          "description": "Id of the load (also used with Plan a flexible load)."
+        },
+        "kind": {
+          "name": "Kind",
+          "description": "airco, heat_pump, ev, quooker or other."
+        },
+        "energy_entity": {
+          "name": "Energy counter",
+          "description": "kWh counter of the device."
+        },
+        "power_entity": {
+          "name": "Power meter",
+          "description": "Optional: its power (W or A)."
+        },
+        "not_from_battery": {
+          "name": "Not from the battery",
+          "description": "The battery does not feed it (default: on for an air conditioner and a charge point)."
+        },
+        "name": {
+          "name": "Name",
+          "description": "Name in the panel (default: the id)."
+        }
+      }
+    },
+    "unregister_load": {
+      "name": "Unregister a load",
+      "description": "Removes a load registered with Register a load. A consumer added in the panel stays.",
+      "fields": {
+        "load": {
+          "name": "Load",
+          "description": "The id used with Register a load."
         }
       }
     }

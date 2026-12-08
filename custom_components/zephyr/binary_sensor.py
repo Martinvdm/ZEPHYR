@@ -161,3 +161,7 @@ class ZephyrFlexibleRunSensor(ZephyrFlexibleEntity, BinarySensorEntity):
     @property
     def is_on(self) -> bool:
         return self._flexible.power_now(self._load) > 0
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        return self._control_attributes()

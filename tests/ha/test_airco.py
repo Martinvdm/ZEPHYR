@@ -506,3 +506,28 @@ async def test_an_ordinary_consumer_on_the_same_outdoor_unit_is_grouped_too(
     assert control.power_shared_with()["airco_2"] == {"with": ["airco"], "how": "same_entity"}
     devices = {d["id"]: d for d in stroom_view(entry)["devices"] if d["kind"] == "airco"}
     assert devices["airco_2"]["power_shared_with"] == ["airco"] and devices["airco"]["power_shared_with"] == ["airco_2"]
+
+
+async def test_a_load_of_zephyr_control_keeps_its_id_and_mark_when_the_panel_saves(
+    hass: HomeAssistant, fake_sets: FakeSets, hass_ws_client: WebSocketGenerator
+) -> None:
+    """SPEC-zephyr-control Z5: the only consumer is Control's; saving the list in the panel (which
+    does not send ``by``) keeps its id and its mark."""
+    hass.states.async_set("sensor.charger_kwh", "10", {"device_class": "energy", "unit_of_measurement": "kWh"})
+    entry = await _install_with_p1(hass, fake_sets)
+    data = {"load": "ev", "kind": "ev", "energy_entity": "sensor.charger_kwh"}
+    await hass.services.async_call("zephyr", "register_load", data, blocking=True, return_response=True)
+    await hass.async_block_till_done()
+    client = await hass_ws_client(hass)
+    item = {"id": "ev", "name": "Laadpaal", "energy_entity": "sensor.charger_kwh", "kind": "ev", "floor": "ground"}
+    await client.send_json_auto_id({"type": "zephyr/aircos/update", "aircos": [item]})
+    reply = (await client.receive_json())["result"]
+    assert reply["ok"] and reply["aircos"] == ["ev"]
+    await hass.async_block_till_done()
+    consumers = entry.runtime_data.control.consumers
+    assert [(c.id, c.name, c.by, c.floor) for c in consumers] == [("ev", "Laadpaal", "zephyr_control", "ground")]
+    # Control registers again at its next start: the name and floor of the panel stay.
+    result = await hass.services.async_call("zephyr", "register_load", data, blocking=True, return_response=True)
+    assert result["load"] == "ev"
+    await hass.async_block_till_done()
+    assert entry.runtime_data.control.consumers[0].floor == "ground"

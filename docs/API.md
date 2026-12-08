@@ -15,7 +15,7 @@ response_variable: api
 ```
 
 ```json
-{"api_version": 1, "zephyr_version": "0.8.x", "features": ["get_plan", "plan_appliance", "clear_appliance", "appliance_start_event", "plan_flexible", "plan_changed_event", "grid_headroom"]}
+{"api_version": 1, "zephyr_version": "0.8.x", "features": ["get_plan", "plan_appliance", "clear_appliance", "appliance_start_event", "plan_flexible", "plan_changed_event", "grid_headroom", "register_load"]}
 ```
 
 - `api_version` changes only when something is **removed** or its **meaning changes**. ZEPHYR
@@ -38,6 +38,7 @@ The current plan. Response:
 | `blocks` | the plan in blocks of the same action: `start`, `end`, `action`, power and reason |
 | `timeline` | per quarter: action, prices (import/export, all-in), solar, consumption, expected state of charge; `excluded` holds loads the batteries do not feed (also the flexible loads) |
 | `flexible` | the flexible loads (feature `plan_flexible`): `{planned_at, loads: {<load>: {blocks, kwh, need_kwh, cost, reachable, request}}}` |
+| `control` | the last `zephyr_control_state` per load (feature `register_load`): `{<load>: {state, power_w, by, at}}` |
 
 ### `zephyr.plan_appliance` (feature `plan_appliance`)
 Announce runs of a planned appliance (a washer, dryer or dishwasher set up in ZEPHYR). ZEPHYR picks
@@ -133,9 +134,50 @@ integration must go down within a few seconds; ZEPHYR itself lowers grid chargin
 | `sensor.zephyr_solar_surplus` | W of solar the house does not use now: what goes to the grid plus what the batteries charge from it (battery − grid, not below 0) |
 | `binary_sensor.zephyr_negative_price` | on while the export price of this quarter is below zero; attribute `sell_price` |
 
-## Planned (not yet in version 1)
-These become new features of version 1 when they are built (SPEC-zephyr-control §4):
+### `zephyr.register_load` (feature `register_load`)
+A device another integration drives becomes a **large consumer** of ZEPHYR: the house profile, the
+controller (*not from the battery*) and the cost log count it, like a consumer the user adds in the
+panel (Instellingen → Correcties). The user sets the device up in one place: in that integration.
 
-| Feature | What |
+| Field | |
 |---|---|
-| `register_load` | `zephyr.register_load` and the event `zephyr_control_state` |
+| `load` | id (1–64 characters; the same id for `plan_flexible`); not `airco` |
+| `kind` | `airco`, `heat_pump`, `ev`, `quooker` or `other` |
+| `energy_entity` | kWh counter of the device (needed) |
+| `power_entity` | optional: its power (W, kW or A) |
+| `not_from_battery` | optional: the battery does not feed it; default on for `airco` and `ev`, off for the others |
+| `name` | optional: name in the panel (default the id) |
+
+Response: `{"load": "ev", "known": false, "changed": true, "reload": true}`.
+
+- **Already known:** when the user already has a consumer with the same `energy_entity`, nothing is
+  added and `known` is true: `load` in the response is **that** consumer's id; use it from then on.
+- **The same again** (each start of the other integration): `changed` false, nothing happens.
+- **A change** (`changed` true) reloads ZEPHYR once (a few seconds without control, the entities
+  come back). Register at start-up, not on every state change.
+- Fields the user sets on this consumer in the panel (floor, outdoor temperature) stay over a new
+  registration. When the user removes it in the panel, the next registration adds it again.
+- Errors (`ServiceValidationError`): `entity_not_found`, `bad_kind`, `load_taken` (the id is a
+  consumer of the user with another counter), `meter_taken` (another registered load has the counter).
+
+### `zephyr.unregister_load` (feature `register_load`)
+`load`: removes a consumer that was registered; one the user added in the panel stays. Response
+`{"load", "changed", "reload"}`.
+
+### Event `zephyr_control_state` (feature `register_load`)
+**Fired by the other integration**, when a load it drives changes state:
+
+```json
+{"load": "ev", "state": "running", "power_w": 7200, "by": "control"}
+```
+
+| Field | |
+|---|---|
+| `state` | `running`, `paused`, `off` or `blocked` (it may not start: door open, remote start off, car not connected) |
+| `power_w` | optional, W now |
+| `by` | `control` (by plan), `user` (by hand: in the integration, the app or on the device) or `other` (another integration); default `control` |
+
+ZEPHYR keeps the last state per load: in `zephyr.get_plan` → `control`, in the diagnostics, and as
+the attributes `control_state` and `control_by` on the entities of a flexible load. A start by the
+user is not a fault: ZEPHYR does not fight it (the battery follows the meters as always). An event
+with an unknown `state` is ignored.
