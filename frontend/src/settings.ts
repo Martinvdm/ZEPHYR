@@ -919,6 +919,8 @@ export class ZephyrSettings extends LitElement {
   @property({ attribute: false }) removeAppliance?: (
     id: string,
   ) => Promise<void>;
+  /** Appliances whose name is being edited (✎ clicked). */
+  @state() private nameEditing = new Set<string>();
   /** The appliance whose removal waits for a confirmation. */
   @state() private confirmRemove: string | null = null;
   @property({ attribute: false }) saveAppliances?: (
@@ -1018,6 +1020,7 @@ export class ZephyrSettings extends LitElement {
         );
       if (updates.length) await this.saveAppliances?.(updates);
       this.houseDraft = null;
+      this.nameEditing = new Set();
     };
     return html`<div class="applintro">
         <p class="muted">${this.tr("settings.appl_which")}</p>
@@ -1048,29 +1051,60 @@ export class ZephyrSettings extends LitElement {
           return html`<li>
             <div class="hname">
               ${
-                x
-                  ? html`<input
-                        class="nameinput"
-                        type="text"
-                        maxlength="40"
-                        aria-label=${this.tr("settings.appl_name")}
-                        .value=${dr.name}
-                        ?disabled=${!canEdit}
-                        @input=${(e: Event) => set(d.id, { name: (e.target as HTMLInputElement).value })}
-                      />${
-                        looksLikeEntity(x.name)
-                          ? html`<small class="warn"
-                              >${this.tr("settings.appl_name_hint", { id: x.name })}</small
-                            >`
+                x &&
+                !this.nameEditing.has(d.id) &&
+                !looksLikeEntity(x.name) &&
+                !nameError(d)
+                  ? html`<span class="nameline"
+                      ><b>${dr.name}</b>${
+                        canEdit
+                          ? html`<button
+                              type="button"
+                              class="pen"
+                              title=${this.tr("stroom.rename")}
+                              aria-label=${this.tr("stroom.rename")}
+                              @click=${async () => {
+                                this.nameEditing = new Set([
+                                  ...this.nameEditing,
+                                  d.id,
+                                ]);
+                                await this.updateComplete;
+                                this.renderRoot
+                                  .querySelector<HTMLInputElement>(
+                                    `#name-${d.id}`,
+                                  )
+                                  ?.focus();
+                              }}
+                            >
+                              ✎
+                            </button>`
                           : nothing
-                      }${
-                        nameError(d)
-                          ? html`<small class="error" role="alert"
-                              >${this.tr(nameError(d)!)}</small
-                            >`
-                          : nothing
-                      }`
-                  : html`<b>${d.name ?? this.tr(`stroom.kind_${d.kind}`)}</b>`
+                      }</span
+                    >`
+                  : x
+                    ? html`<input
+                          class="nameinput"
+                          id=${`name-${d.id}`}
+                          type="text"
+                          maxlength="40"
+                          aria-label=${this.tr("settings.appl_name")}
+                          .value=${dr.name}
+                          ?disabled=${!canEdit}
+                          @input=${(e: Event) => set(d.id, { name: (e.target as HTMLInputElement).value })}
+                        />${
+                          looksLikeEntity(x.name)
+                            ? html`<small class="warn"
+                                >${this.tr("settings.appl_name_hint", { id: x.name })}</small
+                              >`
+                            : nothing
+                        }${
+                          nameError(d)
+                            ? html`<small class="error" role="alert"
+                                >${this.tr(nameError(d)!)}</small
+                              >`
+                            : nothing
+                        }`
+                    : html`<b>${d.name ?? this.tr(`stroom.kind_${d.kind}`)}</b>`
               }
               <small
                 >${
@@ -1203,7 +1237,10 @@ export class ZephyrSettings extends LitElement {
               <button
                 type="button"
                 class="ghost"
-                @click=${() => (this.houseDraft = null)}
+                @click=${() => {
+                  this.houseDraft = null;
+                  this.nameEditing = new Set();
+                }}
               >
                 ${this.tr("settings.discard")}
               </button>
@@ -4388,6 +4425,28 @@ export class ZephyrSettings extends LitElement {
     }
     .link.danger {
       color: #ff8a8a;
+    }
+    .nameline {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .hname .pen {
+      flex: none;
+      min-height: 0;
+      padding: 0 2px;
+      border: 0;
+      border-radius: 4px;
+      background: none;
+      box-shadow: none;
+      color: var(--z-muted);
+      font: inherit;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .hname .pen:hover,
+    .hname .pen:focus-visible {
+      color: var(--z-text);
     }
     .hname .nameinput {
       width: 100%;

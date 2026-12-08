@@ -272,15 +272,6 @@ export function looksLikeEntity(name: string | null | undefined): boolean {
   return !!name && /^[a-z_]+\.[a-z0-9_]+$/.test(name);
 }
 
-/** Where its name is set: an appliance in *Apparaten*, a large consumer in *Grote verbruikers*. */
-export function nameGroup(d: HouseDevice): "house" | "corrections" {
-  return d.kind === "airco" ||
-    d.excluded_w !== undefined ||
-    d.today_excluded_kwh !== undefined
-    ? "corrections"
-    : "house";
-}
-
 /** Name of a consumer: its own name, or the kind's text. An entity id as name shows as its friendly name. */
 export function deviceName(
   d: HouseDevice,
@@ -428,16 +419,6 @@ export class ZephyrStroom extends LitElement {
     const n = this.states?.[id]?.attributes.friendly_name;
     return typeof n === "string" && n ? n : undefined;
   };
-
-  private openName(d: HouseDevice): void {
-    this.dispatchEvent(
-      new CustomEvent("zephyr-open-settings", {
-        detail: nameGroup(d),
-        bubbles: true,
-        composed: true,
-      }),
-    );
-  }
 
   private tr(
     key: string,
@@ -864,18 +845,6 @@ export class ZephyrStroom extends LitElement {
                   title=${r.device ? deviceName(r.device, tr, this.friendly) : nothing}
                   >${r.device ? deviceName(r.device, tr, this.friendly) : this.tr("stroom.rest")}</span
                 >${
-                  r.device
-                    ? html`<button
-                        type="button"
-                        class="pen"
-                        title=${this.tr(looksLikeEntity(r.device.name) ? "stroom.give_name" : "stroom.rename")}
-                        aria-label=${this.tr(looksLikeEntity(r.device.name) ? "stroom.give_name" : "stroom.rename")}
-                        @click=${() => this.openName(r.device!)}
-                      >
-                        ✎
-                      </button>`
-                    : nothing
-                }${
                   !!r.device && aircoPending(this.now?.excluded, r.device.id)
                     ? html` <i
                         class="soon"
@@ -1219,22 +1188,6 @@ export class ZephyrStroom extends LitElement {
     .dname .live,
     .dname .soon {
       flex: none;
-    }
-    .pen {
-      flex: none;
-      padding: 0 2px;
-      border: 0;
-      background: none;
-      color: var(--z-muted);
-      font: inherit;
-      font-size: 12px;
-      cursor: pointer;
-      opacity: 0.6;
-    }
-    .pen:hover,
-    .pen:focus-visible {
-      opacity: 1;
-      color: var(--z-text);
     }
     @media (max-width: 520px) {
       .route.dev {

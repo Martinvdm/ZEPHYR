@@ -1224,10 +1224,6 @@ export class ZephyrPanel extends LitElement {
         .uiLang=${this.uiLang}
         .locale=${this.locale}
         .timeZone=${this.timeZone}
-        @zephyr-open-settings=${(e: CustomEvent<string>) => {
-          this.openGroup = e.detail;
-          this.show("settings");
-        }}
       ></zephyr-stroom>`;
     }
     if (this.view === "savings") {
