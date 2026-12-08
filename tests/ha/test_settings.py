@@ -338,9 +338,8 @@ def test_show_if_points_at_real_fields_and_choices() -> None:
         "p1_entity",
         "p1_import_entity",
         "p1_export_entity",
-        "curtail_switch",
-        "curtail_number",
-        "curtail_inverter_w",
+        "curtail_switch_off",
+        "curtail_in_shadow",
         "excluded_climate_entity",
         "excluded_hvac_modes",
     }
@@ -381,10 +380,10 @@ def test_sections_are_complete_and_translated() -> None:
     assert next(f for f in FIELDS if f.key == "calibration_days").group == "battery"
 
 
-def test_inverter_rated_power_takes_any_watt() -> None:
-    # 28-11: 3680 W (16 A single phase) was refused (step 100) and the panel seemed to do nothing.
-    result = apply_changes({**BASE, "curtail_mode": "curtail_zephyr"}, {"curtail_inverter_w": 3680})
-    assert result.errors == {} and result.options["curtail_inverter_w"] == 3680
+def test_the_old_inverter_fields_are_gone() -> None:
+    # OPDRACHT-afknijpen-meerdere-omvormers: the inverters are a list now (zephyr/curtail/inverters/update).
+    result = apply_changes({**BASE, "curtail_mode": "curtail_zephyr"}, {"curtail_switch_off": True})
+    assert result.errors == {} and result.options["curtail_switch_off"] is True and result.reload is True
 
 
 def test_charge_start_cost_is_a_live_planner_setting() -> None:

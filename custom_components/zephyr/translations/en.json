@@ -588,9 +588,6 @@
           "vacation_when_away": "Vacation when nobody is home",
           "workday_entity": "Workday sensor (holidays)",
           "curtail_negative": "Surplus solar at a negative price",
-          "curtail_switch": "Inverter curtail switch",
-          "curtail_number": "Inverter power limit",
-          "curtail_inverter_w": "Inverter rated power",
           "curtail_in_shadow": "Curtail also in shadow mode",
           "calibration_days": "Planner: calibration after days",
           "price_forecast_entity": "Planner: price forecast (jeroen.nl or DynTarNL)",
@@ -645,7 +642,8 @@
           "peak_reserve_kwh": "Reserve for peaks (kWh)",
           "peak_month_entity": "Month peak of the meter",
           "preferred_set": "Preferred set",
-          "price_all_in": "This source is already all-in"
+          "price_all_in": "This source is already all-in",
+          "curtail_switch_off": "Inverters may be switched off"
         },
         "data_description": {
           "p1_entity": "A meter that reports every second controls best. With corrections (EV, air conditioning) you can choose the corrected sensor of your current setup.",
@@ -680,9 +678,6 @@
           "vacation_when_away": "Switches the vacation on by itself when nobody has been home (zone.home = 0) for 24 hours, and off when someone is back. While on vacation the planner uses the standby use, the air conditioner counts as off, and the hours are learned apart from the normal profile.",
           "workday_entity": "Optional. The binary sensor of the Workday integration. Holidays then count as weekend days in the consumption profile (learning and planning). Without it: Monday-Friday are workdays.",
           "curtail_negative": "What happens to surplus solar when the export price is below zero. Off: it is exported and costs money, the planner makes room in the battery first. Another system: an inverter limiter curtails it by itself. ZEPHYR: ZEPHYR blocks export of the sets' own panels and curtails the inverter: with the switch or with the power limit below (one of the two).",
-          "curtail_switch": "On while the export price is negative. Alternative to the power limit.",
-          "curtail_number": "Number entity that limits the inverter's power in % (e.g. SolarEdge Modbus active power limit). Only with ZEPHYR curtails.",
-          "curtail_inverter_w": "Rated AC power of that inverter (W), to turn the wanted production into a %. 0 = not set.",
           "curtail_in_shadow": "Off: in shadow mode ZEPHYR writes nothing to the inverter; curtailing is only calculated.",
           "calibration_days": "When the battery has not reached 100 % for this many days, the planner charges it full at the cheapest moment (the upper limit goes to 100 % for a while) and does not deliver until the set has calibrated itself (max. 2 hours). From half these days on it already charges full when that is cheap. 0 = off.",
           "price_forecast_entity": "Optional. A sensor of the Marketplace integration ha-jeroen-nl (with your own jeroen.nl API key) or of DynTarNL (no key). ZEPHYR then also looks past the known prices; those always lead. ZEPHYR fetches nothing from jeroen.nl or DynTarNL itself.",
@@ -737,7 +732,8 @@
           "peak_reserve_kwh": "Charge the planner keeps for peaks. Empty: 2 kWh per set, at most 30 % of the usable charge; 0 = none.",
           "peak_month_entity": "Optional: the meter's peak of this month (1-0:1.6.0), e.g. from DSMR or HomeWizard.",
           "preferred_set": "Several sets: this set delivers and charges first. When it is empty, full or at its maximum, the next one takes over. Empty = by charge level.",
-          "price_all_in": "If the price sensor already includes VAT or a markup (Nord Pool/ENTSO-E), ZEPHYR converts it back to the market price. Not for your supplier's own sensor."
+          "price_all_in": "If the price sensor already includes VAT or a markup (Nord Pool/ENTSO-E), ZEPHYR converts it back to the market price. Not for your supplier's own sensor.",
+          "curtail_switch_off": "On: when the largest inverter cannot take away the surplus anymore, ZEPHYR switches the smallest inverters off one by one, and on again when the house starts to import. Off: ZEPHYR only limits."
         }
       }
     },

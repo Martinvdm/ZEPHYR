@@ -626,11 +626,6 @@
         "help": "Wat er met zonoverschot gebeurt als de terugleverprijs onder nul is. Uit: het gaat het net op en kost geld, de planner maakt eerst ruimte in de accu. Ander systeem: een omvormerbegrenzer knijpt zelf af. ZEPHYR: ZEPHYR blokkeert teruglevering van de eigen panelen van de sets en knijpt de omvormer af: met de schakelaar of met de vermogensbegrenzing hieronder (één van beide).",
         "more": "Met saldering (tot 2027) is de terugleverprijs zelden negatief. Zonder saldering gebeurt het op zonnige middagen in voorjaar en zomer. Kies ZEPHYR als je omvormer via HA te begrenzen is (bijv. SolarEdge via Modbus), Ander systeem als iets anders dat al doet."
       },
-      "curtail_switch": {
-        "label": "Schakelaar",
-        "help": "Zet de omvormer uit zolang de terugleverprijs negatief is.",
-        "more": "Een schakelaar die je omvormer laat stoppen met terugleveren, bijv. een sjabloon-schakelaar die de exportbegrenzing van je omvormer zet. ZEPHYR zet hem aan bij een negatieve terugleverprijs en daarna weer uit. Kies dit óf de vermogensbegrenzing."
-      },
       "solar_energy_entities": {
         "label": "Zonnepanelen-tellers",
         "help": "Oplopende kWh-tellers van je omvormers, worden opgeteld.",
@@ -640,16 +635,6 @@
         "label": "Zonnepanelen-vermogen",
         "help": "Vermogenssensoren (W) van omvormers, worden opgeteld.",
         "more": "Vermogen in W van omvormers die niet aan een Zendure-set hangen, bijv. AC power van SolarEdge; meerdere worden opgeteld. Niet de PV van de Zendure-set zelf: die leest ZEPHYR al. Leeg: ZEPHYR schat het uit de zonnepanelen-teller (grover, loopt achter)."
-      },
-      "curtail_number": {
-        "label": "Vermogensbegrenzing (%)",
-        "help": "Getal-entiteit in % (bijv. SolarEdge Modbus active power limit). Precieser: alleen het overschot wordt afgeknepen.",
-        "more": "Bijv. Active power limit van de SolarEdge Modbus-integratie (getal in %). ZEPHYR zet die elke 10 s zo dat de omvormer alleen levert wat huis en accu afnemen, en daarna terug op 100 %. Nodig: het nominaal vermogen hieronder en het zonnepanelen-vermogen (Bronnen)."
-      },
-      "curtail_inverter_w": {
-        "label": "Nominaal vermogen omvormer",
-        "help": "Nominaal AC-vermogen van die omvormer (W), om de gewenste productie om te zetten in %. 0 = niet ingesteld.",
-        "more": "Het AC-vermogen op het typeplaatje, bijv. 5000 W voor een SolarEdge SE5K, 3680 W voor een SE3680H."
       },
       "curtail_in_shadow": {
         "label": "Ook afknijpen in schaduwmodus",
@@ -920,6 +905,11 @@
         "label": "Zonnepanelen in de schuur",
         "help": "De omvormers waarvan de panelen op de schuur liggen; de rest ligt op het dak.",
         "more": "Kies dit per omvormer in de lijst Zonnepanelen-vermogen: Dak of Schuur. Het huisplaatje toont het vermogen dan op de goede plek. Panelen aan de Zendure-set zelf staan altijd bij de schuur."
+      },
+      "curtail_switch_off": {
+        "label": "Omvormers mogen uit",
+        "help": "Aan: kan de grootste omvormer het overschot niet meer wegregelen, dan zet ZEPHYR de kleinste omvormers één voor één uit, en weer aan als het huis van het net gaat halen. Uit: ZEPHYR begrenst alleen.",
+        "more": "Of je 1 of 4 omvormers hebt maakt niet uit: dit is één knop voor allemaal. Minimaal 5 minuten tussen twee wissels per omvormer."
       }
     },
     "restarting": "ZEPHYR start opnieuw met de nieuwe instellingen…",
