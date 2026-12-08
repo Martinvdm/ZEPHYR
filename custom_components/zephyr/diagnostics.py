@@ -255,6 +255,8 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ZephyrC
             if key in runtime.coordinators
         },
         "appliances": runtime.appliances.diagnostics() if runtime.appliances is not None else None,
+        # SPEC-zephyr-control Z2: flexible loads (ids chosen by the caller, no entity names).
+        "flexible": runtime.flexible.response() if getattr(runtime, "flexible", None) is not None else None,
         "planner": planner,
     }
 

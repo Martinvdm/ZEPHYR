@@ -862,6 +862,12 @@
     },
     "small_power_no_sets": {
       "message": "No set is online."
+    },
+    "deadline_past": {
+      "message": "The deadline is in the past."
+    },
+    "min_above_max": {
+      "message": "The minimum power is above the maximum."
     }
   },
   "services": {
@@ -954,6 +960,62 @@
     "get_api": {
       "name": "Get API",
       "description": "Returns the version and the features of ZEPHYR's contract with other integrations, such as ZEPHYR Control."
+    },
+    "plan_flexible": {
+      "name": "Plan a flexible load",
+      "description": "An amount of energy before a deadline (an EV charger, a heat-pump buffer, a boiler): ZEPHYR places it in the cheapest quarters within the grid room, together with the batteries, which do not feed it. Returns the blocks, the kWh, the cost and whether it is reached.",
+      "fields": {
+        "load": {
+          "name": "Load",
+          "description": "An id of the load (one request per load; a new one replaces it)."
+        },
+        "energy_kwh": {
+          "name": "Energy",
+          "description": "kWh needed."
+        },
+        "deadline": {
+          "name": "Done by",
+          "description": "When the energy has to be there."
+        },
+        "max_w": {
+          "name": "Maximum power",
+          "description": "What the load may draw at most (W)."
+        },
+        "min_w": {
+          "name": "Minimum power",
+          "description": "Below this it does not run (W), e.g. 6 A on an EV charger."
+        },
+        "earliest": {
+          "name": "Not before",
+          "description": "Not before this moment."
+        },
+        "step_w": {
+          "name": "Step",
+          "description": "The power in steps of this many W above the minimum (e.g. 1 A × phases × 230 V)."
+        },
+        "interruptible": {
+          "name": "Interruptible",
+          "description": "Off: one run without a pause."
+        },
+        "min_block_min": {
+          "name": "Shortest run",
+          "description": "Minutes a run lasts at least (fewer starts and stops)."
+        },
+        "source": {
+          "name": "Source",
+          "description": "any: grid and solar; solar_only: only solar left over."
+        }
+      }
+    },
+    "clear_flexible": {
+      "name": "Clear a flexible load",
+      "description": "Removes the request of a flexible load.",
+      "fields": {
+        "load": {
+          "name": "Load",
+          "description": "The id used with Plan a flexible load."
+        }
+      }
     }
   },
   "device": {

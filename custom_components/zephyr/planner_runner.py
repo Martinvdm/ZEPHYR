@@ -389,6 +389,8 @@ class PlanRunner:
             "blocks": [b.as_dict() for b in outcome.blocks],
             "why_notes": outcome.why_notes,
             "timeline": outcome.timeline(),
+            # SPEC-zephyr-control Z2: where the flexible loads run (docs/API.md).
+            "flexible": self.runtime.flexible.response() if self.runtime.flexible is not None else None,
         }
 
     @callback
@@ -469,6 +471,11 @@ class PlanRunner:
             self._again = True
             return
         self._task = self.hass.async_create_task(self._run(), "zephyr: plan")
+
+    async def async_wait(self) -> None:
+        """Until the running (or just requested) calculation is done."""
+        while self._task is not None and not self._task.done():
+            await asyncio.shield(self._task)
 
     async def _run(self) -> None:
         while True:
@@ -722,6 +729,14 @@ class PlanRunner:
             )
             slots = with_appliances(slots, extra)
             appliances.published()
+        flexible = self.runtime.flexible
+        if flexible is not None and flexible.requests:
+            # SPEC-zephyr-control Z2: flexible loads in the cheapest quarters within the grid room,
+            # then in the horizon as loads the battery does not feed.
+            from .core.flexible import place_all
+
+            slots, flex_plans = place_all(slots, flexible.active(now), battery.grid_limits, now)
+            flexible.published(flex_plans, now)
         outcome = await self.hass.async_add_executor_job(make_plan, slots, battery, now, settings, prev_action)
         explain(outcome, settings, dt_util.get_default_time_zone(), indicative=with_forecast and self.price_forecast.mode == MODE_USE)
         outcome.duration_s = time.perf_counter() - began
