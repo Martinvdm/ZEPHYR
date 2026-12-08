@@ -605,7 +605,7 @@
           "plan_wear_cost": "Planner: slijtagekosten",
           "plan_grid_charge_cost": "Planner: drempel netladen",
           "plan_charge_start_cost": "Planner: kost per laadstart",
-          "plan_allow_export": "Planner: terugleveren uit de accu toestaan",
+          "plan_allow_export": "Planner: overschot slim terugleveren",
           "plan_load_margin": "Planner: laadmarge",
           "plan_buffer": "Planner: buffer boven het minimum",
           "plan_buffer_release": "Planner: buffer gebruiken bij goedkoop bijladen binnen (uur)",

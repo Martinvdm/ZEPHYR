@@ -55,7 +55,7 @@ Note: ZEPHYR's counters start at 0 at installation. For the days before, *Saving
 | `binary_sensor.hvac_ontladen_geblokkeerd`, `sensor.hvac_ontlaad_correctie` | setting *Corrections → Air conditioners not from the battery* |
 | `sensor.ev_ontlaad_correctie` | none; a consumer that may not use the battery is set under *Corrections* |
 | `sensor.zendure_quooker_ontlaad_correctie` | no setting needed: short peaks come briefly from the grid (step filter) and are counted apart (diagnostics) |
-| `input_boolean.forecast_nieuwe_planner_terugleveren` | setting *Planner → Export from the battery* |
+| `input_boolean.forecast_nieuwe_planner_terugleveren` | setting *Planner → Export surplus smartly* |
 | `input_number.forecast_laad_marge`, `input_number.zendure_2400_ac_oplaadmarge` | setting *Planner → Margin* |
 | `input_number.dynamisch_minimale_spread` | gone: the planner weighs price difference, losses and wear itself (settings *Wear*, *Grid charge threshold*) |
 | `input_number.forecast_kalibratie_dagen` | setting *Calibration after days* |

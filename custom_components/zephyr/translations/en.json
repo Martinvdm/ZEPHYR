@@ -605,7 +605,7 @@
           "plan_wear_cost": "Planner: wear cost",
           "plan_grid_charge_cost": "Planner: grid-charge threshold",
           "plan_charge_start_cost": "Planner: cost per charge start",
-          "plan_allow_export": "Planner: allow export from the battery",
+          "plan_allow_export": "Planner: export surplus smartly",
           "plan_load_margin": "Planner: load margin",
           "plan_buffer": "Planner: buffer above the minimum",
           "plan_buffer_release": "Planner: use the buffer when a cheap refill comes within (hours)",
