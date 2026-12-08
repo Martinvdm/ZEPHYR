@@ -1817,7 +1817,8 @@
       "entity_missing": "Entiteit niet gevonden.",
       "entity_domain": "Verkeerd soort entiteit.",
       "heating_limit": "Tussen {min} en {max} °C.",
-      "not_weather": "Kies een weer-entiteit."
+      "not_weather": "Kies een weer-entiteit.",
+      "cooling_limit": "Tussen {min} en {max} °C."
     },
     "temperature": "Op buitentemperatuur",
     "temperature_hint": "Leert het verbruik tegen de buitentemperatuur, om het te kunnen voorspellen.",
@@ -1872,7 +1873,24 @@
     "nfb_on_ev": "Laadt de auto, dan levert de accu niet mee; zon of net vult aan.",
     "kind_text_other": "Verbruiker",
     "n_consumers": "{n} verbruikers",
-    "kind_sub_quooker": "Kokendwaterkraan: korte stoten van ±1.600–2.200 W om het water heet te houden."
+    "kind_sub_quooker": "Kokendwaterkraan: korte stoten van ±1.600–2.200 W om het water heet te houden.",
+    "cooling_limit": "Koelgrens",
+    "cooling_limit_hint": "Boven deze buitentemperatuur gaat hij koelen (18–28 °C).",
+    "mode_heat": "Verwarmen",
+    "mode_cool": "Koelen",
+    "learned_heat": "{a} kWh per graaddag, sluimer {w} W",
+    "learned_cool": "{a} kWh per koelgraaddag, sluimer {w} W",
+    "learned_days_heat": "uit {n} koude dagen",
+    "learned_days_cool": "uit {n} warme dagen",
+    "learning_heat": "nog niet geleerd ({n} van {of} koude dagen)",
+    "learning_cool": "nog niet geleerd ({n} van {of} warme dagen)",
+    "learning_spread_mode": "nog niet geleerd: te weinig verschil in buitentemperatuur ({n} dagen)",
+    "season": {
+      "winter": "winter",
+      "spring": "voorjaar",
+      "summer": "zomer",
+      "autumn": "najaar"
+    }
   },
   "bill": {
     "title": "Energierekening · {period}",

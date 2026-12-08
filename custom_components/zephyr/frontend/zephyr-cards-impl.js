@@ -1621,7 +1621,8 @@ var Be = {
 				entity_missing: "Entiteit niet gevonden.",
 				entity_domain: "Verkeerd soort entiteit.",
 				heating_limit: "Tussen {min} en {max} °C.",
-				not_weather: "Kies een weer-entiteit."
+				not_weather: "Kies een weer-entiteit.",
+				cooling_limit: "Tussen {min} en {max} °C."
 			},
 			temperature: "Op buitentemperatuur",
 			temperature_hint: "Leert het verbruik tegen de buitentemperatuur, om het te kunnen voorspellen.",
@@ -1676,7 +1677,24 @@ var Be = {
 			nfb_on_ev: "Laadt de auto, dan levert de accu niet mee; zon of net vult aan.",
 			kind_text_other: "Verbruiker",
 			n_consumers: "{n} verbruikers",
-			kind_sub_quooker: "Kokendwaterkraan: korte stoten van ±1.600–2.200 W om het water heet te houden."
+			kind_sub_quooker: "Kokendwaterkraan: korte stoten van ±1.600–2.200 W om het water heet te houden.",
+			cooling_limit: "Koelgrens",
+			cooling_limit_hint: "Boven deze buitentemperatuur gaat hij koelen (18–28 °C).",
+			mode_heat: "Verwarmen",
+			mode_cool: "Koelen",
+			learned_heat: "{a} kWh per graaddag, sluimer {w} W",
+			learned_cool: "{a} kWh per koelgraaddag, sluimer {w} W",
+			learned_days_heat: "uit {n} koude dagen",
+			learned_days_cool: "uit {n} warme dagen",
+			learning_heat: "nog niet geleerd ({n} van {of} koude dagen)",
+			learning_cool: "nog niet geleerd ({n} van {of} warme dagen)",
+			learning_spread_mode: "nog niet geleerd: te weinig verschil in buitentemperatuur ({n} dagen)",
+			season: {
+				winter: "winter",
+				spring: "voorjaar",
+				summer: "zomer",
+				autumn: "najaar"
+			}
 		},
 		bill: {
 			title: "Energierekening · {period}",
@@ -2915,7 +2933,8 @@ var Be = {
 				entity_missing: "Entity not found.",
 				entity_domain: "Wrong kind of entity.",
 				heating_limit: "Between {min} and {max} °C.",
-				not_weather: "Choose a weather entity."
+				not_weather: "Choose a weather entity.",
+				cooling_limit: "Between {min} and {max} °C."
 			},
 			temperature: "On outdoor temperature",
 			temperature_hint: "Learns the use against the outdoor temperature, to forecast it.",
@@ -2970,7 +2989,24 @@ var Be = {
 			nfb_on_ev: "While the car charges the battery does not join in; sun or grid tops up.",
 			kind_text_other: "Consumer",
 			n_consumers: "{n} consumers",
-			kind_sub_quooker: "Boiling-water tap: short bursts of about 1,600–2,200 W to keep the water hot."
+			kind_sub_quooker: "Boiling-water tap: short bursts of about 1,600–2,200 W to keep the water hot.",
+			cooling_limit: "Cooling limit",
+			cooling_limit_hint: "Above this outdoor temperature it starts cooling (18–28 °C).",
+			mode_heat: "Heating",
+			mode_cool: "Cooling",
+			learned_heat: "{a} kWh per degree day, idle {w} W",
+			learned_cool: "{a} kWh per cooling degree day, idle {w} W",
+			learned_days_heat: "from {n} cold days",
+			learned_days_cool: "from {n} warm days",
+			learning_heat: "not learned yet ({n} of {of} cold days)",
+			learning_cool: "not learned yet ({n} of {of} warm days)",
+			learning_spread_mode: "not learned yet: too little difference in outdoor temperature ({n} days)",
+			season: {
+				winter: "winter",
+				spring: "spring",
+				summer: "summer",
+				autumn: "autumn"
+			}
 		},
 		bill: {
 			title: "Energy bill · {period}",

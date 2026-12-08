@@ -20,6 +20,9 @@ export interface AircoSetting {
   /** Forecast on the outdoor temperature (OPDRACHT-verbruikers-temperatuur, 0.8.242). */
   temperature?: boolean;
   heating_limit_c?: number;
+  /** OPDRACHT-airco-koelgrens: above this the airco cools; only when ``can_cool``. */
+  cooling_limit_c?: number;
+  can_cool?: boolean;
   outdoor_entity?: string | null;
   learned?: AircoLearned | null;
   /** Heat pump and other large consumers (0.8.246); missing = airco. */
@@ -84,10 +87,42 @@ export interface AircoLearned {
   yesterday_expected: number | null;
   yesterday_measured: number | null;
   today_kwh: number | null;
+  /** Per mode (OPDRACHT-airco-koelgrens); ``cool`` only when the climate entity can cool. */
+  modes?: Partial<Record<"heat" | "cool", LearnedMode>>;
+  can_cool?: boolean;
+}
+
+/** What ZEPHYR learned for one mode (heating or cooling). */
+export interface LearnedMode {
+  kwh_per_degree_day: number | null;
+  standby_w: number | null;
+  days: number | null;
+  needed_days: number | null;
+  active: boolean | null;
+  reason: string | null;
+  /** First and last learned day (ISO date): for *zomer 2026*. */
+  first: string | null;
+  last: string | null;
+}
+
+/** The season of a date: winter (Dec–Feb, named by both years), spring, summer, autumn. */
+export function seasonOf(iso: string): { season: string; year: string } | null {
+  const m = /^(\d{4})-(\d{2})/.exec(iso);
+  if (!m) return null;
+  const y = Number(m[1]);
+  const month = Number(m[2]);
+  if (month === 12 || month <= 2) {
+    const from = month === 12 ? y : y - 1;
+    return { season: "winter", year: `${from}/${String(from + 1).slice(2)}` };
+  }
+  const season = month <= 5 ? "spring" : month <= 8 ? "summer" : "autumn";
+  return { season, year: String(y) };
 }
 
 /** Default heating limit (°C) and its range, as the backend. */
 export const HEATING_LIMIT = { default: 16, min: 10, max: 22 } as const;
+/** Default cooling limit (°C) and its range, as the backend. */
+export const COOLING_LIMIT = { default: 22, min: 18, max: 28 } as const;
 
 /** What the form edits; ``id`` empty for a new one (the backend gives it one). */
 export interface AircoDraft {
@@ -106,6 +141,8 @@ export interface AircoDraft {
   temperature: boolean;
   /** As typed (comma or point); empty = the default. */
   heating_limit_c: string;
+  /** As typed; empty = the default. */
+  cooling_limit_c: string;
   outdoor_entity: string;
 }
 
@@ -141,6 +178,11 @@ export function toDrafts(list: AircoSetting[]): AircoDraft[] {
       a.heating_limit_c === HEATING_LIMIT.default
         ? ""
         : String(a.heating_limit_c),
+    cooling_limit_c:
+      a.cooling_limit_c === undefined ||
+      a.cooling_limit_c === COOLING_LIMIT.default
+        ? ""
+        : String(a.cooling_limit_c),
     outdoor_entity: a.outdoor_entity ?? "",
   }));
 }
@@ -157,6 +199,7 @@ export function newDraft(kind: ConsumerKind = "airco"): AircoDraft {
     ...kindDefaults(kind),
     extra_energy: [],
     heating_limit_c: "",
+    cooling_limit_c: "",
     outdoor_entity: "",
   };
 }
@@ -193,6 +236,15 @@ export function heatingLimit(d: AircoDraft): number | null {
   if (!d.heating_limit_c.trim()) return HEATING_LIMIT.default;
   const v = Number(d.heating_limit_c.replace(",", "."));
   return Number.isFinite(v) && v >= HEATING_LIMIT.min && v <= HEATING_LIMIT.max
+    ? v
+    : null;
+}
+
+/** The cooling limit of a draft as a number, or null when it is not a number in range. */
+export function coolingLimit(d: AircoDraft): number | null {
+  if (!d.cooling_limit_c.trim()) return COOLING_LIMIT.default;
+  const v = Number(d.cooling_limit_c.replace(",", "."));
+  return Number.isFinite(v) && v >= COOLING_LIMIT.min && v <= COOLING_LIMIT.max
     ? v
     : null;
 }
@@ -241,6 +293,8 @@ export function draftErrors(
       out[`${i}.power_entity`] = "bad_unit";
     if (d.temperature && heatingLimit(d) === null)
       out[`${i}.heating_limit_c`] = "heating_limit";
+    if (d.temperature && coolingLimit(d) === null)
+      out[`${i}.cooling_limit_c`] = "cooling_limit";
   });
   return out;
 }
@@ -271,6 +325,9 @@ export function toPayload(
       ],
       temperature: d.temperature,
       heating_limit_c: heatingLimit(d) ?? HEATING_LIMIT.default,
+      ...(d.kind === "airco"
+        ? { cooling_limit_c: coolingLimit(d) ?? COOLING_LIMIT.default }
+        : {}),
       outdoor_entity: d.outdoor_entity || null,
     };
   });

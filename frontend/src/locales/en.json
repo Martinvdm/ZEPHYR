@@ -1817,7 +1817,8 @@
       "entity_missing": "Entity not found.",
       "entity_domain": "Wrong kind of entity.",
       "heating_limit": "Between {min} and {max} °C.",
-      "not_weather": "Choose a weather entity."
+      "not_weather": "Choose a weather entity.",
+      "cooling_limit": "Between {min} and {max} °C."
     },
     "temperature": "On outdoor temperature",
     "temperature_hint": "Learns the use against the outdoor temperature, to forecast it.",
@@ -1872,7 +1873,24 @@
     "nfb_on_ev": "While the car charges the battery does not join in; sun or grid tops up.",
     "kind_text_other": "Consumer",
     "n_consumers": "{n} consumers",
-    "kind_sub_quooker": "Boiling-water tap: short bursts of about 1,600–2,200 W to keep the water hot."
+    "kind_sub_quooker": "Boiling-water tap: short bursts of about 1,600–2,200 W to keep the water hot.",
+    "cooling_limit": "Cooling limit",
+    "cooling_limit_hint": "Above this outdoor temperature it starts cooling (18–28 °C).",
+    "mode_heat": "Heating",
+    "mode_cool": "Cooling",
+    "learned_heat": "{a} kWh per degree day, idle {w} W",
+    "learned_cool": "{a} kWh per cooling degree day, idle {w} W",
+    "learned_days_heat": "from {n} cold days",
+    "learned_days_cool": "from {n} warm days",
+    "learning_heat": "not learned yet ({n} of {of} cold days)",
+    "learning_cool": "not learned yet ({n} of {of} warm days)",
+    "learning_spread_mode": "not learned yet: too little difference in outdoor temperature ({n} days)",
+    "season": {
+      "winter": "winter",
+      "spring": "spring",
+      "summer": "summer",
+      "autumn": "autumn"
+    }
   },
   "bill": {
     "title": "Energy bill · {period}",
