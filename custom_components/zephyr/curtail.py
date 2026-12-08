@@ -84,6 +84,7 @@ class CurtailManager:
         """Per inverter id: what ZEPHYR would set now, also when it may not write."""
         self.written_at: dict[str, str] = {}
         self._synced = False
+        self._units_synced = False
         self.last_error: str | None = None
 
     # The panel and the tests of before: the regulator's limit.
@@ -148,9 +149,32 @@ class CurtailManager:
         self.negative = negative
         self.checked_at = dt_util.utcnow().isoformat(timespec="seconds")
         if self.mode == CURTAIL_ZEPHYR and self.inverters:
+            if not negative and not self._units_synced and self.may_write:
+                await self._sync_after_start()
             for inverter in self.export_limits:
                 await self._switch(inverter, on=negative)
             await self.async_limit()
+
+    async def _sync_after_start(self) -> None:
+        """Once after a start outside a negative price: what ZEPHYR may have left curtailed before
+        the restart (its own states are not kept) goes back: export limits off, limits to 100 %.
+        The regulator is synced in ``_regulate``, as before."""
+        self._units_synced = True
+        for inverter in self.inverters:
+            if inverter is self.regulator:
+                continue
+            state = self.hass.states.get(inverter.entity)
+            if state is None:
+                continue
+            if inverter.kind == LIMIT:
+                current = self._number(inverter.entity)
+                if current is not None and current < 100:
+                    self.written[inverter.id] = int(current)  # treat as own, so it may be undone
+                    await self._write_number(inverter, 100, own_undo=True)
+            elif inverter.kind == EXPORT_LIMIT and state.state == "on":
+                self.written[inverter.id] = True  # its curtailing state: undo it
+                await self._switch(inverter, on=False)
+            # An inverter switched off is left alone: the user may have turned it off himself.
 
     @callback
     def _on_limit_tick(self, _now: datetime) -> None:
@@ -189,7 +213,7 @@ class CurtailManager:
             self.negative,
             grid,
             self.units,
-            self.switch_off,
+            self.switch_off and self.may_write,  # in shadow mode nothing is switched, so nothing is off
             percent if isinstance(percent, (int, float)) else current,
             regulator is not None,
             self._estimates(solar),

@@ -342,3 +342,53 @@ async def test_the_largest_limits_and_the_smallest_goes_off(
     await hass.async_block_till_done()
     await _run(hass, freezer, 20, watts=0.0)
     assert values[-1] == 100 and calls[-1] == "turn_on" and not curtail.shedder.off
+
+
+async def test_after_a_restart_the_old_curtailing_is_undone_once(
+    hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory
+) -> None:
+    """Review #429: a restart during a negative price may leave an export limit on or a limit at 0 %;
+    the next check outside it undoes that once (an inverter switched off is left alone)."""
+    small, shed = "number.small_inverter", "switch.shed_inverter"
+    calls: list[tuple[str, Any]] = []
+
+    async def set_value(call: ServiceCall) -> None:
+        calls.append(("set_value", call.data["entity_id"]))
+        hass.states.async_set(call.data["entity_id"], str(call.data["value"]))
+
+    async def record(call: ServiceCall) -> None:
+        calls.append((call.service, call.data["entity_id"]))
+
+    await hass.config.async_set_time_zone("Europe/Amsterdam")
+    freezer.move_to(datetime(2026, 11, 25, 11, 59, 50, tzinfo=dt_util.get_default_time_zone()))
+    entry = await _install_with_p1(hass, fake_sets)
+    hass.states.async_set(NUMBER, "40")
+    hass.states.async_set(small, "0")
+    hass.states.async_set(SWITCH, "on")
+    hass.states.async_set(shed, "off")
+    _prices(hass, 0.10)
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    await hass.config_entries.options.async_configure(
+        result["flow_id"], {"p1_entity": P1, "price_entity": PRICE, "curtail_negative": "curtail_zephyr", "curtail_in_shadow": True}
+    )
+    await hass.async_block_till_done()
+    await _inverters(
+        hass,
+        entry,
+        [
+            {"id": "a", "kind": "limit", "entity": NUMBER, "rated_w": 5000},
+            {"id": "b", "kind": "limit", "entity": small, "rated_w": 1000},
+            {"id": "c", "kind": "export_limit", "entity": SWITCH},
+            {"id": "d", "kind": "switch", "entity": shed, "rated_w": 800},
+        ],
+    )
+    hass.services.async_register("number", "set_value", set_value)
+    hass.services.async_register("switch", "turn_on", record)
+    hass.services.async_register("switch", "turn_off", record)
+    await entry.runtime_data.curtail.async_check()
+    await hass.async_block_till_done()
+    assert ("turn_off", SWITCH) in calls and ("set_value", small) in calls
+    assert hass.states.get(small).state == "100" and ("turn_on", shed) not in calls
+    calls.clear()
+    await entry.runtime_data.curtail.async_check()  # only once
+    assert [c for c in calls if c[1] in (small, SWITCH)] == []
