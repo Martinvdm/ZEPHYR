@@ -10,6 +10,7 @@ runs in a power series, spreading a run over quarters and finding the best start
 
 from __future__ import annotations
 
+import re
 import statistics
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
@@ -568,3 +569,41 @@ def starting(planned: list[PlannedRun], appliance: str, now: datetime) -> Planne
         (r for r in planned if r.appliance == appliance and r.signalled_at is not None and now - r.signalled_at < START_GRACE),
         None,
     )
+
+
+NAME_MAX: Final = 40
+"""OPDRACHT-naam-apparaten-wijzigen §1: a name of 1–40 characters, unique among the appliances."""
+_ENTITY_ID = re.compile(r"^[a-z_]+\.[a-z0-9_]+$")
+KIND_NAMES: Final = {
+    "nl": {DISHWASHER: "Vaatwasser", WASHER: "Wasmachine", DRYER_HEAT_PUMP: "Droger", DRYER_CONDENSER: "Droger", OTHER: "Apparaat"},
+    "en": {DISHWASHER: "Dishwasher", WASHER: "Washing machine", DRYER_HEAT_PUMP: "Dryer", DRYER_CONDENSER: "Dryer", OTHER: "Appliance"},
+}
+"""A name when nothing better is known (no name typed, no plug with a name)."""
+
+
+def looks_like_entity_id(name: str) -> bool:
+    """``sensor.energy_socket_vermogen_2``: an entity id, not a name for people."""
+    return bool(_ENTITY_ID.match(name.strip()))
+
+
+def name_error(name: str, others: Iterable[str]) -> str | None:
+    """``name_empty``, ``name_long`` or ``name_taken`` (the same name in another letter case), else None."""
+    name = name.strip()
+    if not name:
+        return "name_empty"
+    if len(name) > NAME_MAX:
+        return "name_long"
+    if name.lower() in {o.strip().lower() for o in others}:
+        return "name_taken"
+    return None
+
+
+def unique_name(name: str, others: Iterable[str]) -> str:
+    """``name``, or ``name 2``, ``name 3`` … when it is taken."""
+    taken = {o.strip().lower() for o in others}
+    if name.lower() not in taken:
+        return name
+    n = 2
+    while f"{name} {n}".lower() in taken:
+        n += 1
+    return f"{name} {n}"

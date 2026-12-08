@@ -77,7 +77,7 @@
             "kind": "Soort"
           },
           "data_description": {
-            "name": "Bijvoorbeeld Wasmachine. Ook de naam voor de acties.",
+            "name": "Bijvoorbeeld Wasmachine. Ook de naam voor de acties. Leeg: de naam van de stekker die je hierna kiest.",
             "kind": "Bepaalt het eerste profiel tot ZEPHYR het van een slimme stekker heeft geleerd."
           }
         },
@@ -108,7 +108,8 @@
             "window_from": "Venster vanaf",
             "window_until": "Klaar om",
             "after_washer": "Altijd na de was",
-            "parts": "Dagdelen"
+            "parts": "Dagdelen",
+            "name": "Naam"
           },
           "data_description": {
             "power_entity": "Optioneel. ZEPHYR leert het echte profiel uit de historie (meteen de laatste 10 dagen) en uit latere runs.",
@@ -122,6 +123,11 @@
       },
       "abort": {
         "reconfigure_successful": "Opgeslagen."
+      },
+      "error": {
+        "name_empty": "Geef een naam.",
+        "name_long": "De naam is te lang (max. 40 tekens).",
+        "name_taken": "Er is al een apparaat met deze naam."
       }
     }
   },

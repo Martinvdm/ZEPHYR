@@ -512,3 +512,75 @@ async def test_the_contract_lists_appliances_plans_and_previews(
     await hass.services.async_call("zephyr", "clear_appliance", {"appliance": "Vaatwasser"}, blocking=True)
     await hass.async_block_till_done()
     assert len(events) == 2 and events[-1].data["planned"] == []
+
+
+async def test_rename_and_remove_an_appliance(
+    hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory, hass_ws_client: Any
+) -> None:
+    """OPDRACHT-naam-apparaten-wijzigen: a name from the plug (never the entity id), renamed in the
+    panel with its runs kept, errors for an empty/long/taken name, and removed with its plan."""
+    from custom_components.zephyr.core.appliances import PlannedRun, Run
+
+    client = await hass_ws_client(hass)
+    _set_prices(hass)
+    hass.states.async_set(PLUG, "0", {"unit_of_measurement": "W", "device_class": "power", "friendly_name": "Energy Socket Vermogen"})
+    entry = await _setup(hass, fake_sets, freezer, (9, 0), price_entity=PRICE)
+    # No name typed: the plug's friendly name; an entity id typed: the same.
+    await _add(hass, entry, "", "dishwasher", power_entity=PLUG, window_from="08:00:00", window_until="20:00:00")
+    await _add(hass, entry, "sensor.dryer_power", "washer", window_from="08:00:00", window_until="20:00:00")
+    await _tick(hass, freezer, 5)
+    entry = hass.config_entries.async_get_entry(entry.entry_id)
+    manager = entry.runtime_data.appliances
+    names = sorted(a.name for a in manager.appliances.values())
+    assert names == ["Energy Socket Vermogen", "Wasmachine"] or names == ["Energy Socket Vermogen", "Washing machine"]
+    dish = next(a for a in manager.appliances.values() if a.kind == "dishwasher")
+    washer = next(a for a in manager.appliances.values() if a.kind == "washer")
+    dish.runs = [Run(dt_util.utcnow() - timedelta(days=1), 120, 1.1, (550.0,) * 120)]
+    await manager.async_flush()
+
+    for name, code in (("  ", "name_empty"), ("x" * 41, "name_long"), (washer.name.upper(), "name_taken")):
+        await client.send_json_auto_id({"type": "zephyr/appliances/update", "appliances": [{"id": dish.id, "name": name}]})
+        reply = await client.receive_json()
+        assert reply["success"] is False and reply["error"]["code"] == code
+    await client.send_json_auto_id(
+        {"type": "zephyr/appliances/update", "appliances": [{"id": dish.id, "name": " Vaatwasser ", "parts": ["evening", "night"]}]}
+    )
+    assert (await client.receive_json())["result"] == {"changed": 1, "reload": True}
+    await hass.async_block_till_done()
+    entry = hass.config_entries.async_get_entry(entry.entry_id)
+    assert entry.subentries[dish.id].title == "Vaatwasser"
+    manager = entry.runtime_data.appliances
+    renamed = manager.appliances[dish.id]
+    assert renamed.name == "Vaatwasser" and len(renamed.runs) == 1  # the runs stay with the id
+
+    # Remove: gone after the reload, with its planned run.
+    manager.planned.append(PlannedRun(dish.id, dt_util.utcnow(), dt_util.utcnow() + timedelta(hours=6)))
+    manager._save()
+    await manager.async_flush()
+    await client.send_json_auto_id({"type": "zephyr/appliances/remove", "appliance_id": dish.id})
+    assert (await client.receive_json())["result"] == {"ok": True}
+    await hass.async_block_till_done()
+    entry = hass.config_entries.async_get_entry(entry.entry_id)
+    assert dish.id not in entry.subentries and dish.id not in entry.runtime_data.appliances.appliances
+    assert entry.runtime_data.appliances.planned == []
+    await client.send_json_auto_id({"type": "zephyr/appliances/remove", "appliance_id": dish.id})
+    reply = await client.receive_json()
+    assert reply["success"] is False and reply["error"]["code"] == "not_found"
+
+
+async def test_reconfigure_changes_the_name(hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory) -> None:
+    _set_prices(hass)
+    entry = await _setup(hass, fake_sets, freezer, (9, 0), price_entity=PRICE)
+    await _add(hass, entry, "Wasmachine", "washer", window_from="08:00:00", window_until="20:00:00")
+    await _add(hass, entry, "Droger", "dryer_condenser", window_from="08:00:00", window_until="20:00:00")
+    subentry = next(s for s in entry.subentries.values() if s.title == "Wasmachine")
+    result = await hass.config_entries.subentries.async_init(
+        (entry.entry_id, "appliance"), context={"source": config_entries.SOURCE_RECONFIGURE, "subentry_id": subentry.subentry_id}
+    )
+    result = await hass.config_entries.subentries.async_configure(result["flow_id"], {"name": "droger", "parts": ["morning"]})
+    assert result["errors"] == {"name": "name_taken"}
+    result = await hass.config_entries.subentries.async_configure(result["flow_id"], {"name": "Was", "parts": ["morning"]})
+    assert result["type"] == "abort"
+    await hass.async_block_till_done()
+    entry = hass.config_entries.async_get_entry(entry.entry_id)
+    assert entry.subentries[subentry.subentry_id].title == "Was" and entry.subentries[subentry.subentry_id].data["name"] == "Was"

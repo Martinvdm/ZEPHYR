@@ -81,6 +81,7 @@ def async_setup(hass: HomeAssistant) -> None:
     async_register_command(hass, ws_house_picture_upload)
     async_register_command(hass, ws_house_picture_delete)
     async_register_command(hass, ws_appliances_update)
+    async_register_command(hass, ws_appliances_remove)
     async_register_command(hass, ws_appliances)
     async_register_command(hass, ws_appliances_plan)
     async_register_command(hass, ws_appliances_clear)
@@ -1666,6 +1667,7 @@ _HHMM = vol.Match(r"^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$")
         vol.Required("appliances"): [
             {
                 vol.Required("id"): str,
+                vol.Optional("name"): str,
                 vol.Optional("window_from"): vol.Any("", _HHMM),
                 vol.Optional("window_until"): _HHMM,
                 vol.Optional("parts"): [vol.In(("morning", "afternoon", "evening", "night"))],
@@ -1684,14 +1686,33 @@ def ws_appliances_update(hass: HomeAssistant, connection: ActiveConnection, msg:
     if entry is None:
         connection.send_error(msg["id"], "not_loaded", "ZEPHYR is not loaded")
         return
+    from .const import CONF_APPLIANCE_NAME
+    from .core.appliances import name_error
+
     keys = {"window_from": CONF_APPLIANCE_FROM, "window_until": CONF_APPLIANCE_UNTIL, "after_washer": CONF_APPLIANCE_AFTER_WASH}
-    changed = 0
+    appliances = {k: v for k, v in entry.subentries.items() if v.subentry_type == SUBENTRY_APPLIANCE}
     for item in msg["appliances"]:
-        subentry = entry.subentries.get(item["id"])
-        if subentry is None or subentry.subentry_type != SUBENTRY_APPLIANCE:
+        if item["id"] not in appliances:
             connection.send_error(msg["id"], "not_found", f"Unknown appliance {item['id']}")
             return
+    # OPDRACHT-naam-apparaten-wijzigen §1: the names after this message, checked before anything changes.
+    names = {k: str(v.data.get(CONF_APPLIANCE_NAME) or v.title) for k, v in appliances.items()}
+    for item in msg["appliances"]:
+        if "name" in item:
+            names[item["id"]] = item["name"].strip()
+    for item in msg["appliances"]:
+        if "name" in item:
+            error = name_error(names[item["id"]], [n for k, n in names.items() if k != item["id"]])
+            if error is not None:
+                connection.send_error(msg["id"], error, f"Name of appliance {item['id']}: {error}")
+                return
+    changed = 0
+    for item in msg["appliances"]:
+        subentry = appliances[item["id"]]
         data = dict(subentry.data)
+        title = subentry.title
+        if "name" in item:
+            data[CONF_APPLIANCE_NAME] = title = names[item["id"]]
         for key, conf in keys.items():
             if key not in item:
                 continue
@@ -1707,12 +1728,33 @@ def ws_appliances_update(hass: HomeAssistant, connection: ActiveConnection, msg:
             data[CONF_APPLIANCE_PARTS] = [p for p in ("morning", "afternoon", "evening", "night") if p in item["parts"]]
             data.pop(CONF_APPLIANCE_FROM, None)
             data.pop(CONF_APPLIANCE_UNTIL, None)
-        if data != dict(subentry.data):
-            hass.config_entries.async_update_subentry(entry, subentry, data=data)
+        if data != dict(subentry.data) or title != subentry.title:
+            hass.config_entries.async_update_subentry(entry, subentry, data=data, title=title)
             changed += 1
     if changed:
         hass.config_entries.async_schedule_reload(entry.entry_id)
     connection.send_result(msg["id"], {"changed": changed, "reload": bool(changed)})
+
+
+@websocket_command({vol.Required("type"): "zephyr/appliances/remove", vol.Required("appliance_id"): str})
+@require_admin
+@callback
+def ws_appliances_remove(hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]) -> None:
+    """OPDRACHT-naam-apparaten-wijzigen §5: remove an appliance (its learned and planned runs go with it); one reload."""
+    from .const import SUBENTRY_APPLIANCE
+
+    entry = _entry(hass)
+    if entry is None:
+        connection.send_error(msg["id"], "not_loaded", "ZEPHYR is not loaded")
+        return
+    # ``appliance_id``: ``id`` is the message number of every websocket message.
+    subentry = entry.subentries.get(msg["appliance_id"])
+    if subentry is None or subentry.subentry_type != SUBENTRY_APPLIANCE:
+        connection.send_error(msg["id"], "not_found", f"Unknown appliance {msg['appliance_id']}")
+        return
+    hass.config_entries.async_remove_subentry(entry, subentry.subentry_id)
+    hass.config_entries.async_schedule_reload(entry.entry_id)
+    connection.send_result(msg["id"], {"ok": True})
 
 
 KEEP_FIELDS: Final = (

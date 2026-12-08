@@ -377,6 +377,36 @@ def _appliance_details_schema(kind: str, data: dict[str, Any]) -> vol.Schema:
     )
 
 
+def plug_name(hass: HomeAssistant, entity_id: str | None) -> str | None:
+    """A name for people from a plug (OPDRACHT-naam-apparaten-wijzigen §2): the user's name of its
+    device, the device's name, else the sensor's friendly name; never an entity id."""
+    from .core.appliances import NAME_MAX, looks_like_entity_id
+
+    if not entity_id:
+        return None
+    names: list[str | None] = []
+    entry = er.async_get(hass).async_get(entity_id)
+    if entry is not None and entry.device_id:
+        device = dr.async_get(hass).async_get(entry.device_id)
+        if device is not None:
+            names += [device.name_by_user, device.name]
+    state = hass.states.get(entity_id)
+    if state is not None:
+        names.append(state.attributes.get("friendly_name"))
+    for name in names:
+        if isinstance(name, str) and name.strip() and not looks_like_entity_id(name):
+            return name.strip()[:NAME_MAX]
+    return None
+
+
+def _appliance_names(entry: ConfigEntry[Any], skip: str | None = None) -> list[str]:
+    return [
+        str(s.data.get(CONF_APPLIANCE_NAME) or s.title)
+        for s in entry.subentries.values()
+        if s.subentry_type == SUBENTRY_APPLIANCE and s.subentry_id != skip
+    ]
+
+
 class ApplianceSubentryFlow(ConfigSubentryFlow):
     """A planned appliance (B36): dishwasher, washing machine, dryer, ..."""
 
@@ -386,13 +416,14 @@ class ApplianceSubentryFlow(ConfigSubentryFlow):
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
         if user_input is not None:
             self._base = {
-                CONF_APPLIANCE_NAME: user_input[CONF_APPLIANCE_NAME].strip(),
+                CONF_APPLIANCE_NAME: (user_input.get(CONF_APPLIANCE_NAME) or "").strip(),
                 CONF_APPLIANCE_KIND: user_input[CONF_APPLIANCE_KIND],
             }
             return await self.async_step_details()
         schema = vol.Schema(
             {
-                vol.Required(CONF_APPLIANCE_NAME): selector.TextSelector(),
+                # Empty: the name of the plug chosen in the next step (OPDRACHT-naam-apparaten-wijzigen §2).
+                vol.Optional(CONF_APPLIANCE_NAME): selector.TextSelector(),
                 vol.Required(CONF_APPLIANCE_KIND, default=WASHER): selector.SelectSelector(
                     selector.SelectSelectorConfig(options=list(APPLIANCE_KINDS), translation_key="appliance_kind")
                 ),
@@ -403,23 +434,48 @@ class ApplianceSubentryFlow(ConfigSubentryFlow):
     async def async_step_details(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
         kind = self._base[CONF_APPLIANCE_KIND]
         if user_input is not None:
+            from .core.appliances import KIND_NAMES, NAME_MAX, looks_like_entity_id, unique_name
+
             data = {**self._base, **{k: v for k, v in user_input.items() if v not in (None, "")}}
             entry = self._get_entry()
+            name = str(data.get(CONF_APPLIANCE_NAME) or "")
+            if not name or looks_like_entity_id(name):
+                # Never an entity id as the name: the plug's name, else the kind.
+                labels = KIND_NAMES["nl" if self.hass.config.language.startswith("nl") else "en"]
+                name = plug_name(self.hass, data.get(CONF_APPLIANCE_POWER)) or labels.get(kind, labels["other"])
+            name = unique_name(name[:NAME_MAX], _appliance_names(entry))
+            data[CONF_APPLIANCE_NAME] = name
             self.hass.config_entries.async_schedule_reload(entry.entry_id)
-            return self.async_create_entry(title=self._base[CONF_APPLIANCE_NAME], data=data)
+            return self.async_create_entry(title=name, data=data)
         return self.async_show_form(step_id="details", data_schema=_appliance_details_schema(kind, {}))
 
     async def async_step_reconfigure(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
         entry = self._get_entry()
         subentry = self._get_reconfigure_subentry()
         kind = subentry.data.get(CONF_APPLIANCE_KIND, OTHER_APPLIANCE)
+        current = str(subentry.data.get(CONF_APPLIANCE_NAME) or subentry.title)
+        errors: dict[str, str] = {}
         if user_input is not None:
-            keep = {CONF_APPLIANCE_NAME: subentry.data.get(CONF_APPLIANCE_NAME), CONF_APPLIANCE_KIND: kind}
-            data = {**keep, **{k: v for k, v in user_input.items() if v not in (None, "")}}
-            result = self.async_update_and_abort(entry, subentry, data=data)
-            self.hass.config_entries.async_schedule_reload(entry.entry_id)
-            return result
-        return self.async_show_form(step_id="reconfigure", data_schema=_appliance_details_schema(kind, dict(subentry.data)))
+            from .core.appliances import name_error
+
+            # OPDRACHT-naam-apparaten-wijzigen §1: the name can be changed here too.
+            name = str(user_input.get(CONF_APPLIANCE_NAME, current) or "").strip()
+            error = name_error(name, _appliance_names(entry, skip=subentry.subentry_id))
+            if error is not None:
+                errors[CONF_APPLIANCE_NAME] = error
+            else:
+                details = {k: v for k, v in user_input.items() if k != CONF_APPLIANCE_NAME and v not in (None, "")}
+                data = {CONF_APPLIANCE_NAME: name, CONF_APPLIANCE_KIND: kind, **details}
+                result = self.async_update_and_abort(entry, subentry, data=data, title=name)
+                self.hass.config_entries.async_schedule_reload(entry.entry_id)
+                return result
+        schema = vol.Schema(
+            {
+                vol.Required(CONF_APPLIANCE_NAME, default=current): selector.TextSelector(),
+                **_appliance_details_schema(kind, dict(subentry.data)).schema,
+            }
+        )
+        return self.async_show_form(step_id="reconfigure", data_schema=schema, errors=errors)
 
 
 P1_HINTS = ("p1", "power_consumption", "net_power", "grid_power", "electricity_meter", "homewizard")
