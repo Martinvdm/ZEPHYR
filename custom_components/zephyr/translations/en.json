@@ -667,7 +667,7 @@
           "p1_source": "Two sensors see every meter telegram, also when the value stays the same. Better than a combined template sensor, which only reports changes.",
           "p1_import_entity": "Power drawn from the grid, for example …_power_consumption.",
           "p1_export_entity": "Power returned to the grid, for example …_power_production.",
-          "solar_forecast_entity": "Optional. A forecast sensor with half-hour detail (Solcast: …_forecast_tomorrow). Empty: ZEPHYR takes the solar forecast of the Energy dashboard (Forecast.Solar, Solcast, Open-Meteo and others). ZEPHYR stores tomorrow's forecast every evening at 23:00, as a yardstick for the planner later.",
+          "solar_forecast_entity": "Optional. A forecast sensor with half-hour detail (Solcast: one sensor, today or tomorrow; ZEPHYR finds the other days itself). Empty: ZEPHYR takes the solar forecast of the Energy dashboard (Forecast.Solar, Solcast, Open-Meteo and others). ZEPHYR stores tomorrow's forecast every evening at 23:00, as a yardstick for the planner later.",
           "solar_energy_entities": "Optional. Increasing kWh counters of your inverters (for example the inverter's energy counter); several are summed. Read every hour to compare with the forecast.",
           "solar_power_entities": "Optional. Power (W) of inverters that are not on a Zendure set, for example SolarEdge. Several are added up. Not the PV of the Zendure set itself: ZEPHYR already reads that from the set. Without a sensor ZEPHYR estimates the power from the solar energy counter.",
           "solar_shed_entities": "Optional. Of the power sensors above, the inverters whose panels lie on the shed; the rest lie on the roof (house picture).",

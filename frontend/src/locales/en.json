@@ -513,7 +513,7 @@
       },
       "solar_forecast_entity": {
         "label": "Solar forecast",
-        "help": "Solcast: Forecast today or tomorrow (ZEPHYR reads both days), with half-hour detail. Empty: the solar forecast of HA's Energy dashboard.",
+        "help": "Solcast: pick one sensor (today or tomorrow); ZEPHYR finds the other days itself. With half-hour detail. Empty: the solar forecast of HA's Energy dashboard.",
         "more": "Recommended: Solcast (free for home use), most precise per half hour. Pick Forecast today or Forecast tomorrow; ZEPHYR adds the other day itself. Not Forecast remaining today (no half-hour detail). Leaving it empty works with any source in HA's Energy dashboard (Forecast.Solar, Open-Meteo …), per hour. Without a forecast the planner uses yesterday's yield."
       },
       "excluded_energy_entity": {
