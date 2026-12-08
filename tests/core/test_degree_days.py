@@ -88,3 +88,52 @@ def test_the_correction_is_against_the_mean_of_the_last_14_days() -> None:
     assert day_correction(fit_info, days, 60.0) == pytest.approx(28.0)  # at most twice the mean day
     assert day_correction({"active": False}, days, 12.0) is None
     assert baseline_kwh(days) == pytest.approx(14.0)
+
+
+# --- OPDRACHT-airco-koelgrens: heating and cooling apart ----------------------------------------
+
+
+def test_cooling_degree_days_mirror_the_heating_ones() -> None:
+    from zephyr_core.degree_days import degree_days
+
+    hot = [26.0] * 24
+    assert degree_days(hot, 22.0, cooling=True) == 4.0
+    assert degree_days(hot, 16.0) == 0.0
+    cold = [10.0] * 24
+    assert degree_days(cold, 22.0, cooling=True) == 0.0 and degree_days(cold, 16.0) == 6.0
+
+
+def test_a_mixed_day_is_split_per_hour() -> None:
+    from zephyr_core.degree_days import split_day
+
+    hours = [(0.5, "heat")] * 6 + [(0.1, "other")] * 6 + [(0.8, "cool")] * 6 + [(0.1, None)] * 6
+    parts = split_day(hours, dd=1.0, cdd=2.0, cooling=True)
+    assert parts["heat"] == (3.0, 6)
+    # The cooling hours, plus the standby hours (other, unknown) to the day's mode (more cooling).
+    assert parts["cool"] == (pytest.approx(4.8 + 1.2), 6)
+    # Without cooling all goes to heating.
+    assert set(split_day(hours, 1.0, 2.0, cooling=False)) == {"heat"}
+
+
+def test_a_summer_of_mild_days_keeps_the_winter() -> None:
+    from zephyr_core.degree_days import KEEP_MILD_DAYS, fit, keep_newest
+
+    winter = {f"2026-01-{d:02d}": [float(d % 10 + 2), 1.5 * (d % 10 + 2) + 2.0] for d in range(1, 31)}
+    summer = {f"2026-07-{d:02d}": [0.0, 2.0] for d in range(1, 31)} | {f"2026-08-{d:02d}": [0.0, 2.0] for d in range(1, 31)}
+    kept = keep_newest({**winter, **summer})
+    assert all(d in kept for d in winter) and sum(1 for d in kept if d >= "2026-07") == KEEP_MILD_DAYS
+    result = fit({d: (v[0], v[1]) for d, v in kept.items()}, window=len(kept))
+    assert result.active and abs(result.kwh_per_degree_day - 1.5) < 0.05
+
+
+def test_the_correction_adds_heating_and_cooling() -> None:
+    from zephyr_core.degree_days import modes_correction
+
+    heat = {"active": True, "kwh_per_degree_day": 1.0}
+    cool = {"active": True, "kwh_per_degree_day": 0.5}
+    out = modes_correction([(heat, 2.0, 4.0), (cool, 1.0, 5.0)], mean_kwh=10.0)
+    assert out == {"0": pytest.approx(2.0), "1": pytest.approx(2.0)}
+    assert modes_correction([({"active": False}, 0.0, 1.0)], 5.0) is None
+    # Bounded at twice the mean day.
+    big = modes_correction([(heat, 0.0, 100.0)], mean_kwh=3.0)
+    assert big == {"0": pytest.approx(6.0)}

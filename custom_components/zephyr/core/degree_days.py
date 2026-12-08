@@ -27,6 +27,13 @@ from dataclasses import dataclass
 from typing import Any, Final
 
 DEFAULT_HEATING_LIMIT_C: Final = 16.0
+DEFAULT_COOLING_LIMIT_C: Final = 22.0
+"""OPDRACHT-airco-koelgrens: above this outdoor temperature an air conditioner cools (18–28 °C)."""
+HEAT: Final = "heat"
+COOL: Final = "cool"
+MODES: Final = (HEAT, COOL)
+KEEP_DAYS: Final = 60
+"""Per mode the newest days with use are kept, however old: the winter's days stay all summer."""
 NOW_WEIGHT: Final = 0.7
 MIN_DAYS: Final = 10
 """Days with more than ``COLD_DAY_DD`` degree days before the line is used."""
@@ -53,19 +60,24 @@ def effective(hourly: Sequence[float | None]) -> list[float | None]:
     return out
 
 
-def degree_days(t_eff: Sequence[float | None], heating_limit_c: float = DEFAULT_HEATING_LIMIT_C) -> float | None:
+def degree_days(t_eff: Sequence[float | None], heating_limit_c: float = DEFAULT_HEATING_LIMIT_C, *, cooling: bool = False) -> float | None:
     """Degree days of one day from its hourly T_eff; None with fewer than ``MIN_HOURS`` hours.
 
+    ``cooling``: cooling degree days, Σ max(0, T_eff − limit) / 24 (the mirror image).
     Missing hours are filled with the mean of the known ones (Σ scaled to 24 hours)."""
     known = [t for t in t_eff if t is not None]
     if len(known) < MIN_HOURS:
         return None
-    total = sum(max(0.0, heating_limit_c - t) for t in known)
+    sign = -1.0 if cooling else 1.0
+    total = sum(max(0.0, sign * (heating_limit_c - t)) for t in known)
     return total / len(known)  # = Σ/24 over 24 hours
 
 
-def daily_degree_days(hourly: Mapping[str, Sequence[float | None]], heating_limit_c: float = DEFAULT_HEATING_LIMIT_C) -> dict[str, float]:
-    """Degree days per day (ISO date → dd) from 24 hourly temperatures per day.
+def daily_degree_days(
+    hourly: Mapping[str, Sequence[float | None]], heating_limit_c: float = DEFAULT_HEATING_LIMIT_C, *, cooling: bool = False
+) -> dict[str, float]:
+    """Degree days per day (ISO date → dd) from 24 hourly temperatures per day; ``cooling`` with
+    the cooling limit as ``heating_limit_c``: cooling degree days.
 
     T_eff looks back over the day before, so the days are taken in order as one series."""
     days = sorted(hourly)
@@ -76,7 +88,7 @@ def daily_degree_days(hourly: Mapping[str, Sequence[float | None]], heating_limi
     t_eff = effective(series)
     out: dict[str, float] = {}
     for i, day in enumerate(days):
-        dd = degree_days(t_eff[i * 24 : (i + 1) * 24], heating_limit_c)
+        dd = degree_days(t_eff[i * 24 : (i + 1) * 24], heating_limit_c, cooling=cooling)
         if dd is not None:
             out[day] = round(dd, 3)
     return out
@@ -126,11 +138,11 @@ def _line(points: Sequence[tuple[float, float]]) -> tuple[float, float] | None:
     return a, my - a * mx
 
 
-def fit(days: Mapping[str, tuple[float, float]]) -> Fit:
-    """The line kWh/day = a × dd + b over the last ``WINDOW_DAYS`` days: ``days`` maps a date to
+def fit(days: Mapping[str, tuple[float, float]], window: int = WINDOW_DAYS) -> Fit:
+    """The line kWh/day = a × dd + b over the last ``window`` days: ``days`` maps a date to
     (degree days, kWh). Points more than 3σ off are removed once. b is kept ≥ 0 (then a through
     the points with b = 0)."""
-    recent = dict(sorted(days.items())[-WINDOW_DAYS:])
+    recent = dict(sorted(days.items())[-window:])
     points = [(dd, kwh) for dd, kwh in recent.values()]
     line = _line(points)
     removed: list[str] = []
@@ -199,3 +211,67 @@ def baseline_kwh(days: Mapping[str, Sequence[float]]) -> float:
     """Mean kWh per day of the last ``BASELINE_DAYS`` learned days."""
     recent = [v for _, v in sorted(days.items())[-BASELINE_DAYS:]]
     return sum(float(v[1]) for v in recent) / len(recent) if recent else 0.0
+
+
+# --- heating and cooling apart (OPDRACHT-airco-koelgrens) -----------------------------------
+
+
+def hour_mode(counts: Mapping[str, int]) -> str | None:
+    """The mode of an hour from samples of the climate entity: ``heat``, ``cool``, ``other`` (dry,
+    fan, off) or None (nothing known: the day's mode decides)."""
+    heat, cool, other = counts.get(HEAT, 0), counts.get(COOL, 0), counts.get("other", 0)
+    if heat == cool == other == 0:
+        return None
+    if heat or cool:
+        return HEAT if heat >= cool else COOL
+    return "other"
+
+
+def day_mode(dd: float, cdd: float, cooling: bool) -> str:
+    """The mode of a day without known hours: cooling when it has more cooling than heating degree days."""
+    return COOL if cooling and cdd > dd else HEAT
+
+
+def split_day(hours: Sequence[tuple[float, str | None]], dd: float, cdd: float, cooling: bool) -> dict[str, tuple[float, int]]:
+    """A day's use over the modes: ``hours`` holds (kWh, mode of the hour or None) per hour. An hour
+    heating or cooling goes to that mode; an hour without a known mode or in another mode (dry, fan,
+    off: the standby) to the day's mode. Returns mode → (kWh, hours in that mode)."""
+    fallback = day_mode(dd, cdd, cooling)
+    out: dict[str, list[float]] = {}
+    for kwh, mode in hours:
+        target = mode if mode in MODES and (mode != COOL or cooling) else fallback
+        part = out.setdefault(target, [0.0, 0])
+        part[0] += kwh
+        if mode in MODES:
+            part[1] += 1
+    return {m: (round(v[0], 3), int(v[1])) for m, v in out.items()}
+
+
+KEEP_MILD_DAYS: Final = 20
+"""Per mode also the newest days at or under ``COLD_DAY_DD`` (they hold the standby)."""
+
+
+def keep_newest(days: Mapping[str, Sequence[float]], keep: int = KEEP_DAYS, keep_mild: int = KEEP_MILD_DAYS) -> dict[str, list[float]]:
+    """A mode's dataset kept small: the newest ``keep`` days above ``COLD_DAY_DD`` (however old: a
+    summer of mild days does not push the winter out) and the newest ``keep_mild`` other days."""
+    ordered = sorted(days.items())
+    cold = [(d, v) for d, v in ordered if v and float(v[0]) > COLD_DAY_DD][-keep:]
+    mild = [(d, v) for d, v in ordered if not v or float(v[0]) <= COLD_DAY_DD][-keep_mild:]
+    return {d: list(v) for d, v in sorted(cold + mild)}
+
+
+def modes_correction(parts: Sequence[tuple[Mapping[str, Any], float, float]], mean_kwh: float) -> dict[str, float] | None:
+    """kWh more (or less) per mode on a day than the profiles expect: per mode (fit, mean degree days
+    of the last ``BASELINE_DAYS`` calendar days, degree days of the day) a × (day − mean) when its
+    line is active. Bounded as ``day_correction`` over the sum. None without an active line."""
+    deltas: dict[int, float] = {}
+    for i, (fit_info, mean_x, x_day) in enumerate(parts):
+        if fit_info.get("active"):
+            deltas[i] = float(fit_info["kwh_per_degree_day"]) * (x_day - mean_x)
+    if not deltas:
+        return None
+    total = sum(deltas.values())
+    bound = MAX_DELTA_SHARE * max(mean_kwh, 0.0)
+    bounded = max(-mean_kwh, min(total, bound))
+    scale = bounded / total if abs(total) > 1e-9 else 0.0
+    return {str(i): d * scale for i, d in deltas.items()}

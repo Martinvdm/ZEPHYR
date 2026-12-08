@@ -253,6 +253,8 @@ def _aircos_view(hass: HomeAssistant, entry: ZephyrConfigEntry) -> list[dict[str
             | {
                 "floor": airco.floor or (house.floor_of(airco.id, "airco") if house is not None else None),
                 "learned": temperature.learned_view(airco.id) if temperature is not None and airco.temperature else None,
+                # OPDRACHT-airco-koelgrens: the climate entity offers cooling (then the panel shows the cooling limit).
+                "can_cool": _can_cool(hass, airco.climate_entity),
                 "meter_kind": kinds.get(airco.id),
                 "power_factor": diag.get("power_factor"),
                 "meter_measures_more": bool(diag.get("meter_measures_more")),
@@ -1711,6 +1713,7 @@ def ws_appliances_update(hass: HomeAssistant, connection: ActiveConnection, msg:
 KEEP_FIELDS: Final = (
     "temperature",
     "heating_limit_c",
+    "cooling_limit_c",
     "outdoor_entity",
     "kind",
     "not_from_battery",
@@ -1734,6 +1737,8 @@ KEEP_FIELDS: Final = (
                 vol.Optional("floor"): vol.Any(None, vol.In(["attic", "first", "ground", "shed", "outside"])),
                 vol.Optional("temperature"): bool,
                 vol.Optional("heating_limit_c"): vol.All(vol.Coerce(float), vol.Range(min=10, max=22)),
+                # OPDRACHT-airco-koelgrens: above this it cools.
+                vol.Optional("cooling_limit_c"): vol.All(vol.Coerce(float), vol.Range(min=18, max=28)),
                 vol.Optional("outdoor_entity"): vol.Any(None, str),
                 vol.Optional("kind"): vol.In(["airco", "heat_pump", "ev", "quooker", "other"]),
                 vol.Optional("not_from_battery"): bool,
@@ -1778,6 +1783,7 @@ def ws_aircos_update(hass: HomeAssistant, connection: ActiveConnection, msg: dic
         entity_keys = ("energy_entity", "power_entity", "voltage_entity", "climate_entity", "floor", "outdoor_entity")
         item = {"id": ident, "name": raw.get("name", "")} | {key: raw.get(key) or None for key in entity_keys}
         item["heating_limit_c"] = float(raw.get("heating_limit_c", 16.0))
+        item["cooling_limit_c"] = float(raw.get("cooling_limit_c", 22.0))
         item["kind"] = raw.get("kind", "airco")
         # A charge point is never forecast on the outdoor temperature (OPDRACHT-ui-verbruiker-naam-per-soort).
         item["temperature"] = bool(raw.get("temperature")) and item["kind"] not in ("ev", "quooker")
@@ -2084,6 +2090,11 @@ def tariff_country(hass: HomeAssistant, options: Mapping[str, Any], table: Any) 
         if country in TARIFF_COUNTRIES:
             return str(country)
     return hass.config.country if hass.config.country in TARIFF_COUNTRIES else "NL"
+
+
+def _can_cool(hass: HomeAssistant, climate: str | None) -> bool:
+    state = hass.states.get(climate) if climate else None
+    return state is not None and "cool" in (state.attributes.get("hvac_modes") or [])
 
 
 def _curtail_inverters_view(entry: ZephyrConfigEntry) -> list[dict[str, Any]]:

@@ -6,6 +6,7 @@ from datetime import datetime, timedelta
 from typing import Any
 from unittest.mock import patch
 
+import pytest
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.typing import WebSocketGenerator
@@ -277,3 +278,179 @@ async def test_a_charge_point_is_named_by_its_kind(hass: HomeAssistant, fake_set
     await client.send_json_auto_id({"type": "zephyr/settings/get"})
     house = (await client.receive_json())["result"]["house"]
     assert any(d["kind"] == "ev" for d in house)
+
+
+# --- OPDRACHT-airco-koelgrens: cooling beside heating -------------------------------------------
+
+AC, BC = 0.8, 1.0
+"""Summer: 0.8 kWh per cooling degree day + 1 kWh standby."""
+
+
+def _hot(day_index: int) -> float:
+    return 20.0 + float(day_index * 7 % 13)  # 20–32 °C
+
+
+async def _hot_temps(hass: HomeAssistant, entity: str | None, start: datetime, end: datetime) -> dict[str, list[float | None]]:
+    out: dict[str, list[float | None]] = {}
+    day = dt_util.as_local(start).date()
+    index = 0
+    while dt_util.start_of_local_day(day) < end:
+        out[day.isoformat()] = [_hot(index)] * 24
+        day += timedelta(days=1)
+        index += 1
+    return out
+
+
+async def _hot_energy(hass: HomeAssistant, entity: str, start: datetime, end: datetime) -> dict[datetime, float]:
+    from custom_components.zephyr.core.degree_days import daily_degree_days
+
+    cdd = daily_degree_days(await _hot_temps(hass, None, start, end), 22.0, cooling=True)
+    out: dict[datetime, float] = {}
+    hour = start
+    while hour < end:
+        day = dt_util.as_local(hour).date().isoformat()
+        out[hour] = (AC * cdd.get(day, 0.0) + BC) / 24
+        hour += timedelta(hours=1)
+    return out
+
+
+async def _hot_forecast(hass: HomeAssistant, entity: str | None) -> dict[str, list[float | None]]:
+    today = dt_util.now().date()
+    return {today.isoformat(): [24.0] * 24, (today + timedelta(days=1)).isoformat(): [30.0] * 24}
+
+
+async def _cooling_airco(hass: HomeAssistant, fake_sets: FakeSets, hass_ws_client: WebSocketGenerator, modes: list[str]) -> Any:
+    hass.states.async_set(ENERGY, "100.0", {"device_class": "energy", "unit_of_measurement": "kWh", "state_class": "total_increasing"})
+    mode = "cool" if "cool" in modes else "heat"
+    hass.states.async_set(CLIMATE, mode, {"hvac_action": f"{mode}ing", "hvac_modes": modes})
+    hass.states.async_set(WEATHER, "sunny", {"temperature": 28.0, "temperature_unit": "°C"})
+    entry = await _install_with_p1(hass, fake_sets)
+    client = await hass_ws_client(hass)
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    await hass.config_entries.options.async_configure(
+        result["flow_id"], {"p1_entity": P1, "excluded_energy_entity": ENERGY, "excluded_climate_entity": CLIMATE}
+    )
+    await hass.async_block_till_done()
+    first = {"energy_entity": ENERGY, "climate_entity": CLIMATE, "temperature": True, "heating_limit_c": 16, "cooling_limit_c": 22}
+    await client.send_json_auto_id({"type": "zephyr/aircos/update", "aircos": [first], "weather_entity": WEATHER})
+    assert (await client.receive_json())["result"]["ok"]
+    await hass.async_block_till_done()
+    return entry, client
+
+
+async def test_cooling_is_learned_beside_last_winters_heating(
+    hass: HomeAssistant, fake_sets: FakeSets, hass_ws_client: WebSocketGenerator
+) -> None:
+    entry, client = await _cooling_airco(hass, fake_sets, hass_ws_client, ["off", "heat", "cool", "dry"])
+    assert entry.options["excluded_aircos"][0]["cooling_limit_c"] == 22.0
+    use = entry.runtime_data.temperature_use
+    # Last winter's heating days, kept from then (the dataset per mode, OPDRACHT §3).
+    winter = {f"2026-01-{d:02d}": [float(d % 10 + 2), round(A * (d % 10 + 2) + B, 3), 20] for d in range(1, 31)}
+    use.learned["airco"] = {"modes": {"heat": {"days": winter}, "cool": {"days": {}}}, "imported": True}
+    with (
+        patch("custom_components.zephyr.temperature_use.async_energy_per_hour", _hot_energy),
+        patch("custom_components.zephyr.temperature_use.async_temperature_per_hour", _hot_temps),
+        patch("custom_components.zephyr.temperature_use.async_hourly_forecast", _hot_forecast),
+    ):
+        await use.async_run(learn=True)
+    learned = use.learned["airco"]
+    cool = learned["modes"]["cool"]["fit"]
+    assert cool["active"] and abs(cool["kwh_per_degree_day"] - AC) < 0.05 and abs(cool["standby_kwh"] - BC) < 0.2
+    heat = learned["modes"]["heat"]["fit"]
+    assert heat["active"] and abs(heat["kwh_per_degree_day"] - A) < 0.05  # the winter is still there
+    # Tomorrow 30 °C all day after a day of 24 °C: ±7.4 cooling degree days → ±7 kWh.
+    tomorrow = (dt_util.now().date() + timedelta(days=1)).isoformat()
+    assert 5.5 < use.forecast["airco"]["kwh"][tomorrow] < 8.5
+    corr = use.corrections(tomorrow)
+    assert corr is not None and corr["delta_kwh"] > 0
+    await client.send_json_auto_id({"type": "zephyr/settings/get"})
+    airco = (await client.receive_json())["result"]["aircos"][0]
+    assert airco["cooling_limit_c"] == 22.0 and airco["can_cool"] is True
+    view = airco["learned"]
+    assert view["can_cool"] is True and view["modes"]["cool"]["active"] is True and view["modes"]["heat"]["active"] is True
+    diag = await async_get_config_entry_diagnostics(hass, entry)
+    assert diag["temperature_use"]["consumers"]["airco"]["can_cool"] is True
+
+
+async def test_the_hour_modes_split_a_day_and_a_heat_only_unit_has_no_cooling(
+    hass: HomeAssistant, fake_sets: FakeSets, hass_ws_client: WebSocketGenerator
+) -> None:
+    entry, _client = await _cooling_airco(hass, fake_sets, hass_ws_client, ["off", "heat"])
+    use = entry.runtime_data.temperature_use
+    assert not use.can_cool(use.consumers[0])
+    with (
+        patch("custom_components.zephyr.temperature_use.async_energy_per_hour", _hot_energy),
+        patch("custom_components.zephyr.temperature_use.async_temperature_per_hour", _hot_temps),
+        patch("custom_components.zephyr.temperature_use.async_hourly_forecast", _hot_forecast),
+    ):
+        await use.async_run(learn=True)
+    assert use.learned["airco"]["modes"]["cool"]["fit"] is None and "cool" not in use.learned_view("airco")["modes"]
+    assert not use.learned["airco"]["modes"]["cool"]["days"]
+
+    # A unit that can cool: yesterday heated in the morning and cooled in the afternoon (sampled).
+    hass.states.async_set(CLIMATE, "cool", {"hvac_action": "cooling", "hvac_modes": ["off", "heat", "cool"]})
+    yesterday = dt_util.now().date() - timedelta(days=1)
+    log = use.hour_modes.setdefault("airco", {})
+    for h in range(24):
+        log[f"{yesterday.isoformat()}T{h:02d}"] = {"heat": 12} if h < 12 else {"cool": 12}
+    with (
+        patch("custom_components.zephyr.temperature_use.async_energy_per_hour", _hot_energy),
+        patch("custom_components.zephyr.temperature_use.async_temperature_per_hour", _hot_temps),
+        patch("custom_components.zephyr.temperature_use.async_hourly_forecast", _hot_forecast),
+    ):
+        await use.async_run(learn=True)
+    modes = use.learned["airco"]["modes"]
+    day = yesterday.isoformat()
+    total = use.learned["airco"]["days"][day][1]
+    assert modes["heat"]["days"][day][1] == pytest.approx(total / 2, abs=0.01)
+    assert modes["cool"]["days"][day][1] == pytest.approx(total / 2, abs=0.01)
+    assert modes["heat"]["days"][day][2] == 12 and modes["cool"]["days"][day][2] == 12
+
+
+async def test_the_statistics_of_last_year_fill_both_datasets_once(
+    hass: HomeAssistant, fake_sets: FakeSets, hass_ws_client: WebSocketGenerator
+) -> None:
+    entry, client = await _cooling_airco(hass, fake_sets, hass_ws_client, ["off", "heat", "cool"])
+    outdoor = "sensor.outdoor_temperature"
+    hass.states.async_set(outdoor, "10", {"unit_of_measurement": "°C", "state_class": "measurement"})
+    first = {"energy_entity": ENERGY, "climate_entity": CLIMATE, "temperature": True, "outdoor_entity": outdoor}
+    await client.send_json_auto_id({"type": "zephyr/aircos/update", "aircos": [first], "weather_entity": WEATHER})
+    assert (await client.receive_json())["result"]["ok"]
+    await hass.async_block_till_done()
+    use = entry.runtime_data.temperature_use
+
+    async def year_temps(hass: HomeAssistant, entity: str, start: datetime, end: datetime) -> dict[str, list[float | None]]:
+        out: dict[str, list[float | None]] = {}
+        day = dt_util.as_local(start).date()
+        while dt_util.start_of_local_day(day) < end:
+            # Winter 0–12 °C, summer 20–32 °C.
+            t = _day_temps(day.toordinal()) if day.month in (11, 12, 1, 2, 3) else _hot(day.toordinal()) if day.month in (6, 7, 8) else 17.0
+            out[day.isoformat()] = [t] * 24
+            day += timedelta(days=1)
+        return out
+
+    async def year_energy(hass: HomeAssistant, entity: str, start: datetime, end: datetime) -> dict[datetime, float]:
+        from custom_components.zephyr.core.degree_days import daily_degree_days
+
+        temps = await year_temps(hass, entity, start, end)
+        dd = daily_degree_days(temps, 16.0)
+        cdd = daily_degree_days(temps, 22.0, cooling=True)
+        out: dict[datetime, float] = {}
+        hour = start
+        while hour < end:
+            day = dt_util.as_local(hour).date().isoformat()
+            out[hour] = (A * dd.get(day, 0.0) + AC * cdd.get(day, 0.0) + 1.0) / 24
+            hour += timedelta(hours=1)
+        return out
+
+    with (
+        patch("custom_components.zephyr.temperature_use.async_energy_per_hour", year_energy),
+        patch("custom_components.zephyr.temperature_use.async_temperature_stats_per_hour", year_temps),
+        patch("custom_components.zephyr.temperature_use.async_temperature_per_hour", year_temps),
+        patch("custom_components.zephyr.temperature_use.async_hourly_forecast", _hot_forecast),
+    ):
+        await use.async_run(learn=True)
+    learned = use.learned["airco"]
+    assert learned["imported"] is True and learned["import"]["days_heat"] > 30 and learned["import"]["days_cool"] > 30
+    assert learned["modes"]["heat"]["fit"]["active"] and learned["modes"]["cool"]["fit"]["active"]
+    assert abs(learned["modes"]["cool"]["fit"]["kwh_per_degree_day"] - AC) < 0.1
