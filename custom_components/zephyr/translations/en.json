@@ -365,6 +365,9 @@
       },
       "month_peak": {
         "name": "Month peak"
+      },
+      "flexible_target_power": {
+        "name": "Target power {load}"
       }
     },
     "binary_sensor": {
@@ -382,6 +385,9 @@
       },
       "appliance_start_now": {
         "name": "Start now"
+      },
+      "flexible_run_now": {
+        "name": "Run now {load}"
       }
     },
     "select": {

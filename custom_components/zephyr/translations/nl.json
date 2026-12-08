@@ -365,6 +365,9 @@
       },
       "month_peak": {
         "name": "Maandpiek"
+      },
+      "flexible_target_power": {
+        "name": "Gewenst vermogen {load}"
       }
     },
     "binary_sensor": {
@@ -382,6 +385,9 @@
       },
       "appliance_start_now": {
         "name": "Nu starten"
+      },
+      "flexible_run_now": {
+        "name": "Nu draaien {load}"
       }
     },
     "select": {

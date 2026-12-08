@@ -20,6 +20,7 @@ if TYPE_CHECKING:
     from homeassistant.helpers.entity_platform import EntityPlatform
 
     from .appliances import Appliance, ApplianceManager
+    from .flexible import FlexibleManager
     from .vacation import VacationManager
 
 
@@ -191,3 +192,22 @@ class ZephyrApplianceEntity(Entity):
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
         self.async_on_remove(self.manager.async_add_listener(self.async_write_ha_state))
+
+
+class ZephyrFlexibleEntity(InstallationIds):
+    """Entity of a flexible load (SPEC-zephyr-control Z3): what its plan says now."""
+
+    _attr_has_entity_name = True
+    _attr_should_poll = False
+
+    def __init__(self, runtime: ZephyrRuntime, entry: ZephyrConfigEntry, load: str, key: str, platform: str) -> None:
+        self._flexible: FlexibleManager = runtime.flexible
+        self._load = load
+        self._attr_unique_id = f"{entry.entry_id}_flexible_{load}_{key}"
+        self._attr_translation_key = f"flexible_{key}"
+        self._attr_translation_placeholders = {"load": load}
+        self.entity_id = f"{platform}.zephyr_{slugify(load)}_{key}"
+        self._attr_device_info = installation_device(entry)
+
+    async def async_added_to_hass(self) -> None:
+        self.async_on_remove(self._flexible.async_add_listener(self.async_write_ha_state))
