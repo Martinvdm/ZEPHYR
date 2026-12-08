@@ -219,6 +219,7 @@ class PlanRunner:
         """Quarter start (ISO UTC) → (action, expected cost) of the first plan in that quarter."""
         self._listeners: list[Callable[[], None]] = []
         self._task: asyncio.Task[None] | None = None
+        self._appliance_inputs: tuple[Any, Any, Any, Any] | None = None
         self._again = False
         self._reason: str | None = None  # why the next run happens (plan_execution.CHANGE_REASONS)
         self.run_reason = "start"  # why the plan being calculated runs
@@ -391,6 +392,8 @@ class PlanRunner:
             "timeline": outcome.timeline(),
             # SPEC-zephyr-control Z2: where the flexible loads run (docs/API.md).
             "flexible": self.runtime.flexible.response() if self.runtime.flexible is not None else None,
+            # OPDRACHT-zephyr-api-appliance-plan §1b: chosen start and costs of the planned runs.
+            "appliances": self.runtime.appliances.plan_response() if self.runtime.appliances is not None else {"planned": []},
             # SPEC-zephyr-control Z5: what the loads of ZEPHYR Control reported last.
             "control": self.runtime.control_states.view() if getattr(self.runtime, "control_states", None) is not None else {},
         }
@@ -473,6 +476,21 @@ class PlanRunner:
             self._again = True
             return
         self._task = self.hass.async_create_task(self._run(), "zephyr: plan")
+
+    async def async_preview_appliance(self, runs: list[Any]) -> bool:
+        """Place ``runs`` (not stored) on the last plan, with the planned runs as they are; the
+        planned runs themselves are not touched. False: no plan yet to place them on."""
+        appliances = self.runtime.appliances
+        inputs = self._appliance_inputs
+        if appliances is None or inputs is None:
+            return False
+        slots, battery, settings, prev_action = inputs
+        existing = [dataclasses.replace(r, details=dict(r.details)) for r in appliances.planned]
+        await self.hass.async_add_executor_job(
+            plan_appliances, slots, battery, dt_util.utcnow(), settings, [*existing, *runs], appliances.planning_profiles(), prev_action
+        )
+        appliances.full_use(runs)
+        return True
 
     async def async_wait(self) -> None:
         """Until the running (or just requested) calculation is done."""
@@ -723,6 +741,8 @@ class PlanRunner:
             no_deliver_slots=self._rest_slots(slots),
         )
         began = time.perf_counter()
+        # OPDRACHT-zephyr-api-appliance-plan §2: what a preview of a planned run is placed on.
+        self._appliance_inputs = (slots, battery, settings, prev_action)
         appliances = self.runtime.appliances
         if appliances is not None and appliances.planned:
             # B36: best start of every planned run on the whole plan, then plan with them.

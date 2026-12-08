@@ -59,6 +59,10 @@ plan_appliance:
     fixed_start:
       selector:
         datetime:
+    preview:
+      default: false
+      selector:
+        boolean:
 clear_appliance:
   fields:
     appliance:
@@ -175,3 +179,4 @@ unregister_load:
       required: true
       selector:
         text:
+get_appliances:

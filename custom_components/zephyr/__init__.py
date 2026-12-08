@@ -173,6 +173,7 @@ PLAN_APPLIANCE_SCHEMA = vol.Schema(
         vol.Optional("start_after"): cv.datetime,
         vol.Optional("done_before"): cv.datetime,
         vol.Optional("fixed_start"): cv.datetime,
+        vol.Optional("preview", default=False): cv.boolean,
     }
 )
 SERVICE_RESET_PROFILE = "reset_profile"
@@ -190,6 +191,9 @@ API_FEATURES = (
     "plan_changed_event",
     "grid_headroom",
     "register_load",
+    "list_appliances",
+    "appliance_plan",
+    "appliance_preview",
 )
 """What this ZEPHYR offers under ``API_VERSION``; new parts of the contract add a feature."""
 
@@ -298,16 +302,39 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         raise ServiceValidationError(translation_domain=DOMAIN, translation_key="no_appliance", translation_placeholders={"name": name})
 
     async def plan_appliance(call: ServiceCall) -> ServiceResponse:
-        """Announce runs of an appliance (B36); the planner advises the best start."""
+        """Announce runs of an appliance (B36); the planner advises the best start.
+
+        The answer has per run the chosen start and costs (OPDRACHT-zephyr-api-appliance-plan),
+        after the planner placed it. ``preview``: the same answer, nothing stored."""
         manager, appliance = _appliance(call.data["appliance"])
-        added = manager.plan(
+        args = (
             appliance.id,
             call.data.get("runs", 1),
-            start_after=call.data.get("start_after"),
-            done_before=call.data.get("done_before"),
-            fixed_start=call.data.get("fixed_start"),
+            call.data.get("start_after"),
+            call.data.get("done_before"),
+            call.data.get("fixed_start"),
         )
-        return {"planned": [r.as_dict() for r in added]}
+        planner = manager.entry.runtime_data.planner
+        if call.data.get("preview"):
+            runs = manager.new_runs(*args)
+            if planner is None or not await planner.async_preview_appliance(runs):
+                raise ServiceValidationError(translation_domain=DOMAIN, translation_key="no_planner")
+            return {"preview": True, "planned": [manager.run_view(r) for r in runs]}
+        added = manager.plan(args[0], args[1], start_after=args[2], done_before=args[3], fixed_start=args[4])
+        if planner is not None:
+            await planner.async_wait()
+        return {"planned": [manager.run_view(r) for r in added]}
+
+    async def get_appliances(call: ServiceCall) -> ServiceResponse:
+        """OPDRACHT-zephyr-api-appliances: the planned appliances, by their stable id."""
+        out: list[Any] = []
+        for entry in hass.config_entries.async_loaded_entries(DOMAIN):
+            manager = entry.runtime_data.appliances
+            if manager is not None:
+                out.extend(manager.contract_list())
+        return {"appliances": out}
+
+    hass.services.async_register(DOMAIN, "get_appliances", get_appliances, supports_response=SupportsResponse.ONLY)
 
     async def clear_appliance(call: ServiceCall) -> None:
         manager, appliance = _appliance(call.data["appliance"])

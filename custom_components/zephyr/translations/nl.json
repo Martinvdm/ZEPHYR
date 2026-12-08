@@ -967,6 +967,10 @@
         "fixed_start": {
           "name": "Vaste start",
           "description": "Optioneel: je start hem zelf op dit moment; ZEPHYR telt hem alleen mee."
+        },
+        "preview": {
+          "name": "Voorbeeld",
+          "description": "Alleen de start en de kosten berekenen; er wordt niets gepland."
         }
       }
     },
@@ -1083,6 +1087,10 @@
           "description": "Het id van Verbruiker aanmelden."
         }
       }
+    },
+    "get_appliances": {
+      "name": "Apparaten opvragen",
+      "description": "De geplande apparaten van ZEPHYR met id, soort en profiel (voor andere integraties)."
     }
   },
   "device": {

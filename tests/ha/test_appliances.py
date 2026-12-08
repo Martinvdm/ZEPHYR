@@ -465,3 +465,50 @@ async def test_a_small_motor_counts_as_running_after_a_minute(
     await _tick(hass, freezer, 70)
     assert hass.states.get("binary_sensor.zephyr_droger_running").state == "on"
     assert entry.runtime_data.appliances is not None
+
+
+async def test_the_contract_lists_appliances_plans_and_previews(
+    hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory
+) -> None:
+    """OPDRACHT-zephyr-api-appliances / -appliance-plan: get_appliances, the chosen start and
+    costs in the answer and in get_plan, a preview that stores nothing, and an event when a
+    run goes away."""
+    _set_prices(hass)
+    entry = await _setup(hass, fake_sets, freezer, (9, 0), price_entity=PRICE)
+    await _add(hass, entry, "Vaatwasser", "dishwasher", window_from="08:00:00", window_until="20:00:00")
+    await _tick(hass, freezer, 5)
+    api = await hass.services.async_call("zephyr", "get_api", {}, blocking=True, return_response=True)
+    assert {"list_appliances", "appliance_plan", "appliance_preview"} <= set(api["features"])
+    listed = await hass.services.async_call("zephyr", "get_appliances", {}, blocking=True, return_response=True)
+    [item] = listed["appliances"]
+    manager = entry.runtime_data.appliances
+    appliance_id = next(iter(manager.appliances))
+    assert item["appliance_id"] == appliance_id and item["name"] == "Vaatwasser" and item["kind"] == "dishwasher"
+    assert item["profile"]["source"] == "default" and item["profile"]["minutes"] > 0 and item["profile"]["kwh"] > 0
+
+    events: list[Any] = []
+    hass.bus.async_listen("zephyr_appliance_plan_changed", events.append)
+    preview = await hass.services.async_call(
+        "zephyr", "plan_appliance", {"appliance": appliance_id, "preview": True}, blocking=True, return_response=True
+    )
+    [run] = preview["planned"]
+    assert preview["preview"] is True and run["best_start"] is not None and run["cost"] is not None
+    assert run["cost_now"] >= run["cost"] - 1e-9 and run["minutes"] == item["profile"]["minutes"]
+    assert 0 <= run["solar_share"] <= 1
+    assert manager.planned == [] and not events  # nothing stored
+
+    planned = await hass.services.async_call("zephyr", "plan_appliance", {"appliance": "Vaatwasser"}, blocking=True, return_response=True)
+    [run] = planned["planned"]
+    assert run["appliance"] == appliance_id and run["appliance_id"] == appliance_id and run["name"] == "Vaatwasser"
+    assert run["best_start"] is not None and run["finish"] is not None and run["index"] == 0
+    await hass.async_block_till_done()
+    assert len(events) == 1 and events[0].data["planned"][0]["best_start"] == run["best_start"]
+    plan = await hass.services.async_call("zephyr", "get_plan", {}, blocking=True, return_response=True)
+    assert plan["appliances"]["planned"][0]["best_start"] == run["best_start"]
+    # The same plan again: no event; cleared: one with no runs.
+    await hass.services.async_call("zephyr", "recalculate", {}, blocking=True)
+    await hass.async_block_till_done()
+    assert len(events) == 1
+    await hass.services.async_call("zephyr", "clear_appliance", {"appliance": "Vaatwasser"}, blocking=True)
+    await hass.async_block_till_done()
+    assert len(events) == 2 and events[-1].data["planned"] == []
