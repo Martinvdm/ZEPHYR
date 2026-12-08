@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### 0.8.390 — Appliances: rename and remove in the panel, long names cut off
+- Settings → Appliances: a name field per appliance (1–40 characters, unique), a hint when the name is still an entity id, *Remove* with a confirmation, and *+ Add appliance* (opens ZEPHYR in Devices & services), with a short note on Appliances versus Large consumers.
+- Power → *Consumers today*: a name that is an entity id shows as the sensor's friendly name; long names are cut off with … (full name on hover); a ✎ per row goes to Appliances or Large consumers; on a phone the name sits above the bar.
+
 ### 0.8.389 — Apparaten hernoemen en verwijderen
 - De naam van een apparaat is nu te wijzigen: in het paneel (`zephyr/appliances/update` met `name`) en bij *Opnieuw configureren* in HA. Een naam is 1–40 tekens en uniek; de geleerde runs en het plan blijven bij het apparaat.
 - Nieuw: `zephyr/appliances/remove` (met `appliance_id`) verwijdert een apparaat met zijn runs en geplande runs.
