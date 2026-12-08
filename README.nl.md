@@ -57,20 +57,22 @@ ZEPHYR herkent een set aan het veld `product` in de lokale zenSDK-melding en een
 
 | Set | Status |
 |---|---|
-| SolarFlow 2400 Pro | **Getest** |
-| SolarFlow 2400 AC+ | **Getest** |
-| SolarFlow 800 Plus | **Getest** (drie sets met elk een AB2000L, in schaduwmodus) |
-| SolarFlow 800, 800 Pro, 1600 AC+, 2400 AC, 4000 (Mix) AC+ | In de tabellen, nog niet getest |
+| SolarFlow 2400 Pro | **Getest**, live |
+| SolarFlow 2400 AC+ | **Getest**, live (ook op firmware 2.1.0) |
+| SolarFlow 2400 AC | **Getest**, live (één gebruiker, vier AB3000X) |
+| SolarFlow 800 Plus | **Getest**, live (drie sets met elk een AB2000L) |
+| SolarFlow 1600 AC+ | **In gebruik** in schaduwmodus (één gebruiker, twee AB2000L, naast een 800 Plus) |
+| SolarFlow 800, 800 Pro, 4000 (Mix) AC+ | In de tabellen, nog niet getest |
 | SolarFlow 800 AC+, 800 Pro 2, 3000 Mix AC+, 4000 Mix Pro | Lokale API verwacht, nog niet in de tabellen: uitlezen werkt, de capaciteit vul je zelf in |
 | SolarFlow Hub 1200/2000, Hyper 2000, Ace 1500, AIO 2400, SuperBase | **Niet ondersteund** (geen lokale zenSDK-API) |
 
 | Accu | Status |
 |---|---|
-| AB2000L, AB3000L, ingebouwde accu's van de 2400 Pro, 2400 AC+ en 800 Plus | **Getest** |
-| AB1000, AB1000S, AB2000, AB2000S, AB2000X, AB3000X; ingebouwde accu's van de 800 Pro, 1600 AC+ en 4000 AC+; de accu van de AIO 2400 als pack aan een SolarFlow | In de tabellen, nog niet getest |
+| AB2000L, AB3000L, AB3000X, ingebouwde accu's van de 2400 Pro, 2400 AC+ en 800 Plus | **Getest** |
+| AB1000, AB1000S, AB2000, AB2000S, AB2000X; ingebouwde accu's van de 800 Pro, 1600 AC+ en 4000 AC+; de accu van de AIO 2400 als pack aan een SolarFlow | In de tabellen, nog niet getest |
 | AB3000S, Satellite Battery B6400 | Nog niet in de tabellen |
 
-- **Meer dan één set:** tot zes sets in één installatie. In schaduwmodus verdeelt ZEPHYR het vermogen over alle sets; live sturen met meer dan één set komt later. Tot dan weigert ZEPHYR live met meer dan één set.
+- **Meer dan één set:** tot zes sets in één installatie, in schaduwmodus en live. ZEPHYR verdeelt het vermogen over de sets (eerst een voorkeursset, als je die kiest), binnen de groepszekering per fase.
 - **Jouw model of accu staat er niet bij, of is nog niet getest?** Een diagnose-download (Home Assistant → ZEPHYR → ⋮ → *Diagnostische gegevens downloaden*) is genoeg om hem toe te voegen; serienummers staan er niet in.
 - Accu niet herkend? Home Assistant toont een reparatiemelding. Vul de capaciteit in via ZEPHYR → de set → *Opnieuw configureren*, en open graag een issue met de regel uit de melding.
 

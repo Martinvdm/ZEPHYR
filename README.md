@@ -59,20 +59,22 @@ ZEPHYR recognises a set by the `product` field of its local zenSDK report and a 
 
 | Set | Status |
 |---|---|
-| SolarFlow 2400 Pro | **Tested** |
-| SolarFlow 2400 AC+ | **Tested** |
-| SolarFlow 800 Plus | **Tested** (three sets with an AB2000L each, in shadow mode) |
-| SolarFlow 800, 800 Pro, 1600 AC+, 2400 AC, 4000 (Mix) AC+ | In the tables, not tested yet |
+| SolarFlow 2400 Pro | **Tested**, live |
+| SolarFlow 2400 AC+ | **Tested**, live (also on firmware 2.1.0) |
+| SolarFlow 2400 AC | **Tested**, live (one user, four AB3000X) |
+| SolarFlow 800 Plus | **Tested**, live (three sets with an AB2000L each) |
+| SolarFlow 1600 AC+ | **In use** in shadow mode (one user, two AB2000L, next to an 800 Plus) |
+| SolarFlow 800, 800 Pro, 4000 (Mix) AC+ | In the tables, not tested yet |
 | SolarFlow 800 AC+, 800 Pro 2, 3000 Mix AC+, 4000 Mix Pro | Local API expected, not in the tables yet: reading works, enter the capacity yourself |
 | SolarFlow Hub 1200/2000, Hyper 2000, Ace 1500, AIO 2400, SuperBase | **Not supported** (no local zenSDK API) |
 
 | Battery | Status |
 |---|---|
-| AB2000L, AB3000L, built-in batteries of the 2400 Pro, 2400 AC+ and 800 Plus | **Tested** |
-| AB1000, AB1000S, AB2000, AB2000S, AB2000X, AB3000X; built-in batteries of the 800 Pro, 1600 AC+ and 4000 AC+; the AIO 2400 battery as a pack on a SolarFlow | In the tables, not tested yet |
+| AB2000L, AB3000L, AB3000X, built-in batteries of the 2400 Pro, 2400 AC+ and 800 Plus | **Tested** |
+| AB1000, AB1000S, AB2000, AB2000S, AB2000X; built-in batteries of the 800 Pro, 1600 AC+ and 4000 AC+; the AIO 2400 battery as a pack on a SolarFlow | In the tables, not tested yet |
 | AB3000S, Satellite Battery B6400 | Not in the tables yet |
 
-- **More than one set:** up to six sets in one installation. Shadow mode spreads the power over all sets; live control with more than one set comes later. Until then ZEPHYR refuses live with more than one set.
+- **More than one set:** up to six sets in one installation, in shadow mode and live. ZEPHYR spreads the power over the sets (a preferred set first, if you choose one), within the group fuse per phase.
 - **Your model or battery not in the list, or not tested?** A diagnostics download (Home Assistant → ZEPHYR → ⋮ → *Download diagnostics*) is all we need to add it; serial numbers are left out of it.
 - Battery not recognised? Home Assistant shows a repair notice. Enter the capacity via ZEPHYR → the set → *Reconfigure*, and please open an issue with the line from the notice.
 
