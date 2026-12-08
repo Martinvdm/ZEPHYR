@@ -38,6 +38,16 @@ async def test_a_sensor_per_pack(hass: HomeAssistant, fake_sets: FakeSets, freez
     assert float(hass.states.get("sensor.zephyr_set_1_pack_4_soc").state) == 54
     temp = hass.states.get("sensor.zephyr_set_1_pack_1_temperature")
     assert temp is not None and temp.attributes["unit_of_measurement"] == "°C" and float(temp.state) > 0
+    # OPDRACHT-sensor-omvormertemperatuur: the inverter (hyperTmp, 0.1 K) next to the warmest pack.
+    inverter = hass.states.get("sensor.zephyr_set_1_inverter_temperature")
+    assert inverter is not None and inverter.attributes["unit_of_measurement"] == "°C"
+    hyper = fake_sets.answers[HOST]["properties"]["hyperTmp"]
+    assert float(inverter.state) == pytest.approx((hyper - 2731) / 10, abs=0.05)
+    assert registry.async_get("sensor.zephyr_set_1_inverter_temperature").disabled_by is None
+    del fake_sets.answers[HOST]["properties"]["hyperTmp"]
+    await _wait(hass, freezer, 10)
+    assert hass.states.get("sensor.zephyr_set_1_inverter_temperature").state in ("unknown", "unavailable")
+    fake_sets.answers[HOST]["properties"]["hyperTmp"] = hyper
     entry = registry.async_get("sensor.zephyr_set_1_pack_1_soc")
     assert entry is not None and entry.unique_id == "JO2AEXAMPLE0001_soc"
     for kind in ("cell_min", "cell_max", "cell_delta"):  # diagnostic, off by default

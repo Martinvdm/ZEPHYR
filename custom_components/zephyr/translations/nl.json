@@ -172,7 +172,10 @@
         }
       },
       "temperature": {
-        "name": "Temperatuur"
+        "name": "Hoogste accutemperatuur"
+      },
+      "inverter_temperature": {
+        "name": "Omvormertemperatuur"
       },
       "offgrid_power": {
         "name": "Vermogen off-grid-stopcontact"
