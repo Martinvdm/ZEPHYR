@@ -103,6 +103,8 @@ export interface Now {
     writing?: boolean;
     /** The percentage ZEPHYR would set. */
     wanted?: number | null;
+    /** Per inverter (OPDRACHT-afknijpen-meerdere-omvormers). */
+    inverters?: import("./curtail-inverters").InverterNow[];
   } | null;
   /** Quiet because the demand was too small, the last 24 h (0.8.214). */
   idle_small_24h?: { seconds: number; kwh: number; times: number };
