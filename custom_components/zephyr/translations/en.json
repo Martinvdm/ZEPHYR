@@ -77,7 +77,7 @@
             "kind": "Kind"
           },
           "data_description": {
-            "name": "For example Washing machine. Also the name for the actions.",
+            "name": "For example Washing machine. Also the name for the actions. Empty: the name of the plug you choose next.",
             "kind": "Decides the first profile until ZEPHYR has learned it from a smart plug."
           }
         },
@@ -108,7 +108,8 @@
             "window_from": "Window from",
             "window_until": "Done by",
             "after_washer": "Always after the washing",
-            "parts": "Parts of the day"
+            "parts": "Parts of the day",
+            "name": "Name"
           },
           "data_description": {
             "power_entity": "Optional. ZEPHYR learns the real profile from its history (the last 10 days at once) and later runs.",
@@ -122,6 +123,11 @@
       },
       "abort": {
         "reconfigure_successful": "Saved."
+      },
+      "error": {
+        "name_empty": "Enter a name.",
+        "name_long": "The name is too long (at most 40 characters).",
+        "name_taken": "There is already an appliance with this name."
       }
     }
   },
