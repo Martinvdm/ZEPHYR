@@ -735,7 +735,7 @@ class PlanRunner:
             # then in the horizon as loads the battery does not feed.
             from .core.flexible import place_all
 
-            slots, flex_plans = place_all(slots, flexible.active(now), battery.grid_limits, now)
+            slots, flex_plans = place_all(slots, flexible.active(now), battery.grid_limits, now, flexible.plans)
             flexible.published(flex_plans, now)
         outcome = await self.hass.async_add_executor_job(make_plan, slots, battery, now, settings, prev_action)
         explain(outcome, settings, dt_util.get_default_time_zone(), indicative=with_forecast and self.price_forecast.mode == MODE_USE)

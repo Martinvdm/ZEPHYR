@@ -73,7 +73,9 @@ it in the cheapest quarters (solar left over counts at the export price it would
 the grid room the house leaves (main fuse, maximum import, peak target), and plans the batteries
 with it: they do not feed it and do not charge above the grid limit at the same time. One request
 per load; a new one replaces it. It is placed again with every plan (new prices, a new forecast)
-until its deadline, and kept over a restart.
+until its deadline, and kept over a restart. A run that has started goes on to its end: a new plan
+moves it only when that costs at least € 0.05 less and reaches as much, and never when
+`interruptible` is false. Ask again with the kWh still needed as the load charges.
 
 | Field | |
 |---|---|

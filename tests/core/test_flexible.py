@@ -95,3 +95,28 @@ def test_two_loads_share_the_grid_room() -> None:
     for start in plans["ev"].quarters.keys() & plans["boiler"].quarters.keys():
         assert (plans["ev"].quarters[start] + plans["boiler"].quarters[start]) / 0.25 <= 9.2 + 1e-9
     assert plans["ev"].reachable and plans["boiler"].reachable
+
+
+def test_a_run_that_has_started_goes_on() -> None:
+    """§4.2.4: a new plan does not move a run that is going for a small gain."""
+    prices = [0.20] * 8 + [0.19] * 8 + [0.30] * 16  # a little cheaper later
+    first = place_flexible(_slots([0.20] * 8 + [0.25] * 24), _req(3.7, hours=8), (), NOW)
+    assert min(first.quarters) == NOW
+    later = NOW + QUARTER  # a quarter into the run, the prices moved a little
+    slots = _slots(prices)
+    fresh = place_flexible(slots, _req(3.7, hours=8), (), later)
+    held = place_flexible(slots, _req(3.7, hours=8), (), later, previous=first)
+    assert min(fresh.quarters) > later  # alone it would start again later
+    assert later in held.quarters and held.reachable  # but the run goes on
+    # A big gain moves it after all.
+    cheap = _slots([0.20] * 8 + [0.01] * 8 + [0.30] * 16)
+    moved = place_flexible(cheap, _req(3.7, hours=8), (), later, previous=first)
+    assert later not in moved.quarters and moved.cost < held.cost
+
+
+def test_a_run_that_may_not_pause_always_goes_on() -> None:
+    first = place_flexible(_slots([0.2] * 32), _req(3.7, hours=8, interruptible=False), (), NOW)
+    later = NOW + QUARTER
+    cheap = _slots([0.2] * 8 + [0.01] * 24)
+    held = place_flexible(cheap, _req(3.7, hours=8, interruptible=False), (), later, previous=first)
+    assert later in held.quarters and sorted(held.quarters) == sorted(q for q in first.quarters if q >= later)
