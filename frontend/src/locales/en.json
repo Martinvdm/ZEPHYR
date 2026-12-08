@@ -983,7 +983,7 @@
     "vac_start": "Start vacation",
     "vac_stop": "End vacation",
     "vac_help": "During a vacation the planner uses the standby use and learns it apart; the normal use profile stays clean. An end date is optional.",
-    "house_note": "When you usually run your appliances. One tap under Prices and plan lets ZEPHYR pick the cheapest start within this window. Add a new appliance with a smart plug via Devices & services → ZEPHYR → Add appliance. Changing the window reloads ZEPHYR briefly.",
+    "house_note": "When you usually run your appliances. One tap under Prices and plan lets ZEPHYR pick the cheapest start within this window. Changing the window reloads ZEPHYR briefly.",
     "house_floor_scheme": "only with the house picture; kept",
     "house_floor": "Floor",
     "save": "Save",
@@ -1178,7 +1178,16 @@
         "not_found": "This entity does not exist in HA.",
         "bad_number": "Enter a power in W."
       }
-    }
+    },
+    "appl_name": "Name",
+    "appl_name_hint": "No name of its own yet ({id}). Change it and save.",
+    "appl_name_empty": "Give it a name.",
+    "appl_name_long": "At most 40 characters.",
+    "appl_name_taken": "This name is already in use.",
+    "appl_which": "Appliances are programmes ZEPHYR plans at the cheapest moment: dishwasher, washing machine, dryer. Something forecast on its own or not fed by the battery (air conditioner, heat pump, charger, Quooker) belongs under Large consumers. Put a plug under one of the two.",
+    "appl_add": "Add appliance",
+    "appl_remove": "Remove",
+    "appl_remove_ask": "Remove? The learned programmes are lost."
   },
   "airco": {
     "blocked": "{name} {kw} · not from the battery",
@@ -1631,7 +1640,9 @@
     "kind_heat_pump": "Heat pump",
     "outdoor_note": "power measured at the outdoor unit, together with {names}",
     "kind_ev": "Charge point",
-    "kind_quooker": "Quooker"
+    "kind_quooker": "Quooker",
+    "rename": "Change name",
+    "give_name": "Give it a name"
   },
   "appl": {
     "title": "Plan appliances",

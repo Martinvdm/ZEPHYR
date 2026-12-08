@@ -983,7 +983,7 @@
     "vac_start": "Vakantie aanzetten",
     "vac_stop": "Vakantie uitzetten",
     "vac_help": "Tijdens een vakantie rekent de planner met het sluimerverbruik en leert hij dat apart; het gewone verbruiksprofiel blijft schoon. Een einddatum is optioneel.",
-    "house_note": "Wanneer je je apparaten meestal laat draaien. Met één tik onder Prijzen en plan kiest ZEPHYR de goedkoopste start binnen dit venster. Een nieuw apparaat met slimme stekker voeg je toe via Apparaten en diensten → ZEPHYR → Apparaat toevoegen. Het venster wijzigen herlaadt ZEPHYR even.",
+    "house_note": "Wanneer je je apparaten meestal laat draaien. Met één tik onder Prijzen en plan kiest ZEPHYR de goedkoopste start binnen dit venster. Het venster wijzigen herlaadt ZEPHYR even.",
     "house_floor_scheme": "alleen bij het huisplaatje; blijft bewaard",
     "house_floor": "Verdieping",
     "save": "Opslaan",
@@ -1178,7 +1178,16 @@
         "not_found": "Deze entiteit bestaat niet in HA.",
         "bad_number": "Vul een vermogen in W in."
       }
-    }
+    },
+    "appl_name": "Naam",
+    "appl_name_hint": "Nog zonder eigen naam ({id}). Pas aan en sla op.",
+    "appl_name_empty": "Geef een naam.",
+    "appl_name_long": "Maximaal 40 tekens.",
+    "appl_name_taken": "Deze naam is al in gebruik.",
+    "appl_which": "Apparaten zijn programma's die ZEPHYR op het goedkoopste moment plant: vaatwasser, wasmachine, droger. Iets dat apart voorspeld wordt of niet uit de accu mag (airco, warmtepomp, laadpaal, Quooker) hoort bij Grote verbruikers. Zet een stekker bij één van de twee.",
+    "appl_add": "Apparaat toevoegen",
+    "appl_remove": "Verwijderen",
+    "appl_remove_ask": "Verwijderen? De geleerde programma's gaan verloren."
   },
   "airco": {
     "blocked": "{name} {kw} · niet uit de accu",
@@ -1631,7 +1640,9 @@
     "kind_heat_pump": "Warmtepomp",
     "outdoor_note": "vermogen gemeten op de buitenunit, samen met {names}",
     "kind_ev": "Laadpaal",
-    "kind_quooker": "Quooker"
+    "kind_quooker": "Quooker",
+    "rename": "Naam wijzigen",
+    "give_name": "Geef een naam"
   },
   "appl": {
     "title": "Apparaten plannen",
