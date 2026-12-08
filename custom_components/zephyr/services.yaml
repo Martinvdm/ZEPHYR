@@ -36,6 +36,7 @@ reset_profile:
       selector:
         boolean:
 get_plan:
+get_api:
 plan_appliance:
   fields:
     appliance:

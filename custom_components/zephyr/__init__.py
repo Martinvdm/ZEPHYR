@@ -149,6 +149,11 @@ PLAN_APPLIANCE_SCHEMA = vol.Schema(
 SERVICE_RESET_PROFILE = "reset_profile"
 RESET_PROFILE_SCHEMA = vol.Schema({vol.Optional("refill", default=True): cv.boolean})
 SERVICE_GET_PLAN = "get_plan"
+API_VERSION = 1
+"""The contract with other integrations (docs/API.md). A new field is no new version; removing or
+changing the meaning of one is (with a period in which the old version is still served)."""
+API_FEATURES = ("get_plan", "plan_appliance", "clear_appliance", "appliance_start_event")
+"""What this ZEPHYR offers under ``API_VERSION``; new parts of the contract add a feature."""
 
 
 def _planners(hass: HomeAssistant) -> list[PlanRunner]:
@@ -237,6 +242,15 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         return response
 
     hass.services.async_register(DOMAIN, SERVICE_GET_PLAN, get_plan, supports_response=SupportsResponse.ONLY)
+
+    async def get_api(call: ServiceCall) -> ServiceResponse:
+        """The contract with other integrations (ZEPHYR Control, docs/API.md): its version and features."""
+        from homeassistant.loader import async_get_integration
+
+        integration = await async_get_integration(hass, DOMAIN)
+        return {"api_version": API_VERSION, "zephyr_version": str(integration.version), "features": list(API_FEATURES)}
+
+    hass.services.async_register(DOMAIN, "get_api", get_api, supports_response=SupportsResponse.ONLY)
 
     def _appliance(name: str) -> tuple[Any, Any]:
         for entry in hass.config_entries.async_loaded_entries(DOMAIN):

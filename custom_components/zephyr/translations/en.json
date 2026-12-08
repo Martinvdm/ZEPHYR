@@ -950,6 +950,10 @@
     "measure_small_power": {
       "name": "Measure small power",
       "description": "Tests in about 10 minutes whether the set(s) reach small powers (150 to 30 W delivering, 100 and 50 W charging), and proposes the smallest sensible power. Only in shadow mode; switch off any other controller first. The mode goes to Standby during the test and back afterwards."
+    },
+    "get_api": {
+      "name": "Get API",
+      "description": "Returns the version and the features of ZEPHYR's contract with other integrations, such as ZEPHYR Control."
     }
   },
   "device": {
