@@ -227,6 +227,15 @@ class PeakShaver:
         self._ceiling_w = allowed - house
         return self._ceiling_w
 
+    def room_w(self, wall: float, grid_w: float) -> float | None:
+        """W more the grid may give on average for the rest of this quarter under the target
+        (SPEC-zephyr-control Z4); None: not enabled or no quarter yet."""
+        if not self.enabled or self.quarter_start is None:
+            return None
+        left = max(MIN_LEFT_S, self.quarter_start + QUARTER_S - wall)
+        budget_kwh = (self.target_kw() * 1000 - AIM_MARGIN_W) / 1000 * QUARTER_S / 3600 - self.energy_kwh
+        return max(0.0, budget_kwh * 3_600_000 / left) - max(grid_w, 0.0)
+
     def applied(self, before_w: float, after_w: float) -> None:
         """The controller lowered its setpoint from ``before_w`` to ``after_w``: counted as shaved."""
         self._shaved_w = max(0.0, before_w - after_w)

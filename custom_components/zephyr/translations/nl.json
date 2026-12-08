@@ -368,6 +368,12 @@
       },
       "flexible_target_power": {
         "name": "Gewenst vermogen {load}"
+      },
+      "grid_headroom": {
+        "name": "Netruimte"
+      },
+      "solar_surplus": {
+        "name": "Zonoverschot"
       }
     },
     "binary_sensor": {
@@ -388,6 +394,9 @@
       },
       "flexible_run_now": {
         "name": "Nu draaien {load}"
+      },
+      "negative_price": {
+        "name": "Negatieve terugleverprijs"
       }
     },
     "select": {

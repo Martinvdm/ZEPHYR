@@ -61,6 +61,13 @@ async def test_shadow_mode_computes_and_writes_nothing(hass: HomeAssistant, fake
     control = hass.config_entries.async_entries(DOMAIN)[0].runtime_data.control
     assert float(next(iter(control.result.targets.values()))) == setpoint
     assert hass.states.get("binary_sensor.zephyr_p1_ok").state == "on"
+    # SPEC-zephyr-control Z4: the room left on the grid and the solar surplus, for other loads.
+    room = control.grid_room()
+    headroom = hass.states.get("sensor.zephyr_grid_headroom")
+    assert headroom is not None and float(headroom.state) == room["headroom_w"] > 0
+    assert room["headroom_w"] == round((control.engine.grid_guard.limit_a - 300 / 230) * 230)
+    assert hass.states.get("sensor.zephyr_solar_surplus").state == "0"  # the house imports
+    assert hass.states.get("binary_sensor.zephyr_negative_price").state == "off"
     reason = hass.states.get("sensor.zephyr_reason")
     assert reason.state == "delivering" and ("Levert" in reason.attributes["text"] or "Delivering" in reason.attributes["text"])
     assert fake_sets.writes == []
