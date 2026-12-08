@@ -246,11 +246,16 @@ def derive_status(
     if report.bypass:
         return SetStatus.BYPASS
     power = report.battery_power_ac
-    if power > ACTIVE_POWER_THRESHOLD or report.pack_state is PackState.CHARGING:
+    # OPDRACHT-packstate-flapperen-vol §3: packState gives the direction only while that direction
+    # is asked for (a limit above the threshold: the set is starting, power still 0). At rest a 2400
+    # AC+ flips packState between 0 and 2 at 0 W; that is no delivering.
+    charge_asked = report.input_limit > ACTIVE_POWER_THRESHOLD and report.ac_mode is not AcMode.DELIVER
+    deliver_asked = report.output_limit > ACTIVE_POWER_THRESHOLD and report.ac_mode is not AcMode.CHARGE
+    if power > ACTIVE_POWER_THRESHOLD or (report.pack_state is PackState.CHARGING and charge_asked):
         if report.soc >= max_soc - margin or report.soc_limit_charge_stopped:
             return SetStatus.FULL
         return SetStatus.CHARGING
-    if power < -ACTIVE_POWER_THRESHOLD or report.pack_state is PackState.DELIVERING:
+    if power < -ACTIVE_POWER_THRESHOLD or (report.pack_state is PackState.DELIVERING and deliver_asked):
         if report.soc <= min_soc + margin or report.soc_limit_discharge_stopped:
             return SetStatus.EMPTY
         return SetStatus.DISCHARGING

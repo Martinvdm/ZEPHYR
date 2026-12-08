@@ -751,8 +751,22 @@ class ZephyrEngine:
             if view.report is not None and view.online:
                 day = self.day_of(now)
                 state.counters.observe_ac_status(view.report.ac_status, now, day)
-                pack_state = view.report.pack_state
-                state.counters.observe_pack_state(None if pack_state is None else int(pack_state), now, day)
+                r = view.report
+                pack_state = r.pack_state
+                state.counters.observe_pack_state(
+                    None if pack_state is None else int(pack_state),
+                    now,
+                    day,
+                    power=r.battery_power_ac,
+                    limits=(r.input_limit, r.output_limit),
+                    detail={
+                        "soc": r.soc,
+                        "ac_mode": None if r.ac_mode is None else int(r.ac_mode),
+                        "charge_w": r.charge_power_ac,
+                        "deliver_w": r.deliver_power_ac,
+                        "battery_dc_w": None if r.battery_power_dc is None else round(r.battery_power_dc),
+                    },
+                )
         usable = [v for v in sorted(sets, key=lambda v: v.number) if self._usable(v)]
         primary = usable[0] if usable else None
         # M7c: the distributor shares over the sets, in shadow mode (the twins) and live (measured).
@@ -2031,6 +2045,10 @@ class ZephyrEngine:
         for key, stored in (data or {}).items():
             if isinstance(stored, Mapping) and not str(key).startswith("_"):
                 self._sets.setdefault(key, _SetState(adopt=self._adopt_new)).counters.restore(stored, now, wall)
+
+    def pack_timelines(self, now: float, wall: float) -> dict[str, list[dict[str, Any]]]:
+        """OPDRACHT-packstate-flapperen-vol §1: the last packState changes per set, for the diagnostics."""
+        return {key: state.counters.timeline_view(now, wall) for key, state in self._sets.items()}
 
     def counters(self, now: float) -> dict[str, dict[str, int]]:
         """Writes and relay switches per set over the last hour and 24 hours (B33)."""
