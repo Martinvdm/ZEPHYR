@@ -172,7 +172,10 @@
         }
       },
       "temperature": {
-        "name": "Temperature"
+        "name": "Highest battery temperature"
+      },
+      "inverter_temperature": {
+        "name": "Inverter temperature"
       },
       "offgrid_power": {
         "name": "Off-grid socket power"

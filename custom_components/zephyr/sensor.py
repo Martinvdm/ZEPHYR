@@ -137,6 +137,14 @@ SET_SENSORS: tuple[ZephyrSetSensorDescription, ...] = (
         state_class=SensorStateClass.MEASUREMENT,
         value_fn=_r(lambda d: d.report.max_pack_temperature if d.report else None),
     ),
+    # OPDRACHT-sensor-omvormertemperatuur: the inverter itself (hyperTmp), as the panel shows it.
+    ZephyrSetSensorDescription(
+        key="inverter_temperature",
+        device_class=SensorDeviceClass.TEMPERATURE,
+        native_unit_of_measurement=UnitOfTemperature.CELSIUS,
+        state_class=SensorStateClass.MEASUREMENT,
+        value_fn=_r(lambda d: d.report.enclosure_temperature if d.report else None),
+    ),
     ZephyrSetSensorDescription(
         key="offgrid_power",
         device_class=SensorDeviceClass.POWER,
