@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### 0.8.395 — Appliances: rename with ✎ in Settings, no pencil on Power
+- Settings → Appliances shows the name with a ✎; clicking it opens the name field. A name that is still an entity id opens the field straight away.
+- Power → *Consumers today* no longer has the ✎ per row; long names stay cut off with ….
+
 ### 0.8.394 — packState in rust telt niet meer als relaisschakeling
 - Bij sets zonder `acStatus` (2400 AC+) telt een packState-wissel bij 0 W met dezelfde limieten niet meer als schakeling van de set. Hij staat wel apart in de tellers (`pack_state_idle`).
 - De status springt in rust niet meer tussen *Leveren* en *Vol*: packState geeft alleen de richting als die richting ook gevraagd wordt.
