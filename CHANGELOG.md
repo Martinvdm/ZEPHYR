@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### 0.8.376 — Groepszekering: standaard per fase, en een groep per set
+- Zonder ingevulde *Groep van de sets* geldt de standaardgroep van 16 A nu **per fase**, niet meer over alle sets samen. Sets op verschillende fasen zitten nooit op één groep: twee 2400 Pro's op L1 en L3 laden samen 4.800 W in plaats van 3.680 W. Sets met een onbekende fase tellen samen als één groep, zoals voorheen.
+- Per set kun je bij Sets een groep (A–D) kiezen. Sets in dezelfde groep delen de zekering; *Groep van de sets* is dan de zekering per groep (leeg: 16 A).
+- Ingevuld zonder groep per set blijft *Groep van de sets* gelden voor alle sets samen, zoals voorheen.
+- De planner rekent met dezelfde groepen.
+
 ### 0.8.375 — Settings and Now card: several inverters to curtail
 - Settings → Planner → Curtail: the box *Solar panels and inverters* lists the sets' own panels (fixed, *does not export*) and one card per inverter: name, role (*regulates finely* / *goes off when needed* / *blocks export*), kind (Limit % / On-off / Export limiter), entity and rated power; add, remove, save with one restart.
 - *Inverters may switch off* sits below the list.
