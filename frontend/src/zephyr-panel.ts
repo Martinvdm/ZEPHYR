@@ -116,6 +116,9 @@ function loadFonts(base: string): void {
   document.head.appendChild(style);
 }
 
+/** Settings groups the panel does not show (the backend still has them). */
+const HIDDEN_GROUPS = ["testing"];
+
 @element("zephyr-panel")
 export class ZephyrPanel extends LitElement {
   @property({ attribute: false }) hass?: HomeAssistant;
@@ -504,9 +507,14 @@ export class ZephyrPanel extends LitElement {
   private async loadSettings(): Promise<void> {
     if (!this.hass) return;
     try {
-      this.settingsView = await this.hass.callWS<SettingsView>({
+      const view = await this.hass.callWS<SettingsView>({
         type: "zephyr/settings/get",
       });
+      // *Testfase* is not shown in the panel; its switch stays in the HA options.
+      this.settingsView = {
+        ...view,
+        groups: view.groups.filter((g) => !HIDDEN_GROUPS.includes(g.key)),
+      };
     } catch {
       // Not loaded: the banner says so.
     }

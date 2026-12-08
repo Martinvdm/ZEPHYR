@@ -17936,7 +17936,7 @@ function Ka(e) {
 	let n = document.createElement("style");
 	n.id = t, n.textContent = Ga.map(([t, n, r]) => `@font-face{font-family:"${t}";font-style:normal;font-weight:${n};font-display:swap;src:url("${e}/fonts/${r}") format("woff2");}`).join("\n"), document.head.appendChild(n);
 }
-var $ = class extends w {
+var qa = ["testing"], $ = class extends w {
 	constructor(...e) {
 		super(...e), this.narrow = !1, this.status = "loading", this.view = "plan", this.clockMs = Date.now(), this.batteryDaysAt = 0, this.period = Kt(), this.openGroup = null, this.appliancesFor = null, this.confirmLive = !1, this.confirmUpdate = !1, this.controlBusy = !1, this.controlError = null, this.pendingMode = null, this.planFor = "", this.planBusy = !1, this.subscribing = !1, this.reloadSince = null, this.onReady = () => {
 			this.status = "loading", this.subscribe();
@@ -18233,7 +18233,11 @@ var $ = class extends w {
 	}
 	async loadSettings() {
 		if (this.hass) try {
-			this.settingsView = await this.hass.callWS({ type: "zephyr/settings/get" });
+			let e = await this.hass.callWS({ type: "zephyr/settings/get" });
+			this.settingsView = {
+				...e,
+				groups: e.groups.filter((e) => !qa.includes(e.key))
+			};
 		} catch {}
 	}
 	async loadEvents() {
