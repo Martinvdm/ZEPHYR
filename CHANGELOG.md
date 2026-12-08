@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### 0.8.393 — README: ondersteunde sets bijgewerkt
+- 2400 AC getest (live), 1600 AC+ in gebruik (schaduwmodus), AB3000X getest; meer sets werkt nu ook live.
+
 ### 0.8.392 — Omvormertemperatuur als sensor
 - Nieuwe sensor per set: *Omvormertemperatuur* (°C), dezelfde waarde als in het paneel.
 - De sensor *Temperatuur* heet nu *Hoogste accutemperatuur*: het is de warmste accu, niet de omvormer. De entity-id blijft gelijk.
