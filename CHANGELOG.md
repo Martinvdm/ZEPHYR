@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### 0.8.387 — Air conditioner: cooling limit and what was learned per mode
+- *Outdoor temperature*: a **Cooling limit** field (°C, 18–28, default 22) below the heating limit, only for an air conditioner that can cool.
+- What was learned is shown per mode: *Heating: … kWh per degree day · from 10 cold days*, *Cooling: not learned yet (2 of 10 warm days)* or *Cooling: … kWh per cooling degree day · from 14 warm days (summer 2026)*. The season shows only for an older dataset.
+
 ### 0.8.386 — Solcast: alle dagen gevonden, ook met Nederlandse entity-id's
 - ZEPHYR zoekt de andere dagen van Solcast (vandaag, morgen en dag 3–7 als die aan staan) via het entity-register, niet meer via de naam. Met `…_voorspelling_morgen` of een andere taal staan nu ook de andere dagen in het plan.
 - Dubbele periodes (vandaag loopt door in morgen) tellen één keer.
