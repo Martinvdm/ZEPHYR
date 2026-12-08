@@ -31,7 +31,7 @@ describe("diagnose", () => {
     ).toBe("Reden: full");
     expect(
       eventText({ time: at, kind: "mode", mode: "fast_charge" }, "nl", "nl"),
-    ).toBe("Modus: Snel opladen");
+    ).toBe("Modus: Snel laden");
     expect(
       eventText({ time: at, kind: "excluded_on", power: 1800 }, "nl", "nl"),
     ).toBe("Airco buiten de accu: 1.800 W");
@@ -44,7 +44,7 @@ describe("diagnose", () => {
         "nl",
         "nl",
       ),
-    ).toBe("Set 1: laadgrenzen in flash geschreven");
+    ).toBe("Set 1: laadgrenzen in het flashgeheugen geschreven");
     expect(eventText({ time: at, kind: "test", power: 300 }, "en", "en")).toBe(
       "Write test 300 W",
     );
@@ -465,7 +465,7 @@ describe("set maximum changed by another system (max_limit)", () => {
       maxLimitText(ev({ charge: [1000, 800], deliver: null }), "nl", "nl-NL", {
         1: "Schuur links",
       }),
-    ).toBe("Schuur links: max laden 1.000 → 800 W (niet door ZEPHYR)");
+    ).toBe("Schuur links: max. laden 1.000 → 800 W (niet door ZEPHYR)");
     expect(
       maxLimitText(
         ev({ charge: [1000, 800], deliver: [800, 600] }),
@@ -473,7 +473,7 @@ describe("set maximum changed by another system (max_limit)", () => {
         "nl-NL",
       ),
     ).toBe(
-      "Set 1: max laden 1.000 → 800, leveren 800 → 600 W (niet door ZEPHYR)",
+      "Set 1: max. laden 1.000 → 800, leveren 800 → 600 W (niet door ZEPHYR)",
     );
     expect(maxLimitText(ev({ charge: [800, 0] }), "en", "en-GB")).toBe(
       "Set 1: max charge 800 → 0 W (blocked, not by ZEPHYR)",
