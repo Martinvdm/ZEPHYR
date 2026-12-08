@@ -189,3 +189,30 @@ def test_nothing_reported_gives_no_set_switches() -> None:
     assert "set_switches_24h" not in snap and "set_source" not in snap
     day = snap["days"][0]
     assert "set_switches" not in day and "relay" not in day and "set" not in day["relay_by_cause"]
+
+
+def test_packstate_flapping_at_rest_is_no_relay_switch() -> None:
+    """OPDRACHT-packstate-flapperen-vol §2: a 2400 AC+ (no acStatus) full and at rest flips
+    packState 0 → 2 → 0 every 2 minutes at 0 W: counted as pack_state, not as a set switch.
+    A real start of delivering (limit 1000, −1000 W) is one."""
+    c = SetCounters()
+    c.observe_pack_state(1, 0.0, "d", power=1200, limits=(1200, 0))  # charging
+    c.ram.append(5.0)
+    c.observe_pack_state(0, 10.0, "d", power=0, limits=(0, 0))  # stopped by ZEPHYR: a switch
+    for i in range(10):
+        c.observe_pack_state(2 if i % 2 == 0 else 0, 200.0 + 120 * i, "d", power=0, limits=(0, 0), detail={"soc": 95})
+    day = c.snapshot(2000.0)["days"][0]
+    assert day["pack_state"] == 11 and day["pack_state_idle"] == 10 and day["set_switches"] == 1
+    assert c.snapshot(2000.0)["set_switches_24h"] == 1
+    c.observe_pack_state(2, 2100.0, "d", power=-1000, limits=(0, 1000))  # a real start of delivering
+    assert c.snapshot(2200.0)["days"][0]["set_switches"] == 2
+    # The timeline: from/to, at rest or not, an own command shortly before.
+    first, flip, start = c.timeline[0], c.timeline[1], c.timeline[-1]
+    assert first["commanded"] is True and first["idle"] is False and first["limits_changed"] is True
+    assert flip["idle"] is True and flip["commanded"] is False and flip["soc"] == 95 and (flip["from"], flip["to"]) == (0, 2)
+    assert start["idle"] is False and start["output_limit"] == 1000
+    # Kept over a restart, with wall-clock times.
+    stored = c.as_dict(2200.0, 1_000_000.0)
+    again = SetCounters()
+    again.restore(stored, 50.0, 1_000_100.0)
+    assert len(again.timeline) == 12 and again.timeline_view(50.0, 1_000_100.0)[-1]["at"] == stored["timeline"][-1]["at"]

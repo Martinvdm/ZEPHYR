@@ -13,11 +13,19 @@ the set accepted it, and a command that a newer one replaced before it was sent 
   (OPDRACHT-zonneladen §3: a start from 0 W closes the relay too, not only an ``acMode`` swap),
   per day also by cause (``relay_by_cause``: start, stop, direction, standby; ``set``: the rest of
   ``relay``, what the set did on its own);
-- ``pack_state``: changes between idle, charging and delivering in the reports (a check).
+- ``pack_state``: changes between idle, charging and delivering in the reports (a check);
+  ``pack_state_idle`` the part of them at rest: below ``ACTIVE_POWER_THRESHOLD`` before and after,
+  with the limits unchanged (OPDRACHT-packstate-flapperen-vol §2).
 
 What the set did (``set_switches``) is ``relay`` when the set reports ``acStatus``, else
-``pack_state`` (the 2400 AC+ has no ``acStatus``; OPDRACHT-ui-relais-kolommen); ``set_source``
-says which. Without either the key is missing, never ``null``.
+``pack_state`` without the changes at rest (the 2400 AC+ has no ``acStatus``;
+OPDRACHT-ui-relais-kolommen). A packState change at 0 W is a status of the battery management,
+not a relay: a 2400 AC that does report ``acStatus`` changed packState 21–31 times a day against
+3–10 relay switches (MEET-report-2026-12-08-2400AC). ``set_source`` says which. Without either
+the key is missing, never ``null``.
+
+The last ``TIMELINE_KEPT`` packState changes are kept with their circumstances (§1), so a report
+of flapping can be checked.
 """
 
 from __future__ import annotations
@@ -35,7 +43,12 @@ _MAX_EVENTS = 100_000
 
 FLASH_CAUSES: Final = ("standby", "soc_limits", "startup", "grid_reverse", "test", "offgrid")
 """Causes of flash writes (PLAN-M4b §2.7); ``startup``: SOC limits when the set is first seen."""
-KINDS: Final = ("ram", "flash", "skipped", "superseded", "relay", "relay_commanded", "pack_state")
+KINDS: Final = ("ram", "flash", "skipped", "superseded", "relay", "relay_commanded", "pack_state", "pack_state_idle")
+ACTIVE_W: Final = 20.0
+"""Below this the set rests (``zensdk.ACTIVE_POWER_THRESHOLD``)."""
+TIMELINE_KEPT: Final = 200
+COMMANDED_WITHIN: Final = 10.0
+"""A packState change this soon after an own command counts as caused by it (in the timeline)."""
 RELAY_CAUSES: Final = ("start", "stop", "direction", "standby")
 """Causes of an own relay switch: idle → active, active → 0 W, charging ↔ delivering, active → standby."""
 
@@ -58,8 +71,14 @@ class SetCounters:
     """Changes of ``acStatus`` (0 off, 1 delivering, 2 charging): relay switches."""
     relay_commanded: deque[float] = field(default_factory=_events)
     pack_state: deque[float] = field(default_factory=_events)
+    pack_state_idle: deque[float] = field(default_factory=_events)
+    """packState changes at rest (0 W before and after, limits unchanged): no relay."""
     last_ac_status: int | None = None
     last_pack_state: int | None = None
+    last_power: float | None = None
+    last_limits: tuple[int, int] | None = None
+    timeline: deque[dict[str, Any]] = field(default_factory=lambda: deque(maxlen=TIMELINE_KEPT))
+    """The last packState changes: ``t`` (monotonic), from, to, SOC, powers, mode, limits, idle, commanded."""
     flash_causes: dict[str, deque[float]] = field(default_factory=dict)
     """Flash writes per cause (PLAN-M4b §2.7)."""
     days: dict[str, dict[str, int]] = field(default_factory=dict)
@@ -100,12 +119,59 @@ class SetCounters:
             self._count("relay", now, day)
         self.last_ac_status = value
 
-    def observe_pack_state(self, value: int | None, now: float, day: str | None = None) -> None:
-        if value is None:
-            return
-        if self.last_pack_state is not None and value != self.last_pack_state:
+    def observe_pack_state(
+        self,
+        value: int | None,
+        now: float,
+        day: str | None = None,
+        *,
+        power: float | None = None,
+        limits: tuple[int, int] | None = None,
+        detail: Mapping[str, Any] | None = None,
+    ) -> None:
+        """A report's packState; ``power`` (battery AC, + charging) and ``limits`` (input,
+        output) tell a change at rest from a real start or stop. ``detail``: more to keep in
+        the timeline (SOC, pack powers, AC mode)."""
+        if value is not None and self.last_pack_state is not None and value != self.last_pack_state:
             self._count("pack_state", now, day)
-        self.last_pack_state = value
+            idle = (
+                power is not None
+                and self.last_power is not None
+                and abs(power) < ACTIVE_W
+                and abs(self.last_power) < ACTIVE_W
+                and limits is not None
+                and limits == self.last_limits
+            )
+            if idle:
+                self._count("pack_state_idle", now, day)
+            own = [events[-1] for events in (self.ram, self.flash, self.relay_commanded) if events]
+            commanded = bool(own) and 0.0 <= now - max(own) <= COMMANDED_WITHIN
+            self.timeline.append(
+                {
+                    "t": now,
+                    "from": self.last_pack_state,
+                    "to": value,
+                    "power_w": None if power is None else round(power),
+                    "power_before_w": None if self.last_power is None else round(self.last_power),
+                    "input_limit": None if limits is None else limits[0],
+                    "output_limit": None if limits is None else limits[1],
+                    "limits_changed": limits != self.last_limits,
+                    "idle": idle,
+                    "commanded": commanded,
+                    **dict(detail or {}),
+                }
+            )
+        if value is not None:
+            self.last_pack_state = value
+        if power is not None:
+            self.last_power = power
+        if limits is not None:
+            self.last_limits = limits
+
+    def timeline_view(self, now: float, wall: float) -> list[dict[str, Any]]:
+        """The timeline with wall-clock times (seconds since the epoch), old to new."""
+        shift = wall - now
+        return [{**{k: v for k, v in item.items() if k != "t"}, "at": round(item["t"] + shift, 1)} for item in self.timeline]
 
     def _trim(self, now: float) -> None:
         for name in KINDS:
@@ -135,7 +201,9 @@ class SetCounters:
         source = self.set_source()
         if source is not None:
             out["set_source"] = source
-            out["set_switches_24h"] = out["relay_24h" if source == "ac_status" else "pack_state_24h"]
+            out["set_switches_24h"] = (
+                out["relay_24h"] if source == "ac_status" else max(0, out["pack_state_24h"] - out["pack_state_idle_24h"])
+            )
         out["days"] = [self._day_view(day, source) for day in sorted(self.days)]
         return out
 
@@ -153,7 +221,7 @@ class SetCounters:
         if source != "ac_status":
             del view["relay"]
         if source is not None:
-            did = view["relay" if source == "ac_status" else "pack_state"]
+            did = view["relay"] if source == "ac_status" else max(0, view["pack_state"] - view["pack_state_idle"])
             view["set_switches"] = did
             by_cause["set"] = max(0, did - view["relay_commanded"])
             if abs(did - view["relay_commanded"]) > 2:
@@ -173,6 +241,7 @@ class SetCounters:
             "days": self.days,
             "last_ac_status": self.last_ac_status,
             "last_pack_state": self.last_pack_state,
+            "timeline": self.timeline_view(now, wall),
         }
 
     def restore(self, data: Mapping[str, Any] | None, now: float, wall: float) -> None:
@@ -210,3 +279,10 @@ class SetCounters:
             self.last_ac_status = int(data["last_ac_status"])
         if self.last_pack_state is None and data.get("last_pack_state") is not None:
             self.last_pack_state = int(data["last_pack_state"])
+        kept = [dict(item) for item in data.get("timeline") or [] if isinstance(item, Mapping) and "at" in item]
+        restored_timeline: deque[dict[str, Any]] = deque(maxlen=TIMELINE_KEPT)
+        for item in kept:
+            at = float(item.pop("at"))
+            restored_timeline.append({**item, "t": at + shift})
+        restored_timeline.extend(self.timeline)
+        self.timeline = restored_timeline

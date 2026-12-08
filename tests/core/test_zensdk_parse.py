@@ -150,3 +150,19 @@ def test_scale_helpers() -> None:
     assert temperature_c(None) is None
     assert signed_int16(65473) == -63
     assert signed_int16(176) == 176
+
+
+def test_packstate_at_rest_is_no_direction() -> None:
+    """OPDRACHT-packstate-flapperen-vol §3: full at 95 %, 0 W, limits 0, packState flipping to
+    delivering: still full. With a delivering limit (starting, power still 0): delivering."""
+    import dataclasses
+
+    base = parse_report(load_fixture("deliver_760"))
+    rest = dataclasses.replace(base, battery_power_ac=0.0, input_limit=0, output_limit=0, soc=95.0, pack_state=PackState.DELIVERING)
+    assert derive_status(rest, min_soc=10, max_soc=95) is SetStatus.FULL
+    middle = dataclasses.replace(rest, soc=60.0)
+    assert derive_status(middle, min_soc=10, max_soc=95) is SetStatus.STANDBY
+    starting = dataclasses.replace(middle, output_limit=1000)
+    assert derive_status(starting, min_soc=10, max_soc=95) is SetStatus.DISCHARGING
+    charging_rest = dataclasses.replace(middle, pack_state=PackState.CHARGING)
+    assert derive_status(charging_rest, min_soc=10, max_soc=95) is SetStatus.STANDBY

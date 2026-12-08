@@ -10,6 +10,7 @@ from typing import Any
 from homeassistant.components.diagnostics import async_redact_data
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
+from homeassistant.util import dt as dt_util
 
 from . import ZephyrConfigEntry
 from .const import CONF_COST_IMPORT_COUNTERS, CONF_EXCLUDED_AIRCOS, CONF_HOST, CONF_SERIAL, CONF_SET_NAME
@@ -213,6 +214,14 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ZephyrC
             "counters": {
                 runtime.coordinators[key].number: counts
                 for key, counts in control.engine.counters(time.monotonic()).items()
+                if key in runtime.coordinators
+            },
+            # OPDRACHT-packstate-flapperen-vol §1: the last packState changes with what went with them.
+            "pack_state_timeline": {
+                runtime.coordinators[key].number: [
+                    {**item, "at": dt_util.utc_from_timestamp(item["at"]).isoformat(timespec="seconds")} for item in items
+                ]
+                for key, items in control.engine.pack_timelines(time.monotonic(), time.time()).items()
                 if key in runtime.coordinators
             },
             "decisions": list(control.log),
