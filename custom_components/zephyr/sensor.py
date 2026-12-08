@@ -329,7 +329,7 @@ class ZephyrFlexiblePowerSensor(ZephyrFlexibleEntity, SensorEntity):
             "need_kwh": request.energy_kwh if request is not None else 0.0,
             "reachable": plan.reachable if plan is not None else False,
             "deadline": request.deadline.isoformat() if request is not None else None,
-        }
+        } | self._control_attributes()
 
 
 POWER_KEYS = frozenset(

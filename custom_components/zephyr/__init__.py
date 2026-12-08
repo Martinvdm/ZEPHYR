@@ -98,6 +98,8 @@ class ZephyrRuntime:
     appliances: ApplianceManager | None = None
     flexible: Any = None
     """Flexible loads (``flexible.FlexibleManager``, SPEC-zephyr-control Z2)."""
+    control_states: Any = None
+    """What the loads of ZEPHYR Control do now (``control_loads.ControlStateListener``, Z5)."""
     prices: CoreNordPool | None = None
     """Prices from HA's own Nord Pool integration, when the price sensor is one of its sensors."""
     house: StroomDevices | None = None
@@ -154,6 +156,16 @@ PLAN_FLEXIBLE_SCHEMA = vol.Schema(
         vol.Optional("source", default="any"): vol.In(["any", "solar_only"]),
     }
 )
+REGISTER_LOAD_SCHEMA = vol.Schema(
+    {
+        vol.Required("load"): vol.All(cv.string, vol.Length(min=1, max=64)),
+        vol.Required("kind"): vol.In(["airco", "heat_pump", "ev", "quooker", "other"]),
+        vol.Required("energy_entity"): cv.entity_id,
+        vol.Optional("power_entity"): cv.entity_id,
+        vol.Optional("not_from_battery"): cv.boolean,
+        vol.Optional("name"): vol.All(cv.string, vol.Length(max=64)),
+    }
+)
 PLAN_APPLIANCE_SCHEMA = vol.Schema(
     {
         vol.Required("appliance"): cv.string,
@@ -177,6 +189,7 @@ API_FEATURES = (
     "plan_flexible",
     "plan_changed_event",
     "grid_headroom",
+    "register_load",
 )
 """What this ZEPHYR offers under ``API_VERSION``; new parts of the contract add a feature."""
 
@@ -354,6 +367,43 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         DOMAIN, "plan_flexible", plan_flexible, schema=PLAN_FLEXIBLE_SCHEMA, supports_response=SupportsResponse.OPTIONAL
     )
     hass.services.async_register(DOMAIN, "clear_flexible", clear_flexible, schema=vol.Schema({vol.Required("load"): cv.string}))
+
+    def _entry() -> Any:
+        for entry in hass.config_entries.async_loaded_entries(DOMAIN):
+            return entry
+        raise ServiceValidationError(translation_domain=DOMAIN, translation_key="not_loaded")
+
+    async def register_load(call: ServiceCall) -> ServiceResponse:
+        """SPEC-zephyr-control Z5: a device Control drives becomes a large consumer of ZEPHYR."""
+        from .control_loads import register_load as register
+        from .core.control_loads import LoadRegistration
+
+        nfb = call.data.get("not_from_battery")
+        req = LoadRegistration(
+            load=call.data["load"],
+            kind=call.data["kind"],
+            energy_entity=call.data["energy_entity"],
+            power_entity=call.data.get("power_entity"),
+            not_from_battery=None if nfb is None else bool(nfb),
+            name=call.data.get("name"),
+        )
+        return register(hass, _entry(), req)
+
+    async def unregister_load(call: ServiceCall) -> ServiceResponse:
+        from .control_loads import unregister_load as unregister
+
+        return unregister(hass, _entry(), call.data["load"])
+
+    hass.services.async_register(
+        DOMAIN, "register_load", register_load, schema=REGISTER_LOAD_SCHEMA, supports_response=SupportsResponse.OPTIONAL
+    )
+    hass.services.async_register(
+        DOMAIN,
+        "unregister_load",
+        unregister_load,
+        schema=vol.Schema({vol.Required("load"): cv.string}),
+        supports_response=SupportsResponse.OPTIONAL,
+    )
     from .websocket_api import async_setup as async_setup_websocket
 
     async_setup_websocket(hass)
@@ -503,6 +553,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ZephyrConfigEntry) -> bo
     entry.async_on_unload(
         await runtime.flexible.async_start(lambda: runtime.planner.async_request("settings") if runtime.planner is not None else None)
     )
+    from .control_loads import ControlStateListener
+
+    runtime.control_states = ControlStateListener(hass)
+    entry.async_on_unload(runtime.control_states.async_start())
     from .stroom_devices import StroomDevices
 
     runtime.house = StroomDevices(hass, entry.entry_id, runtime)

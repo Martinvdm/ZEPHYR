@@ -67,6 +67,8 @@ class AircoConfig:
     extra_energy: tuple[str, ...] = ()
     """More counters of the same consumer (a heat pump's indoor unit, backup heater), added up for
     learning its use. The exclusion (B41) uses the first counter only."""
+    by: str | None = None
+    """``zephyr_control``: registered by ZEPHYR Control (SPEC-zephyr-control Z5); None: by the user."""
 
     @property
     def energy_entities(self) -> list[str]:
@@ -89,6 +91,7 @@ class AircoConfig:
             "not_from_battery": self.not_from_battery,
             "excluded_modes": list(self.excluded_modes),
             "energy_entities": self.energy_entities,
+            "by": self.by,
         }
 
 
@@ -176,6 +179,7 @@ def aircos_from_options(
                 heating_limit_c=_limit(item.get("heating_limit_c")),
                 cooling_limit_c=_cool_limit(item.get("cooling_limit_c")),
                 outdoor_entity=_text(item.get("outdoor_entity")),
+                by=_text(item.get("by")),
             )
         )
     if not items and energy:

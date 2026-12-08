@@ -883,6 +883,18 @@
     },
     "min_above_max": {
       "message": "Het minimale vermogen is hoger dan het maximale."
+    },
+    "entity_not_found": {
+      "message": "Entiteit {entity} bestaat niet."
+    },
+    "bad_kind": {
+      "message": "Onbekende soort verbruiker."
+    },
+    "load_taken": {
+      "message": "Het id {load} is al een verbruiker uit het paneel."
+    },
+    "meter_taken": {
+      "message": "Deze energieteller hoort al bij een andere aangemelde verbruiker."
     }
   },
   "services": {
@@ -1029,6 +1041,46 @@
         "load": {
           "name": "Verbruiker",
           "description": "Het id van Flexibel verbruik plannen."
+        }
+      }
+    },
+    "register_load": {
+      "name": "Verbruiker aanmelden",
+      "description": "Een apparaat dat een andere integratie (ZEPHYR Control) stuurt, wordt een grote verbruiker van ZEPHYR. Een verbruiker met dezelfde energieteller wordt niet nog eens toegevoegd: het antwoord geeft zijn id.",
+      "fields": {
+        "load": {
+          "name": "Verbruiker",
+          "description": "Id van de verbruiker (ook voor Flexibele verbruiker plannen)."
+        },
+        "kind": {
+          "name": "Soort",
+          "description": "airco, heat_pump, ev, quooker of other."
+        },
+        "energy_entity": {
+          "name": "Energieteller",
+          "description": "kWh-teller van het apparaat."
+        },
+        "power_entity": {
+          "name": "Vermogensmeter",
+          "description": "Optioneel: zijn vermogen (W of A)."
+        },
+        "not_from_battery": {
+          "name": "Niet uit de accu",
+          "description": "De accu levert er niet aan (standaard aan voor een airco en een laadpaal)."
+        },
+        "name": {
+          "name": "Naam",
+          "description": "Naam in het paneel (standaard het id)."
+        }
+      }
+    },
+    "unregister_load": {
+      "name": "Verbruiker afmelden",
+      "description": "Haalt een verbruiker weg die met Verbruiker aanmelden is aangemeld. Een verbruiker uit het paneel blijft.",
+      "fields": {
+        "load": {
+          "name": "Verbruiker",
+          "description": "Het id van Verbruiker aanmelden."
         }
       }
     }

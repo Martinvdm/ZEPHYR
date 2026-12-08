@@ -1162,3 +1162,50 @@ async def test_a_flexible_load_has_an_event_and_entities(hass: HomeAssistant, fa
     await hass.async_block_till_done()
     assert events[-1]["cleared"] is True and events[-1]["blocks"] == []
     assert hass.states.get("binary_sensor.zephyr_ev_run_now").state == "off"
+
+
+async def test_a_load_of_zephyr_control_is_registered_and_reports_its_state(
+    hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory
+) -> None:
+    """SPEC-zephyr-control Z5: zephyr.register_load makes a large consumer (once), and the event
+    zephyr_control_state is in the plan and on the entities of the flexible load."""
+    from homeassistant.exceptions import ServiceValidationError
+
+    hass.states.async_set("sensor.charger_energy", "120.5", {"unit_of_measurement": "kWh", "device_class": "energy"})
+    hass.states.async_set("sensor.charger_power", "0", {"unit_of_measurement": "W", "device_class": "power"})
+    _set_prices(hass)
+    entry = await _setup(hass, fake_sets, freezer, (17, 30), price_entity=PRICE)
+    await _tick(hass, freezer, 10)
+    api = await hass.services.async_call(DOMAIN, "get_api", {}, blocking=True, return_response=True)
+    assert "register_load" in api["features"]
+    data = {"load": "ev", "kind": "ev", "energy_entity": "sensor.charger_energy", "power_entity": "sensor.charger_power"}
+    result = await hass.services.async_call(DOMAIN, "register_load", data, blocking=True, return_response=True)
+    assert result == {"load": "ev", "known": False, "changed": True, "reload": True}
+    await hass.async_block_till_done()
+    consumers = entry.runtime_data.control.consumers
+    assert [(c.id, c.kind, c.not_from_battery, c.by) for c in consumers] == [("ev", "ev", True, "zephyr_control")]
+    # Again at the next start of Control: nothing changes, no reload.
+    control = entry.runtime_data.control
+    result = await hass.services.async_call(DOMAIN, "register_load", data, blocking=True, return_response=True)
+    await hass.async_block_till_done()
+    assert result["changed"] is False and entry.runtime_data.control is control
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call(
+            DOMAIN, "register_load", {"load": "x", "kind": "ev", "energy_entity": "sensor.missing"}, blocking=True, return_response=True
+        )
+
+    # The state Control reports.
+    deadline = dt_util.now().replace(hour=7, minute=0) + timedelta(days=1)
+    flex = {"load": "ev", "energy_kwh": 7.4, "deadline": deadline.isoformat(), "max_w": 7400}
+    await hass.services.async_call(DOMAIN, "plan_flexible", flex, blocking=True, return_response=True)
+    await hass.async_block_till_done()
+    hass.bus.async_fire("zephyr_control_state", {"load": "ev", "state": "running", "power_w": 7200, "by": "user"})
+    await hass.async_block_till_done()
+    plan = await hass.services.async_call(DOMAIN, "get_plan", {}, blocking=True, return_response=True)
+    assert plan["control"]["ev"]["state"] == "running" and plan["control"]["ev"]["by"] == "user"
+    assert hass.states.get("sensor.zephyr_ev_target_power").attributes["control_state"] == "running"
+    assert hass.states.get("binary_sensor.zephyr_ev_run_now").attributes["control_by"] == "user"
+
+    result = await hass.services.async_call(DOMAIN, "unregister_load", {"load": "ev"}, blocking=True, return_response=True)
+    await hass.async_block_till_done()
+    assert result["changed"] is True and entry.runtime_data.control.consumers == []

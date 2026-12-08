@@ -202,6 +202,7 @@ class ZephyrFlexibleEntity(InstallationIds):
 
     def __init__(self, runtime: ZephyrRuntime, entry: ZephyrConfigEntry, load: str, key: str, platform: str) -> None:
         self._flexible: FlexibleManager = runtime.flexible
+        self._control_states: Any = runtime.control_states
         self._load = load
         self._attr_unique_id = f"{entry.entry_id}_flexible_{load}_{key}"
         self._attr_translation_key = f"flexible_{key}"
@@ -211,3 +212,10 @@ class ZephyrFlexibleEntity(InstallationIds):
 
     async def async_added_to_hass(self) -> None:
         self.async_on_remove(self._flexible.async_add_listener(self.async_write_ha_state))
+        if self._control_states is not None:
+            self.async_on_remove(self._control_states.async_add_listener(self.async_write_ha_state))
+
+    def _control_attributes(self) -> dict[str, Any]:
+        """Z5: what ZEPHYR Control reported last for this load (None: nothing)."""
+        current = self._control_states.states.loads.get(self._load) if self._control_states is not None else None
+        return {"control_state": current.state if current else None, "control_by": current.by if current else None}

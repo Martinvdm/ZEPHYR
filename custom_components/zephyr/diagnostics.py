@@ -12,9 +12,10 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 
 from . import ZephyrConfigEntry
-from .const import CONF_COST_IMPORT_COUNTERS, CONF_HOST, CONF_SERIAL, CONF_SET_NAME
+from .const import CONF_COST_IMPORT_COUNTERS, CONF_EXCLUDED_AIRCOS, CONF_HOST, CONF_SERIAL, CONF_SET_NAME
 from .coordinator import HISTORY_COLUMNS, unknown_pack_details
 from .core.aircos import meter_warnings, shared_with
+from .core.control_loads import registered
 from .core.settings import Settings
 
 TO_REDACT = {"sn", CONF_SERIAL, CONF_HOST, "serial"}
@@ -257,6 +258,11 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ZephyrC
         "appliances": runtime.appliances.diagnostics() if runtime.appliances is not None else None,
         # SPEC-zephyr-control Z2: flexible loads (ids chosen by the caller, no entity names).
         "flexible": runtime.flexible.response() if getattr(runtime, "flexible", None) is not None else None,
+        # Z5: the states Control reported and the loads it registered (ids, no entity names).
+        "zephyr_control": {
+            "states": runtime.control_states.view() if getattr(runtime, "control_states", None) is not None else {},
+            "registered": registered(entry.options.get(CONF_EXCLUDED_AIRCOS)),
+        },
         "planner": planner,
     }
 

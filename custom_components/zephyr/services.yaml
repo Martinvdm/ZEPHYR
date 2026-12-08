@@ -137,3 +137,41 @@ clear_flexible:
       required: true
       selector:
         text:
+register_load:
+  fields:
+    load:
+      required: true
+      selector:
+        text:
+    kind:
+      required: true
+      selector:
+        select:
+          options:
+            - airco
+            - heat_pump
+            - ev
+            - quooker
+            - other
+    energy_entity:
+      required: true
+      selector:
+        entity:
+          domain: sensor
+          device_class: energy
+    power_entity:
+      selector:
+        entity:
+          domain: sensor
+    not_from_battery:
+      selector:
+        boolean:
+    name:
+      selector:
+        text:
+unregister_load:
+  fields:
+    load:
+      required: true
+      selector:
+        text:

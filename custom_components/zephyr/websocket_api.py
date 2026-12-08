@@ -1762,6 +1762,7 @@ def ws_aircos_update(hass: HomeAssistant, connection: ActiveConnection, msg: dic
     Airco 1 also goes into the two loose options, so the HA options window shows it."""
     from .const import CONF_EXCLUDED_AIRCOS, CONF_EXCLUDED_CLIMATE, CONF_EXCLUDED_ENERGY, CONF_WEATHER_ENTITY
     from .core.aircos import FIRST_ID, meter_kind
+    from .core.control_loads import BY_CONTROL
 
     entry = _entry(hass)
     if entry is None:
@@ -1774,6 +1775,8 @@ def ws_aircos_update(hass: HomeAssistant, connection: ActiveConnection, msg: dic
     previous = {str(i.get("id")): dict(i) for i in stored if isinstance(i, Mapping)} if isinstance(stored, list) else {}
     for index, raw in enumerate(msg["aircos"]):
         ident = FIRST_ID if index == 0 else (raw.get("id") or "")
+        if index == 0 and previous.get(str(raw.get("id")), {}).get("by") == BY_CONTROL:
+            ident = str(raw.get("id"))  # Z5: a load of ZEPHYR Control keeps its id, also as the first one
         if index > 0 and (not ident or ident in used or ident == FIRST_ID):
             ident = next(
                 f"airco_{n}"
@@ -1823,6 +1826,8 @@ def ws_aircos_update(hass: HomeAssistant, connection: ActiveConnection, msg: dic
                 errors[f"{index}.power_entity"] = "bad_unit"
             elif kind != "current":
                 item["voltage_entity"] = None  # a voltage only goes with a current meter
+        if before.get("by"):
+            item["by"] = before["by"]  # Z5: registered by ZEPHYR Control (the panel does not send it)
         items.append(item)
     if errors:
         connection.send_result(msg["id"], {"ok": False, "errors": errors})

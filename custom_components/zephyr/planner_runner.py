@@ -391,6 +391,8 @@ class PlanRunner:
             "timeline": outcome.timeline(),
             # SPEC-zephyr-control Z2: where the flexible loads run (docs/API.md).
             "flexible": self.runtime.flexible.response() if self.runtime.flexible is not None else None,
+            # SPEC-zephyr-control Z5: what the loads of ZEPHYR Control reported last.
+            "control": self.runtime.control_states.view() if getattr(self.runtime, "control_states", None) is not None else {},
         }
 
     @callback
