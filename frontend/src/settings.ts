@@ -16,6 +16,7 @@ import {
 } from "./curtail-inverters";
 import { element } from "./define";
 import { DAYPARTS, type AppliancesView } from "./appliances";
+import { looksLikeEntity } from "./stroom";
 import "./house-editor";
 import type { HouseDevice, HousePicture } from "./stroom";
 
@@ -27,6 +28,8 @@ interface HouseDraft {
   /** Parts of the day, comma separated (a string compares simply for "changed"). */
   parts: string;
   after: boolean;
+  /** The appliance's own name (OPDRACHT-naam-apparaten-wijzigen). */
+  name: string;
 }
 import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { property, state } from "lit/decorators.js";
@@ -913,6 +916,11 @@ export class ZephyrSettings extends LitElement {
   ) => Promise<void>;
   @state() private houseDraft: Record<string, HouseDraft> | null = null;
   @property({ attribute: false }) appliances?: AppliancesView;
+  @property({ attribute: false }) removeAppliance?: (
+    id: string,
+  ) => Promise<void>;
+  /** The appliance whose removal waits for a confirmation. */
+  @state() private confirmRemove: string | null = null;
   @property({ attribute: false }) saveAppliances?: (
     updates: Record<string, unknown>[],
   ) => Promise<void>;
@@ -936,6 +944,12 @@ export class ZephyrSettings extends LitElement {
         until: hm(x?.window.until),
         parts: DAYPARTS.filter((p) => x?.parts?.includes(p)).join(","),
         after: !!x?.after_washer,
+        // A name that is an entity id starts as its friendly name: one tap on Save names it.
+        name: x
+          ? looksLikeEntity(x.name)
+            ? (this.friendlyName(x.name) ?? x.name)
+            : x.name
+          : "",
       };
     };
     const draft: Record<string, HouseDraft> =
@@ -946,6 +960,28 @@ export class ZephyrSettings extends LitElement {
     };
     const diff = (d: HouseDevice, k: keyof HouseDraft) =>
       draft[d.id][k] !== initial(d)[k];
+    // A name that was an entity id counts as changed: saving gives it the shown name.
+    const nameChanged = (d: HouseDevice) => {
+      const x = appl.get(d.id);
+      return !!x && draft[d.id].name.trim() !== x.name;
+    };
+    const nameError = (d: HouseDevice): string | null => {
+      if (!appl.has(d.id) || !nameChanged(d)) return null;
+      const n = draft[d.id].name.trim();
+      if (!n) return "settings.appl_name_empty";
+      if (n.length > 40) return "settings.appl_name_long";
+      if (
+        devices.some(
+          (o) =>
+            o.id !== d.id &&
+            appl.has(o.id) &&
+            draft[o.id].name.trim().toLowerCase() === n.toLowerCase(),
+        )
+      )
+        return "settings.appl_name_taken";
+      return null;
+    };
+    const invalid = devices.some((d) => nameError(d));
     const changed = devices.some((d) =>
       (Object.keys(draft[d.id]) as (keyof HouseDraft)[]).some((k) =>
         diff(d, k),
@@ -962,9 +998,14 @@ export class ZephyrSettings extends LitElement {
     const shownAs = (f: string) => (twoStoreys && f === "attic" ? "first" : f);
     const save = async () => {
       const updates = devices
-        .filter((d) => appl.has(d.id) && (diff(d, "parts") || diff(d, "after")))
+        .filter(
+          (d) =>
+            appl.has(d.id) &&
+            (diff(d, "parts") || diff(d, "after") || nameChanged(d)),
+        )
         .map((d) => ({
           id: d.id,
+          ...(nameChanged(d) ? { name: draft[d.id].name.trim() } : {}),
           parts: draft[d.id].parts.split(",").filter(Boolean),
           ...(appl.get(d.id)?.kind.startsWith("dryer")
             ? { after_washer: draft[d.id].after }
@@ -978,14 +1019,59 @@ export class ZephyrSettings extends LitElement {
       if (updates.length) await this.saveAppliances?.(updates);
       this.houseDraft = null;
     };
-    return html`<p class="muted">${this.tr("settings.house_note")}</p>
+    return html`<div class="applintro">
+        <p class="muted">${this.tr("settings.appl_which")}</p>
+        ${
+          canEdit
+            ? html`<button
+                type="button"
+                class="ghost"
+                @click=${() => {
+                  history.pushState(
+                    null,
+                    "",
+                    "/config/integrations/integration/zephyr",
+                  );
+                  window.dispatchEvent(new CustomEvent("location-changed"));
+                }}
+              >
+                + ${this.tr("settings.appl_add")}
+              </button>`
+            : nothing
+        }
+      </div>
+      <p class="muted">${this.tr("settings.house_note")}</p>
       <ul class="house">
         ${devices.map((d) => {
           const x = appl.get(d.id);
           const dr = draft[d.id];
           return html`<li>
             <div class="hname">
-              <b>${d.name ?? this.tr(`stroom.kind_${d.kind}`)}</b>
+              ${
+                x
+                  ? html`<input
+                        class="nameinput"
+                        type="text"
+                        maxlength="40"
+                        aria-label=${this.tr("settings.appl_name")}
+                        .value=${dr.name}
+                        ?disabled=${!canEdit}
+                        @input=${(e: Event) => set(d.id, { name: (e.target as HTMLInputElement).value })}
+                      />${
+                        looksLikeEntity(x.name)
+                          ? html`<small class="warn"
+                              >${this.tr("settings.appl_name_hint", { id: x.name })}</small
+                            >`
+                          : nothing
+                      }${
+                        nameError(d)
+                          ? html`<small class="error" role="alert"
+                              >${this.tr(nameError(d)!)}</small
+                            >`
+                          : nothing
+                      }`
+                  : html`<b>${d.name ?? this.tr(`stroom.kind_${d.kind}`)}</b>`
+              }
               <small
                 >${
                   x
@@ -995,6 +1081,38 @@ export class ZephyrSettings extends LitElement {
                     : this.tr("settings.appl_airco")
                 }</small
               >
+              ${
+                x && canEdit
+                  ? this.confirmRemove === d.id
+                    ? html`<span class="confirm" role="alert"
+                        >${this.tr("settings.appl_remove_ask")}
+                        <button
+                          type="button"
+                          class="link danger"
+                          @click=${async () => {
+                            this.confirmRemove = null;
+                            await this.removeAppliance?.(d.id);
+                          }}
+                        >
+                          ${this.tr("settings.appl_remove")}
+                        </button>
+                        <button
+                          type="button"
+                          class="link"
+                          @click=${() => (this.confirmRemove = null)}
+                        >
+                          ${this.tr("settings.cancel")}
+                        </button></span
+                      >`
+                    : html`<button
+                        type="button"
+                        class="link small"
+                        @click=${() => (this.confirmRemove = d.id)}
+                      >
+                        ${this.tr("settings.appl_remove")}
+                      </button>`
+                  : nothing
+              }
               ${x?.base_load ? html`<small class="note">${this.tr("settings.appl_base_load")}</small>` : nothing}
             </div>
             <div class="hfields">
@@ -1074,7 +1192,12 @@ export class ZephyrSettings extends LitElement {
       ${
         changed && canEdit
           ? html`<div class="vacrow">
-              <button type="button" class="primary" @click=${() => void save()}>
+              <button
+                type="button"
+                class="primary"
+                ?disabled=${invalid}
+                @click=${() => void save()}
+              >
                 ${this.tr("settings.save")}
               </button>
               <button
@@ -4242,6 +4365,40 @@ export class ZephyrSettings extends LitElement {
       text-align: left;
       justify-self: stretch;
       justify-content: flex-start;
+    }
+    .applintro {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .applintro p {
+      margin: 0;
+    }
+    .applintro button {
+      flex: none;
+    }
+    .hname .confirm {
+      font-size: 12.5px;
+      color: var(--z-warn-text);
+    }
+    .hname .link.small {
+      font-size: 12px;
+      padding: 0;
+    }
+    .link.danger {
+      color: #ff8a8a;
+    }
+    .hname .nameinput {
+      width: 100%;
+      max-width: 200px;
+      font-weight: 600;
+    }
+    .hname small.warn {
+      color: var(--z-warn-text);
+    }
+    .hname small.error {
+      color: var(--z-error, #ff8a8a);
     }
     .hname small {
       color: var(--z-muted);

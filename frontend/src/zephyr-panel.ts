@@ -715,6 +715,20 @@ export class ZephyrPanel extends LitElement {
     }
   };
 
+  /** Removes an appliance (its subentry); ZEPHYR reloads (OPDRACHT-naam-apparaten-wijzigen §5). */
+  private removeAppliance = async (id: string): Promise<void> => {
+    if (!this.hass) return;
+    try {
+      await this.hass.callWS({
+        type: "zephyr/appliances/remove",
+        appliance_id: id,
+      });
+      this.appliancesFor = null;
+    } catch (err) {
+      this.controlError = (err as { message?: string })?.message ?? String(err);
+    }
+  };
+
   /** A signed URL for an <img> of the HA API (the own house picture needs a login). */
   private signPath = async (path: string): Promise<string> => {
     if (!this.hass) throw new Error("no hass");
@@ -1188,6 +1202,7 @@ export class ZephyrPanel extends LitElement {
         .openGroup=${this.openGroup}
         .appliances=${this.appliancesView}
         .saveAppliances=${this.saveAppliances}
+        .removeAppliance=${this.removeAppliance}
       ></zephyr-settings>`;
     }
     if (this.view === "stroom") {
@@ -1197,9 +1212,14 @@ export class ZephyrPanel extends LitElement {
         .view=${this.stroomView}
         .base=${this.base}
         .sign=${this.signPath}
+        .states=${this.hass?.states}
         .uiLang=${this.uiLang}
         .locale=${this.locale}
         .timeZone=${this.timeZone}
+        @zephyr-open-settings=${(e: CustomEvent<string>) => {
+          this.openGroup = e.detail;
+          this.show("settings");
+        }}
       ></zephyr-stroom>`;
     }
     if (this.view === "savings") {

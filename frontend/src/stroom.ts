@@ -267,11 +267,27 @@ export function aircoExcludedToday(devices: HouseDevice[]): number | null {
   return total;
 }
 
-/** Name of a consumer: its own name, or the kind's text. */
+/** A name that is really an entity id (``sensor.energy_socket_vermogen``): no name given yet. */
+export function looksLikeEntity(name: string | null | undefined): boolean {
+  return !!name && /^[a-z_]+\.[a-z0-9_]+$/.test(name);
+}
+
+/** Where its name is set: an appliance in *Apparaten*, a large consumer in *Grote verbruikers*. */
+export function nameGroup(d: HouseDevice): "house" | "corrections" {
+  return d.kind === "airco" ||
+    d.excluded_w !== undefined ||
+    d.today_excluded_kwh !== undefined
+    ? "corrections"
+    : "house";
+}
+
+/** Name of a consumer: its own name, or the kind's text. An entity id as name shows as its friendly name. */
 export function deviceName(
   d: HouseDevice,
   tr: (key: string) => string,
+  friendly?: (entityId: string) => string | undefined,
 ): string {
+  if (looksLikeEntity(d.name)) return friendly?.(d.name!) ?? d.name!;
   // A large consumer of the kind "other" is a *Verbruiker*; an appliance of that kind an *Apparaat*.
   if (
     d.name == null &&
@@ -402,6 +418,26 @@ export class ZephyrStroom extends LitElement {
   /** URL of the panel's files (the house picture). */
   @property() base = "";
   @property({ attribute: false }) sign?: (path: string) => Promise<string>;
+  /** HA states, for the friendly name of a consumer named after its entity id. */
+  @property({ attribute: false }) states?: Record<
+    string,
+    { attributes: Record<string, unknown> }
+  >;
+
+  private friendly = (id: string): string | undefined => {
+    const n = this.states?.[id]?.attributes.friendly_name;
+    return typeof n === "string" && n ? n : undefined;
+  };
+
+  private openName(d: HouseDevice): void {
+    this.dispatchEvent(
+      new CustomEvent("zephyr-open-settings", {
+        detail: nameGroup(d),
+        bubbles: true,
+        composed: true,
+      }),
+    );
+  }
 
   private tr(
     key: string,
@@ -822,8 +858,24 @@ export class ZephyrStroom extends LitElement {
       ${rows.map(
         (r) =>
           html`<div class="route dev">
-              <span
-                >${r.device ? deviceName(r.device, tr) : this.tr("stroom.rest")}${
+              <span class="dname"
+                ><span
+                  class="nm"
+                  title=${r.device ? deviceName(r.device, tr, this.friendly) : nothing}
+                  >${r.device ? deviceName(r.device, tr, this.friendly) : this.tr("stroom.rest")}</span
+                >${
+                  r.device
+                    ? html`<button
+                        type="button"
+                        class="pen"
+                        title=${this.tr(looksLikeEntity(r.device.name) ? "stroom.give_name" : "stroom.rename")}
+                        aria-label=${this.tr(looksLikeEntity(r.device.name) ? "stroom.give_name" : "stroom.rename")}
+                        @click=${() => this.openName(r.device!)}
+                      >
+                        ✎
+                      </button>`
+                    : nothing
+                }${
                   !!r.device && aircoPending(this.now?.excluded, r.device.id)
                     ? html` <i
                         class="soon"
@@ -1149,7 +1201,48 @@ export class ZephyrStroom extends LitElement {
       background: var(--z-charge);
     }
     .route.dev {
-      grid-template-columns: 150px minmax(0, 1fr) 70px;
+      grid-template-columns: minmax(0, 190px) minmax(0, 1fr) 70px;
+    }
+    /* OPDRACHT-naam-apparaten-wijzigen §4: a long name is cut off, never under the bar. */
+    .dname {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      min-width: 0;
+    }
+    .dname .nm {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .dname .live,
+    .dname .soon {
+      flex: none;
+    }
+    .pen {
+      flex: none;
+      padding: 0 2px;
+      border: 0;
+      background: none;
+      color: var(--z-muted);
+      font: inherit;
+      font-size: 12px;
+      cursor: pointer;
+      opacity: 0.6;
+    }
+    .pen:hover,
+    .pen:focus-visible {
+      opacity: 1;
+      color: var(--z-text);
+    }
+    @media (max-width: 520px) {
+      .route.dev {
+        grid-template-columns: minmax(0, 1fr) 70px;
+      }
+      .route.dev .dname {
+        grid-column: 1 / -1;
+      }
     }
     /* A shared meter: one row, and underneath per unit its climate state. */
     .units {
