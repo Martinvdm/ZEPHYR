@@ -273,3 +273,21 @@ def test_runs_not_counted_stay_out_of_the_profile() -> None:
     assert learned_profile([good, good, bad, bad]) is None  # two counted runs: not enough
     profile = learned_profile([good, good, good, bad])
     assert profile is not None and profile_kwh(profile) == pytest.approx(0.8, abs=0.01)
+
+
+def test_solar_share_is_the_part_the_expected_solar_covers() -> None:
+    """OPDRACHT-zephyr-api-appliance-plan §1a: a run of 1 kWh in an hour with 0.5 kWh solar left
+    over after the house: half from the sun; the run after it gets only what is left."""
+    from datetime import UTC
+
+    from zephyr_core.appliances import PlannedRun
+    from zephyr_core.forecast_plan import HorizonSlot, solar_shares
+
+    t0 = datetime(2026, 6, 1, 10, tzinfo=UTC)
+    slots = [HorizonSlot(t0 + timedelta(minutes=15 * i), 0.1, 0.3, 0.05, 0.1, 0.225, False) for i in range(8)]
+    profile = [1000.0] * 60  # 1 kWh in an hour
+    first = PlannedRun("a", t0, t0 + timedelta(hours=2), best_start=t0)
+    second = PlannedRun("b", t0, t0 + timedelta(hours=2), best_start=t0)
+    solar_shares(slots, [first, second], {"a": profile, "b": profile})
+    assert first.details["solar_share"] == 0.5  # 4 × 0.125 kWh of 1 kWh
+    assert second.details["solar_share"] == 0.0

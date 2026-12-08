@@ -24,7 +24,7 @@ from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta, tzinfo
 from typing import Any, Final
 
-from .appliances import PlannedRun, place_runs
+from .appliances import OTHER, PlannedRun, default_profile, place_runs, quarter_energy
 from .battery_model import NO_THRESHOLDS, Thresholds
 from .planner import Action, Battery, GridLimit, Plan, PlannerSettings, Slot, Step, plan, step
 from .price_window import PriceSlot, parse_nordpool_raw
@@ -757,4 +757,25 @@ def plan_appliances(
         beyond = sum(kwh for start, kwh in extra.items() if start >= end)
         return result.cost - left * end_value + beyond * slots[-1].buy
 
-    return place_runs(runs, profiles, now, cost)
+    extra = place_runs(runs, profiles, now, cost)
+    solar_shares(slots, runs, profiles)
+    return extra
+
+
+def solar_shares(slots: Sequence[HorizonSlot], runs: Sequence[PlannedRun], profiles: Mapping[str, Sequence[float]]) -> None:
+    """``details["solar_share"]`` of every placed run (OPDRACHT-zephyr-api-appliance-plan §1a):
+    the part of its use the expected solar covers, after the house and the loads the battery
+    does not feed; runs earlier in the day take the solar first. An estimate (0–1)."""
+    surplus = {s.start: max(0.0, s.solar_kwh - s.load_kwh - s.excluded_kwh) for s in slots}
+    placed = sorted((r for r in runs if r.start is not None), key=lambda r: r.start or r.window_start)
+    for run in placed:
+        assert run.start is not None
+        energy = quarter_energy(profiles.get(run.appliance) or default_profile(OTHER), run.start)
+        total = sum(energy.values())
+        covered = 0.0
+        for quarter, kwh in energy.items():
+            use = min(kwh, surplus.get(quarter, 0.0))
+            if use > 0:
+                surplus[quarter] -= use
+                covered += use
+        run.details["solar_share"] = round(covered / total, 2) if total > 0 else None

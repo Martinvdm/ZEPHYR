@@ -28,6 +28,7 @@ from .const import (
     CONF_APPLIANCE_POWER,
     CONF_APPLIANCE_UNTIL,
     DOMAIN,
+    EVENT_APPLIANCE_PLAN_CHANGED,
     EVENT_APPLIANCE_START,
     LOGGER,
     SUBENTRY_APPLIANCE,
@@ -197,6 +198,8 @@ class ApplianceManager:
         self._running: dict[str, bool | None] = {}
         self._scanned: dict[str, str] = {}
         """Per appliance the plug whose recorder history was read (OPDRACHT-snelle-opstart §3)."""
+        self._fired: dict[str, tuple[Any, ...]] = {}
+        """Per appliance what the last ``zephyr_appliance_plan_changed`` said."""
         """Goes up with every change, so the panel knows when to fetch again."""
 
     # --- start, store ------------------------------------------------------------------
@@ -274,6 +277,7 @@ class ApplianceManager:
 
     def _changed(self, replan: bool = True) -> None:
         self.revision += 1
+        self._fire_plan_changed()
         for listener in list(self._listeners):
             listener()
         if replan and self._on_change is not None:
@@ -478,7 +482,25 @@ class ApplianceManager:
         """Announce runs; the window is the appliance's standard one unless given."""
         appliance = self.appliances[appliance_id]
         now = dt_util.now()
-        start, end = appliance.window(now)
+        added = self.new_runs(appliance_id, runs, start_after, done_before, fixed_start)
+        self.planned.extend(added)
+        if appliance.kind == WASHER:
+            added += self._dryers_along(appliance_id, now)
+        self._save()
+        self._changed()
+        return added
+
+    def new_runs(
+        self,
+        appliance_id: str,
+        runs: int = 1,
+        start_after: datetime | None = None,
+        done_before: datetime | None = None,
+        fixed_start: datetime | None = None,
+    ) -> list[PlannedRun]:
+        """The runs ``plan`` would announce, not stored (also for a preview)."""
+        appliance = self.appliances[appliance_id]
+        start, end = appliance.window(dt_util.now())
         start = start_after or start
         end = done_before or end
         if fixed_start is not None:
@@ -488,13 +510,66 @@ class ApplianceManager:
             washers = [a.id for a in self.appliances.values() if a.kind == WASHER]
             after = next((w for w in washers if any(p.appliance == w for p in self.planned)), None)
         parts = tuple(appliance.parts) if start_after is None and done_before is None else ()
-        added = [PlannedRun(appliance_id, start, end, fixed_start, after, parts=parts) for _ in range(max(runs, 1))]
-        self.planned.extend(added)
-        if appliance.kind == WASHER:
-            added += self._dryers_along(appliance_id, now)
-        self._save()
-        self._changed()
-        return added
+        return [PlannedRun(appliance_id, start, end, fixed_start, after, parts=parts) for _ in range(max(runs, 1))]
+
+    def run_view(self, run: PlannedRun) -> dict[str, Any]:
+        """A planned run for the contract (OPDRACHT-zephyr-api-appliance-plan §1): its chosen
+        start, finish and costs; ``None`` while the planner has not placed it yet."""
+        appliance = self.appliances.get(run.appliance)
+        start = run.start
+        minutes = run.details.get("minutes")
+        # The fields of contract v1 stay as they were (``appliance`` is the id there); new ones added.
+        view: dict[str, Any] = run.as_dict() | {
+            "appliance_id": run.appliance,
+            "name": appliance.name if appliance is not None else run.appliance,
+            "best_start": None if start is None else start.isoformat(),
+            "finish": None if start is None or not minutes else (start + timedelta(minutes=int(minutes))).isoformat(),
+        }
+        for key in ("cost", "cost_now", "saving", "kwh", "minutes", "solar_share"):
+            view[key] = run.details.get(key) if start is not None else None
+        if run in self.planned:
+            view["index"] = self.planned.index(run)
+        return view
+
+    def contract_list(self) -> list[dict[str, Any]]:
+        """For ``zephyr.get_appliances``: id, name, kind and the profile the planner uses."""
+        out = []
+        for a in self.appliances.values():
+            profile = a.profile()
+            out.append(
+                {
+                    "appliance_id": a.id,
+                    "name": a.name,
+                    "kind": a.kind,
+                    "plug": a.power_entity is not None,
+                    "profile": {"kwh": round(sum(profile) / 60000, 3), "minutes": len(profile), "source": a.profile_source},
+                }
+            )
+        return out
+
+    def plan_response(self) -> dict[str, Any]:
+        """For ``zephyr.get_plan`` → ``appliances``."""
+        return {"planned": [self.run_view(p) for p in self.planned]}
+
+    def _fire_plan_changed(self) -> None:
+        """Event ``zephyr_appliance_plan_changed`` per appliance whose runs moved, changed in cost
+        or went away; not for a calculation that left them as they were, nor for a run that the
+        planner has not placed yet."""
+        for appliance in self.appliances.values():
+            runs = self.runs_of(appliance.id)
+            if any(r.start is None for r in runs):
+                continue
+            key = tuple((r.window_start, r.start, round(float(r.details.get("cost") or 0.0), 2)) for r in runs)
+            if appliance.id not in self._fired and not key:
+                self._fired[appliance.id] = key
+                continue
+            if self._fired.get(appliance.id) == key:
+                continue
+            self._fired[appliance.id] = key
+            self.hass.bus.async_fire(
+                EVENT_APPLIANCE_PLAN_CHANGED,
+                {"appliance": appliance.name, "appliance_id": appliance.id, "planned": [self.run_view(r) for r in runs]},
+            )
 
     def _dryers_along(self, washer_id: str, now: datetime) -> list[PlannedRun]:
         """Dryers set to run after the washing: one run each, after the last wash (none if one is planned)."""
@@ -555,13 +630,16 @@ class ApplianceManager:
 
     def published(self) -> None:
         """The planner placed the runs (best starts set): update the entities."""
-        for run in self.planned:
+        self.full_use(self.planned)
+        self._changed(replan=False)
+
+    def full_use(self, runs: list[PlannedRun]) -> None:
+        for run in runs:
             appliance = self.appliances.get(run.appliance)
             if appliance is not None and not appliance.power_entity and "kwh" in run.details:
                 # Show the run's full use; the plan counted only part of it on top of the profile.
                 run.details["counted_kwh"] = run.details["kwh"]
                 run.details["kwh"] = round(run.details["kwh"] / NO_PLUG_SHARE, 3)
-        self._changed(replan=False)
 
     def by_name(self, name: str) -> Appliance | None:
         lowered = name.strip().lower()

@@ -15,7 +15,7 @@ response_variable: api
 ```
 
 ```json
-{"api_version": 1, "zephyr_version": "0.8.x", "features": ["get_plan", "plan_appliance", "clear_appliance", "appliance_start_event", "plan_flexible", "plan_changed_event", "grid_headroom", "register_load"]}
+{"api_version": 1, "zephyr_version": "0.8.x", "features": ["get_plan", "plan_appliance", "clear_appliance", "appliance_start_event", "plan_flexible", "plan_changed_event", "grid_headroom", "register_load", "list_appliances", "appliance_plan", "appliance_preview"]}
 ```
 
 - `api_version` changes only when something is **removed** or its **meaning changes**. ZEPHYR
@@ -39,6 +39,7 @@ The current plan. Response:
 | `timeline` | per quarter: action, prices (import/export, all-in), solar, consumption, expected state of charge; `excluded` holds loads the batteries do not feed (also the flexible loads) |
 | `flexible` | the flexible loads (feature `plan_flexible`): `{planned_at, loads: {<load>: {blocks, kwh, need_kwh, cost, reachable, request}}}` |
 | `control` | the last `zephyr_control_state` per load (feature `register_load`): `{<load>: {state, power_w, by, at}}` |
+| `appliances` | the planned runs with their chosen start and costs (feature `appliance_plan`): `{planned: [<run>]}`, a run as in the response of `plan_appliance`, plus `index` |
 
 ### `zephyr.plan_appliance` (feature `plan_appliance`)
 Announce runs of a planned appliance (a washer, dryer or dishwasher set up in ZEPHYR). ZEPHYR picks
@@ -52,8 +53,55 @@ the best start(s) together with the batteries.
 | `done_before` | finished by (datetime, optional; otherwise its standard window) |
 | `fixed_start` | start exactly then (datetime, optional): ZEPHYR does not choose, but counts it |
 
-Response: `{"planned": [{"appliance", "window_start", "window_end", "fixed_start", "after", "parts", "signalled_at"}]}`.
-An unknown appliance gives the error `no_appliance`.
+| `preview` | `true`: only calculate (feature `appliance_preview`), see below |
+
+`appliance` may also be the appliance's id (`appliance_id` from `zephyr.get_appliances`); that
+id stays the same when the user renames it.
+
+Response: `{"planned": [<run>]}`. A run has the fields of version 1 — `appliance` (**the id**),
+`window_start`, `window_end`, `fixed_start`, `after`, `parts`, `signalled_at` — and since feature
+`appliance_plan` also:
+
+| Field | |
+|---|---|
+| `appliance_id`, `name` | the id and the name as the user sees it |
+| `best_start` | the chosen start (the fixed start when one was given) |
+| `finish` | `best_start` + `minutes` |
+| `cost` | € the run adds to the plan at that start |
+| `cost_now` | € at the first possible start (now, or the start of its window) |
+| `saving` | `cost_now` − `cost` |
+| `kwh`, `minutes` | the profile the planner used |
+| `solar_share` | 0–1: the part the expected solar covers (an estimate) |
+| `index` | its place in the list of planned runs |
+
+The answer comes after the planner placed the run. Without prices (no plan) the new fields are
+`null`. An unknown appliance gives the error `no_appliance`.
+
+**Preview** (`preview: true`, feature `appliance_preview`): the same answer with `"preview": true`,
+placed on the current plan with the runs already planned — but nothing is stored, no event, no
+change to the batteries' plan. For a dialog where the user moves *not before* / *done by* and sees
+the start and costs at once. Without a plan yet: the error `no_planner`.
+
+### `zephyr.get_appliances` (feature `list_appliances`)
+The planned appliances set up in ZEPHYR:
+
+```json
+{"appliances": [{"appliance_id": "01J…", "name": "Vaatwasser", "kind": "dishwasher", "plug": true,
+  "profile": {"kwh": 1.1, "minutes": 125, "source": "learned"}}]}
+```
+
+`profile.source`: `learned` (from the plug's runs) or `default` (the standard profile of its kind).
+
+### Event `zephyr_appliance_plan_changed` (feature `appliance_plan`)
+When the chosen start or the cost (to the cent) of a planned run of an appliance changes (new
+prices, a new solar forecast), or a run goes away (ran, cleared, expired):
+
+```json
+{"appliance": "Vaatwasser", "appliance_id": "01J…", "planned": [<run>]}
+```
+
+`planned` holds all runs of that appliance still planned (empty when the last one went away). Not
+fired for a calculation that leaves them as they were.
 
 ### `zephyr.clear_appliance` (feature `clear_appliance`)
 `appliance`: removes its announced runs.

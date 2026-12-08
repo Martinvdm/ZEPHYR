@@ -967,6 +967,10 @@
         "fixed_start": {
           "name": "Fixed start",
           "description": "Optional: you start it at this time yourself; ZEPHYR only counts it."
+        },
+        "preview": {
+          "name": "Preview",
+          "description": "Only calculate the start and costs; nothing is planned."
         }
       }
     },
@@ -1083,6 +1087,10 @@
           "description": "The id used with Register a load."
         }
       }
+    },
+    "get_appliances": {
+      "name": "Get appliances",
+      "description": "The planned appliances of ZEPHYR with their id, kind and profile (for other integrations)."
     }
   },
   "device": {

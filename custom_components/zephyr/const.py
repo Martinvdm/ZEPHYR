@@ -226,3 +226,5 @@ def installation_model(language: str) -> str:
 
 EVENT_APPLIANCE_START: Final = "zephyr_appliance_start"
 """B36: the start of a planned run has come (appliance, appliance_id, kind, start, finish, done_before)."""
+EVENT_APPLIANCE_PLAN_CHANGED: Final = "zephyr_appliance_plan_changed"
+"""OPDRACHT-zephyr-api-appliance-plan §1c: the chosen start or cost of a planned run changed, or it went away."""
