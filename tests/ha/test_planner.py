@@ -541,6 +541,9 @@ async def test_actions_recalculate_get_plan_and_reset_profile(
     await _tick(hass, freezer, 10)
     planner = entry.runtime_data.planner
 
+    api = await hass.services.async_call(DOMAIN, "get_api", {}, blocking=True, return_response=True)
+    assert api["api_version"] == 1 and "plan_appliance" in api["features"] and "appliance_start_event" in api["features"]
+    assert api["zephyr_version"]  # the manifest's version
     plan = await hass.services.async_call(DOMAIN, "get_plan", {}, blocking=True, return_response=True)
     assert plan["state"] == "active" and plan["blocks"] and len(plan["timeline"]) > 40
 

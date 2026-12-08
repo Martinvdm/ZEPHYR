@@ -950,6 +950,10 @@
     "measure_small_power": {
       "name": "Klein vermogen meten",
       "description": "Test in ongeveer 10 minuten of de set(s) kleine vermogens halen (150 tot 30 W leveren, 100 en 50 W laden) en stelt het kleinste zinvolle vermogen voor. Alleen in de schaduwmodus; zet eerst een andere regelaar uit. De modus staat tijdens de test op Standby en gaat daarna terug."
+    },
+    "get_api": {
+      "name": "API opvragen",
+      "description": "Geeft de versie en de onderdelen van het contract van ZEPHYR met andere integraties, zoals ZEPHYR Control."
     }
   },
   "device": {
