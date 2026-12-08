@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### 0.8.375 — Settings and Now card: several inverters to curtail
+- Settings → Planner → Curtail: the box *Solar panels and inverters* lists the sets' own panels (fixed, *does not export*) and one card per inverter: name, role (*regulates finely* / *goes off when needed* / *blocks export*), kind (Limit % / On-off / Export limiter), entity and rated power; add, remove, save with one restart.
+- *Inverters may switch off* sits below the list.
+- Now card: while curtailing, a block with the sets and each inverter that is held back (at x % / off).
+- The old switch / power limit / rated power fields and their texts are gone from the panel.
+
 ### 0.8.374 — Afknijpen bij een negatieve prijs met meerdere omvormers
 - Instellingen → Afknijpen krijgt een lijst omvormers: met een vermogensbegrenzing (getal in %, met nominaal vermogen), met een schakelaar (aan/uit), of met een exportbegrenzer-schakelaar (aan = niet terugleveren, zoals de schakelaar van voorheen).
 - De grootste omvormer met een begrenzing regelt fijn op de slimme meter, zoals voorheen. Staat die op 0 % en levert het huis nog terug, dan zet ZEPHYR na een minuut de kleinste omvormer uit, en zo verder. Gaat het huis daarna halen terwijl de begrenzing op 100 % staat, dan gaat de kleinste die uit staat weer aan. Minimaal 5 minuten tussen twee wissels per omvormer.
