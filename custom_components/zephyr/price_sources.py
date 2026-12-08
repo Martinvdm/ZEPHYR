@@ -24,7 +24,7 @@ from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.event import async_call_later, async_track_time_change
 from homeassistant.util import dt as dt_util
 
-from .const import CONF_PRICE_ENTITY, DOMAIN, LOGGER
+from .const import CONF_PRICE_ALL_IN, CONF_PRICE_ENTITY, DOMAIN, LOGGER
 from .core.forecast_plan import market_slots
 from .core.price_source import BARE, UNKNOWN, Verdict, classify, hourly, resolution_minutes
 from .prices import ENERGYZERO, NORDPOOL, async_fetch_day, entsoe_raw, price_state, raw_from_response
@@ -239,6 +239,10 @@ async def async_check(hass: HomeAssistant, entry: ZephyrConfigEntry) -> dict[str
         return None
     if is_supplier(hass, current):
         ir.async_delete_issue(hass, DOMAIN, ISSUE_NOT_BARE)  # all-in by design: ZEPHYR takes it as such
+        return None
+    if entry.options.get(CONF_PRICE_ALL_IN):
+        # Marked all-in by the user: ZEPHYR turns it back into the market price, nothing counts twice.
+        ir.async_delete_issue(hass, DOMAIN, ISSUE_NOT_BARE)
         return None
     found = await async_sources(hass, entry)
     item = next((c for c in found["candidates"] if c["entity"] == current), None)
