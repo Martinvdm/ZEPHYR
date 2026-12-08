@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### 0.8.392 — Omvormertemperatuur als sensor
+- Nieuwe sensor per set: *Omvormertemperatuur* (°C), dezelfde waarde als in het paneel.
+- De sensor *Temperatuur* heet nu *Hoogste accutemperatuur*: het is de warmste accu, niet de omvormer. De entity-id blijft gelijk.
+
 ### 0.8.391 — Settings: no Testing group in the panel
 - The *Testing* group (live after a restart) is no longer shown in the panel. The option itself stays in the Home Assistant options of ZEPHYR.
 
