@@ -3907,15 +3907,8 @@ var z = class extends w {
 		let r = ht(n), i = b` · ${this.tr(`plan.${r}`, { action: this.tr(`plan.fc_action_${n.compare?.action_with ?? "H"}`) })} ·
       <span class="src"
         >${this.tr("plan.fc_source", { name: n.source.name })}</span
-      >`, a = gt(n.slots, t, this.timeZone), o = b`${n.made && (n.run_age_h ?? 0) > 36 ? b`<p class="fcline">
-            ${this.tr("plan.fc_old", {
-			when: `${N(n.made, this.locale, this.timeZone)} ${M(n.made, this.locale, this.timeZone)}`,
-			h: Math.round(n.run_age_h ?? 0)
-		})}
-          </p>` : C}${n.anchor && Math.abs(n.anchor.d) >= .005 ? b`<p class="fcline">
-            ${this.tr("plan.fc_anchor", { d: `${n.anchor.d > 0 ? "+" : "−"}${O(Math.abs(n.anchor.d), this.locale)}` })}
-          </p>` : C}`;
-		return a.length ? b`${o}${a.map((e, t) => b`<p class="fcline">
+      >`, a = gt(n.slots, t, this.timeZone);
+		return a.length ? b`${a.map((e, t) => b`<p class="fcline">
           <b
             >${this.tr("plan.fc_label")}
             ${N(e.max.start, this.locale, this.timeZone)}</b
@@ -3927,9 +3920,8 @@ var z = class extends w {
 			at: M(e.max.start, this.locale, this.timeZone)
 		})}${t === a.length - 1 ? i : C}
         </p>`)}` : b`<p class="fcline">
-          <b>${this.tr("plan.fc_label")}</b>${i}
-        </p>
-        ${o}`;
+        <b>${this.tr("plan.fc_label")}</b>${i}
+      </p>`;
 	}
 	chart(e) {
 		let t = e.length, n = Lt(this.view?.quarters ?? e, this.timeZone), r = Ct(e), i = e.length ? new Date(e[0].start).getTime() : 0, a = e.length ? new Date(e[t - 1].start).getTime() : 0;
@@ -14572,6 +14564,16 @@ var ja = 5, Ma = 3, Z = class extends w {
 	disconnectedCallback() {
 		super.disconnectedCallback(), window.clearInterval(this.spTick);
 	}
+	forecastNow() {
+		let e = this.planForecast;
+		return e?.made ? b`<p class="muted small">
+      ${this.tr("plan.fc_old", {
+			when: `${N(e.made, this.locale, this.timeZone)} ${M(e.made, this.locale, this.timeZone)}`,
+			h: Math.round(e.run_age_h ?? 0)
+		})}
+      ${e.anchor && Math.abs(e.anchor.d) >= .005 ? this.tr("plan.fc_anchor", { d: `${e.anchor.d > 0 ? "+" : "−"}${O(Math.abs(e.anchor.d), this.locale)}` }) : C}
+    </p>` : C;
+	}
 	renderForecast(e) {
 		let t = pa(e), n = da(e), r = n.includes(this.fqDay) ? this.fqDay : n[0] ?? "1", i = (t) => e.sources[t].quality[r], a = (e, t) => e === "rank_corr" ? D(t, this.locale, 2) : e === "cheap_hit" || e === "dear_hit" ? j(t * 100, this.locale) : e === "level_bias" ? `${t > 0 ? "+" : ""}${O(t, this.locale)}` : `€ ${D(t, this.locale, 3)}`, o = (e) => {
 			let t = i(e)?.inside_band_raw, n = i(e)?.inside_band_scaled;
@@ -14631,6 +14633,7 @@ var ja = 5, Ma = 3, Z = class extends w {
 			of: 14
 		})}
             </p>` : C}
+      ${this.forecastNow()}
       ${i(t[0])?.mean_error_anchored != null && !e.anchor_on ? b`<p class="muted small">${this.tr("fq.anchor_hint")}</p>` : C}
       ${c.map((t) => {
 			let n = e.sources[t].suspect_offset;
@@ -16400,7 +16403,7 @@ var ja = 5, Ma = 3, Z = class extends w {
   `;
 	}
 };
-R([T({ attribute: !1 })], Z.prototype, "view", void 0), R([T({ attribute: !1 })], Z.prototype, "uiLang", void 0), R([T()], Z.prototype, "locale", void 0), R([T()], Z.prototype, "timeZone", void 0), R([T({ attribute: !1 })], Z.prototype, "appliances", void 0), R([T({ attribute: !1 })], Z.prototype, "forecast", void 0), R([E()], Z.prototype, "fqDay", void 0), R([E()], Z.prototype, "peakInfo", void 0), R([E()], Z.prototype, "runsOpen", void 0), R([E()], Z.prototype, "kindTip", void 0), R([E()], Z.prototype, "allGapsOpen", void 0), R([E()], Z.prototype, "allExecOpen", void 0), R([T({ type: Boolean })], Z.prototype, "admin", void 0), R([T({ attribute: !1 })], Z.prototype, "download", void 0), R([T({ attribute: !1 })], Z.prototype, "exportCosts", void 0), R([T({ attribute: !1 })], Z.prototype, "refresh", void 0), R([T({ attribute: !1 })], Z.prototype, "planCheck", void 0), R([T({ attribute: !1 })], Z.prototype, "selfUse", void 0), R([T({ attribute: !1 })], Z.prototype, "setNumbers", void 0), R([T({ attribute: !1 })], Z.prototype, "setNames", void 0), R([T({ attribute: !1 })], Z.prototype, "selfUseAct", void 0), R([T({ attribute: !1 })], Z.prototype, "smallPower", void 0), R([T({ attribute: !1 })], Z.prototype, "smallPowerAct", void 0), R([E()], Z.prototype, "spBusy", void 0), R([E()], Z.prototype, "spNow", void 0), R([E()], Z.prototype, "selfBusy", void 0), R([E()], Z.prototype, "selfError", void 0), R([E()], Z.prototype, "busy", void 0), R([E()], Z.prototype, "note", void 0), R([E()], Z.prototype, "dayKind", void 0), R([E()], Z.prototype, "metric", void 0), Z = R([r("zephyr-diagnostics")], Z);
+R([T({ attribute: !1 })], Z.prototype, "view", void 0), R([T({ attribute: !1 })], Z.prototype, "uiLang", void 0), R([T()], Z.prototype, "locale", void 0), R([T()], Z.prototype, "timeZone", void 0), R([T({ attribute: !1 })], Z.prototype, "appliances", void 0), R([T({ attribute: !1 })], Z.prototype, "forecast", void 0), R([T({ attribute: !1 })], Z.prototype, "planForecast", void 0), R([E()], Z.prototype, "fqDay", void 0), R([E()], Z.prototype, "peakInfo", void 0), R([E()], Z.prototype, "runsOpen", void 0), R([E()], Z.prototype, "kindTip", void 0), R([E()], Z.prototype, "allGapsOpen", void 0), R([E()], Z.prototype, "allExecOpen", void 0), R([T({ type: Boolean })], Z.prototype, "admin", void 0), R([T({ attribute: !1 })], Z.prototype, "download", void 0), R([T({ attribute: !1 })], Z.prototype, "exportCosts", void 0), R([T({ attribute: !1 })], Z.prototype, "refresh", void 0), R([T({ attribute: !1 })], Z.prototype, "planCheck", void 0), R([T({ attribute: !1 })], Z.prototype, "selfUse", void 0), R([T({ attribute: !1 })], Z.prototype, "setNumbers", void 0), R([T({ attribute: !1 })], Z.prototype, "setNames", void 0), R([T({ attribute: !1 })], Z.prototype, "selfUseAct", void 0), R([T({ attribute: !1 })], Z.prototype, "smallPower", void 0), R([T({ attribute: !1 })], Z.prototype, "smallPowerAct", void 0), R([E()], Z.prototype, "spBusy", void 0), R([E()], Z.prototype, "spNow", void 0), R([E()], Z.prototype, "selfBusy", void 0), R([E()], Z.prototype, "selfError", void 0), R([E()], Z.prototype, "busy", void 0), R([E()], Z.prototype, "note", void 0), R([E()], Z.prototype, "dayKind", void 0), R([E()], Z.prototype, "metric", void 0), Z = R([r("zephyr-diagnostics")], Z);
 // src/bill.ts
 function Na(e) {
 	return e.fixed_month === null ? "no_fixed" : e.expected === null ? "early" : "full";
@@ -18397,6 +18400,7 @@ var $ = class extends w {
         .exportCosts=${this.exportCosts}
         .refresh=${() => void this.loadEvents()}
         .planCheck=${this.planCheck}
+        .planForecast=${this.planView?.price_forecast}
         .appliances=${this.appliancesView}
         .selfUse=${Ca(this.selfUse, this.now?.live) ? this.selfUse : void 0}
         .setNumbers=${Object.fromEntries((this.setsView?.sets ?? []).map((e) => [e.id, e.number]))}

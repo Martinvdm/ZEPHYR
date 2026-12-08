@@ -1229,6 +1229,7 @@ export class ZephyrPanel extends LitElement {
         .exportCosts=${this.exportCosts}
         .refresh=${() => void this.loadEvents()}
         .planCheck=${this.planCheck}
+        .planForecast=${this.planView?.price_forecast}
         .appliances=${this.appliancesView}
         .selfUse=${selfUseShown(this.selfUse, this.now?.live) ? this.selfUse : undefined}
         .setNumbers=${Object.fromEntries((this.setsView?.sets ?? []).map((s) => [s.id, s.number]))}

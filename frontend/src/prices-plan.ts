@@ -20,7 +20,6 @@ import {
   forecastDays,
   forecastMode,
   forecastPaths,
-  OLD_RUN_H,
   bar,
   currentIndex,
   dayOf,
@@ -413,31 +412,11 @@ export class ZephyrPricesPlan extends LitElement {
         >${this.tr("plan.fc_source", { name: f.source.name })}</span
       >`;
     const days = forecastDays(f.slots, shown, this.timeZone);
-    // §2.6: an old run, and the alignment with the last known prices.
-    const extra = html`${
-      f.made && (f.run_age_h ?? 0) > OLD_RUN_H
-        ? html`<p class="fcline">
-            ${this.tr("plan.fc_old", {
-              when: `${day(f.made, this.locale, this.timeZone)} ${clock(f.made, this.locale, this.timeZone)}`,
-              h: Math.round(f.run_age_h ?? 0),
-            })}
-          </p>`
-        : nothing
-    }${
-      f.anchor && Math.abs(f.anchor.d) >= 0.005
-        ? html`<p class="fcline">
-            ${this.tr("plan.fc_anchor", {
-              d: `${f.anchor.d > 0 ? "+" : "−"}${euro(Math.abs(f.anchor.d), this.locale)}`,
-            })}
-          </p>`
-        : nothing
-    }`;
     if (!days.length)
       return html`<p class="fcline">
-          <b>${this.tr("plan.fc_label")}</b>${tail}
-        </p>
-        ${extra}`;
-    return html`${extra}${days.map(
+        <b>${this.tr("plan.fc_label")}</b>${tail}
+      </p>`;
+    return html`${days.map(
       (d, i) =>
         html`<p class="fcline">
           <b

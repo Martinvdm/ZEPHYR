@@ -3763,15 +3763,8 @@ var J = class extends k {
 		let r = Xe(n), i = w` · ${this.tr(`plan.${r}`, { action: this.tr(`plan.fc_action_${n.compare?.action_with ?? "H"}`) })} ·
       <span class="src"
         >${this.tr("plan.fc_source", { name: n.source.name })}</span
-      >`, a = Ze(n.slots, t, this.timeZone), o = w`${n.made && (n.run_age_h ?? 0) > 36 ? w`<p class="fcline">
-            ${this.tr("plan.fc_old", {
-			when: `${V(n.made, this.locale, this.timeZone)} ${B(n.made, this.locale, this.timeZone)}`,
-			h: Math.round(n.run_age_h ?? 0)
-		})}
-          </p>` : E}${n.anchor && Math.abs(n.anchor.d) >= .005 ? w`<p class="fcline">
-            ${this.tr("plan.fc_anchor", { d: `${n.anchor.d > 0 ? "+" : "−"}${F(Math.abs(n.anchor.d), this.locale)}` })}
-          </p>` : E}`;
-		return a.length ? w`${o}${a.map((e, t) => w`<p class="fcline">
+      >`, a = Ze(n.slots, t, this.timeZone);
+		return a.length ? w`${a.map((e, t) => w`<p class="fcline">
           <b
             >${this.tr("plan.fc_label")}
             ${V(e.max.start, this.locale, this.timeZone)}</b
@@ -3783,9 +3776,8 @@ var J = class extends k {
 			at: B(e.max.start, this.locale, this.timeZone)
 		})}${t === a.length - 1 ? i : E}
         </p>`)}` : w`<p class="fcline">
-          <b>${this.tr("plan.fc_label")}</b>${i}
-        </p>
-        ${o}`;
+        <b>${this.tr("plan.fc_label")}</b>${i}
+      </p>`;
 	}
 	chart(e) {
 		let t = e.length, n = dt(this.view?.quarters ?? e, this.timeZone), r = tt(e), i = e.length ? new Date(e[0].start).getTime() : 0, a = e.length ? new Date(e[t - 1].start).getTime() : 0;

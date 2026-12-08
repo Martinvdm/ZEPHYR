@@ -29,6 +29,7 @@ import {
   type PeakDay,
 } from "./diag";
 import type { AppliancesView, ApplianceItem } from "./appliances";
+import type { PlanView } from "./plan";
 import {
   CHECK_ACTIONS,
   RELAY_CAUSES,
@@ -92,6 +93,8 @@ export class ZephyrDiagnostics extends LitElement {
   @property({ attribute: false }) appliances?: AppliancesView;
   /** OPDRACHT-prijsverwachting §2.6: the quality of the price forecast per source. */
   @property({ attribute: false }) forecast?: ForecastPanelView;
+  /** The forecast the plan uses now: when it was made and the alignment (moved here from the plan). */
+  @property({ attribute: false }) planForecast?: PlanView["price_forecast"];
   @state() private fqDay = "1";
   @state() private peakInfo = false;
   @state() private runsOpen = new Set<string>();
@@ -263,6 +266,25 @@ export class ZephyrDiagnostics extends LitElement {
 
   /** One card that fails must not leave the whole tab empty (bug 04-12: Diagnose went black). */
   /** Card *Prijsvoorspelling*: the measures per source and day ahead, the choice, an offset. */
+  /** The run the plan uses and how much it was moved to the last known prices. */
+  private forecastNow(): TemplateResult | typeof nothing {
+    const f = this.planForecast;
+    if (!f?.made) return nothing;
+    return html`<p class="muted small">
+      ${this.tr("plan.fc_old", {
+        when: `${day(f.made, this.locale, this.timeZone)} ${clock(f.made, this.locale, this.timeZone)}`,
+        h: Math.round(f.run_age_h ?? 0),
+      })}
+      ${
+        f.anchor && Math.abs(f.anchor.d) >= 0.005
+          ? this.tr("plan.fc_anchor", {
+              d: `${f.anchor.d > 0 ? "+" : "−"}${euro(Math.abs(f.anchor.d), this.locale)}`,
+            })
+          : nothing
+      }
+    </p>`;
+  }
+
   private renderForecast(v: ForecastPanelView): TemplateResult {
     const names = shownSources(v);
     const days = daysAhead(v);
@@ -362,6 +384,7 @@ export class ZephyrDiagnostics extends LitElement {
             </p>`
           : nothing
       }
+      ${this.forecastNow()}
       ${
         q(names[0])?.mean_error_anchored != null && !v.anchor_on
           ? html`<p class="muted small">${this.tr("fq.anchor_hint")}</p>`
