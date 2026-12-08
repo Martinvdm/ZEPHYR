@@ -97,7 +97,7 @@ from .core.aircos import (
 )
 from .core.calibration import SetCalibration
 from .core.device_table import min_power_floor, min_power_of
-from .core.engine import DEFAULT_GROUP_FUSE, Mode, SetView, StepResult, ZephyrEngine
+from .core.engine import Mode, SetView, StepResult, ZephyrEngine, fuse_groups, within_groups
 from .core.excluded_load import ExcludedLoad, ExcludedLoads, exclusion_for_controller
 from .core.grid_guard import NOMINAL_V, PhaseReading
 from .core.grid_history import GridHistory
@@ -1132,6 +1132,7 @@ class ZephyrControl:
                 own_max_charge=c.own.max_charge,
                 own_max_deliver=c.own.max_deliver,
                 own_min_soc=c.own.min_soc,
+                fuse_group=c.own.group,
                 cap=self.shortfalls[key].cap() if key in self.shortfalls else None,
                 eta_charge=eta(c.serial, "in"),
                 eta_deliver=eta(c.serial, "out"),
@@ -2053,10 +2054,18 @@ class ZephyrControl:
         views = self._views()
         charge, deliver = self._charge_kw(views), self._deliver_kw(views)
         s = self.engine.settings
-        fuse = s.group_fuse if s.group_fuse is not None else (DEFAULT_GROUP_FUSE if len(views) > 1 else None)
-        if fuse is not None:
-            # The sets' fuse group, both directions, as the engine limits them (netgrens B.4, M7c §6).
-            group = fuse * NOMINAL_V * s.fuse_margin / 100 / 1000
+        online = [v for v in views if v.report is not None and v.online]
+        if len(online) > 1:
+            # The sets' circuits, both directions, as the engine limits them (OPDRACHT-groepszekering-per-fase):
+            # per circuit (by phase when nothing is filled in) within its fuse.
+            groups = fuse_groups(online, s.group_fuse, s.fuse_margin)
+            if groups:
+                charges = dict(zip((v.key for v in online), self._reported(online, "charge"), strict=True))
+                delivers = dict(zip((v.key for v in online), self._reported(online, "deliver"), strict=True))
+                charge = min(charge, sum(within_groups(charges, groups).values()) / 1000)
+                deliver = min(deliver, sum(within_groups(delivers, groups).values()) / 1000)
+        elif s.group_fuse is not None:
+            group = s.group_fuse * NOMINAL_V * s.fuse_margin / 100 / 1000  # one set: only a filled-in group fuse
             charge, deliver = min(charge, group), min(deliver, group)
         return charge, deliver
 

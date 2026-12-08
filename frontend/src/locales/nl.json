@@ -778,8 +778,8 @@
       },
       "group_fuse": {
         "label": "Groep van de sets",
-        "help": "Optioneel: de groep (A) waarop de sets samen zitten, bijv. 16. Leeg = geen grens.",
-        "more": "De sets samen laden en leveren dan niet meer dan groep × 230 V × marge (16 A: ongeveer 3,3 kW)."
+        "help": "Leeg: per fase een groep van 16 A (sets op verschillende fasen zitten nooit op één groep). Ingevuld zonder groep per set: alle sets samen op één groep van zoveel A.",
+        "more": "Geef je de sets bij Sets een groep (A–D), dan delen de sets in dezelfde groep hun zekering, en is dit getal de zekering per groep. Sets met een onbekende fase tellen samen als één groep. Per groep laden en leveren de sets samen niet meer dan groep × 230 V × marge (16 A: ongeveer 3,7 kW bij 100 %)."
       },
       "p1_l1_current_entity": {
         "label": "Stroom fase L1",

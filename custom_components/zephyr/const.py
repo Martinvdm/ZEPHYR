@@ -27,6 +27,8 @@ CONF_SET_MAX_CHARGE: Final = "max_charge"
 CONF_SET_MAX_DELIVER: Final = "max_deliver"
 """Own maximum per set (W), below the device's own; absent = the device's."""
 CONF_SET_MIN_SOC: Final = "min_soc"
+CONF_SET_GROUP: Final = "fuse_group"
+"""OPDRACHT-groepszekering-per-fase §2: the circuit (A–D) of a set; sets in one group share its fuse."""
 """Own minimum SOC per set (%, B24): only above the general one; the set counts as empty there."""
 SET_NAME_MAX: Final = 30
 CONF_PRODUCT: Final = "product"

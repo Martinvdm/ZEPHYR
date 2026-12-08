@@ -239,6 +239,8 @@ class SetView:
     calibrating: bool = False
     """The set calibrates itself (``socStatus`` 1, at most ``SET_CALIBRATION_MAX``): it does not
     deliver until it is done; charging stays allowed."""
+    fuse_group: str | None = None
+    """OPDRACHT-groepszekering-per-fase §2: the circuit (group) the user put this set on; None: by phase."""
     cap: tuple[int, float] | None = None
     """OPDRACHT-set-vermogen-temperatuur: during a shortfall (+1 charging, −1 delivering) the W
     the set can do now; the controller and the distributor do not ask more."""
@@ -315,6 +317,76 @@ FIXED_GRID_MARGIN_W = 500
 PROBES_FOR_NOTICE = 5
 """Probes the meter answered in 24 h before the diagnostics say it reports a change only."""
 DEFAULT_GROUP_FUSE = 16.0
+"""OPDRACHT-groepszekering-per-fase: a circuit is at least 16 A (3,680 W) unless the user says otherwise."""
+
+
+@dataclass(frozen=True, slots=True)
+class FuseGroup:
+    """Sets on one circuit and the W they may do together (both directions)."""
+
+    name: str
+    """``group:A`` (the user's), ``phase:L1``, ``phase:?`` (unknown phase) or ``all`` (``group_fuse``)."""
+    keys: tuple[str, ...]
+    fuse_a: float
+    cap_w: float
+    default: bool
+    """True: 16 A because nothing was filled in."""
+
+    def view(self, numbers: Mapping[str, int]) -> dict[str, Any]:
+        return {
+            "name": self.name,
+            "sets": sorted(numbers[k] for k in self.keys if k in numbers),
+            "fuse_a": self.fuse_a,
+            "cap_w": round(self.cap_w),
+            "default": self.default,
+        }
+
+
+def fuse_groups(views: Sequence[SetView], group_fuse: float | None, margin: float) -> list[FuseGroup]:
+    """The circuits the sets share (OPDRACHT-groepszekering-per-fase).
+
+    - Sets the user put in a group (``fuse_group``) share that group;
+    - otherwise sets on the same phase share one (sets on different phases never share a
+      circuit), and the sets with an unknown phase together, as before;
+    - ``group_fuse`` filled in and no groups per set: all sets on one circuit (as before);
+      with groups per set it is the fuse of each group.
+
+    Without ``group_fuse`` a circuit is 16 A, and only a circuit with more than one set is
+    limited (one set alone stays below it)."""
+    if not views:
+        return []
+    fuse = group_fuse if group_fuse is not None else DEFAULT_GROUP_FUSE
+    cap = fuse * NOMINAL_V * margin / 100
+    default = group_fuse is None
+    if group_fuse is not None and not any(v.fuse_group for v in views):
+        return [FuseGroup("all", tuple(v.key for v in views), fuse, cap, False)]
+    buckets: dict[str, list[str]] = {}
+    for v in views:
+        buckets.setdefault(_circuit(v), []).append(v.key)
+    return [FuseGroup(name, tuple(keys), fuse, cap, default) for name, keys in buckets.items() if len(keys) > 1 or not default]
+
+
+def _circuit(v: SetView) -> str:
+    if v.fuse_group:
+        return f"group:{v.fuse_group}"
+    return f"phase:{v.phase}" if v.phase in ("L1", "L2", "L3") else "phase:?"
+
+
+def within_groups(limits: Mapping[str, float], groups: Sequence[FuseGroup]) -> dict[str, float]:
+    """Per set its limit within its circuit: a circuit's cap shared by the members' limits."""
+    out = dict(limits)
+    for g in groups:
+        members = [k for k in g.keys if k in out]
+        total = sum(max(0.0, out[k]) for k in members)
+        if total > g.cap_w > 0:
+            for k in members:
+                out[k] = max(0.0, out[k]) * g.cap_w / total
+        elif g.cap_w <= 0:
+            for k in members:
+                out[k] = 0.0
+    return out
+
+
 """A (M7c §6): the sets' group when *Groep van de sets* is empty and there is more than one set."""
 ADOPT_IDLE_W = 50
 """|W| below which a set going live counts as standing still."""
@@ -1215,18 +1287,23 @@ class ZephyrEngine:
             # and for charging without the room the set's own solar takes.
             parts = [(v, self._limits(v, blocked)) for v in self._group]
             usable_parts = [(v, p) for v, p in parts if not self.distributor.blocked(v.key, self._now)]
-            charge = sum(max(0.0, p[0] - (v.report.solar_power if v.report is not None else 0.0)) for v, p in usable_parts)
-            deliver = sum(p[1] for _, p in usable_parts)
+            groups = self._fuse_groups()
+            # The sets share circuits (B16): per circuit together within fuse × 230 V × margin, both
+            # ways; by phase when nothing is filled in (OPDRACHT-groepszekering-per-fase).
+            charges = within_groups(
+                {v.key: max(0.0, p[0] - (v.report.solar_power if v.report is not None else 0.0)) for v, p in usable_parts}, groups
+            )
+            delivers = within_groups({v.key: p[1] for v, p in usable_parts}, groups)
+            charge, deliver = sum(charges.values()), sum(delivers.values())
             why = next((p[2] for _, p in parts if p[2] is not None), None) if charge <= 0 or deliver <= 0 else None
         if s.max_charge_power is not None:
             charge = min(charge, float(s.max_charge_power))
         if s.max_deliver_power is not None:
             deliver = min(deliver, float(s.max_deliver_power))
-        group = self._group_cap()
-        if group is not None:
-            # The sets share one circuit (B16): together within group × 230 V × margin, both ways.
-            # M7c §6: empty with more than one set = 16 A.
-            charge, deliver = min(charge, group), min(deliver, group)
+        if self._group is None:
+            group = self._group_cap()
+            if group is not None:
+                charge, deliver = min(charge, group), min(deliver, group)  # one set: only a filled-in group fuse
         return charge, deliver, why
 
     def _p1_fixed(self, now: float, p1_age: float, report_age: float | None, usable: Sequence[SetView]) -> tuple[int, Reason] | None:
@@ -1319,11 +1396,20 @@ class ZephyrEngine:
                 times.append(t)
         return max(times) if times else None
 
-    def _group_cap(self) -> float | None:
-        """W the sets may do together on their group (``group_fuse``, 16 A with several sets)."""
+    def _fuse_groups(self) -> list[FuseGroup]:
+        """The circuits of the sets the distributor shares over (none with one set)."""
         s = self.settings
-        fuse = s.group_fuse if s.group_fuse is not None else (DEFAULT_GROUP_FUSE if self._group is not None else None)
-        return None if fuse is None else fuse * NOMINAL_V * s.fuse_margin / 100
+        return fuse_groups(self._group or [], s.group_fuse, s.fuse_margin)
+
+    def _group_cap(self) -> float | None:
+        """W one set alone may do (only a filled-in ``group_fuse``); with more sets see ``_fuse_groups``."""
+        s = self.settings
+        return None if s.group_fuse is None else s.group_fuse * NOMINAL_V * s.fuse_margin / 100
+
+    def fuse_view(self) -> list[dict[str, Any]]:
+        """For the panel: the circuits that limit the sets now (why *Samen* asks less than the sets can)."""
+        numbers = {v.key: v.number for v in self._group or []}
+        return [g.view(numbers) for g in self._fuse_groups()]
 
     def _all_full(self, primary: SetView) -> bool:
         return all(self._sets[v.key].full for v in self._group or [primary])
@@ -1550,12 +1636,27 @@ class ZephyrEngine:
         """Share ``total`` over the sets: in shadow mode the twins follow their own setpoint (M7b),
         live the sets get it with their measured power as input (M7c)."""
         views: list[DistSet] = []
+        circuits = fuse_groups(group, self.settings.group_fuse, self.settings.fuse_margin) if len(group) > 1 else []
+        in_group = {k for g in circuits for k in g.keys}
+        charges: dict[str, float] = {}
+        delivers: dict[str, float] = {}
+        for v in group:
+            if v.key in in_group and v.report is not None:
+                c, d, _ = self._limits(v, blocked)
+                charges[v.key] = max(0.0, c - max(v.report.solar_power, 0.0))  # AC from the grid
+                delivers[v.key] = d
+        group_charge = within_groups(charges, circuits)
+        group_deliver = within_groups(delivers, circuits)
         for v in group:
             r = v.report
             assert r is not None
             charge, deliver, _ = self._limits(v, blocked)
             if v.key in self._set_caps:
                 charge = min(charge, self._set_caps[v.key])  # §7.3: the share of its phase's cap
+            if v.key in group_charge:
+                # OPDRACHT-groepszekering-per-fase: its share of its circuit.
+                charge = min(charge, group_charge[v.key] + max(r.solar_power, 0.0))
+                deliver = min(deliver, group_deliver[v.key])
             views.append(
                 DistSet(
                     key=v.key,
@@ -1581,9 +1682,12 @@ class ZephyrEngine:
         else:
             how = NORMAL
         shadow = self._twins is not None
-        result = self.distributor.step(
-            now, total, views, how, real=self._real_power if shadow else None, follow=shadow, cap=self._group_cap()
-        )
+        cap = self._group_cap() if len(group) <= 1 else None
+        if circuits:
+            direction = 1 if total > 0 else -1
+            loose = sum(d.max_charge if direction > 0 else d.max_deliver for d in views if d.key not in in_group)
+            cap = loose + sum((group_charge if direction > 0 else group_deliver).values())
+        result = self.distributor.step(now, total, views, how, real=self._real_power if shadow else None, follow=shadow, cap=cap)
         reports = {v.key: self._real_reports.get(v.key, v.report) for v in group} if shadow else {v.key: v.report for v in group}
         for key in result.adopted:
             # Taken over as it runs: no start, no command for what it already does (SPEC §7.2).

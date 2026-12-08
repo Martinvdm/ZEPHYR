@@ -778,8 +778,8 @@
       },
       "group_fuse": {
         "label": "Circuit of the sets",
-        "help": "Optional: the circuit (A) the sets share, e.g. 16. Empty = no limit.",
-        "more": "The sets together then charge and deliver no more than circuit × 230 V × margin (16 A: about 3.3 kW)."
+        "help": "Empty: one 16 A circuit per phase (sets on different phases never share a circuit). Filled in without a group per set: all sets together on one circuit of that many A.",
+        "more": "When you give the sets a group (A–D) under Sets, the sets in the same group share its fuse, and this number is the fuse of each group. Sets with an unknown phase count as one group. Per group the sets together charge and deliver no more than circuit × 230 V × margin (16 A: about 3.7 kW at 100 %)."
       },
       "p1_l1_current_entity": {
         "label": "Current phase L1",
