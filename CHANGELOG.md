@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### 0.8.382 — Flexibel verbruik: een blok dat loopt, loopt door
+SPEC-zephyr-control §4.2.4.
+- Een nieuw plan verschuift een blok dat al bezig is (bijvoorbeeld de auto die laadt) alleen als dat minstens € 0,05 goedkoper is en evenveel haalt. Zo gaat een laadpaal niet aan en uit voor een paar cent.
+- Een verbruiker die niet onderbroken mag worden, loopt altijd door tot het eind van zijn blok.
+
 ### 0.8.381 — Netruimte en zonoverschot als sensor
 SPEC-zephyr-control Z4.
 - `sensor.zephyr_grid_headroom`: hoeveel er nu nog van het net bij mag binnen de hoofdzekering (per fase), de maximale netafname en het piekdoel, na het huis en de accu's. Per fase als attribuut.
