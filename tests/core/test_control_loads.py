@@ -6,8 +6,8 @@ from datetime import UTC, datetime
 
 import pytest
 
-from custom_components.zephyr.core.aircos import aircos_from_options
-from custom_components.zephyr.core.control_loads import (
+from zephyr_core.aircos import aircos_from_options
+from zephyr_core.control_loads import (
     BY_CONTROL,
     ControlStates,
     LoadError,
