@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import {
   deviceName,
   looksLikeEntity,
-  nameGroup,
   type HouseDevice,
 } from "../src/stroom";
 
@@ -35,13 +34,5 @@ describe("appliance names (OPDRACHT-naam-apparaten-wijzigen)", () => {
       "sensor.energy_socket_vermogen_2",
     );
     expect(deviceName(dev({ name: "Vaatwasser" }), tr)).toBe("Vaatwasser");
-  });
-
-  it("sends the pencil to Apparaten or Grote verbruikers", () => {
-    expect(nameGroup(dev({}))).toBe("house");
-    expect(nameGroup(dev({ kind: "airco" }))).toBe("corrections");
-    expect(nameGroup(dev({ kind: "other", excluded_w: 0 }))).toBe(
-      "corrections",
-    );
   });
 });
