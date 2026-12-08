@@ -21,6 +21,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers import translation
 from homeassistant.helpers.typing import ConfigType
+from homeassistant.util import dt as dt_util
 
 from .const import (
     CONF_CURTAIL_INVERTERS,
@@ -95,6 +96,8 @@ class ZephyrRuntime:
     energy: EnergyRecorder | None = None
     curtail: CurtailManager | None = None
     appliances: ApplianceManager | None = None
+    flexible: Any = None
+    """Flexible loads (``flexible.FlexibleManager``, SPEC-zephyr-control Z2)."""
     prices: CoreNordPool | None = None
     """Prices from HA's own Nord Pool integration, when the price sensor is one of its sensors."""
     house: StroomDevices | None = None
@@ -137,6 +140,20 @@ SERVICE_EXPORT_COSTS = "export_costs"
 EXPORT_COSTS_SCHEMA = vol.Schema({vol.Optional("start"): cv.date, vol.Optional("end"): cv.date})
 
 SERVICE_RECALCULATE = "recalculate"
+PLAN_FLEXIBLE_SCHEMA = vol.Schema(
+    {
+        vol.Required("load"): vol.All(cv.string, vol.Length(min=1, max=64)),
+        vol.Required("energy_kwh"): vol.All(vol.Coerce(float), vol.Range(min=0, max=200)),
+        vol.Required("deadline"): cv.datetime,
+        vol.Required("max_w"): vol.All(vol.Coerce(float), vol.Range(min=0, max=50000)),
+        vol.Optional("min_w", default=0): vol.All(vol.Coerce(float), vol.Range(min=0, max=50000)),
+        vol.Optional("earliest"): cv.datetime,
+        vol.Optional("step_w", default=0): vol.All(vol.Coerce(float), vol.Range(min=0, max=50000)),
+        vol.Optional("interruptible", default=True): cv.boolean,
+        vol.Optional("min_block_min", default=15): vol.All(vol.Coerce(int), vol.Range(min=15, max=240)),
+        vol.Optional("source", default="any"): vol.In(["any", "solar_only"]),
+    }
+)
 PLAN_APPLIANCE_SCHEMA = vol.Schema(
     {
         vol.Required("appliance"): cv.string,
@@ -152,7 +169,7 @@ SERVICE_GET_PLAN = "get_plan"
 API_VERSION = 1
 """The contract with other integrations (docs/API.md). A new field is no new version; removing or
 changing the meaning of one is (with a period in which the old version is still served)."""
-API_FEATURES = ("get_plan", "plan_appliance", "clear_appliance", "appliance_start_event")
+API_FEATURES = ("get_plan", "plan_appliance", "clear_appliance", "appliance_start_event", "plan_flexible")
 """What this ZEPHYR offers under ``API_VERSION``; new parts of the contract add a feature."""
 
 
@@ -279,6 +296,56 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         DOMAIN, "plan_appliance", plan_appliance, schema=PLAN_APPLIANCE_SCHEMA, supports_response=SupportsResponse.OPTIONAL
     )
     hass.services.async_register(DOMAIN, "clear_appliance", clear_appliance, schema=vol.Schema({vol.Required("appliance"): cv.string}))
+
+    def _flexible() -> tuple[Any, Any]:
+        for entry in hass.config_entries.async_loaded_entries(DOMAIN):
+            if entry.runtime_data.flexible is not None and entry.runtime_data.planner is not None:
+                return entry.runtime_data.flexible, entry.runtime_data.planner
+        raise ServiceValidationError(translation_domain=DOMAIN, translation_key="no_planner")
+
+    async def plan_flexible(call: ServiceCall) -> ServiceResponse:
+        """SPEC-zephyr-control Z2: an amount of energy before a deadline; the answer is its placement."""
+        from .core.flexible import FlexRequest
+
+        manager, planner = _flexible()
+        now = dt_util.utcnow()
+        deadline = dt_util.as_utc(call.data["deadline"])
+        earliest = dt_util.as_utc(call.data["earliest"]) if call.data.get("earliest") else None
+        if deadline <= now:
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="deadline_past")
+        min_w = float(call.data.get("min_w", 0))
+        max_w = float(call.data["max_w"])
+        if min_w > max_w:
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="min_above_max")
+        req = FlexRequest(
+            load=call.data["load"],
+            energy_kwh=float(call.data["energy_kwh"]),
+            deadline=deadline,
+            max_w=max_w,
+            min_w=min_w,
+            earliest=earliest,
+            step_w=float(call.data.get("step_w", 0)),
+            interruptible=bool(call.data.get("interruptible", True)),
+            min_block_min=int(call.data.get("min_block_min", 15)),
+            source=call.data.get("source", "any"),
+        )
+        manager.request(req)
+        await planner.async_wait()
+        plan = manager.plans.get(req.load)
+        return (
+            plan.as_dict()
+            if plan is not None
+            else {"load": req.load, "blocks": [], "kwh": 0.0, "need_kwh": req.energy_kwh, "cost": 0.0, "reachable": False}
+        )
+
+    async def clear_flexible(call: ServiceCall) -> None:
+        manager, _planner = _flexible()
+        manager.clear(call.data["load"])
+
+    hass.services.async_register(
+        DOMAIN, "plan_flexible", plan_flexible, schema=PLAN_FLEXIBLE_SCHEMA, supports_response=SupportsResponse.OPTIONAL
+    )
+    hass.services.async_register(DOMAIN, "clear_flexible", clear_flexible, schema=vol.Schema({vol.Required("load"): cv.string}))
     from .websocket_api import async_setup as async_setup_websocket
 
     async_setup_websocket(hass)
@@ -422,6 +489,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: ZephyrConfigEntry) -> bo
         await runtime.appliances.async_start(runtime.planner.async_request if runtime.planner is not None else lambda: None)
     )
     lap("appliances")
+    from .flexible import FlexibleManager
+
+    runtime.flexible = FlexibleManager(hass, entry.entry_id)
+    entry.async_on_unload(
+        await runtime.flexible.async_start(lambda: runtime.planner.async_request("settings") if runtime.planner is not None else None)
+    )
     from .stroom_devices import StroomDevices
 
     runtime.house = StroomDevices(hass, entry.entry_id, runtime)

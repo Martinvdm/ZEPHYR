@@ -862,6 +862,12 @@
     },
     "small_power_no_sets": {
       "message": "Geen set online."
+    },
+    "deadline_past": {
+      "message": "Het tijdstip ligt in het verleden."
+    },
+    "min_above_max": {
+      "message": "Het minimale vermogen is hoger dan het maximale."
     }
   },
   "services": {
@@ -954,6 +960,62 @@
     "get_api": {
       "name": "API opvragen",
       "description": "Geeft de versie en de onderdelen van het contract van ZEPHYR met andere integraties, zoals ZEPHYR Control."
+    },
+    "plan_flexible": {
+      "name": "Flexibel verbruik plannen",
+      "description": "Een hoeveelheid energie vóór een tijdstip (laadpaal, warmtepompbuffer, boiler): ZEPHYR zet het in de goedkoopste kwartieren binnen de netruimte, samen met de accu’s, die het niet voeden. Geeft de blokken, de kWh, de kosten en of het gehaald wordt.",
+      "fields": {
+        "load": {
+          "name": "Verbruiker",
+          "description": "Een id van de verbruiker (één aanvraag per verbruiker; een nieuwe vervangt hem)."
+        },
+        "energy_kwh": {
+          "name": "Energie",
+          "description": "Benodigde kWh."
+        },
+        "deadline": {
+          "name": "Klaar om",
+          "description": "Wanneer de energie er moet zijn."
+        },
+        "max_w": {
+          "name": "Maximaal vermogen",
+          "description": "Wat de verbruiker hoogstens mag trekken (W)."
+        },
+        "min_w": {
+          "name": "Minimaal vermogen",
+          "description": "Hieronder draait hij niet (W), bijv. 6 A bij een laadpaal."
+        },
+        "earliest": {
+          "name": "Niet voor",
+          "description": "Niet vóór dit moment."
+        },
+        "step_w": {
+          "name": "Stap",
+          "description": "Het vermogen in stappen van zoveel W boven het minimum (bijv. 1 A × fasen × 230 V)."
+        },
+        "interruptible": {
+          "name": "Onderbreekbaar",
+          "description": "Uit: één aaneengesloten blok."
+        },
+        "min_block_min": {
+          "name": "Kortste blok",
+          "description": "Minuten dat een blok minstens duurt (minder starten en stoppen)."
+        },
+        "source": {
+          "name": "Bron",
+          "description": "any: net en zon; solar_only: alleen zon die over is."
+        }
+      }
+    },
+    "clear_flexible": {
+      "name": "Flexibel verbruik wissen",
+      "description": "Haalt de aanvraag van een flexibele verbruiker weg.",
+      "fields": {
+        "load": {
+          "name": "Verbruiker",
+          "description": "Het id van Flexibel verbruik plannen."
+        }
+      }
     }
   },
   "device": {

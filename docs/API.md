@@ -15,7 +15,7 @@ response_variable: api
 ```
 
 ```json
-{"api_version": 1, "zephyr_version": "0.8.x", "features": ["get_plan", "plan_appliance", "clear_appliance", "appliance_start_event"]}
+{"api_version": 1, "zephyr_version": "0.8.x", "features": ["get_plan", "plan_appliance", "clear_appliance", "appliance_start_event", "plan_flexible"]}
 ```
 
 - `api_version` changes only when something is **removed** or its **meaning changes**. ZEPHYR
@@ -36,7 +36,8 @@ The current plan. Response:
 | `calculated_at` | when it was calculated (ISO 8601, UTC) |
 | `summary` | the plan's figures (costs, savings, energy per direction) |
 | `blocks` | the plan in blocks of the same action: `start`, `end`, `action`, power and reason |
-| `timeline` | per quarter: action, prices (import/export, all-in), solar, consumption, expected state of charge |
+| `timeline` | per quarter: action, prices (import/export, all-in), solar, consumption, expected state of charge; `excluded` holds loads the batteries do not feed (also the flexible loads) |
+| `flexible` | the flexible loads (feature `plan_flexible`): `{planned_at, loads: {<load>: {blocks, kwh, need_kwh, cost, reachable, request}}}` |
 
 ### `zephyr.plan_appliance` (feature `plan_appliance`)
 Announce runs of a planned appliance (a washer, dryer or dishwasher set up in ZEPHYR). ZEPHYR picks
@@ -66,12 +67,44 @@ Fired at the planned start of a run — the moment to start the appliance:
 The same moment turns `binary_sensor.<appliance>_start_now` on (for the blueprint
 *ZEPHYR – start an appliance at the planned time*, which stays for users without ZEPHYR Control).
 
+### `zephyr.plan_flexible` (feature `plan_flexible`)
+An amount of energy before a deadline — an EV charger, a heat-pump buffer, a boiler. ZEPHYR places
+it in the cheapest quarters (solar left over counts at the export price it would not earn), within
+the grid room the house leaves (main fuse, maximum import, peak target), and plans the batteries
+with it: they do not feed it and do not charge above the grid limit at the same time. One request
+per load; a new one replaces it. It is placed again with every plan (new prices, a new forecast)
+until its deadline, and kept over a restart.
+
+| Field | |
+|---|---|
+| `load` | an id of the load, chosen by the caller (required) |
+| `energy_kwh` | kWh needed (required) |
+| `deadline` | when it has to be there (datetime, required) |
+| `max_w` | the most it may draw (W, required) |
+| `min_w` | below this it does not run (W, default 0), e.g. 6 A × 230 V |
+| `earliest` | not before (datetime) |
+| `step_w` | power in steps of this many W above `min_w` (default 0: any power) |
+| `interruptible` | default true; false: one run without a pause |
+| `min_block_min` | the shortest run in minutes (default 15; fewer starts and stops) |
+| `source` | `any` (default) or `solar_only` (only solar left over) |
+
+Response:
+
+```json
+{"load": "ev", "blocks": [{"start": "2026-12-09T01:00:00+00:00", "end": "2026-12-09T02:30:00+00:00", "power_w": 7360}], "kwh": 11.0, "need_kwh": 11.0, "cost": 1.42, "reachable": true}
+```
+
+`reachable` false: not all of it fits before the deadline; the blocks hold what does. Errors:
+`deadline_past`, `min_above_max`, `no_planner` (no price sensor, so no plan).
+
+### `zephyr.clear_flexible` (feature `plan_flexible`)
+`load`: removes its request.
+
 ## Planned (not yet in version 1)
 These become new features of version 1 when they are built (SPEC-zephyr-control §4):
 
 | Feature | What |
 |---|---|
-| `plan_flexible` | `zephyr.plan_flexible` / `clear_flexible`: an amount of energy before a deadline, with min/max power (EV charger, heat-pump buffer, boiler), planned with the batteries |
 | `plan_changed_event` | event `zephyr_plan_changed` when the blocks of a flexible load move |
 | `grid_headroom` | `sensor.zephyr_grid_headroom` and `sensor.zephyr_solar_surplus`, live |
 | `register_load` | `zephyr.register_load` and the event `zephyr_control_state` |

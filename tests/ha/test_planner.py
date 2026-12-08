@@ -1068,3 +1068,63 @@ async def test_dyntarnl_price_kind_from_its_published_quarters(hass: HomeAssista
     assert source.dyntarnl_kind == "with_tax_vat" and source.dyntarnl_kind_how["how"] == "published"
     assert source.dyntarnl is not None and source.dyntarnl.slots[0].market == pytest.approx(0.30)
     assert source._data()["dyntarnl_kind"]["kind"] == "with_tax_vat"
+
+
+async def test_a_flexible_load_is_planned_with_the_batteries(
+    hass: HomeAssistant, fake_sets: FakeSets, freezer: FrozenDateTimeFactory
+) -> None:
+    """SPEC-zephyr-control Z2: zephyr.plan_flexible places an EV charge in the cheapest quarters
+    before its deadline; the plan carries it as a load the batteries do not feed."""
+    from homeassistant.exceptions import ServiceValidationError
+
+    _set_prices(hass)
+    entry = await _setup(hass, fake_sets, freezer, (17, 30), price_entity=PRICE)
+    await _tick(hass, freezer, 10)
+    api = await hass.services.async_call(DOMAIN, "get_api", {}, blocking=True, return_response=True)
+    assert "plan_flexible" in api["features"]
+    deadline = dt_util.now().replace(hour=7, minute=0) + timedelta(days=1)
+    result = await hass.services.async_call(
+        DOMAIN,
+        "plan_flexible",
+        {
+            "load": "ev",
+            "energy_kwh": 11.0,
+            "deadline": deadline.isoformat(),
+            "max_w": 7400,
+            "min_w": 1380,
+            "step_w": 230,
+            "min_block_min": 30,
+        },
+        blocking=True,
+        return_response=True,
+    )
+    assert result["reachable"] is True and result["kwh"] == pytest.approx(11.0, abs=0.05) and result["blocks"]
+    assert all(datetime.fromisoformat(b["end"]) <= deadline for b in result["blocks"])
+    assert all(1380 <= b["power_w"] <= 7400 for b in result["blocks"])
+    plan = await hass.services.async_call(DOMAIN, "get_plan", {}, blocking=True, return_response=True)
+    assert plan["flexible"]["loads"]["ev"]["reachable"] is True
+    excluded = sum(q.get("excluded", 0) for q in plan["timeline"])
+    assert excluded >= 11.0 - 0.05  # in the horizon as a load the batteries do not feed
+    # Kept over a restart.
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert "ev" in entry.runtime_data.flexible.requests
+    # Clear, and the checks on the request.
+    await hass.services.async_call(DOMAIN, "clear_flexible", {"load": "ev"}, blocking=True)
+    assert entry.runtime_data.flexible.requests == {}
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call(
+            DOMAIN,
+            "plan_flexible",
+            {"load": "ev", "energy_kwh": 5, "deadline": "2020-01-01T00:00:00+00:00", "max_w": 3000},
+            blocking=True,
+            return_response=True,
+        )
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call(
+            DOMAIN,
+            "plan_flexible",
+            {"load": "ev", "energy_kwh": 5, "deadline": deadline.isoformat(), "max_w": 1000, "min_w": 2000},
+            blocking=True,
+            return_response=True,
+        )

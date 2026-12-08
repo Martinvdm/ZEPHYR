@@ -67,3 +67,73 @@ clear_appliance:
         text:
 
 measure_small_power:
+plan_flexible:
+  fields:
+    load:
+      required: true
+      selector:
+        text:
+    energy_kwh:
+      required: true
+      selector:
+        number:
+          min: 0
+          max: 200
+          step: 0.1
+          unit_of_measurement: kWh
+          mode: box
+    deadline:
+      required: true
+      selector:
+        datetime:
+    max_w:
+      required: true
+      selector:
+        number:
+          min: 0
+          max: 50000
+          unit_of_measurement: W
+          mode: box
+    min_w:
+      selector:
+        number:
+          min: 0
+          max: 50000
+          unit_of_measurement: W
+          mode: box
+    earliest:
+      selector:
+        datetime:
+    step_w:
+      selector:
+        number:
+          min: 0
+          max: 50000
+          unit_of_measurement: W
+          mode: box
+    interruptible:
+      default: true
+      selector:
+        boolean:
+    min_block_min:
+      default: 15
+      selector:
+        number:
+          min: 15
+          max: 240
+          step: 15
+          unit_of_measurement: min
+          mode: box
+    source:
+      default: any
+      selector:
+        select:
+          options:
+            - any
+            - solar_only
+clear_flexible:
+  fields:
+    load:
+      required: true
+      selector:
+        text:
